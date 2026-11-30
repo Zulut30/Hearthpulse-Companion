@@ -1,7 +1,8 @@
 {
   "name": "hearthpulse-pool",
   "private": true,
-  "description": "Hearthpulse stats pool: Cloudflare Worker routes and the Node 24 source-capture service. No dependencies.",
+  "type": "module",
+  "description":"Hearthpulse stats pool: Cloudflare Worker routes and the Node 24 source-capture service. No dependencies.",
   "engines": {
     "node": ">=24"
   },
