@@ -5,6 +5,7 @@ using Hearthpulse.Core.GameStats;
 using Hearthpulse.Core.Hearthstone;
 using Hearthpulse.Core.Logs;
 using Hearthpulse.Core.Memory;
+using Hearthpulse.Core.Pool;
 using Hearthpulse.Core.Replay;
 using Hearthpulse.Core.SourceCapture;
 using Hearthpulse.Core.Tracking;
@@ -113,6 +114,24 @@ public sealed class RecoveredGameTests(ITestOutputHelper output) : IDisposable
         Assert.Null(outcome.Details);
         Assert.Null(outcome.OfferedHeroes);
         Assert.Empty(_rig.Session.Current.Session.Placements);
+    }
+
+    [Fact]
+    public void A_recovered_bg_game_is_shared_with_the_day_it_was_played()
+    {
+        // Played on 26 November and found when the app starts on a later day: the shared game keeps the day of its start.
+        var lines = SessionRig.At("12:30:00.0000000", BattlegroundsReplayTests.Game5th()).ToList();
+        var lost = lines.FindIndex(l => l.Contains("tag=PLAYSTATE value=LOST", StringComparison.Ordinal));
+        _rig.CatchUp(lines.Take(lost + 1));
+        _rig.Tick(TimeSpan.FromSeconds(2));
+
+        var saved = Assert.Single(_rig.History.Recent());
+        var outcome = Assert.Single(_rig.Outcomes);
+        Assert.True(outcome.Recovered);
+        Assert.Equal(saved.StartedAt, outcome.StartedAt);
+        var game = PoolGame.From(outcome, id => id)!;
+        Assert.Equal(20783, game.Day);
+        Assert.Equal(GameStatsRecord.Day(saved.StartedAt), game.Day);
     }
 
     [Fact]

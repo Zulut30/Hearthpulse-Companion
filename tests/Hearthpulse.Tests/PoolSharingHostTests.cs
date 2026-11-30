@@ -119,6 +119,18 @@ public sealed class PoolSharingHostTests : IDisposable
     }
 
     [Fact]
+    public async Task A_game_found_when_the_app_starts_is_shared_with_the_day_it_started()
+    {
+        var host = Host(Noticed());
+        var recovered = Battlegrounds() with { OfferedHeroes = null, Details = null, Recovered = true, StartedAt = new DateTime(2026, 11, 26, 12, 30, 0, DateTimeKind.Utc) };
+
+        await Share(host, recovered);
+
+        using var json = JsonDocument.Parse(Assert.Single(_pool.Requests).Body);
+        Assert.Equal(20783, Assert.Single(json.RootElement.GetProperty("games").EnumerateArray()).GetProperty("day").GetInt32());
+    }
+
+    [Fact]
     public async Task A_constructed_game_with_picks_is_one_post_of_its_picks()
     {
         var host = Host(Noticed());
