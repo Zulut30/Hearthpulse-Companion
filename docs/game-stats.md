@@ -229,13 +229,13 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
   after validation; 8,000 records a day in all (`EVENTS_DAILY`, then `503`), plus the Worker's rate limiter.
 - `POST /v1/events/forget` `{"iid":"…"}` → `{"ok":true,"deleted":n}`.
 - `GET /v1/events/summary` → `{rules, window, updated, games, days:[{day, mode, fmt, games}], discover:[{mode, fmt,
-  kind, source, card, offered, picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}` over the last
-  30 days, rules `events-summary-2`. Nothing is summed across modes, formats or classes: a mulligan cell is one mode,
-  format, class and card; a choice cell (kinds discover, adapt, chooseone, dredge of the records outside
-  Battlegrounds) is one mode, format, kind, source card and option. A choice cell has no class: a neutral source
-  played by several classes counts their picks together. A record without a format, class or source is a cell of its
-  own (`null`), never merged into a named one. Each cell is published from 10 games and 5 installs of its own; at
-  most 200 cards a mode, format and class (most offered first) and 200 options a mode and format (most picked first).
+  cls, kind, source, card, offered, picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}` over the
+  last 30 days, rules `events-summary-2`. Nothing is summed across modes, formats or classes: a mulligan cell is one
+  mode, format, class and card; a choice cell (kinds discover, adapt, chooseone, dredge of the records outside
+  Battlegrounds) is one mode, format, class, kind, source card and option, since a neutral source offers each class
+  cards of its own. A record without a format, class or source is a cell of its own (`null`), never merged into a
+  named one. Each cell is published from 10 games and 5 installs of its own; at most 200 cards (most offered first)
+  and 200 options (most picked first) a mode, format and class.
   `games` and `days` count games: a finished Arena run (`arena_run`) is not one. A body without `rules` is the
   earlier summary, which summed every mode, format and class into one cell a card.
   A mulligan row's `offered` and `kept` count copies: two copies in one opening hand are two offers,

@@ -359,16 +359,17 @@ async function buildOnce(env, force) {
   const days = (await env.DB.prepare(
     `SELECT day, mode, fmt, COUNT(*) AS games FROM e WHERE day >= ?1 AND mode <> 'arena_run' GROUP BY day, mode, fmt
      HAVING COUNT(DISTINCT iid) >= ?2 AND COUNT(*) >= ?3 ORDER BY day, mode, fmt`).bind(since, MIN_PLAYERS, MIN_CELL).all()).results;
-  // An option offered by a Discover-style card, and whether it was the one taken. A source the record does not name is
-  // a cell of its own (null), as are a missing format and class below: never merged into a named one.
+  // An option offered by a Discover-style card, and whether it was the one taken, by the player's class: a neutral
+  // source offers each class cards of its own. A format, class or source the record does not name is a cell of its own
+  // (null), here and in the mulligan below, never merged into a named one.
   const discover = (await env.DB.prepare(
-    `SELECT e.mode AS mode, e.fmt AS fmt, json_extract(c.value, '$[1]') AS kind, json_extract(c.value, '$[2]') AS source,
-            o.value AS card, COUNT(*) AS offered,
+    `SELECT e.mode AS mode, e.fmt AS fmt, json_extract(e.body, '$.cls') AS cls, json_extract(c.value, '$[1]') AS kind,
+            json_extract(c.value, '$[2]') AS source, o.value AS card, COUNT(*) AS offered,
             SUM(EXISTS (SELECT 1 FROM json_each(c.value, '$[4]') p WHERE p.value = o.value)) AS picked
      FROM e, json_each(e.body, '$.choices') c, json_each(c.value, '$[3]') o
      WHERE e.day >= ?1 AND json_extract(c.value, '$[1]') IN ('discover', 'adapt', 'chooseone', 'dredge')
-     GROUP BY e.mode, e.fmt, kind, source, card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?3
-     ORDER BY e.mode, e.fmt, picked DESC, offered DESC, kind, source, card`)
+     GROUP BY e.mode, e.fmt, cls, kind, source, card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?3
+     ORDER BY e.mode, e.fmt, cls, picked DESC, offered DESC, kind, source, card`)
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
   // Copies count one by one (the app sends one entry per copy, validateEvent keeps duplicates): the i-th offered copy
   // of a card is kept when the hand kept at least i copies of it. A game so keeps min(offered, kept) copies, and a
@@ -388,8 +389,8 @@ async function buildOnce(env, force) {
     updated: Date.now(),
     games: (await env.DB.prepare("SELECT COUNT(*) AS n FROM e WHERE day >= ?1 AND mode <> 'arena_run'").bind(since).first())?.n ?? 0,
     days: days.map((r) => ({ day: r.day, mode: r.mode, fmt: r.fmt ?? null, games: r.games })),
-    discover: topOfEach(discover, (r) => [r.mode, r.fmt]).map((r) => ({
-      mode: r.mode, fmt: r.fmt ?? null, kind: r.kind, source: r.source ?? null, card: r.card,
+    discover: topOfEach(discover, (r) => [r.mode, r.fmt, r.cls]).map((r) => ({
+      mode: r.mode, fmt: r.fmt ?? null, cls: r.cls ?? null, kind: r.kind, source: r.source ?? null, card: r.card,
       offered: r.offered, picked: r.picked, rate: round(r.picked / r.offered),
     })),
     mulligan: topOfEach(mulligan, (r) => [r.mode, r.fmt, r.cls]).map((r) => ({

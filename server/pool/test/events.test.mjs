@@ -181,7 +181,7 @@ test("the summary counts games per day and builds Discover and mulligan totals f
   const summary = JSON.parse(await rebuildEvents(env, true));
   assert.deepEqual(summary.days, [{ day: TODAY, mode: "ranked", fmt: "standard", games: 12 }], "a day cell needs five installs");
   const x = summary.discover.find((r) => r.card === "CARD_X");
-  assert.deepEqual(x, { mode: "ranked", fmt: "standard", kind: "discover", source: "CARD_S", card: "CARD_X", offered: 12, picked: 9, rate: 0.75 });
+  assert.deepEqual(x, { mode: "ranked", fmt: "standard", cls: "MAGE", kind: "discover", source: "CARD_S", card: "CARD_X", offered: 12, picked: 9, rate: 0.75 });
   assert.equal(summary.discover[0].card, "CARD_X");
   const a = summary.mulligan.find((r) => r.card === "CARD_A");
   assert.deepEqual(a, { mode: "ranked", fmt: "standard", cls: "MAGE", card: "CARD_A", offered: 12, kept: 9, rate: 0.75 });
@@ -221,7 +221,7 @@ test("summary cells require ten distinct games even when five installs repeat th
     } else {
       assert.equal(summary.days[0].games, 10);
       assert.deepEqual(summary.discover.find(r => r.card === "CARD_X"),
-        { mode: "ranked", fmt: "standard", kind: "discover", source: "SRC", card: "CARD_X", offered: 20, picked: 20, rate: 1 });
+        { mode: "ranked", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC", card: "CARD_X", offered: 20, picked: 20, rate: 1 });
       assert.equal(summary.mulligan.find(r => r.card === "CARD_A").offered, 10);
     }
   }
@@ -272,7 +272,7 @@ async function deal(env, records, installs = 5) {
 }
 
 for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", nodeSqlite]]) {
-  test(`AC18 on ${adapter}: Arena and Ranked games of one card and one Discover source are separate cells; runs are no games`, async () => {
+  test(`AC18 on ${adapter}: one card and one Discover source make a cell per mode, format and class; runs are no games`, async () => {
     const env = open();
     const [A, B, X, Y, Z, W] = ["CARD_A", "CARD_B", "CARD_X", "CARD_Y", "CARD_Z", "CARD_W"];
     let n = 0;
@@ -284,10 +284,13 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
       // W, W always taken.
       ...ten((i) => ranked({ id: id(), mull: mull([A, B], i < 6 ? [A] : []),
         choices: [[3, "discover", "SRC_1", [X, Y, Z], [i < 7 ? X : Y]], [5, "discover", "SRC_2", [X, W], [W]]] })),
-      // Ranked Standard Priest: the same CARD_A, kept in 2.
-      ...ten((i) => ranked({ id: id(), cls: "PRIEST", mull: mull([A], i < 2 ? [A] : []), choices: [] })),
-      // Ranked Standard with no class: CARD_A kept in 5. A cell of its own, not a Mage's or a Priest's.
-      ...ten((i) => ranked({ id: id(), cls: undefined, mull: mull([A], i < 5 ? [A] : []), choices: [] })),
+      // Ranked Standard Priest: the same CARD_A, kept in 2; the same SRC_1, a neutral card, offers X and Y, X taken 4
+      // times.
+      ...ten((i) => ranked({ id: id(), cls: "PRIEST", mull: mull([A], i < 2 ? [A] : []),
+        choices: [[3, "discover", "SRC_1", [X, Y], [i < 4 ? X : Y]]] })),
+      // Ranked Standard with no class: CARD_A kept in 5; SRC_1 offers X and Y, Y always taken. Cells of their own, not a
+      // Mage's or a Priest's.
+      ...ten((i) => ranked({ id: id(), cls: undefined, mull: mull([A], i < 5 ? [A] : []), choices: [[3, "discover", "SRC_1", [X, Y], [Y]]] })),
       // Arena Mage, no format: two copies of CARD_A in every hand, both kept in 5 games, one in 5 (copies: 10 + 5 of
       // 20); the same SRC_1 offers X and Y, Y always taken.
       ...ten((i) => arena({ id: id(), mull: mull([A, A], i < 5 ? [A, A] : [A]), choices: [[3, "discover", "SRC_1", [X, Y], [Y]]] })),
@@ -296,18 +299,24 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
     ]);
     const built = await rebuildEvents(env, true);
 
-    // Rules 1 summed all of it: CARD_A 50 offers, 28 kept; CARD_X 30 offers, 7 taken; 50 games with an arena_run day.
+    // Rules 1 summed all of it: CARD_A 50 offers, 28 kept; CARD_X 50 offers, 11 taken; 50 games with an arena_run day.
+    // Without the class a choice cell would sum Ranked Standard SRC_1's X of Mage, Priest and no class: 30 offers, 11
+    // taken.
     assert.deepEqual({ ...JSON.parse(built), updated: 0 }, {
       rules: "events-summary-2", window: 30, updated: 0, games: 40,
       days: [{ day: TODAY, mode: "arena", fmt: null, games: 10 }, { day: TODAY, mode: "ranked", fmt: "standard", games: 30 }],
       discover: [
-        { mode: "arena", fmt: null, kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 10, rate: 1 },
-        { mode: "arena", fmt: null, kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 0, rate: 0 },
-        { mode: "ranked", fmt: "standard", kind: "discover", source: "SRC_2", card: W, offered: 10, picked: 10, rate: 1 },
-        { mode: "ranked", fmt: "standard", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 7, rate: 0.7 },
-        { mode: "ranked", fmt: "standard", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 3, rate: 0.3 },
-        { mode: "ranked", fmt: "standard", kind: "discover", source: "SRC_1", card: Z, offered: 10, picked: 0, rate: 0 },
-        { mode: "ranked", fmt: "standard", kind: "discover", source: "SRC_2", card: X, offered: 10, picked: 0, rate: 0 },
+        { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 10, rate: 1 },
+        { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 0, rate: 0 },
+        { mode: "ranked", fmt: "standard", cls: null, kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 10, rate: 1 },
+        { mode: "ranked", fmt: "standard", cls: null, kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 0, rate: 0 },
+        { mode: "ranked", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_2", card: W, offered: 10, picked: 10, rate: 1 },
+        { mode: "ranked", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 7, rate: 0.7 },
+        { mode: "ranked", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 3, rate: 0.3 },
+        { mode: "ranked", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_1", card: Z, offered: 10, picked: 0, rate: 0 },
+        { mode: "ranked", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_2", card: X, offered: 10, picked: 0, rate: 0 },
+        { mode: "ranked", fmt: "standard", cls: "PRIEST", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 6, rate: 0.6 },
+        { mode: "ranked", fmt: "standard", cls: "PRIEST", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 4, rate: 0.4 },
       ],
       mulligan: [
         { mode: "arena", fmt: null, cls: "MAGE", card: A, offered: 20, kept: 15, rate: 0.75 },
@@ -348,7 +357,7 @@ test("each cell needs 10 games and 5 installs of its own: other modes, formats, 
   assert.equal(summary.games, 46);
 });
 
-test("each mode, format and class keeps its own 200 cards, each mode and format its own 200 options", async () => {
+test("each mode, format and class keeps its own 200 cards and its own 200 options", async () => {
   // Arena Mage, no format: 204 cards (34 hands of six, ten games each) and 208 options in ten games (26 choices of
   // eight, the first taken). Brawl, Arena Wild and Arena Priest groups of ten games differ in one key each and sort
   // after it: a cap shared across that key would cut them. Five installs throughout.
@@ -361,7 +370,7 @@ test("each mode, format and class keeps its own 200 cards, each mode and format 
   await deal(env, Array.from({ length: 340 }, (_, i) => arena({
     id: id(), mull: mull(Array.from({ length: 6 }, (_, k) => card(6 * Math.floor(i / 10) + k)), []), choices: i < 10 ? choices : [],
   })));
-  for (const overrides of [{ mode: "brawl" }, { fmt: "wild" }, { cls: "PRIEST", choices: [] }]) {
+  for (const overrides of [{ mode: "brawl" }, { fmt: "wild" }, { cls: "PRIEST" }]) {
     await deal(env, Array.from({ length: 10 }, () => arena({
       id: id(), mull: mull(["SMALL"], []), choices: [[3, "discover", "SRC_SMALL", ["SMALL", "OTHER"], ["SMALL"]]], ...overrides,
     })));
@@ -376,11 +385,13 @@ test("each mode, format and class keeps its own 200 cards, each mode and format 
   assert.equal(summary.mulligan.length, 203);
   // The 26 taken options first, then 174 of the 182 others by id: D_199 and D_201 to D_207 go, D_200 (taken) stays.
   const others = Array.from({ length: 208 }, (_, i) => option(i)).filter((_, i) => i % 8 !== 0);
-  assert.deepEqual(summary.discover.filter((r) => r.mode === "arena" && r.fmt === null).map((r) => r.card),
+  assert.deepEqual(summary.discover.filter((r) => r.cls === "MAGE" && r.mode === "arena" && r.fmt === null).map((r) => r.card),
     [...Array.from({ length: 26 }, (_, j) => option(8 * j)), ...others.slice(0, 174)]);
-  assert.deepEqual(summary.discover.filter((r) => r.source === "SRC_SMALL").map((r) => [r.mode, r.fmt, r.card, r.picked]),
-    [["arena", "wild", "SMALL", 10], ["arena", "wild", "OTHER", 0], ["brawl", null, "SMALL", 10], ["brawl", null, "OTHER", 0]]);
-  assert.equal(summary.discover.length, 204);
+  assert.deepEqual(summary.discover.filter((r) => r.source === "SRC_SMALL").map((r) => [r.mode, r.fmt, r.cls, r.card, r.picked]), [
+    ["arena", null, "PRIEST", "SMALL", 10], ["arena", null, "PRIEST", "OTHER", 0], ["arena", "wild", "MAGE", "SMALL", 10],
+    ["arena", "wild", "MAGE", "OTHER", 0], ["brawl", null, "MAGE", "SMALL", 10], ["brawl", null, "MAGE", "OTHER", 0],
+  ]);
+  assert.equal(summary.discover.length, 206);
 });
 
 // ---- Opening-hand pairs (metric mulligan.pair_winrate, rules mull-pairs-1) ---------------------------------------
