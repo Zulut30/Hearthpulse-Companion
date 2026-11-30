@@ -185,15 +185,49 @@ export function encodeDeck(cards, cls, fmt) {
 const RULED_MODES = new Set(['ranked', 'casual']);
 const RULED_FORMATS = new Set(['standard', 'wild']);
 
-/** Whether a main deck keeps the deck rules of its record's mode and format (see the header). */
-function keepsRules(cards, rec) {
-  if (!RULED_MODES.has(rec.mode) || !RULED_FORMATS.has(rec.fmt)) return true;
+/**
+ * A code as derive needs it: the main deck, its key, how many cards and the most copies of one; null when the code is
+ * broken.
+ */
+function readCode(code) {
+  const deck = decodeDeck(code);
+  const key = deck === null ? null : deckKey(deck.cards);
+  if (key === null) return null;
   let size = 0;
-  for (const copies of cards.values()) {
-    if (copies > 2) return false;
+  let most = 0;
+  for (const copies of deck.cards.values()) {
     size += copies;
+    most = Math.max(most, copies);
   }
-  return size === 30 || size === 40;
+  return { cards: deck.cards, key, size, most };
+}
+
+/** Whether a read code keeps the deck rules of its record's mode and format (see the header). */
+function keepsRules(code, rec) {
+  if (!RULED_MODES.has(rec.mode) || !RULED_FORMATS.has(rec.fmt)) return true;
+  return code.most <= 2 && (code.size === 30 || code.size === 40);
+}
+
+/**
+ * Codes a pass keeps read at most; past that the cache starts over, so the codes of the newest days, read last, are
+ * kept too. (Dropping the oldest code one at a time costs more than reading it: a Map walks past its deleted entries.)
+ */
+export const CACHED_CODES = 10_000;
+// The codes read in each pass, by the frozen ctx the pass gives every record: once a pass, not once a record (B2
+// review m2: about 18 µs a record).
+const passes = new WeakMap();
+
+/** The read code of `code` (null when broken or not a string), through the cache of the pass `ctx` when there is one. */
+function readOnce(code, ctx) {
+  if (typeof code !== 'string') return null;
+  if (ctx === null || typeof ctx !== 'object') return readCode(code);
+  let cache = passes.get(ctx);
+  if (!cache) passes.set(ctx, cache = new Map());
+  if (cache.has(code)) return cache.get(code);
+  const read = readCode(code);
+  if (cache.size >= CACHED_CODES) cache.clear();
+  cache.set(code, read);
+  return read;
 }
 
 export const name = 'deck';
@@ -203,15 +237,16 @@ export const version = 'deck-1';
 /**
  * Fills `rec.d.cards` (the main deck of `rec.body.deck`, dbf id -> copies) and `rec.d.deckKey`; both null when the
  * record has no code, a broken one, or a list outside the deck rules of its mode and format. The list does not depend
- * on the window, so `ctx` is not read. Never throws.
+ * on the window; `ctx` only names the pass whose cache of read codes it uses. Each record gets a Map of its own, so
+ * a view that changed one would change no other record. Never throws.
  */
 export function derive(rec, ctx) {
   if (rec === null || typeof rec !== 'object') return;
   try {
     if (rec.d === null || typeof rec.d !== 'object') rec.d = {};
-    const deck = decodeDeck(rec.body?.deck);
-    const key = deck !== null && keepsRules(deck.cards, rec) ? deckKey(deck.cards) : null;
-    rec.d.cards = key === null ? null : deck.cards;
+    const code = readOnce(rec.body?.deck, ctx);
+    const key = code !== null && keepsRules(code, rec) ? code.key : null;
+    rec.d.cards = key === null ? null : new Map(code.cards);
     rec.d.deckKey = key;
   } catch {
     try { rec.d.cards = null; rec.d.deckKey = null; } catch { /* a frozen record keeps what it has */ }
