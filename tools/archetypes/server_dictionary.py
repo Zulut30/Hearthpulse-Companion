@@ -52,7 +52,7 @@ OUT = ROOT / "server" / "pool" / "data"
 API = "https://api.kolodahearthstone.com/"
 CARDS = "https://api.hearthstonejson.com/v1/latest/enUS/cards.json"
 FORMATS = ("standard", "wild")
-# The archetypes one catalogue answer holds at most: the app reads the first page, the dictionary every page.
+# The archetypes one catalogue answer holds at most; the app (HearthpulseData.Pages.cs) and the dictionary read every page.
 LIMIT = 500
 SOURCE = "HSGuru via api.kolodahearthstone.com"
 CARDS_SOURCE = "HearthstoneJSON v1/latest/enUS/cards.json"
