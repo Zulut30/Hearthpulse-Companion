@@ -25,8 +25,17 @@ public static class ArchetypeNames
     /// </summary>
     private static readonly Lazy<Dictionary<string, string>> SiteLabels = new(LoadSiteLabels);
 
-    /// <summary>Built-in Russian labels of HSGuru names (HeartPulse <c>ARCHETYPE_FALLBACK_LABELS</c>).</summary>
-    private static readonly Dictionary<string, string> Labels = new Dictionary<string, string>
+    /// <summary>The names and labels of <c>SiteArchetypeLabels.json</c>, the names spelt as HSGuru spells them.</summary>
+    private static readonly Lazy<List<(string English, string Russian)>> SiteEntries = new(LoadSiteEntries);
+
+    /// <summary>
+    /// The English name behind each Russian label <see cref="RussianLabel"/> gives a name of the site's or the built-in
+    /// list; null for a label two names share ("Чистый Паладин" is Archmage Paladin and Pure Paladin).
+    /// </summary>
+    private static readonly Lazy<Dictionary<string, string?>> NamesByLabel = new(LoadNamesByLabel);
+
+    /// <summary>Built-in Russian labels of HSGuru names (HeartPulse <c>ARCHETYPE_FALLBACK_LABELS</c>), spelt as HSGuru spells them.</summary>
+    private static readonly Dictionary<string, string> BuiltIn = new()
     {
         ["Ace Hunter"] = "Эйс Охотник",
         ["Aggro Paladin"] = "Агро Паладин",
@@ -113,7 +122,10 @@ public static class ArchetypeNames
         ["Void DemonHunter"] = "Бездна Охотник на демонов",
         ["Wallow Warlock"] = "Валлоу Чернокнижник",
         ["Zee Shaman"] = "Зи Шаман",
-    }.ToDictionary(p => TranslationKey(p.Key), p => p.Value, StringComparer.Ordinal);
+    };
+
+    /// <summary><see cref="BuiltIn"/> by <see cref="TranslationKey"/>.</summary>
+    private static readonly Dictionary<string, string> Labels = BuiltIn.ToDictionary(p => TranslationKey(p.Key), p => p.Value, StringComparer.Ordinal);
 
     /// <summary>
     /// "Quest DH" → "quest demon hunter", "Zoolock" → "zoo warlock", "Harold DK" → "herald death knight": lower case,
@@ -223,6 +235,45 @@ public static class ArchetypeNames
         return result;
     }
 
+    /// <summary>
+    /// The English HSGuru name of an archetype saved with a game. A name without Cyrillic letters is one already; a
+    /// Russian label (rows saved under Russian community stats before 2026-11-30) gives the one name it labels
+    /// (<see cref="RussianLabel"/>, or the "label (name)" form of <see cref="Distinct"/>). Null for a label of several
+    /// names or of none known here: a name only the downloaded dictionary translates, a label with a qualifier.
+    /// </summary>
+    public static string? KeyOf(string? saved)
+    {
+        if (string.IsNullOrWhiteSpace(saved))
+        {
+            return null;
+        }
+
+        if (!saved.Any(IsCyrillic))
+        {
+            return saved;
+        }
+
+        var name = saved.Trim();
+        if (NamesByLabel.Value.TryGetValue(name, out var english))
+        {
+            return english;
+        }
+
+        var open = name.LastIndexOf(" (", StringComparison.Ordinal);
+        if (open > 0 && name[^1] == ')')
+        {
+            var inner = name[(open + 2)..^1];
+            if (inner.Length > 0 && !inner.Any(IsCyrillic) && RussianLabel(inner) == name[..open])
+            {
+                return inner;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsCyrillic(char c) => c is >= '\u0400' and <= '\u052f';
+
     /// <summary>Trimmed, single-spaced, lower case, one apostrophe style (the site's <c>archetypeTranslationKey</c>).</summary>
     private static string TranslationKey(string name) =>
         string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToLower(CultureInfo.InvariantCulture).Replace('\u2019', '\'');
@@ -230,6 +281,17 @@ public static class ArchetypeNames
     private static Dictionary<string, string> LoadSiteLabels()
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (english, russian) in SiteEntries.Value)
+        {
+            result.TryAdd(TranslationKey(english), russian);
+        }
+
+        return result;
+    }
+
+    private static List<(string English, string Russian)> LoadSiteEntries()
+    {
+        var result = new List<(string English, string Russian)>();
         using var stream = typeof(ArchetypeNames).Assembly.GetManifestResourceStream("Hearthpulse.SiteArchetypeLabels.json");
         if (stream is null)
         {
@@ -241,7 +303,26 @@ public static class ArchetypeNames
         {
             if (label.Value.GetString() is { Length: > 0 } russian)
             {
-                result.TryAdd(TranslationKey(label.Name), russian);
+                result.Add((label.Name, russian));
+            }
+        }
+
+        return result;
+    }
+
+    private static Dictionary<string, string?> LoadNamesByLabel()
+    {
+        var result = new Dictionary<string, string?>(StringComparer.Ordinal);
+        foreach (var english in SiteEntries.Value.Select(e => e.English).Concat(BuiltIn.Keys))
+        {
+            var label = RussianLabel(english);
+            if (!result.TryGetValue(label, out var other))
+            {
+                result[label] = english;
+            }
+            else if (other is not null && !string.Equals(other, english, StringComparison.OrdinalIgnoreCase))
+            {
+                result[label] = null;
             }
         }
 

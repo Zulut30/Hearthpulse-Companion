@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Memory;
 using Hearthpulse.Core.Stats;
@@ -258,7 +259,8 @@ public static partial class ProfileEvents
             payload["archetype"] = archetype;
         }
 
-        if (Text(game.OpponentArchetype) is { } opponentArchetype)
+        // The English key too; an old Russian label that maps to no single key goes without.
+        if (Text(ArchetypeNames.KeyOf(game.OpponentArchetype)) is { } opponentArchetype)
         {
             payload["opponentArchetype"] = opponentArchetype;
         }

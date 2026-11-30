@@ -1,6 +1,7 @@
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Data;
+using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Power;
 using Hearthpulse.Core.Replay;
 using Hearthpulse.Core.Tracking;
@@ -310,6 +311,43 @@ public sealed class ReplayRevealTests : IDisposable
         Assert.Equal(["AAA_001", "AAA_002", "AAA_003", "AAA_004"], page.OpponentPredicted.Select(r => r.CardId).Order());
         Assert.Equal(3, page.OpponentPredicted.Count(r => r.Used));
         Assert.Equal(3, page.OpponentCards.Count);
+    }
+
+    [Fact]
+    public void The_saved_key_finds_its_archetype_in_stats_that_name_it_in_another_language()
+    {
+        // The same three cards would only make the more played Big Warrior a guess, but the game saved Tempo Warrior's
+        // key, and the stats name their archetypes in Russian (the card language).
+        Play(out var recorder,
+        [
+            .. Setup[..^1],
+            .. Card(62, "", "DECK", 2, ""),
+            .. Card(64, "", "DECK", 2, ""),
+            .. Card(66, "", "DECK", 2, ""),
+            Setup[^1],
+            Zone(62, "HAND"),
+            Zone(64, "HAND"),
+            Zone(66, "HAND"),
+            Turn(6),
+            .. TheyPlay(62, "AAA_001"),
+            .. TheyPlay(64, "AAA_002"),
+            .. TheyPlay(66, "AAA_003"),
+        ]);
+        static MetaArchetype Archetype(int id, string key, string name, int games, params string[] core) =>
+            new(id, key, name, "WARRIOR", games, games / 2, 0.5, 0.1, 0, 0, 0, 0, core, []);
+        var meta = new ConstructedMeta("standard", "all", "past_week", DateTime.UtcNow, 1000,
+        [
+            Archetype(1, "Big Warrior", "Большой Воин", 100, "AAA_001", "AAA_002", "AAA_003", "AAA_004"),
+            Archetype(2, "Tempo Warrior", "Темп Воин", 50, "AAA_001", "AAA_002", "AAA_003", "AAA_005"),
+        ], []);
+        var game = Game(null) with { Format = "FT_STANDARD", OpponentArchetype = "Tempo Warrior" };
+
+        var page = MatchPage.Load(game with { Replay = _store.Save(game.Key, recorder.Text(new ReplayHeader())) }, _store, CardDb.Empty, meta);
+
+        Assert.Equal(["AAA_001", "AAA_002", "AAA_003", "AAA_005"], page.OpponentPredicted.Select(r => r.CardId).Order());
+        Assert.Contains("Темп Воин", page.OpponentPredictedNote);
+        Assert.DoesNotContain("only the closest", page.OpponentPredictedNote);
+        Assert.Contains(page.Analysis!.Meta, f => f.Label == Loc.T("Match.Meta.Theirs") && f.Value.StartsWith("Темп Воин · ", StringComparison.Ordinal));
     }
 
     [Fact]

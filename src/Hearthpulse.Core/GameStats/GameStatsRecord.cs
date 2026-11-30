@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.CardPool;
+using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Memory;
 using Hearthpulse.Core.Pool;
@@ -169,7 +170,8 @@ public static class GameStatsRecord
         Put(record, "ocls", game.OpponentClass);
         Put(record, "hero", cards?.BaseHeroId(game.HeroCardId) ?? game.HeroCardId);
         Put(record, "deck", game.DeckCode);
-        Put(record, "oarch", game.OpponentArchetype);
+        // The English key whatever the interface language; an old Russian label that maps to no single key goes without.
+        Put(record, "oarch", ArchetypeNames.KeyOf(game.OpponentArchetype));
         if (game.WentFirst is { } first)
         {
             record["first"] = first;

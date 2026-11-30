@@ -348,8 +348,10 @@ public sealed class MatchAnalysis
             facts.Add(new MatchFact(Loc.T("Match.Meta.Yours"), Loc.T("Match.Meta.NoMatch")));
         }
 
+        // By the saved key first: the name the page shows can be the label of two archetypes.
         var theirs = opponentArchetype is { Length: > 0 } name
-            ? meta.ForClass(game.OpponentClass).FirstOrDefault(a => a.Name == name)
+            ? meta.ForClass(game.OpponentClass).FirstOrDefault(a => a.Key == game.OpponentArchetype)
+              ?? meta.ForClass(game.OpponentClass).FirstOrDefault(a => a.Name == name)
             : null;
         if (theirs is not null)
         {
