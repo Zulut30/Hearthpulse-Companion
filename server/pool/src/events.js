@@ -328,6 +328,20 @@ export async function rebuildEvents(env, force) {
   throw new Error("events_build_overtaken");
 }
 
+// The summary's rules (docs/game-stats.md): no cell sums modes, formats or classes.
+const SUMMARY_RULES = "events-summary-2";
+
+/** The rows in order, at most TOP of each group `key` names: a big mode or class does not crowd out a small one. */
+function topOfEach(rows, key) {
+  const taken = new Map();
+  return rows.filter((r) => {
+    const group = JSON.stringify(key(r));
+    const n = (taken.get(group) ?? 0) + 1;
+    taken.set(group, n);
+    return n <= TOP;
+  });
+}
+
 /** One build: the summary's body, null when nothing needed building, undefined when a deletion overtook it. */
 async function buildOnce(env, force) {
   // Before any read of the records: whatever is deleted from here on raises the fence above this number.
@@ -340,35 +354,47 @@ async function buildOnce(env, force) {
     if (snap && snap.last_row === last && Math.floor(snap.built / DAY) === Math.floor(Date.now() / DAY)) return null;
   }
 
+  // A finished Arena run (mode arena_run) sums up games that came as records of their own: it is not a game. It holds
+  // no mulligan and no choice either.
   const days = (await env.DB.prepare(
-    `SELECT day, mode, fmt, COUNT(*) AS games FROM e WHERE day >= ?1 GROUP BY day, mode, fmt
+    `SELECT day, mode, fmt, COUNT(*) AS games FROM e WHERE day >= ?1 AND mode <> 'arena_run' GROUP BY day, mode, fmt
      HAVING COUNT(DISTINCT iid) >= ?2 AND COUNT(*) >= ?3 ORDER BY day, mode, fmt`).bind(since, MIN_PLAYERS, MIN_CELL).all()).results;
-  // An option offered by a Discover-style card, and whether it was the one taken.
+  // An option offered by a Discover-style card, and whether it was the one taken. A source the record does not name is
+  // a cell of its own (null), as are a missing format and class below: never merged into a named one.
   const discover = (await env.DB.prepare(
-    `SELECT json_extract(c.value, '$[1]') AS kind, o.value AS card, COUNT(*) AS offered,
+    `SELECT e.mode AS mode, e.fmt AS fmt, json_extract(c.value, '$[1]') AS kind, json_extract(c.value, '$[2]') AS source,
+            o.value AS card, COUNT(*) AS offered,
             SUM(EXISTS (SELECT 1 FROM json_each(c.value, '$[4]') p WHERE p.value = o.value)) AS picked
      FROM e, json_each(e.body, '$.choices') c, json_each(c.value, '$[3]') o
      WHERE e.day >= ?1 AND json_extract(c.value, '$[1]') IN ('discover', 'adapt', 'chooseone', 'dredge')
-     GROUP BY kind, card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?4 ORDER BY picked DESC, offered DESC LIMIT ?3`)
-    .bind(since, MIN_CELL, TOP, MIN_PLAYERS).all()).results;
+     GROUP BY e.mode, e.fmt, kind, source, card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?3
+     ORDER BY e.mode, e.fmt, picked DESC, offered DESC, kind, source, card`)
+    .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
   // Copies count one by one (the app sends one entry per copy, validateEvent keeps duplicates): the i-th offered copy
   // of a card is kept when the hand kept at least i copies of it. A game so keeps min(offered, kept) copies, and a
   // kept list longer than the offer adds nothing. The floor still counts games and installs, not copies.
   const mulligan = (await env.DB.prepare(
-    `SELECT o.value AS card, COUNT(*) AS offered,
+    `SELECT e.mode AS mode, e.fmt AS fmt, json_extract(e.body, '$.cls') AS cls, o.value AS card, COUNT(*) AS offered,
             SUM((SELECT COUNT(*) FROM json_each(e.body, '$.mull.o') p WHERE p.value = o.value AND p.key <= o.key)
              <= (SELECT COUNT(*) FROM json_each(e.body, '$.mull.k') k WHERE k.value = o.value)) AS kept
      FROM e, json_each(e.body, '$.mull.o') o
-     WHERE e.day >= ?1 GROUP BY card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?4 ORDER BY offered DESC LIMIT ?3`)
-    .bind(since, MIN_CELL, TOP, MIN_PLAYERS).all()).results;
+     WHERE e.day >= ?1 GROUP BY e.mode, e.fmt, cls, card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?3
+     ORDER BY e.mode, e.fmt, cls, offered DESC, card`)
+    .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
 
   const body = JSON.stringify({
+    rules: SUMMARY_RULES,
     window: WINDOW_DAYS,
     updated: Date.now(),
-    games: (await env.DB.prepare("SELECT COUNT(*) AS n FROM e WHERE day >= ?1").bind(since).first())?.n ?? 0,
+    games: (await env.DB.prepare("SELECT COUNT(*) AS n FROM e WHERE day >= ?1 AND mode <> 'arena_run'").bind(since).first())?.n ?? 0,
     days: days.map((r) => ({ day: r.day, mode: r.mode, fmt: r.fmt ?? null, games: r.games })),
-    discover: discover.map((r) => ({ kind: r.kind, card: r.card, offered: r.offered, picked: r.picked, rate: round(r.picked / r.offered) })),
-    mulligan: mulligan.map((r) => ({ card: r.card, offered: r.offered, kept: r.kept, rate: round(r.kept / r.offered) })),
+    discover: topOfEach(discover, (r) => [r.mode, r.fmt]).map((r) => ({
+      mode: r.mode, fmt: r.fmt ?? null, kind: r.kind, source: r.source ?? null, card: r.card,
+      offered: r.offered, picked: r.picked, rate: round(r.picked / r.offered),
+    })),
+    mulligan: topOfEach(mulligan, (r) => [r.mode, r.fmt, r.cls]).map((r) => ({
+      mode: r.mode, fmt: r.fmt ?? null, cls: r.cls ?? null, card: r.card, offered: r.offered, kept: r.kept, rate: round(r.kept / r.offered),
+    })),
   });
   const pairs = JSON.stringify(await buildPairs(env, since, today));
   const built = Date.now();
