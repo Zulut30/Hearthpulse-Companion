@@ -177,7 +177,7 @@ public static class GameStatsRecord
 
         if (replayText is not null && MatchReplay.ParseSeen(replayText) is { } replay)
         {
-            Constructed(record, replay, DeckCards(game.DeckCode, cards), cards);
+            Constructed(record, replay, DeckCards(game.DeckCode, cards), OpponentDeckPlays(game), cards);
         }
 
         return record;
@@ -208,7 +208,35 @@ public static class GameStatsRecord
         return deck.Cards.Keys.Select(dbf => cards.Get(dbf)?.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
     }
 
-    private static void Constructed(JsonObject record, MatchReplay replay, HashSet<string>? deck, CardDb? cards)
+    /// <summary>
+    /// The opponent's starting-deck cards it played (the row's <c>opponent_cards</c>, what
+    /// <see cref="Stats.ArchetypeGuess"/> reads); null without the game's card facts (no mulligan: Arena, Brawl, a game
+    /// picked up after it).
+    /// </summary>
+    private static List<CardTurn>? OpponentDeckPlays(GameRecord game) =>
+        game.Mulligan is null ? null : [.. GameCards.Turns(game.OpponentCards)];
+
+    /// <summary>
+    /// <c>[turn, card, created]</c>: 0 for one of <paramref name="deckPlays"/> on that turn (crossed off, so a second
+    /// copy needs a second one), 1 for any other card; <c>[turn, card]</c> without the deck plays.
+    /// </summary>
+    private static JsonArray OpponentPlay(int turn, string card, List<CardTurn>? deckPlays)
+    {
+        if (deckPlays is null)
+        {
+            return new JsonArray(Turn(turn), card);
+        }
+
+        var at = deckPlays.FindIndex(p => p.Turn == turn && p.CardId == card);
+        if (at >= 0)
+        {
+            deckPlays.RemoveAt(at);
+        }
+
+        return new JsonArray(Turn(turn), card, at >= 0 ? 0 : 1);
+    }
+
+    private static void Constructed(JsonObject record, MatchReplay replay, HashSet<string>? deck, List<CardTurn>? opponentDeck, CardDb? cards)
     {
         if (replay.Mulligan is { Offered.Count: > 0 } m)
         {
@@ -241,7 +269,7 @@ public static class GameStatsRecord
             }
             else if (action.Player == ReplayPlayer.Opponent && opponent.Count < MaxOpponentPlays)
             {
-                opponent.Add(new JsonArray(Turn(frame.PlayerTurn), card));
+                opponent.Add(OpponentPlay(frame.PlayerTurn, card, opponentDeck));
             }
         }
 

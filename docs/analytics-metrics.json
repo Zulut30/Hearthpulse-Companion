@@ -716,7 +716,7 @@
     { "field": "record.first", "status": "have", "source": "compact record first: true when the player went first, false with the Coin; absent when unknown" },
     { "field": "record.deck", "status": "have", "source": "compact record deck: the deck code the game was played with (no deck name)" },
     { "field": "record.ocls", "status": "have", "source": "compact record ocls: the opponent's class (public hero)" },
-    { "field": "record.oplays", "status": "have", "source": "compact record oplays [turn, card]: opponent cards played face up, only what the player saw" },
+    { "field": "record.oplays", "status": "have", "source": "compact record oplays [turn, card, created]: opponent cards played face up, only what the player saw; created = 1 when the card was not in the opponent's starting deck (made during the game, taken from the player, the Coin), from the app version with A7; older records, and those without the game's card facts (Arena, Brawl), have [turn, card]" },
     { "field": "record.mull.received", "status": "have", "source": "compact game record v1, mull.n: the cards received for the replaced ones (the Coin left out)" },
     { "field": "record.draws", "status": "have", "source": "compact record draws [turn, card, created]: every card that came into the hand after the mulligan; created = 1 when the card is not in the deck list (0 without a deck); turn = the player's own turn" },
     { "field": "record.plays", "status": "have", "source": "compact record plays [turn, card, mana, created]: every card the player played; created as in draws" },
@@ -745,6 +745,6 @@
     { "field": "derived.cards", "status": "derived", "source": "the deck list (dbf and copies) the server decodes from record.deck (deriver deck, B2); null for an unreadable code" },
     { "field": "derived.deckKey", "status": "derived", "source": "the key of the deck list (cards and copies; card order, hero skin and format ignored, sideboard left out), deriver deck (B2); null without a readable code" },
     { "field": "derived.archetype", "status": "derived", "source": "the server's archetype of the player's deck from derived.cards and record.cls by the archetype dictionary from HSGuru through our API (deriver archetypes, B1, version = the dictionary's rules): a core share of at least 0.6, the best share wins, a tie goes to more games; null when unclear, for Classic and Twist and without a class; the client's oarch is never used" },
-    { "field": "derived.opponentArchetype", "status": "derived", "source": "the server's archetype of the opponent from record.oplays and record.ocls by the same dictionary (B1): at least 3 core cards and a lead of 2; null when unclear" }
+    { "field": "derived.opponentArchetype", "status": "derived", "source": "the server's archetype of the opponent from record.oplays and record.ocls by the same dictionary (B1): at least 3 core cards and a lead of 2; null when unclear; rows flagged created are left out, as the app reads only the opponent's deck cards" }
   ]
 }

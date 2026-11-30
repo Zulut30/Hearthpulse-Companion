@@ -31,7 +31,7 @@ Built from the game's history row and its saved replay, after the game, off the 
 | `res`, `first` | `W` `L` `T`; whether you went first | history row |
 | `mull` | `{o, k, r, n}`: offered, kept, replaced, received (the Coin left out) | replay |
 | `plays` | `[turn, card, mana spent, created]`: every card you played; created = not in the deck list (0 without a deck) | replay frames |
-| `oplays` | `[turn, card]`: cards the opponent played face up | replay frames |
+| `oplays` | `[turn, card, created]`: cards the opponent played face up; created = 1 when the card was not in its starting deck (made during the game, taken from you, the Coin), as for the opponent's archetype the app reads only its deck cards; `[turn, card]` when the history row has no card facts of the game (Arena, Brawl, a game picked up after the mulligan) | replay frames + history row (`opponent_cards`) |
 | `choices` | `[turn, kind, source, [offered], [picked]]`, kind from the source's mechanics: `discover` `adapt` `chooseone` `dredge` `excavate` `choice` | replay |
 | `draws` | `[turn, card, created]`: every card that came into your hand after the mulligan | replay |
 | `exc` | `[turn, treasure]`: Excavate treasures that came into your hand | replay + `Excavate.Treasures` |

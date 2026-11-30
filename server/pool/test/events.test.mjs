@@ -104,6 +104,17 @@ test("bad optional parts are dropped, not the record", () => {
   assert.deepEqual(body.choices, [[3, "choice", "CARD_S", ["A_1", "A_2"], ["A_1"]]]);
 });
 
+test("the opponent's plays keep an older app's [turn, card] and a newer one's created flag", () => {
+  const oplays = (list) => JSON.parse(validateEvent(ranked({ oplays: list }), TODAY).body).oplays;
+  assert.deepEqual(oplays([[2, "CARD_O"], [3, "CARD_P"]]), [[2, "CARD_O"], [3, "CARD_P"]]);
+  // 1: not a card of the opponent's starting deck (made during the game, taken from the player, the Coin).
+  assert.deepEqual(oplays([[2, "CARD_O", 0], [3, "CARD_P", 1], [3, "GAME_005", 1]]), [[2, "CARD_O", 0], [3, "CARD_P", 1], [3, "GAME_005", 1]]);
+  // Any other third element drops the row; nothing after the flag is kept.
+  assert.deepEqual(oplays([[2, "CARD_O", 2], [2, "CARD_O", "1"], [2, "CARD_O", true], [2, "CARD_O", null], [2, "CARD_O", -1], [2, "CARD_O", 0.5],
+    [2, "bad card", 1], [500, "CARD_O", 1], [4, "CARD_Q", 1, "x"]]), [[4, "CARD_Q", 1]]);
+  assert.equal(oplays(Array.from({ length: 300 }, (_, i) => [1 + (i % 40), "CARD_O", i % 2])).length, 200);
+});
+
 test("a long deck code the game writes is kept, one past the limit is dropped", () => {
   // A 40-card deck with E.T.C. and Zilliax is 224 characters (B2): it must not lose its deck.
   const long = "AAEC" + "A".repeat(220);
