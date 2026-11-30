@@ -9,6 +9,19 @@ export const COIN = Object.freeze(['any', 'first', 'coin']);
 const LEAGUES = new Set(['bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend']);
 
 /**
+ * How the buckets of each slice nest (the nesting check of stats.mjs): a bucket and the buckets that split it without
+ * overlap. `all` holds the leagues, `diamond` holds `d4-1`, and `d4-legend` is `d4-1` and `legend` exactly; `any` holds
+ * `first` and `coin`; the MMR `all` holds the four ranges. What a bucket holds beyond its parts (a ranked record
+ * without a rank, diamond without the band, a record without `first` or `mmr`) is its remainder.
+ */
+export const PARTS = Object.freeze({
+  rank: Object.freeze({ all: Object.freeze(['bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend']),
+    diamond: Object.freeze(['d4-1']), 'd4-legend': Object.freeze(['d4-1', 'legend']) }),
+  coin: Object.freeze({ any: Object.freeze(['first', 'coin']) }),
+  mmr: Object.freeze({ all: Object.freeze(['0-3999', '4000-5999', '6000-7999', '8000+']) }),
+});
+
+/**
  * Rank buckets of a record. Leagues exist in Ranked only; "d4-1" is the band the server kept for diamond 4 to 1
  * (star level 47 to 50), and "d4-legend" joins it with legend: HSReplay's high bucket without a thinner sample.
  */

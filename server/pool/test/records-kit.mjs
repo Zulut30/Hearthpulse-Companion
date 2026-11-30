@@ -8,6 +8,7 @@ import { answer, refresh, status, withdraw } from '../node/records/index.mjs';
 import { checkDeriver, checkView } from '../node/records/loader.mjs';
 import { checkPatches } from '../node/records/periods.mjs';
 import { oneOf, param } from '../node/records/buckets.mjs';
+import { Group } from '../node/records/stats.mjs';
 
 export const DAY = 86_400_000;
 /** The frozen clock: 2026-11-26 12:00 UTC. Days in a test are TODAY - n. */
@@ -66,9 +67,9 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
       }
       return games.length;
     },
-    /** The pass at the kit's clock; options as refresh() takes them (force, ...). */
+    /** The pass at the kit's clock, timed by a stopwatch that stands still; options as refresh() takes them (force, ...). */
     refresh(options = {}) {
-      return refresh(store.sqlite, { modules, patches: kit.patches, now: clock, thresholds, log, ...options });
+      return refresh(store.sqlite, { modules, patches: kit.patches, now: clock, thresholds, log, timer: () => 0, ...options });
     },
     /** The route's answer {status, body} for a query object. */
     request(view, query = {}) {
@@ -96,33 +97,37 @@ const HIDDEN_SLICE = Object.freeze({ games: null, installs: null, quality: 'smal
 
 /**
  * A small view for tests and the pattern for real ones: per format and rank bucket, games, wins and installs by
- * class. A slice with hidden totals is left out of the snapshot and answered as a slice nobody played.
+ * class. Each slice and class cell is a Group; `groups` lists them all for the nesting check, `nesting` says classes
+ * split their slice. A slice with hidden totals is left out and answered as a slice nobody played.
  * data: {games, installs, quality, suppressed, rows: [{cls, games, installs, winrate: RATE, quality}]}.
  */
 export function winrateView(o = {}) {
   return {
     key: 'test-winrate', metric: 'test.winrate', rules: 'test-winrate-1', line: 'constructed', modes: ['ranked'],
     query: { fmt: oneOf(['standard', 'wild'], 'standard'), rank: param.rank },
+    nesting: { cls: 'split' },
     start: () => new Map(),
     add(acc, rec) {
       for (const rank of rec.ranks) {
-        const slice = acc.get(`${rec.fmt}|${rank}`) ?? acc.set(`${rec.fmt}|${rank}`, { games: 0, installs: new Set(), classes: new Map() }).get(`${rec.fmt}|${rank}`);
-        slice.games++;
-        slice.installs.add(rec.iid);
+        const key = `${rec.fmt}|${rank}`;
+        let slice = acc.get(key);
+        if (!slice) acc.set(key, slice = Object.assign(new Group({ fmt: rec.fmt, rank }), { classes: new Map() }));
+        slice.add(rec.iid);
         const cls = rec.body.cls ?? null;
-        const cell = slice.classes.get(cls) ?? slice.classes.set(cls, { cls, games: 0, wins: 0, installs: new Set() }).get(cls);
-        cell.games++;
+        let cell = slice.classes.get(cls);
+        if (!cell) slice.classes.set(cls, cell = Object.assign(new Group({ fmt: rec.fmt, rank, cls }), { cls, wins: 0 }));
+        cell.add(rec.iid);
         if (rec.body.res === 'W') cell.wins++;
-        cell.installs.add(rec.iid);
       }
     },
+    groups: acc => [...acc.values()].flatMap(slice => [slice, ...slice.classes.values()]),
     finish(acc, ctx) {
       const body = {};
       for (const [key, slice] of acc) {
-        const totals = ctx.stats.totals(slice.games, slice.installs);
+        const totals = ctx.stats.totals(slice);
         if (totals.games === null) continue;
         const { rows, suppressed } = ctx.stats.rows(slice.classes.values(), cell => {
-          const winrate = ctx.stats.rate(cell.wins, cell.games, cell.installs);
+          const winrate = ctx.stats.rate(cell.wins, cell.games, cell);
           return { cls: cell.cls, games: cell.games, installs: cell.installs.size, winrate, quality: ctx.stats.quality(winrate) };
         });
         body[key] = { ...totals, suppressed,
@@ -135,12 +140,16 @@ export function winrateView(o = {}) {
   };
 }
 
-/** A view that lists what each window received: data {records: [[build, day], ...]} in (day, build) order. */
+/**
+ * A view that lists what each window received: data {records: [[build, day], ...]} in (day, build) order. A test
+ * view only: it publishes records one by one and declares no groups.
+ */
 export function traceView(o = {}) {
   return {
     key: 'test-trace', metric: 'test.trace', rules: 'test-trace-1', line: 'constructed', modes: ['ranked'], query: {},
     start: () => [],
     add: (acc, rec) => { acc.push([rec.build, rec.day]); },
+    groups: () => [],
     finish: acc => ({ records: acc.sort((a, b) => a[1] - b[1] || (a[0] ?? 0) - (b[0] ?? 0)) }),
     slice: body => body,
     ...o,

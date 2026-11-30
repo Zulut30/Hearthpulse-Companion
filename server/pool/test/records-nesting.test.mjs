@@ -1,0 +1,250 @@
+// The nesting check of the record pass (TASK-2026-11-26-pro-collection A6, review m6, LEGAL L-m1): a published group
+// inside another published group leaves a difference that must pass the K3 thresholds too (5 installations, 10 games),
+// and so must the rest of a group after its published parts. Every expectation is worked out by hand in the comments.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Group, NestingError, createStats } from '../node/records/stats.mjs';
+import { TODAY, ranked, recordsKit, traceView, winrateView } from './records-kit.mjs';
+import { checkView } from '../node/records/loader.mjs';
+
+const HIDDEN = { games: null, installs: null, quality: 'small_sample', suppressed: null, rows: [] };
+
+/** `games` Ranked games spread over installs first..first+installs-1, the first `wins` won; `o` goes into every record. */
+function spread(kit, { games, installs, wins = 0, first = 1, ...o }) {
+  for (let i = 0; i < games; i++) kit.add(first + (i % installs), ranked({ res: i < wins ? 'W' : 'L', ...o }));
+}
+
+/** A group of the unit tests: {iid: records} as a Map, or as a Set when `asSet`. */
+function group(coords, perInstall, { asSet = false, floor = 0 } = {}) {
+  const g = new Group(coords, floor);
+  for (const [iid, n] of Object.entries(perInstall)) g.add(iid, n);
+  if (asSet) g.installs = new Set(g.installs.keys());
+  return g;
+}
+/** n installations i<from>..i<from+n-1> with `each` records apiece. */
+const each = (n, records, from = 1) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`i${from + i}`, records]));
+const at = (window, g, patch = 'p') => ({ window: { patch, window }, group: g });
+
+test('m6, the review\'s probe: d4-legend − d4-1 would be legend, 3 wins of 3 games of one installation; d4-1 and diamond are hidden', () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  // Five installations play MAGE at diamond 4-1, two games each, one of them won; one installation plays three MAGE
+  // games at legend and wins all three. Before A6: d4-legend MAGE {num 8, den 13} and d4-1 MAGE {num 5, den 10}.
+  for (let n = 1; n <= 5; n++) kit.add(n, ranked({ rank: 'diamond', band: 'd4-1', res: 'W' }), ranked({ rank: 'diamond', band: 'd4-1', res: 'L' }));
+  kit.add(6, ranked({ rank: 'legend' }), ranked({ rank: 'legend' }), ranked({ rank: 'legend' }));
+  assert.equal(kit.refresh().built, true);
+
+  // By hand: all = d4-legend = 13 games of 6 installations; diamond = d4-1 = 10 of 5; legend = 3 of 1 (under 5).
+  // d4-legend − d4-1 and all − diamond are legend's 3 games of one installation: under 10 games and 5 installations,
+  // so the inner groups go. all − d4-legend is empty: both stay, and they publish the same numbers.
+  for (const rank of ['d4-1', 'diamond', 'legend']) assert.deepEqual(kit.answer('test-winrate', { rank }).data, HIDDEN, rank);
+  for (const rank of ['all', 'd4-legend']) {
+    const d = kit.answer('test-winrate', { rank }).data;
+    assert.deepEqual([d.games, d.installs, d.suppressed], [13, 6, 0], rank);
+    assert.deepEqual(d.rows.map(r => [r.cls, r.games, r.winrate.num, r.winrate.den]), [['MAGE', 13, 8, 13]], rank);
+  }
+
+  // And no two published rank slices of the snapshot differ by fewer than 10 games unless they are the same games.
+  const holds = { all: ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'd4-1', 'legend', 'd4-legend'], diamond: ['d4-1'], 'd4-legend': ['d4-1', 'legend'] };
+  const body = JSON.parse(kit.db.prepare("SELECT body FROM snap WHERE mode = 'records:test-winrate'").get().body).windows[0].body;
+  for (const [outer, inners] of Object.entries(holds)) {
+    for (const inner of inners) {
+      const a = body[`standard|${outer}`];
+      const b = body[`standard|${inner}`];
+      if (!a || !b) continue;
+      const left = a.games - b.games;
+      assert.ok(left === 0 || left >= 10, `${outer} − ${inner}: ${left} games`);
+    }
+  }
+});
+
+test('m6: all − silver would be gold, 2 wins of 2 games of one installation, when every record has a rank: silver is hidden', () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  spread(kit, { games: 10, installs: 5, wins: 5, rank: 'silver' });
+  kit.add(6, ranked({ rank: 'gold' }), ranked({ rank: 'gold' }));
+  kit.refresh();
+  // all = 12 games of 6 installations; silver = 10 of 5; all − silver = gold, 2 games of 1: silver goes.
+  assert.deepEqual(kit.answer('test-winrate', { rank: 'silver' }).data, HIDDEN);
+  assert.deepEqual(kit.answer('test-winrate', { rank: 'gold' }).data, HIDDEN);
+  const all = kit.answer('test-winrate').data;
+  assert.deepEqual([all.games, all.installs, all.rows.map(r => [r.cls, r.winrate.num, r.winrate.den])], [12, 6, [['MAGE', 7, 12]]]);
+});
+
+test('the rest of a slice after its published rows passes the thresholds, or its smallest published row is hidden too', () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  spread(kit, { cls: 'MAGE', games: 10, installs: 5, wins: 4, first: 1 });
+  spread(kit, { cls: 'PRIEST', games: 12, installs: 5, wins: 6, first: 11 });
+  spread(kit, { cls: 'ROGUE', games: 2, installs: 1, wins: 2, first: 21 });
+  kit.refresh();
+  // By hand: totals 24 games of 11 installations; ROGUE is under 5 installations. With MAGE and PRIEST published the
+  // rest is ROGUE's 2 games of one installation: the smaller of the two, MAGE (10 games), is hidden as well, and the
+  // rest is MAGE and ROGUE, 12 games of 6 installations.
+  const d = kit.answer('test-winrate').data;
+  assert.deepEqual([d.games, d.installs, d.suppressed], [24, 11, 2]);
+  assert.deepEqual(d.rows.map(r => [r.cls, r.games, r.winrate.num]), [['PRIEST', 12, 6]]);
+  assert.deepEqual(kit.answer('test-winrate', { rank: 'gold' }).data, d, 'gold holds the same games');
+});
+
+test('the rest is checked again after each hidden row, until it passes', () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  spread(kit, { cls: 'MAGE', games: 5, installs: 5, first: 1 });
+  spread(kit, { cls: 'PRIEST', games: 6, installs: 5, first: 11 });
+  spread(kit, { cls: 'WARRIOR', games: 20, installs: 5, wins: 10, first: 21 });
+  spread(kit, { cls: 'ROGUE', games: 2, installs: 1, first: 31 });
+  kit.refresh();
+  // Rest ROGUE: 2 games. Without MAGE (5): 7 games, still under 10. Without PRIEST (6) too: 13 games of 11
+  // installations. WARRIOR alone stays.
+  const d = kit.answer('test-winrate').data;
+  assert.deepEqual([d.games, d.suppressed, d.rows.map(r => r.cls)], [33, 3, ['WARRIOR']]);
+});
+
+test('windows: the last 7 days are hidden when the 30 days around them add 3 games of one installation, and kept when the rest passes', () => {
+  const patches = { v: 1, lines: { constructed: [{ id: 'p1', fromBuild: 100, fromDay: TODAY - 20 }] } };
+  const kit = recordsKit({ views: [winrateView()], patches });
+  spread(kit, { games: 10, installs: 5, wins: 5, build: 100 });
+  kit.add(6, ranked({ build: 100, day: TODAY - 10 }), ranked({ build: 100, day: TODAY - 10 }), ranked({ build: 100, day: TODAY - 12 }));
+  kit.refresh();
+  // patch = 30d = 13 games of 6 installations; 7d = 10 of 5; 30d − 7d = 3 games of one installation: 7d goes.
+  assert.deepEqual(kit.answer('test-winrate', { window: '7d' }).data, HIDDEN);
+  for (const window of ['30d', 'patch']) assert.deepEqual([kit.answer('test-winrate', { window }).data.games], [13], window);
+
+  const wide = recordsKit({ views: [winrateView()], patches });
+  spread(wide, { games: 10, installs: 5, wins: 5, build: 100 });
+  spread(wide, { games: 10, installs: 5, build: 100, day: TODAY - 10, first: 11 });
+  wide.refresh();
+  // 30d − 7d = 10 games of 5 other installations: every window is published.
+  assert.deepEqual(['7d', '30d', 'patch'].map(window => wide.answer('test-winrate', { window }).data.games), [10, 20, 20]);
+});
+
+test('a group inside another in two coordinates at once is checked too, when the groups between them are hidden', () => {
+  const s = createStats();
+  // patch/all = 30 records of 6 installations; patch/d4-1 = 28 and 7d/all = 27 (each 2 or 3 records of i6 less);
+  // 7d/d4-1 = 25 of 5. The first two go against patch/all (2 and 3 records of one installation); 7d/d4-1 is then
+  // checked against patch/all straight away: 5 records of i6, hidden.
+  const a = group({ rank: 'all' }, { ...each(5, 5), i6: 5 });
+  const m1 = group({ rank: 'd4-1' }, { ...each(5, 5), i6: 3 });
+  const m2 = group({ rank: 'all' }, { ...each(5, 5), i6: 2 });
+  const b = group({ rank: 'd4-1' }, each(5, 5));
+  assert.equal(s.nest([at('patch', a), at('patch', m1), at('7d', m2), at('7d', b)]), 3);
+  assert.deepEqual([a, m1, m2, b].map(s.shown), [true, false, false, false]);
+});
+
+test('coin: any is first, coin and the records without the field; the rest after first and coin passes or coin goes', () => {
+  const s = createStats();
+  const any = group({ coin: 'any' }, { ...each(5, 3), ...each(5, 2, 6) /* 6..10 */, i11: 2 });
+  const first = group({ coin: 'first' }, each(5, 3));
+  const coin = group({ coin: 'coin' }, each(5, 2, 6));
+  // any − first = 12 records of 6 installations, any − coin = 17 of 6: both pairs pass. The rest after both is i11's
+  // 2 records: coin, the smaller (10 records against 15), is hidden, and the rest is 12 records of 6 installations.
+  assert.equal(s.nest([at('30d', any, 'unknown'), at('30d', first, 'unknown'), at('30d', coin, 'unknown')]), 1);
+  assert.deepEqual([any, first, coin].map(s.shown), [true, true, false]);
+});
+
+test('mmr: all holds the four ranges; a range is hidden when all minus the published ranges is one installation', () => {
+  const s = createStats();
+  const all = group({ mode: 'solo', mmr: 'all' }, { ...each(5, 3), ...each(5, 2, 6), i11: 1 });
+  const low = group({ mode: 'solo', mmr: '0-3999' }, each(5, 3));
+  const high = group({ mode: 'solo', mmr: '8000+' }, each(5, 2, 6));
+  const duos = group({ mode: 'duos', mmr: '8000+' }, each(5, 1, 6));
+  // all − low − high = i11's single record: the smaller range, 8000+ (10 records), goes. The duos group is another
+  // mode: plain coordinates must be equal, so it is inside nothing here.
+  assert.equal(s.nest([at('patch', all), at('patch', low), at('patch', high), at('patch', duos)]), 1);
+  assert.deepEqual([all, low, high, duos].map(s.shown), [true, true, false, true]);
+});
+
+test('overlapping rows (cards) are checked in pairs only: a record is in several, so they have no rest', () => {
+  const s = createStats();
+  const slice = group({ cls: 'MAGE' }, each(6, 2));
+  const always = group({ cls: 'MAGE', card: 'A' }, each(6, 2));
+  const most = group({ cls: 'MAGE', card: 'B' }, each(5, 2));
+  // Card A is in every game: slice − A is empty. Card B misses i6's 2 games: slice − B is one installation, B goes.
+  assert.equal(s.nest([at('patch', slice), at('patch', always), at('patch', most)], { card: 'overlap' }), 1);
+  assert.deepEqual([slice, always, most].map(s.shown), [true, true, false]);
+  // Two cards in every game hold 24 records of a slice of 12: fine for overlapping rows, impossible for split ones.
+  const cards = () => [at('patch', group({ cls: 'MAGE' }, each(6, 2))), at('patch', group({ cls: 'MAGE', card: 'A' }, each(6, 2))),
+    at('patch', group({ cls: 'MAGE', card: 'C' }, each(6, 2)))];
+  assert.equal(createStats().nest(cards(), { card: 'overlap' }), 0);
+  assert.throws(() => createStats().nest(cards(), { card: 'split' }), NestingError);
+});
+
+test('records per installation give the exact difference; with Sets only the installations missing from the inner group count', () => {
+  // P: i1..i5 with 4 records, i6 with 2; C: i1..i5 with 2. P − C = 2 records of each of i1..i6: 12 of 6 installations.
+  const exact = createStats();
+  const [p, c] = [group({ rank: 'all' }, { ...each(5, 4), i6: 2 }), group({ rank: 'gold' }, each(5, 2))];
+  assert.equal(exact.nest([at('patch', p), at('patch', c)]), 0);
+  // As Sets the check cannot tell that i1..i5 keep records outside C: it counts i6 alone, and C goes.
+  const sets = createStats();
+  const [ps, cs] = [group({ rank: 'all' }, { ...each(5, 4), i6: 2 }, { asSet: true }), group({ rank: 'gold' }, each(5, 2), { asSet: true })];
+  assert.equal(sets.nest([at('patch', ps), at('patch', cs)]), 1);
+  assert.equal(sets.shown(cs), false);
+});
+
+test('only published groups take part: under 5 installations or under its floor a group hides nothing', () => {
+  const s = createStats();
+  const deck = group({ deck: '1x2' }, each(5, 8), { floor: s.minDeckGames });
+  const slice = group({}, { ...each(5, 8), i6: 1 });
+  // The deck has 40 games, under its floor of 50: not published, so slice − deck (1 game) needs no hiding.
+  assert.equal(s.nest([at('patch', slice), at('patch', deck)], { deck: 'split' }), 0);
+  assert.equal(s.nest([at('patch', group({ rank: 'all' }, each(4, 9))), at('patch', group({ rank: 'gold' }, each(4, 3)))]), 0, 'four installations publish nothing');
+});
+
+test('a group outside the group that should hold it, a repeated group or a malformed one is refused', () => {
+  const s = createStats();
+  assert.throws(() => s.nest([at('patch', group({ rank: 'all' }, each(5, 2))), at('patch', group({ rank: 'gold' }, each(5, 3)))]), /nesting_outside/);
+  // i9 has games in gold and none in all: found when the difference (14 games) needs its installations counted and
+  // the count reaches i9 (it stops at 5).
+  assert.throws(() => s.nest([at('patch', group({ rank: 'all' }, each(6, 4))), at('patch', group({ rank: 'gold' }, { i9: 2, ...each(4, 2) }))]), /nesting_outside/);
+  assert.throws(() => s.nest([at('patch', group({ rank: 'gold' }, each(5, 2))), at('patch', group({ rank: 'gold' }, each(5, 2)))]), /nesting_repeated/);
+  for (const bad of [null, {}, { coords: [], games: 1, installs: new Map() }, { coords: {}, games: -1, installs: new Map() },
+    { coords: {}, games: 1, installs: [] }, { coords: { cls: {} }, games: 1, installs: new Map() }]) {
+    assert.throws(() => s.nest([at('patch', bad)]), /nesting_group/, JSON.stringify(bad));
+  }
+});
+
+test('the helpers read the check: a hidden group gives no totals, no number, and counts in suppressed', () => {
+  const s = createStats();
+  const all = group({ rank: 'all' }, { ...each(5, 2), i6: 3 });
+  const gold = Object.assign(group({ rank: 'gold' }, each(5, 2)), { wins: 6 });
+  assert.equal(s.nest([at('patch', all), at('patch', gold)]), 1);
+  assert.equal(s.shown(gold), false);
+  assert.deepEqual(s.totals(gold), { games: null, installs: null, quality: 'small_sample' });
+  assert.deepEqual(s.totals(all), { games: 13, installs: 6, quality: 'ok' });
+  assert.equal(s.rate(gold.wins, gold.games, gold), null);
+  assert.deepEqual(s.rate(6, 13, all).den, 13);
+  assert.deepEqual(s.rows([all, gold], g => ({ games: g.games })), { rows: [{ games: 13 }], suppressed: 1 });
+});
+
+test('a view declares its groups and how its row coordinates nest; the loader refuses anything else', () => {
+  const view = winrateView();
+  assert.deepEqual(checkView(view).view.nesting, { cls: 'split' });
+  assert.deepEqual(checkView(traceView()).view.nesting, {}, 'no nesting declared: only rank, coin, mmr and windows nest');
+  assert.equal(checkView({ ...view, groups: undefined }).reason, 'functions', 'every view hands its groups to the check');
+  for (const nesting of [{ rank: 'split' }, { coin: 'overlap' }, { cls: 'tree' }, { 'my-cls': 'split' }, ['cls'], 'split']) {
+    assert.equal(checkView({ ...view, nesting }).reason, 'nesting', JSON.stringify(nesting));
+  }
+});
+
+test('a view whose groups break the nesting is not published, with one line; the others publish', () => {
+  // Classes declared as overlapping cards would be fine; classes whose cells hold more than their slice are not.
+  const swollen = winrateView({ key: 'test-swollen', groups: acc => [...acc.values()].flatMap(slice => {
+    const cells = [...slice.classes.values()];
+    for (const cell of cells) cell.add('extra');
+    return [slice, ...cells];
+  }) });
+  const kit = recordsKit({ views: [winrateView(), swollen] });
+  spread(kit, { games: 10, installs: 5 });
+  assert.deepEqual(kit.refresh().failed, ['test-swollen']);
+  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-swollen', stage: 'groups' }]);
+  assert.equal(kit.answer('test-winrate').available, true);
+  assert.equal(kit.answer('test-swollen').reason, 'not_published');
+});
+
+test('a new nesting declaration changes the signature: the pass is due at once', () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  spread(kit, { games: 10, installs: 5 });
+  kit.refresh();
+  const copy = kit.db.prepare("SELECT mode, last_row, built, body FROM snap WHERE mode LIKE 'records%'").all();
+  const next = recordsKit({ views: [winrateView({ nesting: { cls: 'overlap' } })] });
+  for (const r of copy) next.db.prepare('INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)').run(r.mode, r.last_row, r.built, r.body);
+  spread(next, { games: 10, installs: 5 });
+  assert.equal(next.refresh().built, true);
+});

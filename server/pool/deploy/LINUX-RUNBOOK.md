@@ -73,7 +73,8 @@ Migration `0009_analytics.sql` (facts and `analytics_snap`) is applied automatic
 idempotently. The service rebuilds the `bg-heroes-solo` snapshot in its own queue at most once a minute when needed;
 `GET /v2/analytics/bg/heroes?mode=solo` only reads the published row (`docs/analytics-api.md`). Forget and retention
 withdraw the snapshot in the same transaction, so the route answers `rebuilding` until the next build. Do not set
-`ANALYTICS_MIN_CELL` / `ANALYTICS_MIN_SOURCES` in deployment.
+`ANALYTICS_MIN_CELL` / `ANALYTICS_MIN_SOURCES` in deployment. The record views follow them only upwards: whatever they
+say, a record view never publishes from fewer than 5 installations or a value from fewer than 10 games.
 
 ## Proxy and synthetic verification
 
@@ -204,12 +205,13 @@ Accounting performance limit: both usage() and metadata() scan capture records. 
 
 ## Record views (TASK-2026-11-26-pro-collection, A0)
 
-The service computes Hearthpulse's own numbers from game records and serves them at
-`GET /v2/analytics/records/<view>` ([docs/analytics-records.md](../../../docs/analytics-records.md)). The pass runs in
-the service queue at most once a minute when due (new records wait 30 minutes; a deletion, a new day or a new
-version rebuild at once), in one transaction; no migration (`snap` rows `records` and `records:<view>`). `/healthz`
-shows `records: {built, views, published, withdrawn, failed}`. Until the first view is merged (wave 2) no view is
-loaded and every `/v2/analytics/records/<view>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
+The service computes Hearthpulse's own numbers from game records and serves them at `GET /v2/analytics/records/<view>`
+([docs/analytics-records.md](../../../docs/analytics-records.md)). The pass runs in the service queue at most once a
+minute when due (new records wait 30 minutes after the last pass, views a deletion withdrew 10 minutes; a new day or a
+new version rebuild at once), in one transaction; no migration (`snap` rows `records` and `records:<view>`).
+`/healthz` shows `records: {built, views, published, withdrawn, failed, passMs}`: `passMs` is how long the last pass
+took, and the whole service waits that long (a pass is synchronous). Until the first view is merged (wave 2) no view
+is loaded and every `/v2/analytics/records/<view>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
 
 **nginx, once, in the first deploy that carries A0.** The include's `location = /stats/v2/analytics/bg/heroes` becomes
 `location ^~ /stats/v2/analytics/` with the same directives (GET only, zone `hearthpulse_stats_read`), so every later
@@ -254,12 +256,17 @@ intake of records included. Fix the file and deploy again; the views rebuild wit
 | Code | Meaning | What waits |
 |---|---|---|
 | `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back | every view keeps its previous row; the next minute tries again |
-| `records_view_failed` | one view threw (`view`, `stage`: start, add, finish, slice) or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none); the others publish; retried by the next pass due anyway (new records 30 minutes after the last pass, a new day or version), so a broken view shows once in 30 minutes, not every minute |
+| `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice), declared groups that do not nest as it says (`stage: groups`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none); the others publish; retried by the next pass due anyway (new records 30 minutes after the last pass, a new day or version), so a broken view shows once in 30 minutes, not every minute |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |
 | `records_module_rejected` | at start, a module under `node/records/derive` or `views` did not load or broke the contract (`module`, `reason`) | that module is left out until a fixed deploy |
 | `records_patches_invalid` | at start, `server/pool/data/balance-patches.json` is missing or malformed (`cause: invalid_balance_patches`) | every view is off until a deploy with a fixed file; the rest of the service runs |
 
 A code that repeats every minute is a stuck step, as for the upkeep codes above.
+
+One line is not a failure: `{"ok":true,"status":"records_pass_slow","passMs":…,"records":…,"views":…}` says a pass took
+more than 5 seconds, during which nothing else was answered. It does not show in the `"ok":false` check after a
+deploy. Seen often, tell the owner: the pass is due for its planned rework (wave 3, F1: derived rows instead of
+parsing every record).
 
 **How far from publication** ([docs/analytics-coverage.md](../../../docs/analytics-coverage.md), A4). A read-only report
 of installs, games and cells per metric family against the K3 thresholds, `<5` for 1 to 4; run it as the service

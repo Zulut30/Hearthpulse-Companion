@@ -1,11 +1,13 @@
 // The record pass and its views (TASK-2026-11-26-pro-collection A0): thresholds and ranking (AC5), withdrawal on
 // deletion (AC6), the loader against the contract and the catalogue (AC8), and what a broken view or deriver does.
+// A6: the cost of the pass after a deletion (m5), the floors of the thresholds (L-m2), the catalogue's thresholds.
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { catalogProblems, loadModules, readCatalog } from '../node/records/loader.mjs';
+import { REBUILD_AFTER_DELETION, SLOW_PASS_MS, recordThresholds } from '../node/records/index.mjs';
+import { CATALOG_FILE, catalogProblems, loadModules, readCatalog } from '../node/records/loader.mjs';
 import { THRESHOLDS, createStats } from '../node/records/stats.mjs';
 import { DAY, TODAY, install, ranked, recordsKit, traceView, winrateView } from './records-kit.mjs';
 
@@ -29,11 +31,14 @@ test('AC5: a cell of 4 installs is suppressed, 9 games keep counts without a val
   spread(kit, { cls: 'PRIEST', games: 10, installs: 4, wins: 5, first: 1 });
   spread(kit, { cls: 'ROGUE', games: 9, installs: 5, wins: 5, first: 11 });
   spread(kit, { cls: 'MAGE', games: 10, installs: 5, wins: 7, first: 21 });
+  // With PRIEST the only hidden row, the totals minus the two published rows would be PRIEST's (A6): one more hidden
+  // row from a fifth installation keeps the rest at 5 installations and 11 games.
+  spread(kit, { cls: 'WARLOCK', games: 1, installs: 1, first: 31 });
   assert.equal(kit.refresh().built, true);
   const a = kit.answer('test-winrate');
   assert.equal(a.available, true);
-  assert.equal(a.data.games, 29);
-  assert.equal(a.data.suppressed, 1, 'the PRIEST row of 4 installs');
+  assert.equal(a.data.games, 30);
+  assert.equal(a.data.suppressed, 2, 'the PRIEST row of 4 installs and the WARLOCK row of one');
   assert.equal(a.data.rows.some(r => r.cls === 'PRIEST'), false);
 
   const rogue = a.data.rows.find(r => r.cls === 'ROGUE');
@@ -108,19 +113,19 @@ test('m2: the totals of a slice are numbers too: null under 5 installations, sma
   assert.deepEqual(s.totals(9, 5), { games: 9, installs: 5, quality: 'small_sample' });
   assert.deepEqual(s.totals(10, new Set(['a', 'b', 'c', 'd', 'e'])), { games: 10, installs: 5, quality: 'ok' });
 
-  // The example view: a slice of one installation answers as a slice nobody played, with no number at all.
+  // The example view: a slice of one installation answers as a slice nobody played, with no number at all. The one
+  // installation plays Wild, so no Standard slice holds its games (hidden rows inside a published slice: A6's tests).
   const kit = recordsKit({ views: [winrateView()] });
-  kit.add(1, ranked({ cls: 'DEMONHUNTER', rank: 'legend' }), ranked({ cls: 'DEMONHUNTER', rank: 'legend' }));
+  kit.add(1, ranked({ cls: 'DEMONHUNTER', fmt: 'wild', rank: 'legend' }), ranked({ cls: 'DEMONHUNTER', fmt: 'wild', rank: 'legend' }));
   spread(kit, { cls: 'MAGE', games: 10, installs: 5, wins: 6, first: 11 });
   kit.refresh();
   const hidden = { games: null, installs: null, quality: 'small_sample', suppressed: null, rows: [] };
-  assert.deepEqual(kit.answer('test-winrate', { rank: 'legend' }).data, hidden, 'two games of one installation at legend');
-  assert.deepEqual(kit.answer('test-winrate', { rank: 'bronze' }).data, hidden, 'nobody at bronze');
+  assert.deepEqual(kit.answer('test-winrate', { fmt: 'wild', rank: 'legend' }).data, hidden, 'two games of one installation at legend');
+  assert.deepEqual(kit.answer('test-winrate', { fmt: 'wild' }).data, hidden, 'and the same two in all ranks');
+  assert.deepEqual(kit.answer('test-winrate', { fmt: 'wild', rank: 'bronze' }).data, hidden, 'nobody at bronze');
   const gold = kit.answer('test-winrate', { rank: 'gold' }).data;
   assert.deepEqual([gold.games, gold.installs, gold.quality, gold.suppressed], [10, 5, 'ok', 0]);
-  const all = kit.answer('test-winrate').data;
-  assert.deepEqual([all.games, all.installs, all.quality, all.suppressed], [12, 6, 'ok', 1], 'the legend player\'s class is a hidden row of a slice of six');
-  assert.equal(kit.db.prepare("SELECT body FROM snap WHERE mode = 'records:test-winrate'").get().body.includes('legend'), false,
+  assert.equal(kit.db.prepare("SELECT body FROM snap WHERE mode = 'records:test-winrate'").get().body.includes('wild'), false,
     'a hidden slice is not in the snapshot');
 });
 
@@ -148,7 +153,9 @@ test('AC6: a forget withdraws every view in its own batch; the next pass has los
     assert.deepEqual([a.available, a.reason, a.data, a.published, a.period], [false, 'rebuilding', null, null, null], view);
   }
   // A forget of an install with no records deletes nothing and leaves the (rebuilt) views alone.
-  assert.equal(kit.refresh().built, true, 'a withdrawn view is due at once');
+  assert.equal(kit.refresh().built, false, 'withdrawn, but the last pass is not REBUILD_AFTER_DELETION old (m5)');
+  kit.advance(REBUILD_AFTER_DELETION);
+  assert.equal(kit.refresh().built, true, 'then it is due');
   const after = kit.answer('test-winrate').data.rows[0];
   assert.deepEqual([after.games, after.installs], [10, 5], 'the pass no longer counts install 6');
   assert.deepEqual((await kit.forget(99)).body, { ok: true, deleted: 0 });
@@ -164,6 +171,7 @@ test('AC6: the clean-up that deletes records older than 180 days withdraws the v
   await kit.prune();
   assert.equal(kit.answer('test-trace').reason, 'rebuilding');
   assert.equal(kit.db.prepare('SELECT COUNT(*) AS n FROM e').get().n, 1);
+  kit.advance(REBUILD_AFTER_DELETION);
   assert.equal(kit.refresh().built, true);
   assert.equal(kit.answer('test-trace').available, true);
 });
@@ -356,7 +364,7 @@ test('the view of a removed module is no longer kept', () => {
 
 const VIEW = (key, extra = '') => `export const key = '${key}'; export const metric = 'test.metric'; export const rules = 'test-1';
 export const line = 'constructed'; export const modes = ['ranked']; export const query = {};
-export const start = () => []; export const add = (acc) => {}; export const finish = () => ({}); export const slice = b => b; ${extra}`;
+export const start = () => []; export const add = (acc) => {}; export const groups = () => []; export const finish = () => ({}); export const slice = b => b; ${extra}`;
 
 function folder(t, files) {
   const dir = mkdtempSync(path.join(tmpdir(), 'hp-records-loader-'));
@@ -452,8 +460,85 @@ test('withdraw() empties every view row and leaves the state row', () => {
   assert.equal(kit.withdraw(), 1);
   assert.equal(kit.withdraw(), 0, 'already withdrawn');
   assert.equal(kit.answer('test-trace').reason, 'rebuilding');
-  assert.deepEqual(kit.status(), { built: kit.now, views: 1, published: 0, withdrawn: 1, failed: 0 });
+  assert.deepEqual(kit.status(), { built: kit.now, views: 1, published: 0, withdrawn: 1, failed: 0, passMs: 0 });
   kit.advance(DAY);
   assert.equal(kit.refresh().built, true);
   assert.equal(kit.status().published, 1);
+});
+
+// ---- A6: the cost of the pass (m5), the floors of the thresholds (L-m2), the catalogue ------------------------------
+
+test('m5: a forget a minute rebuilds the withdrawn views at most once in REBUILD_AFTER_DELETION, and they answer rebuilding meanwhile', async () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  spread(kit, { cls: 'MAGE', games: 12, installs: 6, wins: 6 });
+  assert.equal(kit.refresh().built, true);
+  const passes = [];
+  for (let minute = 1; minute <= 25; minute++) {
+    kit.advance(60_000);
+    kit.add(99, ranked());
+    assert.deepEqual((await kit.forget(99)).body, { ok: true, deleted: 1 }, `minute ${minute}`);
+    if (kit.refresh().built) passes.push(minute);
+    else assert.equal(kit.answer('test-winrate').reason, 'rebuilding', `minute ${minute}`);
+  }
+  assert.equal(REBUILD_AFTER_DELETION, 10 * 60_000);
+  assert.deepEqual(passes, [10, 20], 'one pass in ten minutes, the first ten minutes after the last one');
+  // A deletion after a quiet spell is rebuilt on the first pass after it.
+  kit.advance(REBUILD_AFTER_DELETION);
+  kit.add(99, ranked());
+  await kit.forget(99);
+  assert.equal(kit.refresh().built, true);
+});
+
+test('m5: the time of the last pass is records.passMs of /healthz, and a pass over 5 s logs one line of counts', () => {
+  const kit = recordsKit({ views: [winrateView(), traceView()] });
+  spread(kit, { cls: 'MAGE', games: 10, installs: 5 });
+  const stopwatch = (...readings) => () => readings.shift();
+  assert.equal(SLOW_PASS_MS, 5000);
+  kit.refresh({ timer: stopwatch(1000, 6000.4) });
+  assert.equal(kit.status().passMs, 5000);
+  assert.deepEqual(kit.logs, [], 'exactly 5 s is not slow');
+  kit.refresh({ force: true, timer: stopwatch(0, 7250.6) });
+  assert.equal(kit.status().passMs, 7251);
+  assert.deepEqual(kit.logs, [{ ok: true, status: 'records_pass_slow', passMs: 7251, records: 10, views: 2 }]);
+  assert.equal(kit.refresh({ timer: stopwatch(0, 9000) }).built, false, 'a pass that is not due');
+  assert.equal(kit.status().passMs, 7251, 'keeps the last pass that built');
+  assert.equal(kit.logs.length, 1);
+});
+
+test('L-m2: a setting may raise the thresholds of the record views, never lower them under 5 installations and 10 games', t => {
+  const saved = [process.env.ANALYTICS_MIN_SOURCES, process.env.ANALYTICS_MIN_CELL];
+  t.after(() => {
+    for (const [name, value] of [['ANALYTICS_MIN_SOURCES', saved[0]], ['ANALYTICS_MIN_CELL', saved[1]]]) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  });
+  const set = (sources, cell) => { process.env.ANALYTICS_MIN_SOURCES = sources; process.env.ANALYTICS_MIN_CELL = cell; };
+  delete process.env.ANALYTICS_MIN_SOURCES; delete process.env.ANALYTICS_MIN_CELL;
+  assert.deepEqual(recordThresholds(), { minInstalls: 5, minGames: 10 });
+  set('1', '1');
+  assert.deepEqual(recordThresholds(), { minInstalls: 5, minGames: 10 }, 'the capture snapshot may go to 1 in a test; the record views do not');
+  set('7', '20');
+  assert.deepEqual(recordThresholds(), { minInstalls: 7, minGames: 20 });
+  set('0', '10');
+  assert.throws(() => recordThresholds(), /invalid_environment/, 'a malformed value still stops the start');
+
+  // The pass with the settings at 1: a row of 4 installations stays out, and a deck row still needs 50 games.
+  set('1', '1');
+  const decks = traceView({ key: 'test-decks', start: () => new Map(),
+    add: (acc, rec) => { const cell = acc.get(rec.body.cls) ?? acc.set(rec.body.cls, { games: 0, installs: new Set() }).get(rec.body.cls); cell.games++; cell.installs.add(rec.iid); },
+    finish: (acc, ctx) => ({ thresholds: ctx.thresholds, minDeckGames: ctx.stats.minDeckGames, decks: ctx.stats.deckRows(acc.values(), c => ({ games: c.games })) }) });
+  const kit = recordsKit({ views: [winrateView(), decks] });
+  spread(kit, { cls: 'PRIEST', games: 12, installs: 4, first: 1 });
+  spread(kit, { cls: 'MAGE', games: 49, installs: 5, first: 11 });
+  spread(kit, { cls: 'ROGUE', games: 10, installs: 5, first: 21 });
+  kit.refresh({ thresholds: undefined });
+  const a = kit.answer('test-winrate');
+  assert.deepEqual(a.thresholds, { minInstalls: 5, minGames: 10 });
+  assert.equal(a.data.rows.some(r => r.cls === 'PRIEST'), false, 'four installations');
+  assert.deepEqual(kit.answer('test-decks').data, { thresholds: { minInstalls: 5, minGames: 10 }, minDeckGames: 50, decks: { rows: [], suppressed: 3 } });
+});
+
+test('the thresholds of the catalogue\'s record block are THRESHOLDS of stats.mjs', () => {
+  const catalog = JSON.parse(readFileSync(CATALOG_FILE, 'utf8'));
+  assert.deepEqual(catalog.records.thresholds, { ...THRESHOLDS });
 });

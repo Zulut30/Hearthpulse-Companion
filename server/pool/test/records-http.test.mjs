@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { startPool } from '../node/server.mjs';
 import { DAY, ID, setup } from './capture-fixture.mjs';
 import { traceView, winrateView } from './records-kit.mjs';
@@ -77,7 +78,9 @@ test('AC7: after the pass the view is published, and the routes that were there 
   assert.equal((await get(f.pool, '/v1/events/mulligan-pairs?fmt=standard&cls=MAGE')).status, 200);
 
   const health = await (await get(f.pool, '/healthz')).json();
-  assert.deepEqual({ ...health.records, built: typeof health.records.built }, { built: 'number', views: 2, published: 2, withdrawn: 0, failed: 0 });
+  assert.deepEqual({ ...health.records, built: typeof health.records.built, passMs: typeof health.records.passMs },
+    { built: 'number', views: 2, published: 2, withdrawn: 0, failed: 0, passMs: 'number' });
+  assert.ok(Number.isSafeInteger(health.records.passMs) && health.records.passMs >= 0, 'the last pass in whole milliseconds (m5)');
   assert.equal(JSON.stringify(health).includes(iid(0)), false);
 });
 
@@ -96,7 +99,9 @@ test('AC6 on the service: the minute upkeep that deletes nothing keeps the views
     const a = await (await get(f.pool, `/v2/analytics/records/${view}`)).json();
     assert.deepEqual([a.available, a.reason, a.data], [false, 'rebuilding', null], view);
   }
-  assert.equal((await f.pool.refreshRecords()).built, true, 'a withdrawn view rebuilds on the next pass');
+  assert.equal((await f.pool.refreshRecords()).built, false, 'not in the minutes right after the last pass (m5)');
+  assert.equal((await f.pool.refreshRecords({ now: Date.now() + REBUILD_AFTER_DELETION })).built, true,
+    'a withdrawn view rebuilds on the first pass REBUILD_AFTER_DELETION after the last one');
   const rebuilt = await (await get(f.pool, '/v2/analytics/records/test-winrate')).json();
   assert.deepEqual([rebuilt.data.rows[0].games, rebuilt.data.rows[0].installs], [10, 5]);
 });
@@ -133,7 +138,8 @@ test('N5: a malformed balance-patches.json switches the views off with its own l
     assert.equal(pool.store.sqlite.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode LIKE 'records:%'").get().n, 0,
       'the rows published under the old file are gone');
     const health = await (await get(pool, '/healthz')).json();
-    assert.deepEqual({ ...health.records, built: typeof health.records.built }, { built: 'number', views: 0, published: 0, withdrawn: 0, failed: 0 });
+    assert.deepEqual({ ...health.records, built: typeof health.records.built, passMs: typeof health.records.passMs },
+      { built: 'number', views: 0, published: 0, withdrawn: 0, failed: 0, passMs: 'number' });
   } finally {
     await pool.close();
   }

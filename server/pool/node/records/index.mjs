@@ -12,11 +12,18 @@ import { RECORD_VIEWS } from '../../src/events.js';
 import { thresholds as analyticsThresholds } from '../analytics.mjs';
 import { PATCH_ID, UNKNOWN, WINDOWS, latestPatch, windowsOf } from './periods.mjs';
 import { scan } from './scan.mjs';
-import { createStats } from './stats.mjs';
+import { THRESHOLDS, createStats } from './stats.mjs';
 
 const DAY = 86_400_000;
-/** After a build, new records wait this long for the next one; a deletion, a new day or a new version do not wait. */
+/** After a build, new records wait this long for the next one; a new day or a new version do not wait. */
 export const REBUILD_AFTER = 30 * 60_000;
+/**
+ * Views a deletion withdrew are rebuilt at most this long after the last pass (A5's client asks a withdrawn view again
+ * after as long): a forget a minute is not a pass a minute.
+ */
+export const REBUILD_AFTER_DELETION = 10 * 60_000;
+/** A pass longer than this logs records_pass_slow: the whole service waits for it. */
+export const SLOW_PASS_MS = 5000;
 const STATE = 'records';
 const rowOf = key => RECORD_VIEWS + key;
 const LIKE = RECORD_VIEWS + '%';
@@ -31,10 +38,13 @@ function memo(db) {
   return m;
 }
 
-/** The pass's thresholds: those of the analytics snapshot (ANALYTICS_MIN_SOURCES / _CELL, by default 5 and 10). */
+/**
+ * The pass's thresholds: those of the analytics snapshot (ANALYTICS_MIN_SOURCES / _CELL), never under THRESHOLDS (5
+ * installations, 10 games): a setting may raise them, not lower them (LEGAL L-m2). Deck rows keep minDeckGames.
+ */
 export function recordThresholds() {
   const t = analyticsThresholds();
-  return { minInstalls: t.minSources, minGames: t.minCell };
+  return { minInstalls: Math.max(THRESHOLDS.minInstalls, t.minSources), minGames: Math.max(THRESHOLDS.minGames, t.minCell) };
 }
 
 const versions = derivers => Object.fromEntries(derivers.map(d => [d.name, d.version]));
@@ -42,7 +52,7 @@ const versions = derivers => Object.fromEntries(derivers.map(d => [d.name, d.ver
 /** Changes with any view or deriver version, the patches file or the thresholds: a new signature rebuilds at once. */
 function signature(modules, patches, thresholds) {
   const text = JSON.stringify({
-    views: modules.views.map(v => [v.key, v.metric, v.rules, v.line, v.modes]),
+    views: modules.views.map(v => [v.key, v.metric, v.rules, v.line, v.modes, v.nesting]),
     derivers: modules.derivers.map(d => [d.name, d.order, d.version]),
     patches, thresholds,
   });
@@ -54,7 +64,8 @@ function readState(db) {
   if (!r) return null;
   let meta = {};
   try { meta = JSON.parse(r.body); } catch { /* an unreadable state rebuilds: its signature no longer matches */ }
-  return { count: r.last_row, built: r.built, sig: meta.sig ?? null, day: meta.day ?? null, failed: Array.isArray(meta.failed) ? meta.failed : [] };
+  return { count: r.last_row, built: r.built, sig: meta.sig ?? null, day: meta.day ?? null, failed: Array.isArray(meta.failed) ? meta.failed : [],
+    passMs: Number.isSafeInteger(meta.passMs) && meta.passMs >= 0 ? meta.passMs : null };
 }
 
 /** The view rows by key, without their bodies: {last_row, built, size}; size 0 is a withdrawn view. */
@@ -64,15 +75,20 @@ function viewRows(db) {
 }
 
 /**
- * Whether a pass is due: nothing built yet, a new signature or day, a withdrawn or missing view, or new records
- * REBUILD_AFTER after the last pass. A view that failed in the last pass is no reason by itself: it waits for a pass due
- * for one of the others, so a broken view costs one pass in REBUILD_AFTER, not one a minute.
+ * Whether a pass is due: nothing built yet, a new signature or day, a missing view, a view a deletion withdrew
+ * REBUILD_AFTER_DELETION after the last pass, or new records REBUILD_AFTER after it. A view that failed in the last
+ * pass is no reason by itself: it waits for a pass due for one of the others, so a broken view costs one pass in
+ * REBUILD_AFTER, not one a minute.
  */
 function due(state, rows, { sig, today, now, count, views }) {
   if (!state || state.sig !== sig || state.day !== today) return true;
   if (count !== state.count && now - state.built >= REBUILD_AFTER) return true;
   const failed = new Set(state.failed);
-  return views.some(v => { const r = rows.get(v.key); return (!r || r.size === 0) && !failed.has(v.key); });
+  const waited = now - state.built >= REBUILD_AFTER_DELETION;
+  return views.some(v => {
+    const r = rows.get(v.key);
+    return !failed.has(v.key) && (!r || (r.size === 0 && waited));
+  });
 }
 
 /** Which id of the pass a serialized snapshot holds: 'install_id', 'record_id' or null. Such a view is not published. */
@@ -136,6 +152,16 @@ function build(db, { modules, patches, today, now, thresholds, log }) {
   // Derivers must not throw (unknown is null); one that does is a bug, reported once a pass with its count.
   for (const [deriver, records] of deriveFailures) log(JSON.stringify({ ok: false, error: 'records_derive_failed', deriver, records }));
 
+  // The nesting check sees every window of a view before any of them finishes: 7 days are inside 30.
+  for (const run of runs) {
+    if (run.failed) continue;
+    try {
+      const entries = [];
+      for (const x of run.windows) for (const group of run.view.groups(x.acc, x.ctx)) entries.push({ window: x.window, group });
+      stats.nest(entries, run.view.nesting);
+    } catch { fail(run, 'groups'); }
+  }
+
   const published = [];
   for (const run of runs) {
     if (run.failed) continue;
@@ -159,9 +185,13 @@ function build(db, { modules, patches, today, now, thresholds, log }) {
  * The pass (K0). Runs when due (see `due`) or with `force`, in one transaction: a failure leaves every published row
  * as it was and throws (the timer reports records_refresh_failed). A view that throws, or whose snapshot would hold an
  * install id or a record id, logs records_view_failed with its key and keeps its previous row; the others publish.
- * Returns {built: false} when nothing was due, else {built: true, views, failed, records}.
+ * How long the pass took (`timer`, a stopwatch in milliseconds) goes to the state row (`passMs` of /healthz), and one
+ * line records_pass_slow when it is over SLOW_PASS_MS. Returns {built: false} when nothing was due, else {built: true,
+ * views, failed, records}.
  */
-export function refresh(db, { modules, patches, now = Date.now(), force = false, thresholds = recordThresholds(), log = console.error } = {}) {
+export function refresh(db, { modules, patches, now = Date.now(), force = false, thresholds = recordThresholds(), log = console.error,
+  timer = () => performance.now() } = {}) {
+  const started = timer();
   const today = Math.floor(now / DAY);
   const sig = signature(modules, patches, thresholds);
   const m = memo(db);
@@ -180,9 +210,13 @@ export function refresh(db, { modules, patches, now = Date.now(), force = false,
     // A view that no longer loads is not served: its row goes.
     const loaded = new Set(modules.views.map(v => v.key));
     for (const key of viewRows(db).keys()) if (!loaded.has(key)) db.prepare('DELETE FROM snap WHERE mode = ?').run(rowOf(key));
-    upsert.run(STATE, count, now, JSON.stringify({ v: 1, sig, day: today, failed: result.failed }));
+    const passMs = Math.max(0, Math.round(timer() - started));
+    upsert.run(STATE, count, now, JSON.stringify({ v: 1, sig, day: today, failed: result.failed, passMs }));
     db.exec('RELEASE records_refresh');
     m.parsed.clear();
+    if (passMs > SLOW_PASS_MS) {
+      log(JSON.stringify({ ok: true, status: 'records_pass_slow', passMs, records: result.counts.read, views: result.published.length }));
+    }
     return { built: true, views: result.published.length, failed: result.failed, records: result.counts.read };
   } catch (e) {
     db.exec('ROLLBACK TO records_refresh; RELEASE records_refresh');
@@ -275,10 +309,14 @@ export function withdraw(db) {
   return Number(db.prepare("UPDATE snap SET body = '' WHERE mode LIKE ? AND octet_length(body) > 0").run(LIKE).changes);
 }
 
-/** For /healthz: the last pass and how many view rows are published or withdrawn. Counts and a time, no content. */
+/**
+ * For /healthz: the last pass (its time and how long it took) and how many view rows are published or withdrawn.
+ * Counts and times, no content.
+ */
 export function status(db) {
   const state = readState(db);
   const rows = [...viewRows(db).values()];
   const published = rows.filter(r => r.size > 0).length;
-  return { built: state?.built ?? null, views: rows.length, published, withdrawn: rows.length - published, failed: state?.failed.length ?? 0 };
+  return { built: state?.built ?? null, views: rows.length, published, withdrawn: rows.length - published, failed: state?.failed.length ?? 0,
+    passMs: state?.passMs ?? null };
 }

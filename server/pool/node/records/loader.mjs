@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { LINES } from './periods.mjs';
+import { BUCKET_DIMS, NESTING_KINDS } from './stats.mjs';
 
 /** The folder holding derive/ and views/. */
 export const MODULE_DIR = fileURLToPath(new URL('./', import.meta.url));
@@ -31,8 +32,10 @@ export function readCatalog(file = CATALOG_FILE) {
 
 /**
  * A view module as the pass uses it, or {reason} when it breaks the contract: key (equal to the file name when there
- * is one), metric, rules, line, modes of that line, query validators (not `window` or `patch`), start/add/finish/slice
- * and an optional unsupported(params). With a catalogue, the metric must be `implemented` with the same rulesVersion.
+ * is one), metric, rules, line, modes of that line, query validators (not `window` or `patch`),
+ * start/add/groups/finish/slice, an optional unsupported(params) and an optional `nesting` ({coordinate: 'split' |
+ * 'overlap'}, not rank, coin or mmr, which nest as their buckets). With a catalogue, the metric must be `implemented`
+ * with the same rulesVersion.
  */
 export function checkView(m, { file = null, catalog = null } = {}) {
   if (typeof m?.key !== 'string' || !KEY.test(m.key) || (file !== null && path.basename(file, '.mjs') !== m.key)) return { reason: 'key' };
@@ -43,7 +46,10 @@ export function checkView(m, { file = null, catalog = null } = {}) {
     || !m.modes.every(mode => LINES[m.line].includes(mode))) return { reason: 'modes' };
   if (!m.query || typeof m.query !== 'object' || Array.isArray(m.query)
     || !Object.entries(m.query).every(([name, check]) => PARAM.test(name) && !RESERVED.has(name) && fn(check))) return { reason: 'query' };
-  if (![m.start, m.add, m.finish, m.slice].every(fn) || (m.unsupported !== undefined && !fn(m.unsupported))) return { reason: 'functions' };
+  if (![m.start, m.add, m.groups, m.finish, m.slice].every(fn) || (m.unsupported !== undefined && !fn(m.unsupported))) return { reason: 'functions' };
+  const nesting = m.nesting ?? {};
+  if (!nesting || typeof nesting !== 'object' || Array.isArray(nesting)
+    || !Object.entries(nesting).every(([name, kind]) => PARAM.test(name) && !BUCKET_DIMS.includes(name) && NESTING_KINDS.includes(kind))) return { reason: 'nesting' };
   if (catalog) {
     const metric = catalog.get(m.metric);
     if (metric?.status !== 'implemented' || metric.rulesVersion !== m.rules) return { reason: 'catalog' };
@@ -51,8 +57,8 @@ export function checkView(m, { file = null, catalog = null } = {}) {
   return {
     view: Object.freeze({
       key: m.key, metric: m.metric, rules: m.rules, line: m.line, modes: Object.freeze([...m.modes]),
-      query: Object.freeze({ ...m.query }), start: m.start, add: m.add, finish: m.finish, slice: m.slice,
-      unsupported: m.unsupported ?? null,
+      query: Object.freeze({ ...m.query }), nesting: Object.freeze({ ...nesting }), start: m.start, add: m.add, groups: m.groups,
+      finish: m.finish, slice: m.slice, unsupported: m.unsupported ?? null,
     }),
   };
 }
