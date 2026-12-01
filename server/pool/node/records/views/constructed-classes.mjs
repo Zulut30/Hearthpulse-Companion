@@ -86,7 +86,7 @@ export function finish(acc, { stats }) {
     const { rows } = stats.rows(slice.rows.values(), row => {
       const numbers = { winrate: winrate(stats, row), share: stats.rate(row, slice, slice),
         first: winrate(stats, row.parts.first), coin: winrate(stats, row.parts.coin) };
-      return { cls: row.cls, games: stats.count(row), installs: row.installs.size, ...numbers, quality: stats.quality(...Object.values(numbers)) };
+      return { cls: row.cls, games: stats.count(row), installs: stats.installs(row), ...numbers, quality: stats.quality(...Object.values(numbers)) };
     });
     body[at] = { ...totals, rows: order(stats, rows) };
   }

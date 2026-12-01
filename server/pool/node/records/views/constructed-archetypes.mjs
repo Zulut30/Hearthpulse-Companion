@@ -99,7 +99,7 @@ export function finish(acc, { stats }) {
     const { rows, suppressed } = stats.rows(cells, row => {
       const numbers = { winrate: winrate(stats, row), shareClass: stats.rate(row, row.klass, row.klass),
         shareAll: stats.rate(row, slice, slice), first: winrate(stats, row.parts.first), coin: winrate(stats, row.parts.coin) };
-      return { arch: row.arch, cls: row.cls, games: stats.count(row), installs: row.installs.size, ...numbers, quality: stats.quality(...Object.values(numbers)) };
+      return { arch: row.arch, cls: row.cls, games: stats.count(row), installs: stats.installs(row), ...numbers, quality: stats.quality(...Object.values(numbers)) };
     });
     body[at] = { ...totals, suppressed, rows: order(stats, rows) };
   }

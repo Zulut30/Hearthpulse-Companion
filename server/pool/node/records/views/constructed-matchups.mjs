@@ -112,7 +112,7 @@ function matrix(stats, gate, cells) {
   const { rows, suppressed } = stats.rows(cells, cell => {
     const d = cell.decided;
     const winrate = stats.rate(d.wins, d.games, d);
-    return { a: cell.a, b: cell.b, games: stats.count(cell), installs: cell.installs.size, winrate, quality: stats.quality(winrate) };
+    return { a: cell.a, b: cell.b, games: stats.count(cell), installs: stats.installs(cell), winrate, quality: stats.quality(winrate) };
   });
   return { suppressed, rows: rows.sort((x, y) => compareNames(x.a, y.a) || compareNames(x.b, y.b)) };
 }

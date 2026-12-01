@@ -1,7 +1,8 @@
-// TASK-2026-11-26-pro-collection C2 on A6 round 4 (handover-A6 §14; docs/analytics-records.md, "Noise"): the three
-// Constructed views publish every count through a helper, a row's share of its slice is the row's own published games
-// of the slice's, and the same records publish the same numbers in every pass: a group's records are kept per
-// installation id, which the noise's cell key reads. The AC13 records of constructed-records.mjs under noise keys.
+// TASK-2026-11-26-pro-collection C2 on A6 rounds 4 and 5 (handover-A6 §14, §16; docs/analytics-records.md, "Noise"): the
+// three Constructed views publish every count and every row's installations through a helper (round 5: installations
+// move too), a row's share of its slice is the row's own published games of the slice's, and the same records publish
+// the same numbers in every pass: a group's records are kept per installation id, which the noise's cell key reads.
+// The AC13 records of constructed-records.mjs under noise keys.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createStats } from '../node/records/stats.mjs';
@@ -28,7 +29,7 @@ const QUERIES = [
 ];
 const nameOf = r => `${r.cls ?? r.a}|${r.arch ?? ''}|${r.b ?? ''}`;
 
-test('C2 on A6 r.4: under the noise only the installations and suppressed stay put: every count goes through a helper', () => {
+test('C2 on A6 r.5: under the noise only suppressed stays put: every count and every installations count goes through a helper', () => {
   // Rows by name: the noise may reorder rows of close games, and a path names a row by its place. Only the counts: a
   // value or an interval is no count, and here some are whole under every key (MAGE against WARRIOR, 10 won of 10: 1).
   const notCounts = new Set(['value', 'low', 'high']);
@@ -37,7 +38,7 @@ test('C2 on A6 r.4: under the noise only the installations and suppressed stay p
     const rows = [...data.rows].sort((a, b) => (nameOf(a) < nameOf(b) ? -1 : 1));
     return JSON.parse(JSON.stringify({ ...data, rows }, (k, v) => (notCounts.has(k) ? undefined : v)));
   });
-  assert.deepEqual(steadyNumbers(built, ask), ['*.installs', '*.rows.*.installs', '*.suppressed']);
+  assert.deepEqual(steadyNumbers(built, ask), ['*.suppressed']);
 });
 
 test("C2 on A6 r.4: a row's share of its slice is its own published games of the slice's, and the class's in the tier list", () => {
