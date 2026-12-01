@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Accounts;
 using Hearthpulse.Core.Data;
@@ -18,7 +19,9 @@ namespace Hearthpulse.Tests;
 /// order: MAGE, finished at 3 losses, with its deck id; PRIEST, finished at 12 wins by a game played after a reconnect
 /// that has no deck id; ROGUE, not finished; HUNTER, begun in HDT and finished here; WARLOCK in Underground, finished at
 /// 5 losses; PALADIN, finished, with no deck id at all. A run begun before sharing was last off sends no summary (m1 of
-/// the E1 review); the queues run on the test's clock.
+/// the E1 review); the queues run on the test's clock. Turning sharing on is such a moment too (n5): the tests of the
+/// other moments turn it back on through the settings alone, without the switch (<see cref="GameStatsUploader.Resume"/>).
+/// The uploader builds a game's record on the caller.
 /// </summary>
 public sealed class GameStatsArenaRunTests : IDisposable
 {
@@ -148,8 +151,9 @@ public sealed class GameStatsArenaRunTests : IDisposable
     public void A_run_with_sharing_turned_off_midway_sends_no_summary_when_it_is_on_again_also_after_a_restart()
     {
         // m1 of the review, choice (a): three games of the MAGE run were sent, then sharing went off (what this PC sent
-        // is to be forgotten) and on again. The summary would carry the score of those games: it is not sent, also by
-        // an app started anew, which reads the moment back from the data folder.
+        // is to be forgotten) and on again, here by the settings alone: the moment it went off holds by itself. The
+        // summary would carry the score of those games: it is not sent, also by an app started anew, which reads the
+        // moment back from the data folder.
         var mage = Games("MAGE");
         foreach (var game in mage.Take(3))
         {
@@ -178,11 +182,12 @@ public sealed class GameStatsArenaRunTests : IDisposable
     [Fact]
     public void A_run_played_after_sharing_is_on_again_sends_its_summary()
     {
-        // The other side of m1: sharing went off and on again five minutes before the run's first game.
+        // The other side of m1: sharing went off and on again by the switch five minutes before the run's first game.
         _now = First.AddMinutes(-5);
         _settings.GameStatsOff = true;
         _uploader.Withdraw();
         _settings.GameStatsOff = false;
+        _uploader.Resume();
         _now = First.AddHours(1);
 
         End(Games("MAGE")[^1]);
@@ -222,6 +227,112 @@ public sealed class GameStatsArenaRunTests : IDisposable
         End(mage[^1]);
 
         Assert.Empty(Runs());
+    }
+
+    [Fact]
+    public void An_Arena_game_that_ends_with_sharing_on_keeps_no_moment_and_sends_its_runs_summary()
+    {
+        // m3 of the review (mutant M1), the live path: the last MAGE game ends with sharing on. A moment kept here would
+        // come before the summary is built, and no run would ever send one.
+        var mage = Games("MAGE");
+        _now = mage[^1].EndedAt;
+
+        _uploader.OnGameFinished(Outcome(mage[^1]));
+
+        Assert.Null(_queues.WithdrawnAt);
+        Assert.True(JsonNode.DeepEquals(MageSummary(), Assert.Single(Runs())));
+    }
+
+    [Fact]
+    public async Task A_pass_with_sharing_on_keeps_no_moment_and_the_run_sends_its_summary()
+    {
+        // m3 (mutant M2): the sender passes after every queued record and every 15 minutes. A pass in the middle of the
+        // MAGE run with sharing on keeps no moment.
+        var mage = Games("MAGE");
+        _now = mage[2].EndedAt.AddMinutes(1);
+        Assert.True(await _uploader.PassAsync(CancellationToken.None));
+        Assert.Null(_queues.WithdrawnAt);
+
+        _now = mage[^1].EndedAt;
+        End(mage[^1]);
+
+        Assert.True(JsonNode.DeepEquals(MageSummary(), Assert.Single(Runs())));
+    }
+
+    [Fact]
+    public void A_run_start_saved_in_local_time_is_compared_with_the_moment_in_UTC()
+    {
+        // m3 (mutant M3): the history keeps a game's start as Power.log wrote it, local time without a zone
+        // (PowerParser), and the moment is UTC. Sharing went off and on 30 minutes after the SHAMAN run began and 30
+        // minutes before the DRUID run began: DRUID alone sends a summary, its key in UTC. Compared without converting
+        // the start, a zone more than 30 minutes east of UTC (CET, UTC+3) would send SHAMAN, one as far west would hold
+        // DRUID back; in UTC itself the two comparisons are the same.
+        var moment = new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc);
+        var shaman = new[] { -30, 5, 15 }.Select(minutes => Local(moment.AddMinutes(minutes), "SHAMAN", 707)).ToList();
+        var druid = new[] { 30, 40, 50 }.Select(minutes => Local(moment.AddMinutes(minutes), "DRUID", 808)).ToList();
+        foreach (var game in shaman.Concat(druid))
+        {
+            Assert.True(_history.Add(game));
+        }
+
+        _now = moment;
+        _settings.GameStatsOff = true;
+        _uploader.Withdraw();
+        _settings.GameStatsOff = false;
+        _uploader.Resume();
+        End(shaman[^1]);
+        End(druid[^1]);
+
+        var run = Assert.Single(Runs());
+        Assert.Equal("""{"kind":"arena","cls":"DRUID","wins":0,"losses":3}""", run["run"]!.ToJsonString());
+        Assert.Equal(GameStatsClient.RecordId("arena_run|arena-20261125T123000Z", _settings), (string?)run["id"]);
+    }
+
+    [Fact]
+    public void A_run_begun_while_sharing_was_off_sends_no_summary_once_the_switch_turns_it_on()
+    {
+        // n5 of the review, the coordinator's call: turning sharing on is the last moment it was off. The app started
+        // with sharing off and imported the first five MAGE games, played while it was closed: no pass and no game end
+        // kept a moment for them. The player turned sharing on during the import, and the run's last game ended after
+        // that. Its own record goes; the summary would carry the score of games never sent and does not.
+        var mage = Games("MAGE");
+        _settings.GameStatsOff = true;
+        Assert.Null(_queues.WithdrawnAt);
+
+        _now = mage[4].EndedAt.AddMinutes(1);
+        _settings.GameStatsOff = false;
+        _uploader.Resume();
+        Assert.Equal(_now, _queues.WithdrawnAt);
+
+        _now = mage[^1].EndedAt;
+        End(mage[^1]);
+
+        Assert.Empty(Runs());
+        Assert.Equal(1, Queue.Count);
+    }
+
+    /// <summary>
+    /// n5: the switch's moment reaches the uploader only through each host's handler. A host that only woke the sender
+    /// (Kick) would keep no moment, and the uploader tests would stay green.
+    /// </summary>
+    [Theory]
+    [InlineData("src/Hearthpulse.App/App.xaml.cs")]
+    [InlineData("src/Hearthpulse.UI/AppHost.cs")]
+    public void Both_hosts_keep_the_moment_the_switch_turns_sharing_on(string file) =>
+        Assert.Matches(new Regex(@"^\s*if \(on\) _services\.GameStats\.Resume\(\);", RegexOptions.Multiline), File.ReadAllText(Path.Combine(RepoFiles.Root, file)));
+
+    [Fact]
+    public void A_run_begun_at_the_very_moment_sharing_was_last_off_sends_no_summary()
+    {
+        // n6 of the review: at the moment kept, sharing was still off, so a run whose first game began then began while
+        // it was off. A tick later it began with sharing on.
+        var arena = _history.Recent(ArenaRunRecord.RecentGames, "Arena");
+        var last = Games("MAGE")[^1].Key;
+        Func<string, string> id = key => GameStatsClient.RecordId(key, _settings);
+
+        Assert.Null(ArenaRunRecord.Build(last, arena, id, App, withdrawnAt: First));
+        var built = ArenaRunRecord.Build(last, arena, id, App, withdrawnAt: First.AddTicks(-1));
+        Assert.True(JsonNode.DeepEquals(MageSummary(), built));
     }
 
     [Fact]
@@ -326,7 +437,7 @@ public sealed class GameStatsArenaRunTests : IDisposable
     private GameStatsQueues Queues() => new(Path.Combine(_folder, "game-stats")) { UtcNow = () => _now };
 
     private GameStatsUploader Uploader(GameStatsQueues queues) =>
-        new(_settings, _http, _history, () => null, () => null, App, queues) { SaveSettings = () => { } };
+        new(_settings, _http, _history, () => null, () => null, App, queues) { SaveSettings = () => { }, Offload = work => work() };
 
     /// <summary>The summary of the MAGE run as contract K1 has it.</summary>
     private JsonObject MageSummary() => new()
@@ -385,6 +496,13 @@ public sealed class GameStatsArenaRunTests : IDisposable
         Build = 255790,
         Source = "live",
     };
+
+    /// <summary>
+    /// A lost Arena game that began at <paramref name="utc"/>, its start saved as Power.log gives it: local time without a
+    /// zone.
+    /// </summary>
+    private static GameRecord Local(DateTime utc, string cls, long deck) =>
+        ArenaGame(DateTime.SpecifyKind(TimeZoneInfo.ConvertTimeFromUtc(utc, TimeZoneInfo.Local), DateTimeKind.Unspecified), cls, "Loss", deck);
 
     /// <summary>No request reaches it but a forget, which it answers 503: these tests only queue.</summary>
     private sealed class NoPool : HttpMessageHandler

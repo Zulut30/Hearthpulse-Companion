@@ -190,7 +190,7 @@ public partial class App : Application
         _mainViewModel.GameStatsChanged += on =>
         {
             _settingsDebounce.Kick();
-            if (on) _services.GameStats.Kick();
+            if (on) _services.GameStats.Resume();
             else _services.GameStats.Withdraw();
             _services.SourceCaptures.ApplySettingsAsync(explicitEnable: on).Forget("Source capture settings");
         };

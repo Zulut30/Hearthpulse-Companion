@@ -77,12 +77,19 @@ A run is sent only:
 - when one of its games has a deck id: Decks.log named the run's deck. A game without one (played after a reconnect)
   still joins its run, but a run with no deck id at all is a guess from classes and is not sent;
 - when none of its games came from another tracker (HDT, Firestone): those stay on this PC;
-- when it began after sending was last off. Otherwise some of its games were deleted from the pool (turning sending off
-  deletes what this PC sent) or never sent, and the summary would send their score (m1 of the task's E1 review, choice
-  (a)). The app keeps that moment as the write time of `game-stats/withdrawn` (`GameStatsQueues.WithdrawnAt`, also
-  across restarts): set when sending is turned off, at every pass of the sender while it stays off, and when an Arena
-  game ends while it is off;
+- when it began after sending was last off; a run begun at that very moment began while it was off. Otherwise some of
+  its games were deleted from the pool (turning sending off deletes what this PC sent) or never sent, and the summary
+  would send their score (m1 of the task's E1 review, choice (a));
 - with a score the pool takes: a class, 0–12 wins and 0 to the loss limit, over at exactly one of the two.
+
+The moment sending was last off is the write time of `game-stats/withdrawn` (`GameStatsQueues.WithdrawnAt`, also
+across restarts). It is set when sending is turned off, at every pass of the sender while it stays off, when an Arena
+game ends while it is off, and when the switch turns sending on again (review n5). That last one holds where the others
+fail: they could not be written, no pass or game end of the app saw the games (played while the app was closed,
+imported at start), or a clock that ran ahead put them in the future. A run under way when sending was turned on is not
+sent, even when each of its games ended after that and went: the loss is on the safe side. Not closed: the history keeps
+a game's start in local time without a zone, and the app compares it in UTC by the PC's zone now; a zone moved west (or
+a clock set back) during a run by more than the time from the run's start to the switch can still send it.
 
 Runs are split as My Stats splits them (`ArenaStats.Runs`), over the newest 200 Arena games of the history. Known
 bias, named in the catalog: an app installed in the middle of a run has only its later games, so that run's wins or

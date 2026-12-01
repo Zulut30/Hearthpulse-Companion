@@ -45,8 +45,9 @@ public sealed class GameStatsQueues
 
     /// <summary>
     /// The last moment sharing was found off (UTC, <see cref="MarkWithdrawn"/>), kept across restarts as the write time of
-    /// <c>game-stats/withdrawn</c>; null when it never was in this data folder. An Arena run begun before it sends no
-    /// summary (<see cref="ArenaRunRecord"/>): some of its games were deleted from the pool or never sent.
+    /// <c>game-stats/withdrawn</c>; null when it never was in this data folder. An Arena run begun before it, or at that
+    /// very moment, sends no summary (<see cref="ArenaRunRecord"/>): some of its games were deleted from the pool or never
+    /// sent.
     /// </summary>
     public DateTime? WithdrawnAt
     {
@@ -67,8 +68,9 @@ public sealed class GameStatsQueues
     }
 
     /// <summary>
-    /// Sharing is off now: turned off, still off at a pass, or off when an Arena game ended. Saves this moment as
-    /// <see cref="WithdrawnAt"/>; when the file cannot be written, the moment still holds until the app closes.
+    /// Sharing is off now, or was until now: turned off, still off at a pass, off when an Arena game ended, or being
+    /// turned on. Saves this moment as <see cref="WithdrawnAt"/>; when the file cannot be written, the moment still holds
+    /// until the app closes.
     /// </summary>
     public void MarkWithdrawn()
     {

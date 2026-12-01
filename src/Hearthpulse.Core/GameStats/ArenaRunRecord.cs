@@ -47,8 +47,9 @@ public static class ArenaRunRecord
     /// <summary>
     /// The record of the run whose last game is <paramref name="gameKey"/>, or null: the game is not in a run or not its
     /// last game, the run is not over, no game of it has a deck id, one came from another tracker, the run began before
-    /// <paramref name="withdrawnAt"/>, or the class or the score is not one the pool takes (a class of 4-14 capital
-    /// letters; 0-12 wins and 0 to the loss limit, over at exactly one of the two).
+    /// <paramref name="withdrawnAt"/> or at that very moment (sharing was still off then), or the class or the score is not
+    /// one the pool takes (a class of 4-14 capital letters; 0-12 wins and 0 to the loss limit, over at exactly one of the
+    /// two).
     /// </summary>
     /// <param name="gameKey">The history key of the game that just ended.</param>
     /// <param name="arenaGames">Arena games of the history, at least the newest ones; runs are split as My Stats splits them (<see cref="ArenaStats.Runs"/>).</param>

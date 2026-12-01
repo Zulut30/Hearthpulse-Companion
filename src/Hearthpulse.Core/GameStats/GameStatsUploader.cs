@@ -12,8 +12,9 @@ namespace Hearthpulse.Core.GameStats;
 /// game is built from its history row and its saved replay off the log and UI threads, waits in
 /// <see cref="GameStatsQueue"/>, and goes out in batches of up to 20 with a growing pause after a failure. Turning
 /// sharing off drops what waits and asks the pool to delete what this install sent; that request is kept until the
-/// pool confirms it. The moment sharing was last off is kept too (<see cref="GameStatsQueues.WithdrawnAt"/>): an Arena
-/// run begun before it sends no summary. On by default (<see cref="AppSettings.GameStatsOff"/> is the opt-out).
+/// pool confirms it. The last moment sharing was off, up to the switch that turns it on again, is kept too
+/// (<see cref="GameStatsQueues.WithdrawnAt"/>): an Arena run begun before it sends no summary. On by default
+/// (<see cref="AppSettings.GameStatsOff"/> is the opt-out).
 /// Every queue belongs to one pool address (<see cref="GameStatsQueues"/>): a record and a deletion request go only to
 /// the pool they were queued for, and wait in their own folder while the settings name another pool.
 /// </summary>
@@ -91,6 +92,9 @@ public sealed class GameStatsUploader : IDisposable
 
     internal Action SaveSettings { get; init; }
 
+    /// <summary>Runs the build of a finished game's record off the log thread (a pool thread); tests run the work themselves.</summary>
+    internal Action<Action> Offload { get; init; } = work => Task.Run(work).Forget("Game stats");
+
     /// <summary>Starts the background sender (live hosts only; a render never starts it).</summary>
     public void Start()
     {
@@ -131,7 +135,7 @@ public sealed class GameStatsUploader : IDisposable
         // And the withdrawal count it ended under: a record still being built when sharing is turned off is not queued
         // afterwards, also when sharing is back on before the build ends.
         var generation = _queues.Generation;
-        Task.Run(() =>
+        Offload(() =>
         {
             try
             {
@@ -141,7 +145,7 @@ public sealed class GameStatsUploader : IDisposable
             {
                 Diag.Error("Game stats: building the game record failed", ex);
             }
-        }).Forget("Game stats");
+        });
     }
 
     /// <summary>
@@ -207,6 +211,17 @@ public sealed class GameStatsUploader : IDisposable
         _queues.Withdraw(destination);
         _queues.MarkWithdrawn();
         Report(destination);
+        Kick();
+    }
+
+    /// <summary>
+    /// The player turned sharing on (the switch, not the settings read at start). Until now it was off: this moment is
+    /// kept as <see cref="GameStatsQueues.WithdrawnAt"/>, so an Arena run begun before it sends no summary, also when the
+    /// moments kept while it was off are lost or wrong. Then the sender wakes.
+    /// </summary>
+    public void Resume()
+    {
+        _queues.MarkWithdrawn();
         Kick();
     }
 
