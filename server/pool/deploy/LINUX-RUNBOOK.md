@@ -212,9 +212,26 @@ new version rebuild at once), in one transaction; no migration (`snap` rows `rec
 can so make a pass every 10 minutes: a known limit (analytics-records.md, "Nested groups"), not a fault.
 
 Published counts carry the pool's noise (analytics-records.md, "Noise"). Its key is the `snap` row `records-key`, 32
-random bytes the first pass made: no host setting, nothing to configure. Keep it with the database (a backup and a
-restore carry it); never delete, edit or copy it elsewhere, never print it. Without the row the next pass makes a new
-key and every published count takes a new shift once, which gives anyone who saved the old numbers a second reading.
+random bytes the first pass made: no host setting, nothing to configure. Keep it with the database (a backup carries
+it); never delete, edit or copy it elsewhere, never print it. The pass that makes it logs
+`{"ok":true,"status":"records_noise_key","change":"made"}`. `"change":"replaced"` means the row was gone while views
+had been published: every published count took a new shift, which gives anyone who saved the old numbers a second
+reading, so find out how the row went. A row that is not a key stops every pass (`records_refresh_failed`, cause
+`records_noise_key_invalid`, once a minute; the published views stay as they were) and is never overwritten: put the
+key back from a backup, or, when no backup has it, delete the row and let the next pass make a new one.
+
+**Restoring an older copy of the database** (a deploy's rollback copy of `/var/lib/hearthpulse-pool`, or any older
+backup). A copy taken before the first pass with a key holds none, and the restored service would make a new one:
+every count moves once. Carry the current key over before the service starts. With the service stopped, move the
+current `pool.sqlite` (with its `-wal` and `-shm`) aside, put the copy in its place, and as the service account:
+
+```
+sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "ATTACH '<the current pool.sqlite, moved aside>' AS cur; INSERT OR REPLACE INTO snap SELECT * FROM cur.snap WHERE mode = 'records-key'; DETACH cur;"
+```
+
+Then start the service. A copy that already holds the same key needs nothing; when the current database is lost as
+well, the copy's key, or a new one, stands, and the counts move once.
+
 `/healthz` shows `records: {built, views, published, withdrawn, failed, passMs}`: `passMs` is how long the last pass
 took, and the whole service waits that long (a pass is synchronous). Until the first view is merged (wave 2) no view
 is loaded and every `/v2/analytics/records/<view>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
@@ -261,13 +278,16 @@ intake of records included. Fix the file and deploy again; the views rebuild wit
 
 | Code | Meaning | What waits |
 |---|---|---|
-| `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back | every view keeps its previous row; the next minute tries again |
+| `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back. `cause: records_noise_key_invalid`: the `records-key` row is not a key ("Record views" above) | every view keeps its previous row; the next minute tries again |
 | `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none); the others publish; retried by the next pass due anyway (new records 30 minutes after the last pass, a new day or version), so a broken view shows once in 30 minutes, not every minute |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |
 | `records_module_rejected` | at start, a module under `node/records/derive` or `views` did not load or broke the contract (`module`, `reason`) | that module is left out until a fixed deploy |
 | `records_patches_invalid` | at start, `server/pool/data/balance-patches.json` is missing or malformed (`cause: invalid_balance_patches`) | every view is off until a deploy with a fixed file; the rest of the service runs |
 
 A code that repeats every minute is a stuck step, as for the upkeep codes above.
+
+Not a failure: `{"ok":true,"status":"records_noise_key","change":"made"}` once, when the first pass makes the noise key;
+`"change":"replaced"` is the same key lost and made again ("Record views" above).
 
 One line is not a failure: `{"ok":true,"status":"records_pass_slow","passMs":…,"records":…,"views":…}` says a pass took
 more than 5 seconds, during which nothing else was answered. It does not show in the `"ok":false` check after a
