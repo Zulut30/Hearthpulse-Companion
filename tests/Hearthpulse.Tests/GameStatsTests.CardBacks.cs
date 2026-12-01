@@ -95,6 +95,31 @@ public sealed partial class GameStatsTests
     ];
 
     /// <summary>
+    /// Their card <paramref name="id"/> played face up as <paramref name="cardId"/>, its play making a Secret
+    /// <paramref name="secret"/> straight in their secret zone, as the log of 25.11 18:06 has JAIL_321 make two
+    /// (Hearthstone_2026_11_25_17_33_10/Power.log lines 41390-41510: FULL_ENTITY in the secret zone inside the card's POWER
+    /// block, no play of its own).
+    /// </summary>
+    private static string[] TheyPlayMakingASecret(int id, string cardId, int secret) =>
+    [
+        string.Format(CultureInfo.InvariantCulture, TheirPlay, id),
+        $"DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=HAND zonePos=1 cardId= player=2] CardID={cardId}",
+        "DebugPrintPower() -         tag=CONTROLLER value=2",
+        "DebugPrintPower() -         tag=CARDTYPE value=MINION",
+        "DebugPrintPower() -         tag=ZONE value=PLAY",
+        $"DebugPrintPower() -     BLOCK_START BlockType=POWER Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=HAND zonePos=1 cardId= player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ",
+        $"DebugPrintPower() -         FULL_ENTITY - Creating ID={secret} CardID=",
+        "DebugPrintPower() -             tag=ZONE value=SECRET",
+        "DebugPrintPower() -             tag=CONTROLLER value=2",
+        $"DebugPrintPower() -             tag=ENTITY_ID value={secret}",
+        "DebugPrintPower() -             tag=SECRET value=1",
+        "DebugPrintPower() -             tag=COST value=2",
+        $"DebugPrintPower() -         TAG_CHANGE Entity={secret} tag=DISPLAYED_CREATOR value={id} ",
+        "DebugPrintPower() -     BLOCK_END",
+        "DebugPrintPower() - BLOCK_END",
+    ];
+
+    /// <summary>
     /// Death Knight (us, first) against Priest, Ranked, through our turn 1: their deck is the card backs 20-26, 20-23 dealt
     /// to their hand.
     /// </summary>
@@ -298,22 +323,24 @@ public sealed partial class GameStatsTests
     [Fact]
     public void A_card_back_takes_a_deck_play_of_its_own_turn_only()
     {
-        // Their Secret of turn 2 never goes off, so nothing names it; PRIEST_S, played face down on their turn 4, goes off on
-        // our turn 5. The card goes to the card back of turn 4, not to the first card back of the game.
+        // Their Secret of turn 2 is one the game made for them (PRIEST_R), going off on our turn 3: out of the secret zone, as
+        // a card back must be to take a card, and no deck play of theirs names it. PRIEST_S, played face down on their turn 4,
+        // goes off on our turn 5. The card goes to the card back of turn 4, not to the first card back of the game.
         var (row, replay) = PlayQuestGame(
         [
             .. Opening(),
             .. StartTurn(2),
             .. StartTurn(3),
-            .. StartTurn(4), .. TheyPlaySecret(21),
-            .. StartTurn(5),
+            .. StartTurn(4), .. MadeForThem(50), .. TheyPlaySecret(50),
+            .. StartTurn(5), .. WePlayIntoTheirSecret(5, "CARD_B", 50, "PRIEST_R"),
             .. StartTurn(6),
             .. StartTurn(7),
             .. StartTurn(8), .. TheyPlaySecret(22),
-            .. StartTurn(9), .. WePlayIntoTheirSecret(5, "CARD_B", 22, "PRIEST_S"),
+            .. StartTurn(9), .. WePlayIntoTheirSecret(6, "CARD_C", 22, "PRIEST_S"),
             .. WeWin(),
         ]);
         Assert.Equal([new CardTurn("PRIEST_S", 4)], GameCards.Turns(row.OpponentCards));
+        Assert.Empty(MatchReplay.ParseSeen(replay)!.Frames[^1].Opponent.Secrets);
 
         var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
 
@@ -324,8 +351,9 @@ public sealed partial class GameStatsTests
     public void A_card_names_no_more_card_backs_than_the_events_showed_copies_of_it()
     {
         // Two copies of their Secret PRIEST_S: the one played on their turn 2 goes off on our turn 3, into the graveyard; the
-        // one played on their turn 3 is shown where it stands on our turn 4 and is still in the secret zone at the end. The
-        // history row names both plays, the events show one copy: one card back takes the card, the first.
+        // one played on their turn 3 is shown where it stands on our turn 4 and leaves the secret zone unseen on their turn 4
+        // (set aside), so only the count keeps it unnamed: one still in the zone at the end takes no name anyway. The history
+        // row names both plays, the events show one copy: one card back takes the card, the first.
         var (row, replay) = PlayQuestGame(
         [
             .. Opening(),
@@ -335,6 +363,7 @@ public sealed partial class GameStatsTests
             .. StartTurn(5), .. WePlayIntoTheirSecret(5, "CARD_B", 21, "PRIEST_S"),
             .. StartTurn(6), .. TheyPlaySecret(22),
             .. StartTurn(7), .. WePlayIntoTheirSecret(6, "CARD_C", 22, "PRIEST_S", leaves: false),
+            .. StartTurn(8), Zone(22, "SETASIDE"),
             .. WeWin(),
         ]);
         Assert.Equal([new CardTurn("PRIEST_S", 2), new CardTurn("PRIEST_S", 3)], GameCards.Turns(row.OpponentCards));
@@ -342,7 +371,9 @@ public sealed partial class GameStatsTests
         var events = body.Take(header.Events).ToList();
         ReplayChecks.AssertNothingHidden(events);
         Assert.Single(events, e => e.Contains("PRIEST_S", StringComparison.Ordinal));
-        Assert.Equal(1, MatchReplay.ParseSeen(replay)!.OpponentShown["PRIEST_S"]);
+        var seen = MatchReplay.ParseSeen(replay)!;
+        Assert.Equal(1, seen.OpponentShown["PRIEST_S"]);
+        Assert.Empty(seen.Frames[^1].Opponent.Secrets);
 
         var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
 
@@ -350,11 +381,42 @@ public sealed partial class GameStatsTests
     }
 
     [Fact]
+    public void A_card_back_still_in_the_secret_zone_at_the_end_takes_no_name_though_another_copy_was_shown()
+    {
+        // Their turn 1: the minion PRIEST_Y, whose play makes a copy of their Secret PRIEST_S straight in their secret zone;
+        // it goes off on our turn 2, into the graveyard. Their turn 2: the copy from their deck, face down, shown where
+        // it stands on our turn 3 and still in the secret zone at the end. The history row counts the deck copy, the events
+        // show the made one: the player never saw the deck copy, so its card back takes no name.
+        var (row, replay) = PlayQuestGame(
+        [
+            .. Opening(),
+            .. StartTurn(2), .. TheyPlayMakingASecret(22, "PRIEST_Y", 50),
+            .. StartTurn(3), .. WePlayIntoTheirSecret(5, "CARD_B", 50, "PRIEST_S"),
+            .. StartTurn(4), .. TheyPlaySecret(21),
+            .. StartTurn(5), .. WePlayIntoTheirSecret(6, "CARD_C", 21, "PRIEST_S", leaves: false),
+            .. WeWin(),
+        ]);
+        Assert.Equal([new CardTurn("PRIEST_Y", 1), new CardTurn("PRIEST_S", 2)], GameCards.Turns(row.OpponentCards));
+        var (header, body) = ReplayFile.Read(replay)!.Value;
+        ReplayChecks.AssertNothingHidden(body.Take(header.Events));
+        var seen = MatchReplay.ParseSeen(replay)!;
+        Assert.Equal(1, seen.OpponentShown["PRIEST_S"]);
+        // The made copy has no play of its own: the one card back played is the deck copy, still in the zone at the end.
+        var back = Assert.Single(seen.Frames, f => f.Action is { Kind: ReplayActionKind.Play, Player: ReplayPlayer.Opponent, CardId: null }).Action;
+        Assert.Equal(back.ActorRef, Assert.Single(seen.Frames[^1].Opponent.Secrets).Id);
+
+        var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
+
+        Assert.Equal("""[[1,"PRIEST_Y",0]]""", record["oplays"]!.ToJsonString());
+    }
+
+    [Fact]
     public void A_card_back_never_takes_a_deck_card_used_where_it_stands()
     {
         // Their turn 2: a minion played, and PRIEST_T put on the table from their deck by an effect. Their turn 3: they use
-        // PRIEST_T where it stands (a PLAY block of a card on the table) and play a Secret that never goes off. The history
-        // row counts the use as a play of PRIEST_T; the replay has it as a use, never a play from hand, so no card back's.
+        // PRIEST_T where it stands (a PLAY block of a card on the table) and play a Secret the game made for them (PRIEST_R),
+        // going off on our turn 4: out of the secret zone, as a card back must be to take a card. The history row counts the
+        // use as a play of PRIEST_T; the replay has it as a use, never a play from hand, so no card back's.
         var (row, replay) = PlayQuestGame(
         [
             .. Opening(),
@@ -365,11 +427,14 @@ public sealed partial class GameStatsTests
             .. StartTurn(6),
             "DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=PRIEST_T id=24 zone=PLAY zonePos=2 cardId=PRIEST_T player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ",
             "DebugPrintPower() - BLOCK_END",
-            .. TheyPlaySecret(21),
+            .. MadeForThem(50), .. TheyPlaySecret(50),
+            .. StartTurn(7), .. WePlayIntoTheirSecret(5, "CARD_B", 50, "PRIEST_R"),
             .. WeWin(),
         ]);
         Assert.Equal([new CardTurn("PRIEST_Y", 2), new CardTurn("PRIEST_T", 3)], GameCards.Turns(row.OpponentCards));
-        Assert.Contains(MatchReplay.ParseSeen(replay)!.Frames, f => f.Action is { Kind: ReplayActionKind.Use, Player: ReplayPlayer.Opponent, CardId: "PRIEST_T" });
+        var seen = MatchReplay.ParseSeen(replay)!;
+        Assert.Contains(seen.Frames, f => f.Action is { Kind: ReplayActionKind.Use, Player: ReplayPlayer.Opponent, CardId: "PRIEST_T" });
+        Assert.Empty(seen.Frames[^1].Opponent.Secrets);
 
         var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
 
