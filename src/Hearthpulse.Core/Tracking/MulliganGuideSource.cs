@@ -128,6 +128,7 @@ public sealed partial class MulliganGuideSource(HearthpulseData data, MulliganPa
             }
 
             RefreshPairs(format, playerClass);
+            RefreshOwn(format, playerClass, goingFirst);
             var context = $"{goingFirst}|{opponentClass}";
             if (_result is { } ready && (ready.HsguruArchetype is not null || ready.DeckId is not null) && (goingFirst is not null || opponentClass is { Length: > 0 })
                 && DateTime.UtcNow >= _contexts.GetValueOrDefault(context, DateTime.MinValue))

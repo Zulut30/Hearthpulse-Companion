@@ -1,5 +1,6 @@
 using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Localization;
+using Hearthpulse.Core.Pool.Own;
 
 namespace Hearthpulse.Core.Tracking;
 
@@ -172,6 +173,13 @@ public sealed record GuideArchetype(int Id, string Name, string Class, IReadOnly
     /// class once the mulligan knows them. <see cref="MulliganGuide.Compute"/> reads the most specific one that fits.
     /// </summary>
     public IReadOnlyList<DeckMulliganSlice> DeckSlices { get; init; } = [];
+
+    /// <summary>
+    /// Hearthpulse's own numbers for the deck's slice (<see cref="OwnMulligan"/>; its query, period and time with it), null
+    /// until the stats pool publishes one. Beside the guide's numbers, never mixed in: the keep/replace call and the
+    /// estimate of the hand do not read it.
+    /// </summary>
+    public OwnMulliganSlice? Own { get; init; }
 }
 
 /// <summary>A card offered in the mulligan, left to right.</summary>
