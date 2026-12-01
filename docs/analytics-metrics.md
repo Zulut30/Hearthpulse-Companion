@@ -260,7 +260,7 @@ and the hand estimate do not use it.
 
 ### `constructed.archetype`: the archetype tier list
 
-Status: defined.
+Status: implemented, rules `cons-arch-1`.
 
 Ranked game records with a class; slices: format, rank bucket. `arch` is the server's archetype of the player's
 deck; a deck it does not recognise, or a game without a readable code, is its class's row with `arch: null`.
@@ -272,7 +272,7 @@ A tie counts in games and shares, not in win rates. Order: `winrate`. Display: U
 
 ### `constructed.class`: classes
 
-Status: defined.
+Status: implemented, rules `cons-class-1`.
 
 Ranked game records with a class; slices: format, rank bucket. `winrate`: games of the class won / its games with W
 or L; `first`, `coin`: the same going first / with the Coin; `share`: games of the class / all games of the slice.
@@ -280,7 +280,7 @@ Order: `winrate`. Display: U1, the meta page.
 
 ### `constructed.matchup`: matchups
 
-Status: defined.
+Status: implemented, rules `cons-matchup-1`.
 
 Ranked game records with both classes, from the recording player's side; slices: format, rank bucket, `by`.
 `winrate`: games of `a` against `b` won / those games with W or L. By class, `a` and `b` are the two classes; by

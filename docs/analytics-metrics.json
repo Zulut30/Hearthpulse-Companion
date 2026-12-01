@@ -407,6 +407,7 @@
     {
       "id": "constructed.archetype",
       "version": 1,
+      "rulesVersion": "cons-arch-1",
       "area": "constructed",
       "title": "Archetype tier list: win rate, share in its class and among all games, win rate going first and with the Coin",
       "view": "constructed-archetypes",
@@ -423,13 +424,15 @@
       "smallSample": "a row is listed from 5 installations among its games (else it counts in suppressed); each number needs 5 installations among the games of its own denominator, else null (first: the row's games going first, coin: with the Coin); a value with fewer than 10 games in its denominator keeps num/den but value and interval are null; a slice under 5 installations publishes nothing (records.thresholdRule)",
       "statistics": "winrate, shareClass, shareAll, first and coin: Wilson interval, z = 1.96, over games (a heavy player's games weigh more; installs is published beside them)",
       "rankable": "rows are ordered by winrate among the rows whose winrate is rankable (half-width at most 5 points); the rest are listed below them by games; the order is not a test that one archetype beats another",
-      "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "withdrawal": "as every record view (records.withdrawal): a forget of an installation whose records it took withdraws it as a whole until the next publication",
+      "api": "GET /stats/v2/analytics/records/constructed-archetypes?fmt=standard|wild&rank=<rank bucket> (window, patch: docs/analytics-records.md)",
       "display": "U1: the Constructed meta page, a Hearthpulse statistics tier list beside the external one",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "constructed.class",
       "version": 1,
+      "rulesVersion": "cons-class-1",
       "area": "constructed",
       "title": "Classes: win rate, share of games, win rate going first and with the Coin",
       "view": "constructed-classes",
@@ -446,13 +449,15 @@
       "smallSample": "a class is listed from 5 installations among its games (the view has no suppressed count, task contract K5: a class under it is just absent); each number needs 5 installations among the games of its own denominator, else null; a value with fewer than 10 games in its denominator keeps num/den but value and interval are null; a slice under 5 installations publishes nothing (records.thresholdRule)",
       "statistics": "winrate, share, first and coin: Wilson interval, z = 1.96",
       "rankable": "classes are ordered by winrate among the classes whose winrate is rankable (half-width at most 5 points); the rest are listed below them by games",
-      "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "withdrawal": "as every record view (records.withdrawal): a forget of an installation whose records it took withdraws it as a whole until the next publication",
+      "api": "GET /stats/v2/analytics/records/constructed-classes?fmt=standard|wild&rank=<rank bucket> (window, patch: docs/analytics-records.md)",
       "display": "U1: the Constructed meta page, a Hearthpulse statistics class block",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "constructed.matchup",
       "version": 1,
+      "rulesVersion": "cons-matchup-1",
       "area": "constructed",
       "title": "Matchups: win rate of an archetype or class against another, from the recording player's side",
       "view": "constructed-matchups",
@@ -469,9 +474,10 @@
       "smallSample": "a cell is listed from 5 installations among its games (else it counts in suppressed); its winrate needs 5 installations among the games of its own denominator (the cell's games with res W or L), else null; a winrate with fewer than 10 games in its denominator keeps num/den but value and interval are null; a slice under 5 installations publishes nothing (records.thresholdRule)",
       "statistics": "winrate: Wilson interval, z = 1.96, per cell; with many cells some look extreme by chance, and each cell is its own estimate",
       "rankable": "a matrix, not a ranking: rankable marks the cells whose half-width is at most 5 points, precise enough to compare; the matrix is not ordered by win rate",
-      "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "withdrawal": "as every record view (records.withdrawal): a forget of an installation whose records it took withdraws it as a whole until the next publication",
+      "api": "GET /stats/v2/analytics/records/constructed-matchups?fmt=standard|wild&rank=<rank bucket>&by=archetype|class (window, patch: docs/analytics-records.md)",
       "display": "U1: the Constructed meta page, a Hearthpulse statistics matchup block (archetype by archetype and class by class); the opponent's archetype appears only here, as an aggregate, never during a game",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "constructed.deck",
