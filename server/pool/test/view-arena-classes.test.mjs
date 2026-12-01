@@ -198,12 +198,13 @@ test('the pool loads the view with the catalog: arena.class.runs is implemented 
   assert.equal(modules.rejected.filter(r => r.module === 'views/arena-classes.mjs').length, 0);
 });
 
-// A6 round 4 (handover-A6 §14; docs/analytics-records.md, "Noise"): the noise reaches every count the view publishes.
+// A6 rounds 4 and 5 (handover-A6 §14, §16; docs/analytics-records.md, "Noise"): the noise reaches every count the view
+// publishes, its installations too.
 const byClass = (a, b) => (a.cls < b.cls ? -1 : a.cls > b.cls ? 1 : 0);
 /** Eight noise keys, as steadyNumbers makes them. */
 const KEYS = Array.from({ length: 8 }, (_, k) => `${(k + 1).toString(16)}`.repeat(64).slice(0, 64));
 
-test('A6 r.4: under the noise only the installations and suppressed stay put: every count goes through a helper', () => {
+test('A6 r.5: under the noise only suppressed stays put: every count and every installations count goes through a helper', () => {
   // Rows by class: the noise may reorder rows of close runs, and a path names a row by its place. Only the counts: a
   // value, an interval or a mean is no count, and here some are whole under every key (PRIEST, ten runs of 7 wins: 7+ in
   // 10 of 10, a share of 1).
@@ -212,7 +213,7 @@ test('A6 r.4: under the noise only the installations and suppressed stay put: ev
     const data = kit.answer(VIEW, { kind }).data;
     return JSON.parse(JSON.stringify({ ...data, rows: [...data.rows].sort(byClass) }, (k, v) => (notCounts.has(k) ? undefined : v)));
   });
-  assert.deepEqual(steadyNumbers(fixture, ask), ['*.installs', '*.rows.*.installs', '*.suppressed']);
+  assert.deepEqual(steadyNumbers(fixture, ask), ['*.suppressed']);
 });
 
 test("A6 r.4: a class's share of its kind is its own published runs of the kind's, and the rows follow them", () => {

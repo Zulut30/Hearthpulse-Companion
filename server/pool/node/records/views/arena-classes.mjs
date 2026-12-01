@@ -62,12 +62,13 @@ export function finish(acc, ctx) {
     const { rows, suppressed } = stats.rows(slice.classes.values(), cell => {
       // Each number counts the installations of its own denominator: the kind's runs for the share, the class's runs
       // (or their games, for the win rate) for the rest. The class's runs, in `runs` and in its share of the kind, are
-      // its own published count (A6 round 4: count(cell), rate(cell, slice, slice)).
+      // its own published count (A6 round 4: count(cell), rate(cell, slice, slice)). The class publishes two counts as
+      // a share's numerator, so each has a name of its own (A6 round 5: one name, one count of a group).
       const share = stats.rate(cell, slice, slice);
-      const seven = stats.rate(cell.seven, cell.games, cell);
-      const winrate = stats.rate(cell.wins, cell.wins + cell.losses, cell);
+      const seven = stats.rate(cell.seven, cell.games, cell, { num: 'seven' });
+      const winrate = stats.rate(cell.wins, cell.wins + cell.losses, cell, { num: 'wins' });
       const wins = stats.mean(cell.moments, cell, 'wins');
-      return { cls: cell.cls, runs: stats.count(cell), installs: cell.installs.size, share, seven, winrate, wins,
+      return { cls: cell.cls, runs: stats.count(cell), installs: stats.installs(cell), share, seven, winrate, wins,
         quality: stats.quality(share, seven, winrate, wins) };
     });
     body[kind] = { runs: totals.games, installs: totals.installs, quality: totals.quality, suppressed,
