@@ -2,7 +2,6 @@
 // cons-class-1). Every expectation is worked out by hand from the records of constructed-records.mjs or of the test.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import * as view from '../node/records/views/constructed-classes.mjs';
 import { TODAY, ranked, recordsKit } from './records-kit.mjs';
 import { auditRecords, cellsOf, exactAudit, publishedGroups } from './constructed-audit.mjs';
@@ -80,19 +79,68 @@ test('an installation keeps its number in every window of the pass: the last 7 d
   assert.deepEqual([patch.games, patch.installs, patch.rows.map(r => [r.cls, r.games])], [20, 7, [['MAGE', 20]]]);
 });
 
-test('a forget withdraws the classes; the pass after the pause counts without that installation', () => {
-  const kit = kitOf();
+test('A6 r.8: a forget withdraws the three Constructed views as a whole, the slices without the installation\'s records too; the next publication counts without it', () => {
+  // The AC13 scenario with the three views in one pass, as in the pool, and WARLOCK games of an unknown build (no build)
+  // of installations 21-25, one won and one lost each against a PALADIN: the unknown build's 30 days, a slice with
+  // numbers in each view that holds no record of installation 15, as the Wild slice of installations 1-3 and an empty
+  // rank do not either.
+  const kit = constructedKit();
   scenario(kit);
-  kit.refresh();
-  kit.forget(15);
-  assert.equal(kit.answer('constructed-classes').reason, 'rebuilding');
-  kit.advance(REBUILD_AFTER_DELETION);
+  for (let n = 21; n <= 25; n++) kit.add(n, ranked({ cls: 'WARLOCK', ocls: 'PALADIN', res: 'W' }), ranked({ cls: 'WARLOCK', ocls: 'PALADIN', res: 'L' }));
   assert.equal(kit.refresh().built, true);
+  const VIEWS = ['constructed-archetypes', 'constructed-classes', 'constructed-matchups'];
+  const unknown = { patch: 'unknown' };
+  const asks = VIEWS.flatMap(key => [{}, unknown, { fmt: 'wild' }, { rank: 'silver' }, ...(key === 'constructed-matchups' ? [{ by: 'class' }, { ...unknown, by: 'class' }] : [])]
+    .map(q => [key, q]));
+  for (const [key, q] of asks) assert.equal(kit.answer(key, q).available, true, `${key} ${JSON.stringify(q)}`);
+  // The unknown build in each view: WARLOCK, 10 games of installations 21-25; in the class matrix, against PALADIN.
+  const warlock = () => [
+    kit.answer('constructed-classes', unknown).data.rows.map(r => [r.cls, r.games, r.installs]),
+    kit.answer('constructed-archetypes', unknown).data.rows.map(r => [r.arch, r.cls, r.games, r.installs]),
+    kit.answer('constructed-matchups', { ...unknown, by: 'class' }).data.rows.map(r => [r.a, r.b, r.games, r.installs]),
+  ];
+  const unknownSlices = [[['WARLOCK', 10, 5]], [[null, 'WARLOCK', 10, 5]], [['WARLOCK', 'PALADIN', 10, 5]]];
+  assert.deepEqual(warlock(), unknownSlices);
+
+  kit.forget(15);
+  for (const [key, q] of asks) {
+    const a = kit.answer(key, q);
+    assert.deepEqual([a.available, a.reason, a.published, a.data], [false, 'rebuilding', null, null], `${key} ${JSON.stringify(q)}`);
+  }
+  assert.deepEqual(kit.logs, VIEWS.map(key => ({ ok: true, status: 'records_withdrawn', view: key, withdrawals: 1 })));
+  assert.deepEqual(kit.status().withdrawals, Object.fromEntries(VIEWS.map(key => [key, 1])));
+
+  kit.nextPublication();
+  assert.equal(kit.refresh().built, true);
+  for (const [key, q] of asks) assert.equal(kit.answer(key, q).available, true, `${key} ${JSON.stringify(q)}`);
   // Installation 15 had two ROGUE games: ROGUE is 8 games of 4 installations, under the threshold. The slice minus MAGE
   // and PRIEST would be those 8 games: the smaller class, PRIEST (20 games), is hidden as well, and the rest is 28
   // games of 9 installations.
-  const data = kit.answer('constructed-classes').data;
-  assert.deepEqual([data.games, data.installs, data.rows.map(r => r.cls)], [68, 14, ['MAGE']]);
+  const classes = kit.answer('constructed-classes').data;
+  assert.deepEqual([classes.games, classes.installs, classes.rows.map(r => r.cls)], [68, 14, ['MAGE']]);
+  // The tier list: Control Priest goes with PRIEST (the same records, and PRIEST's group of the classes view has its
+  // window and coordinates), the ROGUE row has 4 installations: 2 suppressed. The MAGE rows keep their 20 games, of 68.
+  const tiers = kit.answer('constructed-archetypes').data;
+  assert.deepEqual([tiers.games, tiers.installs, tiers.suppressed], [68, 14, 2]);
+  assert.deepEqual(tiers.rows.map(r => [r.arch, r.cls, r.games, r.installs, r.shareAll]),
+    [['Spell Mage', 'MAGE', 20, 5, rateByHand(20, 68)], [null, 'MAGE', 20, 5, rateByHand(20, 68)]]);
+  // The matchups by class: MAGE v PALADIN 10 won of 30 and MAGE v WARRIOR 10 of 10, as in AC13. PRIEST's group is hidden
+  // now, with the classes', and its two cells stand in for it: the matrix less MAGE's cells and both of them would be
+  // ROGUE's 8 games of 4 installations, so the first of the two, equal at 10 games of 5 installations, goes: PRIEST v
+  // PALADIN. PRIEST v WARRIOR stays, as PRIEST's 20 games, which gave PALADIN's back in AC13, are hidden: its win rate
+  // stands on 5 decided games, 5 won (the ties are none), under 10, so it keeps the counts without a value. Suppressed:
+  // PRIEST v PALADIN and the three ROGUE cells, now of 4, 2 and 2 installations. By archetype the Control Priest cells
+  // have the records of PRIEST's: v Control Warrior is published with PRIEST v WARRIOR, v Aggro Paladin goes with PRIEST
+  // v PALADIN. Spell Mage v Aggro Paladin 5 of 10 and Spell Mage v Control Warrior suppressed, as in AC13: suppressed 2.
+  const matrix = by => {
+    const data = kit.answer('constructed-matchups', { by }).data;
+    return [data.suppressed, data.rows.map(r => [r.a, r.b, r.games, r.installs, r.winrate])];
+  };
+  assert.deepEqual(matrix('class'), [4, [['MAGE', 'PALADIN', 30, 5, rateByHand(10, 30)], ['MAGE', 'WARRIOR', 10, 5, rateByHand(10, 10)],
+    ['PRIEST', 'WARRIOR', 10, 5, rateByHand(5, 5)]]]);
+  assert.deepEqual(matrix('archetype'), [2, [['Control Priest', 'Control Warrior', 10, 5, rateByHand(5, 5)], ['Spell Mage', 'Aggro Paladin', 10, 5, rateByHand(5, 10)]]]);
+  assert.deepEqual(warlock(), unknownSlices, 'installation 15 played no game of the unknown build');
+  assert.deepEqual(kit.status().withdrawals, {});
 });
 
 test("review m1: the decided games are a group; all ranks minus gold would be one installation's 2 wins of 2 games", () => {
