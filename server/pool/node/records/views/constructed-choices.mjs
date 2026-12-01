@@ -105,17 +105,21 @@ export function finish(acc, ctx) {
   for (const [sliceKey, slice] of acc) {
     const { rows } = stats.rows(slice.values(), row => {
       const options = stats.rows(row.options.values(), option => {
+        // `offered` is the share's denominator, one count on the side of minGames the share was decided on (review
+        // m8): published first, under count's name, it lends that name to the share's `den`. The source's `offers`
+        // has the same name and side, so an option offered in every choice of its source (the same records) publishes
+        // one number for both (review m6 of C4).
+        const offered = stats.count(option.offered, option, { sided: true });
         const picked = stats.rate(option.picked, option.offered, option);
         const winrate = stats.rate(option.won, option.pick.games, option.pick);
-        // `offered` is the published denominator of the share: one count, on the side of minGames the share was decided
-        // on. A count(option.offered, option) of its own keeps no side and could read 11 beside a share hidden on 9.
-        return { card: option.card, offered: picked.den, picked, winrate, quality: stats.quality(picked, winrate) };
+        return { card: option.card, offered, picked, winrate, quality: stats.quality(picked, winrate) };
       }).rows;
       // Options by how often they are picked, among those whose share may order them; the rest below, by offers.
       const ordered = stats.rankFirst(options, o => stats.rankable(o.picked), (a, b) =>
         (stats.rankable(a.picked) && stats.rankable(b.picked) ? b.picked.value - a.picked.value : 0)
         || b.offered - a.offered || (a.card < b.card ? -1 : a.card > b.card ? 1 : 0));
-      return { source: row.source, kind: kindOf(row.kinds), offers: stats.count(row.offers, row), installs: row.installs.size, options: ordered };
+      return { source: row.source, kind: kindOf(row.kinds), offers: stats.count(row.offers, row, { sided: true }), installs: stats.installs(row),
+        options: ordered };
     });
     if (rows.length === 0) continue;
     rows.sort((a, b) => b.offers - a.offers || (a.source < b.source ? -1 : a.source > b.source ? 1 : 0));

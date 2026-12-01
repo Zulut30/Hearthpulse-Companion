@@ -357,16 +357,19 @@ function mixed(kit) {
   }
 }
 
-test('under noise every count moves and only the installations stay (steadyNumbers, A6 round 4)', () => {
+test('under noise every count moves, the installations too: nothing stays put (steadyNumbers, A6 round 5)', () => {
   // Without noise every count of the answer is there: two sources, each option with both shares.
   const exact = noisyOf(mixed)(null);
   const { sources } = exact.answer(VIEW).data;
   exact.close();
   assert.deepEqual(sources.map(s => [s.source, s.offers, s.options.length]), [['SRC_1', 40, 3], ['SRC_2', 16, 2]]);
   assert.ok(sources.every(s => s.options.every(o => o.picked !== null && o.winrate !== null)));
-  // offers, offered and the counts of both shares move under some key: published through ctx.stats.
-  const ask = kit => ['all', 'gold'].map(rank => kit.answer(VIEW, { rank }).data);
-  assert.deepEqual(steadyNumbers(noisyOf(mixed), ask), ['*.sources.*.installs']);
+  // offers, installs, offered and the counts of both shares move under some key: published through ctx.stats. Sources
+  // and options by name: their order follows the published counts, and a path names a row by its place.
+  const byName = (a, b) => ((a.source ?? a.card) < (b.source ?? b.card) ? -1 : 1);
+  const ask = kit => ['all', 'gold'].map(rank => kit.answer(VIEW, { rank }).data.sources
+    .map(s => ({ ...s, options: [...s.options].sort(byName) })).sort(byName));
+  assert.deepEqual(steadyNumbers(noisyOf(mixed), ask), []);
 });
 
 /**
@@ -401,15 +404,46 @@ test('offered is its share\'s published denominator: under noise it stays on the
     { source: 'SRC_2', kind: 'choice', offers: 9, installs: 5, options: [option('OPT_E', 9, RATE(5, 9), RATE(5, 5)), option('OPT_F', 7, RATE(2, 7), null)] },
   ] });
   exact.close();
-  // A count of 10 or 9 moves by up to 2 and keeps its side: A shows 10 to 12 with its share, E 7 to 9 without one, and
-  // offered is the share's den under every key (a count of its own read 8 or 9 for A, 10 or 11 for E).
+  // A count of 10 or 9 moves by up to 4 (A6 round 5: a steady and a cell shift) and keeps its side: A shows 10 to 14
+  // with its share, E 5 to 9 without one, and offered is the share's den under every key: one count of the option.
   for (const key of KEYS) {
     const kit = noisyOf(nearTen)(key);
     const options = new Map(kit.answer(VIEW).data.sources.flatMap(s => s.options.map(o => [o.card, o])));
     kit.close();
     for (const o of options.values()) assert.equal(o.offered, o.picked.den, `${o.card}, key ${key[0]}`);
     const [a, e] = [options.get('OPT_A'), options.get('OPT_E')];
-    assert.ok(a.offered >= 10 && a.offered <= 12 && a.picked.value !== null, `A, key ${key[0]}: ${JSON.stringify(a)}`);
-    assert.ok(e.offered >= 7 && e.offered <= 9 && e.picked.value === null, `E, key ${key[0]}: ${JSON.stringify(e)}`);
+    assert.ok(a.offered >= 10 && a.offered <= 14 && a.picked.value !== null, `A, key ${key[0]}: ${JSON.stringify(a)}`);
+    assert.ok(e.offered >= 5 && e.offered <= 9 && e.picked.value === null, `E, key ${key[0]}: ${JSON.stringify(e)}`);
+  }
+});
+
+test('review m6: an option offered in every choice of its source is its records: offers and offered are one number', () => {
+  // A Choose One source: SRC_1 offers A and B in every choice, so the source and both options hold the same records
+  // and share one fate and one shift. Installations 1-5: in the 10-choice case 1-4 play two games and 5 one (9 games),
+  // the first game of installation 1 a second choice; in the 9-choice case 1-3 play two games and 4-5 one (8 games).
+  // A is taken in the first choice of a game, B in the second and in the second games. By hand, without noise: offers
+  // and offered are 10 (or 9) and stay on that side of 10; with the share's den they are one count under every key.
+  const chooseOne = (games, twice) => kit => {
+    for (let n = 1; n <= 5; n++) {
+      for (let g = 0; g < games(n); g++) {
+        const choices = [choice('SRC_1', ['OPT_A', 'OPT_B'], [g === 0 ? 'OPT_A' : 'OPT_B'], 'choice')];
+        if (g === 0 && n <= twice) choices.push(choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_B'], 'choice', 5));
+        kit.add(n, ranked({ res: g === 0 ? 'W' : 'L', choices }));
+      }
+    }
+  };
+  for (const [offers, fill] of [[10, chooseOne(n => (n <= 4 ? 2 : 1), 1)], [9, chooseOne(n => (n <= 3 ? 2 : 1), 1)]]) {
+    const exact = noisyOf(fill)(null);
+    const [plain] = exact.answer(VIEW).data.sources;
+    exact.close();
+    assert.deepEqual([plain.offers, ...plain.options.map(o => o.offered)], [offers, offers, offers]);
+    for (const key of KEYS) {
+      const kit = noisyOf(fill)(key);
+      const [src] = kit.answer(VIEW).data.sources;
+      kit.close();
+      const shown = `${offers}, key ${key[0]}: ${JSON.stringify(src)}`;
+      assert.deepEqual(src.options.map(o => [o.offered, o.picked.den]), [[src.offers, src.offers], [src.offers, src.offers]], shown);
+      assert.ok(offers >= 10 ? src.offers >= 10 : src.offers <= 9, shown);
+    }
   }
 });
