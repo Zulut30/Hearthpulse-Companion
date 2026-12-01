@@ -262,7 +262,7 @@ export async function forgetEvents(body, env, reply) {
 // delete, in its batch: a deletion that only makes up for new records still withdraws them.
 const WITHDRAW_CHANGED = `${WITHDRAW} AND (EXISTS (SELECT 1 FROM e WHERE day < ?1) OR last_row <> (SELECT COUNT(*) FROM e))`;
 
-/** Deletes records older than KEEP_DAYS and the events' old daily counters, and withdraws what they change. */
+/** Deletes records older than KEEP_DAYS and the events' old daily counters. */
 export async function pruneEvents(env, today = Math.floor(Date.now() / DAY)) {
   await env.DB.batch([
     env.DB.prepare(WITHDRAW_RECORDS + "day < ?1)").bind(today - KEEP_DAYS),
@@ -338,9 +338,8 @@ export async function rebuildEvents(env, force) {
 // The summary's rules (docs/game-stats.md): no cell sums modes, formats or classes.
 const SUMMARY_RULES = "events-summary-2";
 // The modes of the mulligan and choice cells. Not Ranked: the record views constructed-mulligan and constructed-choices
-// publish its numbers by rank and hide a group whose difference from another one falls under the floor
-// (docs/analytics-records.md); a summary cell of the same games, which that check does not see, could give away what
-// they hide. Battlegrounds and Arena runs hold neither a mulligan nor these choices.
+// publish its numbers by rank under the nesting check of docs/analytics-records.md, which a summary cell of the same
+// games would get around (A3 review m2). Battlegrounds and Arena runs hold neither a mulligan nor these choices.
 const CELL_MODES = ["casual", "arena", "brawl"];
 // A cell's class is one of the game's. A record may name any word of CLASS; any other (one this list does not know yet,
 // or a made-up one) counts in the cell without a class, so a sender cannot open groups of its own: a list has at most
@@ -360,10 +359,9 @@ const windowRecords = (list) => `WITH r AS MATERIALIZED (
   FROM e WHERE day >= ?1 AND mode IN (${quoted(CELL_MODES)}))`;
 
 /**
- * The rows of each list in order, at most TOP of each group its `key` names (a big mode or class does not crowd out a
- * small one), and `budget` bytes of JSON in all: past it every group of either list keeps its first k rows, the largest
- * k that fits, so the ceiling cuts every group alike. Every string of a row is ASCII (the patterns of validateEvent),
- * so its length is its size in bytes.
+ * The rows of each list in order: at most TOP of each group its `key` names, so a big group does not crowd out a small
+ * one, and `budget` bytes of JSON in all, past which every group keeps its first k rows, the largest k that fits.
+ * A row's strings are ASCII (validateEvent's patterns): a length is a size in bytes.
  */
 function capRows(lists, budget) {
   const placed = lists.map(({ rows, key }) => {
@@ -375,7 +373,7 @@ function capRows(lists, budget) {
       return { row, place };
     });
   });
-  // The bytes the rows of each place in their group take in all, a comma each.
+  // Bytes of the rows at each place of their groups, a comma each.
   const size = new Array(TOP).fill(0);
   for (const list of placed) for (const { row, place } of list) if (place < TOP) size[place] += JSON.stringify(row).length + 1;
   let k = 0;

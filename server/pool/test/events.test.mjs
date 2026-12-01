@@ -424,8 +424,8 @@ test("a choice cell is one kind and one source: the same option in another kind,
 
 test("a class the game does not have opens no group: made-up classes count in the cell without a class", async () => {
   // One sender posing as five installs: twelve made-up classes (any word of four to fourteen capitals passes the
-  // record's check), ten Casual Standard games each, and ten games that name no class. A group a class would let up to
-  // 200 cards and 200 options in.
+  // record's check), ten Casual Standard games each, and ten games that name no class. As groups of their own, each
+  // would let in up to 200 cards and 200 options.
   const env = sqlite();
   let n = 0;
   const id = () => recordId(0x9000 + n++);
