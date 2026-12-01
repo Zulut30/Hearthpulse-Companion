@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Hearthpulse.Core.Constructed;
 
 namespace Hearthpulse.Core.Data;
 
@@ -27,7 +28,8 @@ public static class HistoryExport
         ("deck_name", (g, _) => Text(g.DeckName)),
         ("deck_code", (g, _) => Text(g.DeckCode)),
         ("opponent_class", (g, _) => Text(g.OpponentClass)),
-        ("opponent_archetype", (g, _) => Text(g.OpponentArchetype)),
+        // The English key in every interface language; an old Russian label that maps to no single key stays as saved.
+        ("opponent_archetype", (g, _) => Text(ArchetypeNames.KeyOf(g.OpponentArchetype) ?? g.OpponentArchetype)),
         ("went_first", (g, _) => g.WentFirst is { } first ? (first ? "true" : "false") : string.Empty),
         ("turns", (g, _) => Positive(g.Turns)),
         ("rating_before", (g, _) => Number(g.RatingBefore)),

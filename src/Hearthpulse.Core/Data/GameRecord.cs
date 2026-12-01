@@ -125,7 +125,11 @@ public sealed record GameRecord
     /// <summary>The opponent's starting-deck cards it played face up, JSON <c>[{"id":..,"turn":..}]</c>. Nothing hidden.</summary>
     public string? OpponentCards { get; init; }
 
-    /// <summary>The opponent's archetype when its played cards placed it clearly (<c>ArchetypeGuess</c>), else null.</summary>
+    /// <summary>
+    /// The opponent's archetype when its played cards placed it clearly (<c>ArchetypeGuess</c>), else null: its English
+    /// HSGuru key (<c>MetaArchetype.Key</c>). Games saved before 2026-11-30 under Russian community stats hold its Russian
+    /// label; what is sent reads both through <c>ArchetypeNames.KeyOf</c>.
+    /// </summary>
     public string? OpponentArchetype { get; init; }
 
     /// <summary>

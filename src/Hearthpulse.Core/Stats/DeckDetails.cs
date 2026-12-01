@@ -81,9 +81,30 @@ public static class DeckDetails
     /// </summary>
     /// <param name="names">The Russian archetype names fetched this run, for an archetype saved with the game.</param>
     public static string? OpponentArchetype(GameRecord game, ConstructedMeta? meta, ArchetypeTranslations? names = null) =>
-        ArchetypeGuess.FitsFormat(meta, game.Format) && game.OpponentCards is not null
-            ? ArchetypeGuess.FromSeenCards(meta, game.OpponentClass, GameCards.Turns(game.OpponentCards).Select(c => c.CardId))?.Name
-            : game.OpponentArchetype is { Length: > 0 } saved ? (names ?? ArchetypeTranslations.Empty).Display(saved) : null;
+        Archetype(game, meta, names)?.Name;
+
+    /// <summary>
+    /// <see cref="OpponentArchetype"/> with the key matchups group by: the meta's key, or the saved archetype's English
+    /// name (<see cref="ArchetypeTranslations.KeyOf"/>), so an older game's Russian label joins the games saved with its
+    /// key and two archetypes of one label stay apart; an older label of several names keeps to itself.
+    /// </summary>
+    private static (string Key, string Name)? Archetype(GameRecord game, ConstructedMeta? meta, ArchetypeTranslations? names)
+    {
+        if (ArchetypeGuess.FitsFormat(meta, game.Format) && game.OpponentCards is not null)
+        {
+            return ArchetypeGuess.FromSeenCards(meta, game.OpponentClass, GameCards.Turns(game.OpponentCards).Select(c => c.CardId)) is { } guess
+                ? (guess.Key, guess.Name)
+                : null;
+        }
+
+        if (game.OpponentArchetype is not { Length: > 0 } saved)
+        {
+            return null;
+        }
+
+        names ??= ArchetypeTranslations.Empty;
+        return (names.KeyOf(saved) ?? saved, names.DisplaySaved(saved));
+    }
 
     /// <summary>Results per opponent class, most played first.</summary>
     public static IReadOnlyList<DeckMatchup> ByOpponentClass(IReadOnlyList<GameRecord> games) =>
@@ -93,12 +114,15 @@ public static class DeckDetails
             .OrderByDescending(m => m.Record.Games)
             .ToList();
 
-    /// <summary>Results per opponent archetype where it was told (<see cref="OpponentArchetype"/>), most played first.</summary>
+    /// <summary>
+    /// Results per opponent archetype where it was told (<see cref="OpponentArchetype"/>), most played first: one row per
+    /// archetype key whatever language its games saved it in (<see cref="DeckMatchup.Key"/> is "class|key").
+    /// </summary>
     public static IReadOnlyList<DeckMatchup> ByOpponentArchetype(IReadOnlyList<GameRecord> games, ConstructedMeta? meta, ArchetypeTranslations? names = null) =>
-        games.Select(g => (Game: g, Archetype: OpponentArchetype(g, meta, names)))
+        games.Select(g => (Game: g, Archetype: Archetype(g, meta, names)))
             .Where(x => x.Archetype is not null && x.Game.OpponentClass.Length > 0)
-            .GroupBy(x => (x.Game.OpponentClass, x.Archetype!))
-            .Select(g => new DeckMatchup($"{g.Key.OpponentClass}|{g.Key.Item2}", g.Key.OpponentClass, g.Key.Item2, WinLoss.Of(g.Select(x => x.Game))))
+            .GroupBy(x => $"{x.Game.OpponentClass}|{x.Archetype!.Value.Key}", StringComparer.OrdinalIgnoreCase)
+            .Select(g => new DeckMatchup(g.Key, g.First().Game.OpponentClass, g.First().Archetype!.Value.Name, WinLoss.Of(g.Select(x => x.Game))))
             .OrderByDescending(m => m.Record.Games)
             .ToList();
 
@@ -117,7 +141,7 @@ public static class DeckDetails
         }
 
         var (opponentClass, archetype) = (matchupKey[..split], matchupKey[(split + 1)..]);
-        return games.Where(g => g.OpponentClass == opponentClass && OpponentArchetype(g, meta, names) == archetype).ToList();
+        return games.Where(g => g.OpponentClass == opponentClass && string.Equals(Archetype(g, meta, names)?.Key, archetype, StringComparison.OrdinalIgnoreCase)).ToList();
     }
 
     /// <summary>

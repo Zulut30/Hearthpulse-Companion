@@ -146,6 +146,18 @@ public sealed partial class GameStatsTests : IDisposable
     }
 
     [Fact]
+    public void An_archetype_saved_with_its_russian_label_goes_as_its_english_key_or_not_at_all()
+    {
+        // A row saved before 2026-11-30 under Russian community stats holds the label, not the key.
+        JsonObject Record(string archetype) => GameStatsRecord.Build(Ranked(null) with { OpponentArchetype = archetype }, new string('a', 32), null, null, null, null)!;
+
+        Assert.Equal("Secret Rogue", (string?)Record("Секрет Разбойник")["oarch"]);
+        // A label two archetypes share (Archmage and Pure Paladin), or one no table here knows, names none of them.
+        Assert.False(Record("Чистый Паладин").ContainsKey("oarch"));
+        Assert.False(Record("Неизвестный архетип").ContainsKey("oarch"));
+    }
+
+    [Fact]
     public void A_record_never_holds_names_the_deck_name_the_legend_number_or_what_the_game_did_not_show()
     {
         var cards = Cards();

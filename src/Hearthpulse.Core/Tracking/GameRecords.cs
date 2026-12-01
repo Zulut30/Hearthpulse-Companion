@@ -173,11 +173,11 @@ public static class GameRecords
             CardsDrawn = mulligan is null ? null : GameCards.TurnsJson(cardFacts!.Drawn(game)),
             CardsPlayed = mulligan is null ? null : GameCards.TurnsJson(cardFacts!.Played(game)),
             OpponentCards = GameCards.TurnsJson(opponentPlayed),
+            // Both archetypes as English HSGuru keys, never the interface-language names: the pool and the site compare
+            // every player's games of an archetype by its key, and the pages show it in the interface language.
             OpponentArchetype = ArchetypeGuess.FitsFormat(meta, game.FormatType)
-                ? ArchetypeGuess.FromSeenCards(meta, opponentClass, opponentPlayed.Select(c => c.CardId))?.Name
+                ? ArchetypeGuess.FromSeenCards(meta, opponentClass, opponentPlayed.Select(c => c.CardId))?.Key
                 : null,
-            // The English HSGuru key, never the interface-language name: the site compares the deck with every player's
-            // games of that archetype by this key.
             DeckArchetype = mode is "Ranked" or "Casual" && deckFits && ArchetypeGuess.FitsFormat(meta, game.FormatType)
                 ? ConstructedStats.ArchetypeOf(deck!.Code, playerClass, meta, cards)?.Key
                 : null,

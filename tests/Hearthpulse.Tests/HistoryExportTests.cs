@@ -77,6 +77,18 @@ public sealed class HistoryExportTests : IDisposable
     }
 
     [Fact]
+    public void The_opponent_archetype_is_its_english_key_also_in_a_row_saved_with_its_russian_label()
+    {
+        // A row saved before 2026-11-30 under Russian community stats holds the label: the file has the key it stands for,
+        // and the label as saved when it stands for several archetypes (Archmage and Pure Paladin) or for none known.
+        var lines = Lines(HistoryExport.Csv([Ranked with { OpponentArchetype = "Агро Паладин" }, Ranked with { OpponentArchetype = "Чистый Паладин" }, Ranked]));
+
+        Assert.Contains(",WARRIOR,Aggro Paladin,", lines[1], StringComparison.Ordinal);
+        Assert.Contains(",WARRIOR,Чистый Паладин,", lines[2], StringComparison.Ordinal);
+        Assert.Contains(",WARRIOR,Control Warrior,", lines[3], StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Names_and_battletags_never_reach_the_file()
     {
         var csv = HistoryExport.Csv([Ranked, Battlegrounds]);

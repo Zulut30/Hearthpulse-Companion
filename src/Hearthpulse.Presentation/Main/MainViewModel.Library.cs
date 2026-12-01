@@ -232,7 +232,7 @@ public sealed partial class MainViewModel
             ModeText = ModeOf(g),
             OpponentHeroCardId = g.OpponentHeroCardId is { Length: > 0 } ? g.OpponentHeroCardId : DeckString.ClassHero(g.OpponentClass) ?? string.Empty,
             Opponent = g.OpponentClass is { Length: > 0 } opponent ? Loc.F("Main.Game.Vs", OverlayViewModel.ClassName(opponent)) : string.Empty,
-            OpponentArchetype = g.OpponentArchetype is { Length: > 0 } archetype ? ArchetypeNames.Display(archetype) ?? archetype : string.Empty,
+            OpponentArchetype = g.OpponentArchetype is { Length: > 0 } archetype ? ArchetypeNames.DisplaySaved(archetype) : string.Empty,
             Result = ResultText(g.Result),
             ResultKey = resultKey,
             Rating = rating,

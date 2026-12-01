@@ -196,6 +196,7 @@ public sealed partial class GameSession
         {
             Details = details,
             Key = record.Key,
+            StartedAt = record.StartedAt,
             GameType = record.GameType,
             Format = record.Format,
             ConstructedPicks = record.IsBattlegrounds ? [] : _picks.Picks,

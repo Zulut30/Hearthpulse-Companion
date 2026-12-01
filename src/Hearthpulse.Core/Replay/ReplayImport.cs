@@ -447,7 +447,10 @@ public static partial class ReplayImport
     [GeneratedRegex("^[A-Z][A-Za-z]{0,23}$", RegexOptions.CultureInvariant)]
     private static partial Regex ModeName();
 
-    /// <summary>An archetype as the meta names it ("Zoo Warlock", "Зоолок"): letters, digits, spaces and a few marks, nothing like a link or a path.</summary>
+    /// <summary>
+    /// An archetype as a game saved it: the English HSGuru name ("Zoo Warlock"), or the Russian label of an older file
+    /// ("Зоолок"); letters, digits, spaces and a few marks, nothing like a link or a path.
+    /// </summary>
     [GeneratedRegex(@"^[\p{L}\p{N}][\p{L}\p{N} '&()+\-]{0,59}$", RegexOptions.CultureInvariant)]
     private static partial Regex ArchetypeName();
 
