@@ -543,6 +543,28 @@ test("games is published from 5 installs, as every number of the summary: 4 answ
   assert.equal(JSON.parse(await rebuildEvents(env, true)).games, 13, "the fifth install's first game");
 });
 
+test("the install count behind games reads the window's records by day, under 5 installs too: none of the older ones", async () => {
+  // Five installs sent a game 31 days ago, a day before the window, and four of them one today. Read by install, the
+  // count went through every stored record looking for a fifth install of the window (A3 QA Q5).
+  const env = sqlite();
+  let n = 0;
+  const id = () => recordId(0xe000 + n++);
+  for (let i = 1; i <= 5; i++) {
+    await post("/v1/events", { v: 1, iid: installId(i), games: [casual({ id: id(), day: TODAY - 31 }), ...(i < 5 ? [casual({ id: id() })] : [])] }, env);
+  }
+  const sql = [];
+  const { prepare } = env.DB;
+  env.DB.prepare = (text) => {
+    sql.push(text);
+    return prepare(text);
+  };
+  assert.equal(JSON.parse(await rebuildEvents(env, true)).games, null, "4 games of 4 installs in the window");
+  const count = sql.find((text) => text.includes("SELECT DISTINCT iid"));
+  const plan = env.db.prepare(`EXPLAIN QUERY PLAN ${count}`).all().map((row) => row.detail).filter((detail) => / e /.test(` ${detail} `));
+  assert.equal(plan.length, 2, plan.join("; "));
+  assert.ok(plan.every((detail) => detail.startsWith("SEARCH e USING") && detail.includes("e_by_day (day>?)")), plan.join("; "));
+});
+
 // ---- Opening-hand pairs (metric mulligan.pair_winrate, rules mull-pairs-1) ---------------------------------------
 
 let sequence = 0x1000;

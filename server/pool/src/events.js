@@ -435,10 +435,11 @@ async function buildOnce(env, force) {
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
 
   // The games come from the day index alone; the install count stops at the floor, reading records only until it has
-  // found MIN_PLAYERS installs.
+  // found MIN_PLAYERS installs. It reads them by day too (INDEXED BY): by install, the planner's choice, it read every
+  // stored record when the window held fewer installs (A3 QA Q5).
   const total = await env.DB.prepare(
     `SELECT (SELECT COUNT(*) FROM e WHERE day >= ?1 AND mode <> 'arena_run') AS games,
-            (SELECT COUNT(*) FROM (SELECT DISTINCT iid FROM e WHERE day >= ?1 AND mode <> 'arena_run' LIMIT ?2)) AS installs`)
+            (SELECT COUNT(*) FROM (SELECT DISTINCT iid FROM e INDEXED BY e_by_day WHERE day >= ?1 AND mode <> 'arena_run' LIMIT ?2)) AS installs`)
     .bind(since, MIN_PLAYERS).first();
   const head = {
     rules: SUMMARY_RULES,
