@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "about": [
+    "The answers of GET /v1/events/mulligan-pairs?fmt=standard&cls=MAGE while the pool has no pair table to serve: before its first publication (not_published) and after a deletion withdrew it until the next day's publication (rebuilding). TASK-2026-11-26-pro-collection A12.",
+    "server/pool/test/events.test.mjs checks that both entrypoints answer exactly these; tests/Hearthpulse.Tests/MulliganPairsTests.cs that the app reads each as an answer with no pairs, without an error."
+  ],
+  "answers": {
+    "not_published": { "v": 1, "metric": "mulligan.pair_winrate", "rules": "mull-pairs-1", "fmt": "standard", "cls": "MAGE", "window": 30, "updated": null, "reason": "not_published", "minGames": 200, "minInstalls": 5, "pairs": [] },
+    "rebuilding": { "v": 1, "metric": "mulligan.pair_winrate", "rules": "mull-pairs-1", "fmt": "standard", "cls": "MAGE", "window": 30, "updated": null, "reason": "rebuilding", "minGames": 200, "minInstalls": 5, "pairs": [] }
+  }
+}

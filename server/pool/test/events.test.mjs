@@ -3,11 +3,19 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../src/index.js";
-import { pruneEvents, rebuildEvents, validateEvent } from "../src/events.js";
+import { PUBLISH_HOUR, pruneEvents, rebuildEvents, validateEvent } from "../src/events.js";
 import { openDatabase } from "../node/sqlite.mjs";
 
 const TODAY = Math.floor(Date.now() / 86_400_000);
 const IID = "1".repeat(32);
+/** hh:mm UTC of `day` (days since 1970). */
+const at = (day, hours, minutes = 0) => day * 86_400_000 + hours * 3_600_000 + minutes * 60_000;
+/** A build at noon UTC counts up to today whatever the hour the tests run (one before 04:00 UTC counts the day before). */
+const NOON = at(TODAY, 12);
+/** What the pair route answers with no table to serve, as the app's tests read it too (MulliganPairsTests). */
+const UNPUBLISHED = JSON.parse(readFileSync(new URL("fixtures/mulligan-pairs-unpublished.json", import.meta.url), "utf8")).answers;
+/** What the summary answers with none to serve. */
+const noSummary = (reason) => ({ rules: "events-summary-2", window: 30, updated: null, reason, games: null, days: [], discover: [], mulligan: [] });
 
 const ranked = (overrides = {}) => ({
   id: "a".repeat(32), day: TODAY, mode: "ranked", fmt: "standard", rank: "diamond", cls: "MAGE", hero: "HERO_08",
@@ -592,7 +600,7 @@ test("the install count behind games reads the window's records by day, under 5 
     sql.push(text);
     return prepare(text);
   };
-  assert.equal(JSON.parse(await rebuildEvents(env, true)).games, null, "4 games of 4 installs in the window");
+  assert.equal(JSON.parse(await rebuildEvents(env, true, NOON)).games, null, "4 games of 4 installs in the window");
   const count = sql.find((text) => text.includes("SELECT DISTINCT iid"));
   const plan = env.db.prepare(`EXPLAIN QUERY PLAN ${count}`).all().map((row) => row.detail).filter((detail) => / e /.test(` ${detail} `));
   assert.equal(plan.length, 2, plan.join("; "));
@@ -649,6 +657,7 @@ test("the pair table counts the four keep cells of a pair by hand, and nothing f
   // A kept without B on offer says nothing about the pair; both copies of one card are not a pair.
   await send(env, install(1), 5, 5, { mull: hand(["CARD_A", "CARD_A", "CARD_Q"], ["CARD_A", "CARD_A"]) });
 
+  await rebuildEvents(env, true, NOON);
   const response = await pairs(env);
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "no-store");
@@ -670,16 +679,18 @@ test("a pair needs 200 games with both kept and 5 installs: 199 games or 4 insta
   const short = sqlite();
   await spread(short, [1, 2, 3, 4], 40, 20, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });
   await send(short, install(5), 39, 20, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });
+  await rebuildEvents(short, true, NOON);
   assert.deepEqual((await (await pairs(short)).json()).pairs, [], "199 games of 5 installs");
 
   const few = sqlite();
   await spread(few, [1, 2, 3, 4], 50, 25, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });
+  await rebuildEvents(few, true, NOON);
   assert.deepEqual((await (await pairs(few)).json()).pairs, [], "200 games of 4 installs");
 
   // The 200th game publishes it; a comparison cell of four installs stays hidden.
   await send(short, install(5), 1, 0, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });
   await spread(short, [1, 2, 3, 4], 5, 2, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A"]) });
-  short.db.exec("DELETE FROM snap");
+  await rebuildEvents(short, true, NOON);
   assert.deepEqual((await (await pairs(short)).json()).pairs,
     [{ a: "CARD_A", b: "CARD_B", installs: 5, both: [200, 100], onlyA: null, onlyB: null, none: null }]);
 });
@@ -692,6 +703,7 @@ test("a class the game does not have opens no pair group: its games are left out
   const both = hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]);
   for (const cls of ["ZZZZ", "NEUTRAL", "MAGE"]) await spread(env, [1, 2, 3, 4, 5], 40, 20, { cls, mull: both });
 
+  await rebuildEvents(env, true, NOON);
   assert.deepEqual((await (await pairs(env)).json()).pairs,
     [{ a: "CARD_A", b: "CARD_B", installs: 5, both: [200, 100], onlyA: null, onlyB: null, none: null }]);
   for (const cls of ["ZZZZ", "NEUTRAL"]) assert.deepEqual((await (await pairs(env, `fmt=standard&cls=${cls}`)).json()).pairs, [], cls);
@@ -699,52 +711,122 @@ test("a class the game does not have opens no pair group: its games are left out
   assert.deepEqual(Object.keys(table.groups), ["standard|MAGE"]);
 });
 
-test("forget withdraws the pair table with the summary, and the rebuilt table has lost the games of that install", async () => {
-  const env = sqlite();
-  await spread(env, [1, 2, 3, 4, 5], 40, 24, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });
-  assert.equal((await (await pairs(env)).json()).pairs.length, 1);
-  await worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} });
-  assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs')").get().n, 2);
+/** The two routes' answers as text, read through the Worker's fetch. */
+const readBoth = async (env) => Promise.all([
+  worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} }).then((r) => r.text()),
+  pairs(env).then((r) => r.text()),
+]);
+/** How many of the two views serve numbers now. */
+const served = (env) => env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs') AND body <> ''").get().n;
+const keptBoth = () => hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]);
 
-  const response = await post("/v1/events/forget", { iid: install(3) }, env);
-  assert.deepEqual(await response.json(), { ok: true, deleted: 40 });
-  assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs')").get().n, 0, "both views withdrawn");
-  assert.deepEqual((await (await pairs(env)).json()).pairs, [], "160 games of 4 installs are under both thresholds");
+for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", nodeSqlite]]) {
+  test(`A12 on ${adapter}: the summary and the pair table are built once a day, from 04:00 UTC; reads, new records and the clean-up build nothing`, async () => {
+    const env = open();
+    // 200 Ranked Standard Mage games of five installs, played yesterday, both cards kept: a published pair.
+    await spread(env, [1, 2, 3, 4, 5], 40, 24, { day: TODAY - 1, mull: keptBoth() });
+    const [summary, table] = await readBoth(env);
+    assert.deepEqual(JSON.parse(summary), noSummary("not_published"), "no read builds them");
+    assert.deepEqual(JSON.parse(table), UNPUBLISHED.not_published);
 
-  // Six installs: forgetting one leaves a published pair without its games.
-  const wide = sqlite();
-  await spread(wide, [1, 2, 3, 4, 5, 6], 40, 24, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });
-  assert.deepEqual((await (await pairs(wide)).json()).pairs[0].both, [240, 144]);
-  await post("/v1/events/forget", { iid: install(6) }, wide);
-  assert.deepEqual((await (await pairs(wide)).json()).pairs, [{ a: "CARD_A", b: "CARD_B", installs: 5, both: [200, 120], onlyA: null, onlyB: null, none: null }]);
+    // Yesterday's publication, the pool's first.
+    assert.notEqual(await rebuildEvents(env, false, at(TODAY - 1, 4)), null);
+    const first = await readBoth(env);
+    assert.deepEqual([JSON.parse(first[0]).updated, JSON.parse(first[0]).games], [at(TODAY - 1, 4), 200]);
+    assert.deepEqual(JSON.parse(first[1]).pairs[0].both, [200, 120]);
+
+    // A sixth install's games come in, the clean-up runs, the cron runs again before 04:00: two reads of the day are one.
+    await send(env, install(6), 40, 24, { day: TODAY - 1, mull: keptBoth() });
+    await pruneEvents(env);
+    assert.equal(await rebuildEvents(env, false, at(TODAY, 3, 59)), null, "not due before 04:00 UTC");
+    assert.deepEqual(await readBoth(env), first);
+
+    // 04:00 UTC: today's publication counts them, and is the day's only one.
+    assert.notEqual(await rebuildEvents(env, false, at(TODAY, 4)), null);
+    const second = await readBoth(env);
+    assert.deepEqual([JSON.parse(second[0]).updated, JSON.parse(second[0]).games], [at(TODAY, 4), 240]);
+    assert.deepEqual(JSON.parse(second[1]).pairs[0].both, [240, 144]);
+    await send(env, install(7), 40, 24, { day: TODAY - 1, mull: keptBoth() });
+    assert.equal(await rebuildEvents(env, false, at(TODAY, 23, 59)), null);
+    assert.deepEqual(await readBoth(env), second);
+  });
+
+  test(`A12 on ${adapter}: a forget withdraws both until the next day's publication, which counts without that install`, async () => {
+    const env = open();
+    await spread(env, [1, 2, 3, 4, 5, 6], 40, 24, { day: TODAY - 1, mull: keptBoth() });
+    await rebuildEvents(env, false, at(TODAY, 4));
+    const [summary, table] = (await readBoth(env)).map((text) => JSON.parse(text));
+    assert.deepEqual([summary.games, table.pairs[0].both], [240, [240, 144]]);
+
+    assert.deepEqual(await (await post("/v1/events/forget", { iid: install(6) }, env)).json(), { ok: true, deleted: 40 });
+    const withdrawn = [JSON.stringify(noSummary("rebuilding")), JSON.stringify(UNPUBLISHED.rebuilding)];
+    assert.deepEqual((await readBoth(env)).map((text) => JSON.stringify(JSON.parse(text))), withdrawn);
+    // Nothing brings them back within the day: neither the cron nor the clean-up, so no second reading of the day
+    // differs from the first by the deleted games.
+    assert.equal(await rebuildEvents(env, false, at(TODAY, 23, 59)), null);
+    await pruneEvents(env);
+    assert.deepEqual((await readBoth(env)).map((text) => JSON.stringify(JSON.parse(text))), withdrawn);
+
+    assert.notEqual(await rebuildEvents(env, false, at(TODAY + 1, 4)), null);
+    const [next, nextTable] = (await readBoth(env)).map((text) => JSON.parse(text));
+    assert.deepEqual([next.updated, next.games], [at(TODAY + 1, 4), 200]);
+    assert.deepEqual(nextTable.pairs, [{ a: "CARD_A", b: "CARD_B", installs: 5, both: [200, 120], onlyA: null, onlyB: null, none: null }]);
+  });
+
+  test(`A12 on ${adapter}: a forget of an install the publication read nothing of withdraws nothing`, async () => {
+    const env = open();
+    await spread(env, [1, 2, 3, 4, 5], 40, 24, { day: TODAY - 1, mull: keptBoth() });
+    // Install 9 played 40 days ago, before the 31 days the publication reads; install 8 sent nothing.
+    await send(env, install(9), 3, 3, { day: TODAY - 40, mull: keptBoth() });
+    await rebuildEvents(env, false, at(TODAY, 4));
+    const published = await readBoth(env);
+
+    assert.deepEqual(await (await post("/v1/events/forget", { iid: install(8) }, env)).json(), { ok: true, deleted: 0 });
+    assert.deepEqual(await (await post("/v1/events/forget", { iid: install(9) }, env)).json(), { ok: true, deleted: 3 });
+    assert.equal(served(env), 2);
+    assert.deepEqual(await readBoth(env), published);
+  });
+
+  test(`A12 on ${adapter}: the clean-up withdraws both only when it deletes a record their publication read`, async () => {
+    const env = open();
+    const old = (id, day) => env.db.prepare("INSERT INTO e (id, iid, day, mode, fmt, v, body) VALUES (?, ?, ?, 'ranked', 'standard', 1, '{}')")
+      .run(id, install(2), day);
+    await spread(env, [1, 2, 3, 4, 5], 40, 24, { day: TODAY - 1, mull: keptBoth() });
+    await rebuildEvents(env, false, at(TODAY, 4));
+    const published = await readBoth(env);
+
+    // A record came in, and the clean-up deleted one of 181 days ago, which this publication did not read.
+    await send(env, install(1), 1, 1, { day: TODAY - 1, mull: keptBoth() });
+    old("old1", TODAY - 181);
+    await pruneEvents(env, TODAY);
+    assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM e WHERE id = 'old1'").get().n, 0);
+    assert.equal(served(env), 2);
+    assert.deepEqual(await readBoth(env), published);
+
+    // A publication of a pool that published nothing for five months read a record the clean-up deletes: both go.
+    old("old2", TODAY - 185);
+    await rebuildEvents(env, true, at(TODAY - 160, 4));
+    assert.equal(served(env), 2);
+    await pruneEvents(env, TODAY);
+    assert.deepEqual((await readBoth(env)).map((text) => JSON.stringify(JSON.parse(text))),
+      [JSON.stringify(noSummary("rebuilding")), JSON.stringify(UNPUBLISHED.rebuilding)]);
+  });
+}
+
+test("A12: the Worker's cron runs at the publication hour every day", () => {
+  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
+  const crons = JSON.parse(/^crons = (\[.*\])$/m.exec(toml)[1]);
+  const daily = crons.filter((cron) => {
+    const [minute, hours, ...rest] = cron.split(" ");
+    return minute === "0" && hours.split(",").map(Number).includes(PUBLISH_HOUR) && rest.join(" ") === "* * *";
+  });
+  assert.equal(daily.length, 1, crons.join("; "));
 });
 
-test("the clean-up withdraws the summary and the pair table when it deletes a record or records came in, not otherwise", async () => {
-  const env = sqlite();
-  const views = () => env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs')").get().n;
-  const old = (n) => env.db.prepare("INSERT INTO e (id, iid, day, mode, fmt, v, body) VALUES (?, ?, ?, 'ranked', 'standard', 1, '{}')")
-    .run(`old${n}`, install(2), TODAY - 181);
-  const empty = await pairs(env);
-  assert.equal(empty.status, 200);
-  assert.deepEqual((await empty.json()).pairs, []);
-  assert.equal(views(), 2, "an empty pool publishes both");
-
-  await pruneEvents(env);
-  assert.equal(views(), 2, "nothing deleted, nothing new: the next read builds nothing");
-  await send(env, install(1), 1, 1, {});
-  await pruneEvents(env);
-  assert.equal(views(), 0, "a record came in since the build");
-
-  old(1);
-  await rebuildEvents(env, true);
-  await pruneEvents(env);
-  assert.equal(views(), 0, "an old record deleted");
-  old(2);
-  await rebuildEvents(env, true);
-  await send(env, install(1), 1, 1, {});
-  await pruneEvents(env);
-  assert.equal(views(), 0, "an old record deleted and a new one in: the same count, other records");
-  assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM e").get().n, 2);
+test("A12: the Node service drops the triggers 0008 put on the records; those of the shared games and picks stay", () => {
+  const { db } = nodeSqlite();
+  const triggers = db.prepare("SELECT tbl_name AS t FROM sqlite_master WHERE type = 'trigger'").all().map((r) => r.t);
+  assert.deepEqual([...new Set(triggers)].sort(), ["c", "g"]);
 });
 
 test("GET /v1/events/mulligan-pairs answers 400 to a missing or malformed format or class", async () => {
@@ -783,6 +865,7 @@ test("a forget that lands between the build's reads and its publication is not p
   // Without the fence this build would publish the pair (200 games of 5 installs) it read before the forget.
   interleave(env, () => post("/v1/events/forget", { iid: install(5) }, env));
 
+  await rebuildEvents(env, true, NOON);
   const response = await pairs(env);
 
   assert.equal(response.status, 200);
@@ -793,31 +876,33 @@ test("a forget that lands between the build's reads and its publication is not p
   assert.deepEqual(summary.days, [], "four installs are no day cell");
 });
 
-test("the summary read is fenced the same way", async () => {
+test("the summary goes through the same fence", async () => {
   const env = sqlite();
   await spread(env, [1, 2, 3, 4, 5], 4, 2, { mode: "casual", rank: undefined, mull: hand(["CARD_A", "CARD_B"], ["CARD_A"]) });
   interleave(env, () => post("/v1/events/forget", { iid: install(1) }, env));
 
+  await rebuildEvents(env, true, NOON);
   const response = await worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} });
 
   const summary = await response.json();
+  assert.equal(summary.updated, NOON, "published");
   assert.equal(summary.games, null, "20 games of 5 installs before the forget, 16 of 4 after");
   assert.deepEqual(summary.days, []);
   assert.deepEqual(summary.mulligan, [], "20 offers of 5 installs before the forget, 16 of 4 after");
 });
 
-test("a build that deletions keep overtaking publishes nothing and answers 503", async () => {
+test("a build that deletions keep overtaking publishes nothing and fails; the routes answer that nothing is published", async () => {
   const env = sqlite();
   await spread(env, [1, 2, 3, 4, 5], 40, 24, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });
   interleave(env, () => pruneEvents(env), true);
 
-  for (const response of [await pairs(env), await worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} })]) {
-    assert.equal(response.status, 503);
-    assert.equal(response.headers.get("retry-after"), "30");
-    assert.equal(response.headers.get("cache-control"), "no-store");
-  }
+  await assert.rejects(rebuildEvents(env, true, NOON), /events_build_overtaken/);
   assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs')").get().n, 0);
-  await assert.rejects(rebuildEvents(env, true), /events_build_overtaken/);
+  for (const response of [await pairs(env), await worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} })]) {
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal((await response.json()).reason, "not_published");
+  }
 });
 
 test("the fence is a row of snap that deletions raise and nothing else touches", async () => {

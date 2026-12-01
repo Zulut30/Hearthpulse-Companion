@@ -248,6 +248,30 @@ every minute until the pass goes through. A `built` later than now means the clo
 publication comes until the clock reaches that day, and the answers say `stale: true` until it reaches `built`. Put the
 clock right (NTP) and tell the owner when it lasted past a 04:00.
 
+**The summary and the pair table of the records** (`/v1/events/summary`, `/v1/events/mulligan-pairs`,
+TASK-2026-11-26-pro-collection A12; docs/game-stats.md, "Server") publish by the same rule, in the same timer job,
+right after the views: once a day from 04:00 UTC, never built by a read. Migration `0011_events_daily.sql` runs at every
+start and drops the triggers 0008 put on `e`. A forget of an installation with a record of their last 31 days withdraws
+both until the next publication: they answer 200 with `"updated":null,"reason":"rebuilding"` and no numbers, which the
+app takes as no pairs. No journal line says so (`records_withdrawn` names the views only): the misuse above blanks
+them too. A failed build logs `events_publish_failed` and is tried again the next minute. After a deploy, as the
+service account:
+
+```
+curl -s http://127.0.0.1:3181/v1/events/summary | head -c 160; echo
+curl -s 'http://127.0.0.1:3181/v1/events/mulligan-pairs?fmt=standard&cls=MAGE' | head -c 300; echo
+sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'e'"
+```
+
+Expect `updated` (ms since 1970, UTC) in the current publication day: the minute after the start when the old code had
+not built them since the last 04:00, else the old code's build, which stays until the next 04:00 (a summary without
+`"rules"` is then the code before A3's; nothing to do, the next 04:00 publishes `"rules":"events-summary-2"`). No
+trigger on `e` is listed. After the next 04:01 UTC both `updated` values are a minute or so after 04:00 of the day
+(the view pass runs first) and the summary has `"rules":"events-summary-2"`. An operator who deletes records by SQL past
+`/v1/events/forget` withdraws both by hand until the next publication: `sqlite3 /var/lib/hearthpulse-pool/pool.sqlite
+"UPDATE snap SET body = '' WHERE mode IN ('events', 'mull-pairs')"` (deleting the rows instead makes the next minute
+publish them again, with the deleted records gone, a second reading of the day).
+
 Published counts carry the pool's noise (analytics-records.md, "Noise"). Its key is the `snap` row `records-key`, 32
 random bytes the first pass made: no host setting, nothing to configure. Keep it with the database (a backup carries
 it); never delete, edit or copy it elsewhere, never print it. The pass that makes it logs
@@ -337,6 +361,7 @@ rows: they answer `not_published` until the next 04:00 UTC after the fix. A file
 | Code | Meaning | What waits |
 |---|---|---|
 | `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back. `cause: records_noise_key_invalid`: the `records-key` row is not a key ("Record views" above) | every view keeps its previous row; the next minute tries again, until the day's publication goes through |
+| `events_publish_failed` | the day's publication of the summary and the pair table failed (`cause` as above; `events_build_overtaken`: deletions overtook the build three times) | both keep what they had (the day before's numbers, or withdrawn); the next minute tries again, until the day's publication goes through |
 | `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice; `cause`: our code, as `noise_name` for one name on two counts of a group or `nesting_outside`, or `error` for any other throw), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`, `cause: nesting_undeclared`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none) and its index, said `stale`; the others publish; retried by the next day's publication, so a broken view shows once a day |
 | `records_index_unreadable` | a forget found a view's index unreadable (`view`); logged once the forget commits | that view is withdrawn until the next publication, which writes the index anew |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |

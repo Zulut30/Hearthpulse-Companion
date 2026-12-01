@@ -4,17 +4,20 @@
 //
 // A record is one row of table `e` (WITHOUT ROWID: the row and the day index are the only writes), with the random id
 // of the install that sent it so the player can have all of their records deleted (POST /v1/events/forget).
-// Records are kept for KEEP_DAYS. The cron job (the Node service: the read that finds none) builds the summary
-// (/v1/events/summary) over the days from today - WINDOW_DAYS on, which is 31 days plus a record dated tomorrow: the
-// games and, of the Casual, Arena and Brawl games, the games per day and for each mode, format and class the most
-// picked Discover options and the mulligan keep rate per card, each from MIN_CELL games of MIN_PLAYERS installs or
-// more. The same build makes the opening-hand pair table (/v1/events/mulligan-pairs, metric mulligan.pair_winrate of
-// docs/analytics-metrics.md).
-// Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a forget withdraws
-// both published views with the records (the clean-up: when it deletes one, or records came in since the build).
+// Records are kept for KEEP_DAYS. Once a day, at PUBLISH_HOUR UTC, the cron job (the Node service: the timer of its
+// record pass) publishes the summary (/v1/events/summary) over the days from the publication day - WINDOW_DAYS on,
+// which is 31 days plus a record dated tomorrow: the games and, of the Casual, Arena and Brawl games, the games per day
+// and for each mode, format and class the most picked Discover options and the mulligan keep rate per card, each from
+// MIN_CELL games of MIN_PLAYERS installs or more. The same build makes the opening-hand pair table
+// (/v1/events/mulligan-pairs, metric mulligan.pair_winrate of docs/analytics-metrics.md). A read serves what was
+// published and builds nothing.
+// Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a deletion of
+// records the publication read withdraws both views until the next day's publication, which counts without them.
+// Nothing is built before it: a build right after a forget, set against the one before, would give the deleted records
+// exactly (TASK-2026-11-26-pro-collection A12).
 // A finished Arena run is one record of its own (mode "arena_run", contract K1 of TASK-2026-11-26-pro-collection). The
-// Node service also publishes the views of node/records from the records once a day (docs/analytics-records.md): a
-// forget withdraws the views that took its records until the next publication.
+// Node service also publishes the views of node/records from the records at the same hour (docs/analytics-records.md):
+// a forget withdraws the views that took its records until the next publication.
 
 const CARD = /^[A-Za-z0-9_]{3,64}$/;
 const TRIBE = /^[A-Z0-9_]{2,24}$/;
@@ -34,6 +37,17 @@ const RESULTS = new Set(["W", "L", "T"]);
 const KINDS = new Set(["discover", "adapt", "chooseone", "dredge", "excavate", "trinket", "quest", "reward", "hero", "choice"]);
 
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
+/**
+ * The hour (UTC) of the daily publication of the summary and the pair table here and of the record views
+ * (node/records/index.mjs): one reading a day (owner, 2026-12-01). 07:00 in Moscow, before most players' evening, and
+ * after midnight UTC, so a publication counts up to the day it is made.
+ */
+export const PUBLISH_HOUR = 4;
+/** The publication day of a time: a day runs from PUBLISH_HOUR UTC to the next. */
+export const publicationOf = (now) => Math.floor((now - PUBLISH_HOUR * HOUR) / DAY);
+/** When the publication of publication day `p` is due. */
+export const publicationTime = (p) => p * DAY + PUBLISH_HOUR * HOUR;
 const KEEP_DAYS = 180;
 const WINDOW_DAYS = 30;
 const MAX_BATCH = 20;
@@ -62,8 +76,12 @@ const PAIR_FORMATS = new Set(["standard", "wild"]);
 const GAME_CLASSES = ["DEATHKNIGHT", "DEMONHUNTER", "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN",
   "WARLOCK", "WARRIOR"];
 const quoted = (list) => list.map((x) => `'${x}'`).join(", ");
-// Every published view built from the records: withdrawn together whenever records are deleted.
-const WITHDRAW = "DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')";
+// Withdraws the summary and the pair table: body '' with `built` kept, so the day stays published and nothing is built
+// before the next. The days they read start WINDOW_DAYS before the publication day, one more for a build before
+// PUBLISH_HOUR (publicationOf); a record of those days sent after the build withdraws them too. Before the delete.
+const withdrawReading = (filter) => `UPDATE snap SET body = '' WHERE mode IN ('events', 'mull-pairs')
+  AND EXISTS (SELECT 1 FROM e WHERE e.day >= snap.built / ${DAY} - ${WINDOW_DAYS + 1} AND ${filter})`;
+const WITHDRAW = withdrawReading("e.iid = ?1");
 // The views of the Node service's record pass are `snap` rows with this prefix (node/records/index.mjs; none in D1),
 // published once a day from the records of the 90 days up to that day. A forget withdraws the views that took the
 // deleted records through env.RECORDS (the Node service's hook, in the forget's transaction; docs/analytics-records.md,
@@ -271,27 +289,27 @@ export async function forgetEvents(body, env, reply) {
   // The Node service withdraws its record views that took these records, in the request's transaction. Its hook is
   // synchronous (node:sqlite), as the batch below is: every write of a forget is done when this call returns.
   env.RECORDS?.forget(body.iid);
-  // One batch (a transaction in D1 and in the Node service): the records and every view built from them go together,
-  // and the fence rises with them, so a build that read these records before the delete cannot publish them after it.
-  const [result] = await env.DB.batch([
+  // One batch (a transaction in D1 and in the Node service): the records and the views they were read into go
+  // together, and the fence rises with them, so a build that read these records before the delete cannot publish them
+  // after it.
+  const [, result] = await env.DB.batch([
+    env.DB.prepare(WITHDRAW).bind(body.iid),
     env.DB.prepare("DELETE FROM e WHERE iid = ?1").bind(body.iid),
-    env.DB.prepare(WITHDRAW),
     env.DB.prepare(DELETED).bind(Date.now()),
   ]);
   return reply({ ok: true, deleted: changes(result) });
 }
 
-// The clean-up withdraws the summary and the pair table only when they no longer count what is stored: it deletes a
-// record, or records came in since their build (a view's last_row is the number of records it read). Read before the
-// delete, in its batch: a deletion that only makes up for new records still withdraws them.
-const WITHDRAW_CHANGED = `${WITHDRAW} AND (EXISTS (SELECT 1 FROM e WHERE day < ?1) OR last_row <> (SELECT COUNT(*) FROM e))`;
+// The clean-up: the records it deletes, older than KEEP_DAYS, which only a publication five months old read (a pool
+// that published nothing since). Records that came in since the publication withdraw nothing: they wait for the next.
+const WITHDRAW_OLD = withdrawReading("e.day < ?1");
 
 /** Deletes records older than KEEP_DAYS and the events' old daily counters. */
 export async function pruneEvents(env, today = Math.floor(Date.now() / DAY)) {
   await env.DB.batch([
     env.DB.prepare(DROP_RECORD_INDEXES).bind(today - KEEP_DAYS),
     env.DB.prepare(WITHDRAW_RECORDS + "day < ?1)").bind(today - KEEP_DAYS),
-    env.DB.prepare(WITHDRAW_CHANGED).bind(today - KEEP_DAYS),
+    env.DB.prepare(WITHDRAW_OLD).bind(today - KEEP_DAYS),
     env.DB.prepare("DELETE FROM e WHERE day < ?1").bind(today - KEEP_DAYS),
     env.DB.prepare("DELETE FROM equota WHERE day < ?1").bind(today - 7),
     env.DB.prepare(DELETED).bind(Date.now()),
@@ -333,7 +351,7 @@ const PAIRS_SQL = `
  * {a, b, installs, both: [games, wins], onlyA, onlyB, none}; a comparison cell (only a kept, only b kept, neither
  * kept) is null under MIN_PLAYERS installs or MIN_CELL games. No install id, record id or deck.
  */
-async function buildPairs(env, since, today) {
+async function buildPairs(env, since, today, now) {
   const rows = (await env.DB.prepare(PAIRS_SQL).bind(since, MIN_PAIR_GAMES, MIN_PLAYERS, today).all()).results;
   const groups = {};
   for (const r of rows) {
@@ -345,17 +363,22 @@ async function buildPairs(env, since, today) {
     }
     list.push(pair);
   }
-  return { window: WINDOW_DAYS, updated: Date.now(), groups };
+  return { window: WINDOW_DAYS, updated: now, groups };
 }
 
 /**
- * Builds the summary and the opening-hand pair table (when records came in since the last build, or with force) and
- * keeps both in `snap`, written together and only behind the deletion fence. Returns the summary's body; throws when
- * deletions kept overtaking the build (the caller answers 503 and nothing stale is published).
+ * The daily publication of the summary and the pair table at `now`: due at the first call of a publication day (from
+ * PUBLISH_HOUR UTC; at once for a pool with none) or with force; records that came in and a withdrawal do not make it
+ * due. Written together, behind the deletion fence. Returns the summary's body, null when not due; throws when
+ * deletions kept overtaking the build (nothing is published; the next call tries again).
  */
-export async function rebuildEvents(env, force) {
+export async function rebuildEvents(env, force = false, now = Date.now()) {
+  if (!force) {
+    const last = await env.DB.prepare("SELECT built FROM snap WHERE mode = 'events'").first();
+    if (last && publicationOf(last.built) >= publicationOf(now)) return null;
+  }
   for (let attempt = 0; attempt < BUILD_ATTEMPTS; attempt++) {
-    const built = await buildOnce(env, force);
+    const built = await buildOnce(env, now);
     if (built !== undefined) return built;
   }
   throw new Error("events_build_overtaken");
@@ -403,17 +426,15 @@ function capRows(lists, budget) {
   return placed.map((list) => list.filter(({ place }) => place < k).map(({ row }) => row));
 }
 
-/** One build: the summary's body, null when nothing needed building, undefined when a deletion overtook it. */
-async function buildOnce(env, force) {
+/** One build, published at `now`: the summary's body, or undefined when a deletion overtook it (nothing is written). */
+async function buildOnce(env, now) {
   // Before any read of the records: whatever is deleted from here on raises the fence above this number.
   const revision = (await env.DB.prepare(REVISION).first())?.last_row ?? 0;
-  const today = Math.floor(Date.now() / DAY);
+  // The publication day, not the UTC day: a build before PUBLISH_HOUR publishes the day before, so a day's windows are
+  // published once, at the hour, as the record views' are.
+  const today = publicationOf(now);
   const since = today - WINDOW_DAYS;
   const last = (await env.DB.prepare("SELECT COUNT(*) AS n FROM e").first())?.n ?? 0;
-  if (!force) {
-    const snap = await env.DB.prepare("SELECT last_row, built FROM snap WHERE mode = 'events'").first();
-    if (snap && snap.last_row === last && Math.floor(snap.built / DAY) === Math.floor(Date.now() / DAY)) return null;
-  }
 
   // A day is a cell too, of CELL_MODES only.
   const days = (await env.DB.prepare(
@@ -462,7 +483,7 @@ async function buildOnce(env, force) {
   const head = {
     rules: SUMMARY_RULES,
     window: WINDOW_DAYS,
-    updated: Date.now(),
+    updated: now,
     // Like every other number, from MIN_PLAYERS installs (rule K3 of the record views): a pilot's games are not shown.
     games: (total?.installs ?? 0) >= MIN_PLAYERS ? total.games : null,
     days: days.map((r) => ({ day: r.day, mode: r.mode, fmt: r.fmt ?? null, games: r.games })),
@@ -478,55 +499,48 @@ async function buildOnce(env, force) {
     })) },
   ], BODY_MAX - JSON.stringify({ ...head, discover: [], mulligan: [] }).length);
   const body = JSON.stringify({ ...head, discover: discoverRows, mulligan: mulliganRows });
-  const pairs = JSON.stringify(await buildPairs(env, since, today));
-  const built = Date.now();
+  const pairs = JSON.stringify(await buildPairs(env, since, today, now));
   // One batch: both views are written, or (a deletion since `revision`) neither.
   const written = await env.DB.batch([
-    env.DB.prepare(PUBLISH).bind(last, built, body, "events", revision),
-    env.DB.prepare(PUBLISH).bind(last, built, pairs, "mull-pairs", revision),
+    env.DB.prepare(PUBLISH).bind(last, now, body, "events", revision),
+    env.DB.prepare(PUBLISH).bind(last, now, pairs, "mull-pairs", revision),
   ]);
   return written.every((result) => changes(result) === 1) ? body : undefined;
 }
 
-/** GET /v1/events/summary: a deletion-sensitive published view, never served from an edge cache. */
+// Deletion-sensitive aggregates must never survive a forget in an unpurgeable public cache.
+const NO_STORE = { "cache-control": "no-store" };
+// Why a view serves no numbers, in the words of the record views' envelope (docs/analytics-records.md): never
+// published, or withdrawn by a deletion until the next publication.
+const unpublished = (row) => (row ? "rebuilding" : "not_published");
+
+/**
+ * GET /v1/events/summary: the summary as published; a read never builds. With none to serve, the same shape with no
+ * numbers, `updated` null and a `reason`.
+ */
 export async function eventsSummary(request, env, ctx, reply) {
-  // Deletion-sensitive aggregates must never survive a forget in an unpurgeable public cache.
-  const row = await env.DB.prepare("SELECT body, built FROM snap WHERE mode = 'events'").first();
-  if (row && Math.floor(row.built / DAY) === Math.floor(Date.now() / DAY)) return reply(row.body, 200, { "cache-control": "no-store" });
-  try {
-    return reply(await rebuildEvents(env, true), 200, { "cache-control": "no-store" });
-  } catch {
-    return reply({ error: "rebuilding, try again" }, 503, { "cache-control": "no-store", "retry-after": "30" });
-  }
+  const row = await env.DB.prepare("SELECT body FROM snap WHERE mode = 'events'").first();
+  if (row?.body) return reply(row.body, 200, NO_STORE);
+  return reply({ rules: SUMMARY_RULES, window: WINDOW_DAYS, updated: null, reason: unpublished(row), games: null, days: [],
+    discover: [], mulligan: [] }, 200, NO_STORE);
 }
 
 /**
  * GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>: the opening-hand pairs of one format and class (metric
- * mulligan.pair_winrate). Deletion-sensitive like the summary: read from `snap`, rebuilt when missing, never cached.
+ * mulligan.pair_winrate), from the published table; a read never builds. With none to serve, the same answer with no
+ * pairs, `updated` null and a `reason`: the app reads it as a group without pairs.
  */
 export async function mulliganPairs(url, env, reply) {
   const fmt = url.searchParams.get("fmt");
   const cls = url.searchParams.get("cls");
   if (!PAIR_FORMATS.has(fmt) || typeof cls !== "string" || !CLASS.test(cls)) {
-    return reply({ error: "send fmt=standard|wild and cls=<CLASS>" }, 400, { "cache-control": "no-store" });
+    return reply({ error: "send fmt=standard|wild and cls=<CLASS>" }, 400, NO_STORE);
   }
-  const read = () => env.DB.prepare("SELECT body, built FROM snap WHERE mode = 'mull-pairs'").first();
-  const unavailable = () => reply({ error: "rebuilding, try again" }, 503, { "cache-control": "no-store", "retry-after": "30" });
-  let row = await read();
-  if (!row || Math.floor(row.built / DAY) !== Math.floor(Date.now() / DAY)) {
-    try {
-      await rebuildEvents(env, true);
-    } catch {
-      return unavailable();
-    }
-    row = await read();
-    // A forget between the build and this read took the table away again: nothing published, nothing answered.
-    if (!row) return unavailable();
-  }
-  const table = JSON.parse(row.body);
+  const row = await env.DB.prepare("SELECT body FROM snap WHERE mode = 'mull-pairs'").first();
+  const table = row?.body ? JSON.parse(row.body) : null;
   return reply({
     v: 1, metric: "mulligan.pair_winrate", rules: PAIR_RULES, fmt, cls,
-    window: table.window, updated: table.updated, minGames: MIN_PAIR_GAMES, minInstalls: MIN_PLAYERS,
-    pairs: table.groups[`${fmt}|${cls}`] ?? [],
-  }, 200, { "cache-control": "no-store" });
+    window: table?.window ?? WINDOW_DAYS, updated: table?.updated ?? null, ...(table ? {} : { reason: unpublished(row) }),
+    minGames: MIN_PAIR_GAMES, minInstalls: MIN_PLAYERS, pairs: table?.groups[`${fmt}|${cls}`] ?? [],
+  }, 200, NO_STORE);
 }

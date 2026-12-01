@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import legacy, { prune } from '../src/index.js';
-import { pruneEvents } from '../src/events.js';
+import { pruneEvents, rebuildEvents } from '../src/events.js';
 import { CaptureArchive } from './archive.mjs';
 import { bgHeroesResponse, thresholds } from './analytics.mjs';
 import * as records from './records/index.mjs';
@@ -177,9 +177,16 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
   } catch (e) { store.close(); unlock(); throw e; }
   // The minute's upkeep; on the descriptor too, so a test runs the very pass the timer runs.
   const maintenance = log => maintenanceTick({ archive, queue, env, cache }, log);
-  // The record pass, in the queue (one transaction, nothing else writes meanwhile); it publishes once a day, at
-  // records.PUBLISH_HOUR UTC.
-  const refreshRecords = (options = {}) => queue.run(() => records.refresh(store.sqlite, { modules, patches, log: recordLog, ...options }));
+  // The record pass, in the queue (one transaction, nothing else writes meanwhile), then the summary and the pair table
+  // of the records (src/events.js) in a queue job of their own: each publishes once a day at records.PUBLISH_HOUR UTC,
+  // fails on its own (events_publish_failed for the second) and is tried again the next minute.
+  const refreshRecords = async (options = {}) => {
+    try {
+      return await queue.run(() => records.refresh(store.sqlite, { modules, patches, log: recordLog, ...options }));
+    } finally {
+      await queue.run(() => rebuildEvents(env, options.force, options.now)).catch(reportFailure('events_publish_failed', recordLog));
+    }
+  };
   const timers = [];
   if (schedule) {
     timers.push(setInterval(() => { archive.tick().catch(() => {}); }, 1000));

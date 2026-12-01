@@ -13,7 +13,8 @@ namespace Hearthpulse.Tests;
 /// read and what is dropped, the six-hour copy on disk and its withdrawal (no older copy while the pool is down, a
 /// failing disk, a clock set back, an answer held in flight), an endpoint that is not plain https, and the pairs
 /// reaching the guide of a deck on their own. The answers are synthetic, in the shape
-/// <c>server/pool/src/events.js</c> writes; the clock is the test's.
+/// <c>server/pool/src/events.js</c> writes; those with no table to serve are the server's own, from a fixture its tests
+/// pin. The clock is the test's.
 /// </summary>
 public sealed class MulliganPairsTests : IDisposable
 {
@@ -182,6 +183,31 @@ public sealed class MulliganPairsTests : IDisposable
         // A restart, with the clock back at the time the pair was still published: the copy on disk is the withdrawal.
         Assert.Empty(await Pairs(pool, Noon).LoadAsync("standard", "MAGE"));
         Assert.Empty(await Pairs(pool, Noon + TimeSpan.FromHours(1)).LoadAsync("standard", "MAGE"));
+    }
+
+    /// <summary>
+    /// Before its first publication and while a deletion withdraws the table until the next day's, the pool answers this
+    /// metric's answer with no pairs (its own, <c>server/pool/test/fixtures/mulligan-pairs-unpublished.json</c>): no
+    /// pairs, not an error, and kept like any answer, so the pairs a withdrawal took do not come back offline.
+    /// </summary>
+    [Theory]
+    [InlineData("not_published")]
+    [InlineData("rebuilding")]
+    public async Task A_table_the_pool_has_not_published_or_has_withdrawn_is_an_answer_without_pairs(string reason)
+    {
+        var answer = Unpublished(reason);
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<GuidePair>>(MulliganPairs.Parse(answer, "standard", "MAGE")));
+
+        var pool = new FakePool(Published());
+        Assert.Single(await Pairs(pool).LoadAsync("standard", "MAGE"));
+        _time.Advance(MulliganPairs.MaxAge + TimeSpan.FromMinutes(1));
+        pool.Body = answer;
+        Assert.Empty(await Pairs(pool).LoadAsync("standard", "MAGE"));
+
+        pool.Status = null;
+        Assert.Empty(await Pairs(pool).LoadAsync("standard", "MAGE"));
+        Assert.Equal(2, pool.Requests.Count);
+        Assert.Single(Files());
     }
 
     [Fact]
@@ -480,6 +506,13 @@ public sealed class MulliganPairsTests : IDisposable
     private static string ForClass(string body, string cls) => body.Replace("\"cls\":\"MAGE\"", $"\"cls\":\"{cls}\"", StringComparison.Ordinal);
 
     private static string Published() => Answer(Row("CARD_A", "CARD_B", 7, "[412,240]", "[200,100]", "[100,45]", "null"));
+
+    /// <summary>The server's answer for standard MAGE with no table to serve, by its <c>reason</c>.</summary>
+    private static string Unpublished(string reason)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(RepoFiles.Root, "server", "pool", "test", "fixtures", "mulligan-pairs-unpublished.json")));
+        return doc.RootElement.GetProperty("answers").GetProperty(reason).GetRawText();
+    }
 
     private static string GuidePairs() => Answer(
         Row("PAIR_A", "PAIR_B", 9, "[4000,2240]", "[4000,2000]", "[4000,2000]", "[4000,1960]"),
