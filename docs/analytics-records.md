@@ -116,7 +116,9 @@ equals `THRESHOLDS` (`records-framework.test.mjs`).
   one, with fields of its own beside them; the helpers below take a Group wherever they take `installs`, and treat one
   the nesting check hid as under the thresholds. `shown(group)` says whether it is still published. Once the check
   has run (in `finish`), a number stands only on a group the view handed to it, or on that group's own `installs`:
-  anything else throws `nesting_undeclared` ("Nested groups").
+  anything else throws `nesting_undeclared` ("Nested groups"). So each group keeps a map of its own: two groups of a
+  pass with one `installs` map are refused (`nesting_group`, review m5), since a number on that map could take the
+  fate of either. A group of the same records as another is filled with `add`, never given the other's map.
 - `rate(num, den, installs)` → `RATE {num, den, value, low, high, rankable}`: Wilson interval, z = 1.96.
 - `mean(values | Moments, installs, kind)` → `MEAN {n, mean, low, high, rankable}`: mean ± 1.96·s/√n; `kind`
   `'place'` or `'wins'` sets the ranking limit; a mean without a kind (turns, seconds) is never rankable.
@@ -182,6 +184,14 @@ A group takes part when it is published by itself (`minInstalls` installations, 
     nothing hidden or two unknowns at least (QA Q1, review M1).
   - A hidden whole: its published parts never make all of it, which would give the whole back: else its smallest
     published part goes.
+  - Stand-ins, one level (review M3). A hidden group can still be subtracted through the published groups inside
+    it, its stand-ins: a line of its own whose parts are all published, or a published group checked past it (one
+    whose difference to it was under the thresholds). In a published whole's line, the whole without its published
+    parts and one hidden part's stand-ins passes, else the smallest of those groups goes: slice − MAGE − (PRIEST,
+    first) − (PRIEST, coin) would be the small classes and PRIEST's games with the coin unknown (the coin line's
+    remainder). A hidden whole whose parts are all published and leave a remainder: each nearest published group
+    holding it, without those parts, passes, else the smallest part goes: slice − (PRIEST, first) − (PRIEST, coin).
+    A stand-in is not stood in for in turn, and two hidden parts of a line are not replaced at once.
   - Hiding a group reopens every line it is a part or the whole of.
 - **Across views.** Groups of different views with the same window and coordinates are hidden together, whatever
   records each counts (QA Q3): the `MAGE` row of a class table and the `MAGE` slice of another view share one fate.
@@ -194,8 +204,8 @@ are `null`, so its slice answers as a slice nobody played. The installations of 
 keeps records per installation (a `Group`'s Map); with a Set the check counts only the installations missing from the
 inner groups, so it may hide more, never less. A view whose groups break their declaration (anything but a `Group`, a
 group with more games or installations than the group its coordinates say holds it, an installation with more
-records in the parts than in the whole, two groups of one window and coordinates) is not published
-(`records_view_failed`, stage `groups`); the other views are.
+records in the parts than in the whole, two groups of one window and coordinates, two groups with one `installs`
+map) is not published (`records_view_failed`, stage `groups`); the other views are.
 
 **What a view declares.** `groups(acc, ctx)` returns every group the window may publish: each slice whose totals it
 shows and each row, as the `Group`s it later gives to `totals`, `rows`, `deckRows`, `rate`, `mean` and `placement`
@@ -211,20 +221,70 @@ cls, arch}`, `arch: 'split'`), so the class holds it; a row made of two values t
 archetypes) is one coordinate. `games` counts records, each once in a group. A subset of a row that the view publishes
 as its own number (the win rate going first) is a group too (`{..., coin: 'first'}`).
 
-**Known limits.** What the check does not see, each with its simplest case and what bounds it. The tests audit every
-published number exactly (`records-audit.mjs`: is some combination of published totals the count of fewer than 5
-installations?). In 300 random pools of 6 to 14 installations per pair of coordinates, the check before round 2 left
-such a combination in 14 to 30 of them; now none in rank × class or rank × coin, and one in 300 where the window is a
-coordinate too (the first limit).
+**A subset as a denominator** (review m7). A win rate counts the games won or lost; a tie counts in the row's `games`
+and not in the rate (`constructed-archetypes`, the `base` of `mulligan.card`). The rate's denominator, the decided
+games, is then a subset of its row, and the rate needs a group under it: the view declares the decided games as a
+group of their own, under a coordinate named for them (`{fmt, rank, cls, res: 'decided'}`; C1's `{..., n: 'base'}` is
+the same case), with the row's coordinates besides. How that coordinate nests decides what happens to the ties:
 
-- **Combinations across several coordinates.** Lines are checked one coordinate at a time, so four or more groups over
-  two coordinates can still combine into a cell under the thresholds. Simplest case: `7d` and `30d` of `all` and of
-  `diamond` all published (20, 42, 10 and 20 games of 10, 19, 5 and 10 installations), every pair and line leaving 10
-  games of 5 installations or more; the older games without a rank are `(30d, all) − (7d, all) − (30d, diamond) +
-  (7d, diamond)`, 12 games of 4 installations (the `todo` test of `records-disclosure.test.mjs`). Bounded by: every
-  term passes by itself and against each neighbour, so the cell is where two coordinates cross, each of its margins
-  from 5 installations or more. Not closed: it needs an exact audit of each family of slices (the tests' linear
-  algebra) or noise.
+- Not in `nesting`: the decided groups are checked against each other (slices, ranks, windows, classes), never
+  against their rows. The row's `games` minus the rate's `den` is the row's ties, published unchecked: a count of
+  ties that may come from one installation, nothing else about those games.
+- `overlap` in `nesting`: each decided group is checked against its row as a pair. The row's ties must be none, or
+  10 games of 5 installations at least; else the decided group is hidden and the rate with it (`null`, the row keeps
+  its other numbers). A row with 1 to 9 ties, or with the ties of 1 to 4 installations, has no rate. With no tie the
+  two groups are the same records and share one fate. (`split` behaves the same while `decided` is the coordinate's
+  only value; it says the values never share a record, so a second value must not overlap the first.)
+
+Example, a class row of 40 games of 8 installations, 2 of them ties of one installation, 19 won of 38 decided: not
+nested, the row shows 40 games and a rate of 19 of 38, so anyone reads 2 ties of one installation; `overlap`, the row
+shows 40 games and no rate while those ties are in the window. The choice is the view's: it goes into the view's
+handover, and a view that does not nest its subset names that difference in its own document as a known limit.
+
+**Known limits.** What the check does not see, each with its simplest case and what bounds it. The tests audit
+published numbers exactly (`records-audit.mjs`: is some combination of published totals the count of fewer than 5
+installations?).
+
+- **Combinations across two coordinates.** After round 3, every leak the measurement still finds needs two
+  coordinates at once, such as the rank and the time window. Published numbers along two coordinates can be added
+  and subtracted so that what is left is a corner: the games that are in a wide group but in none of its narrower
+  published groups. The check compares groups along one coordinate at a time and does not see these corners. They
+  are not rare. In random test pools a corner from fewer than 5 installations turns up in 0 to 4 pools in 100 with 6
+  to 14 installations (5 of 1,500 over 15 shapes), but in up to 31 pools in 100 with 20 to 40 installations when the
+  time window is one of the two coordinates, and still in 28 of 100 with 150 to 250 installations when the rank, the
+  coin and the window all vary. Where only one coordinate varies there were none.
+  - What stays open. Mostly four groups that form a two-by-two table: a wide group, the same group narrowed on one
+    coordinate, narrowed on the other, and narrowed on both. Wide − first − second + both is the corner. When a
+    whole set of rank buckets takes the place of one bucket, it is eight groups (the games in none of the published
+    rank buckets). The coordinates seen: rank × window, coin × window, class × window, rank × class and rank × coin.
+    In pools of 20 to 40 installations also three groups through the overlapping rank buckets (diamond and d4-legend
+    both hold diamond 4–1), crossed with the class: `(diamond, MAGE) + legend − (d4-legend, MAGE)` is MAGE at
+    diamond outside 4–1 plus legend without MAGE, 10 games of 3 installations; and combinations of seven groups or
+    more.
+  - How often (A6 round 3, the review's random pools: each installation plays one or two runs of 1 to 4 games in
+    random cells; exact audit, the reader not told which cells are empty). 6 to 14 installations: 5 of 1,500 pools in
+    15 shapes (rank × window 1 in 100, rank × class × window 4 in 100, the other 13 shapes none), the same as before
+    round 3; in 8 shapes where the coin is often unknown, 20 of 2,400 (24 before round 3: the 4 it closed were
+    three groups, a hidden class stood in for by its coin rows). 20 to 40 installations: 42 of 1,500 in the same 15
+    shapes (rank × window 15 in 100, rank × class × window 20, class × window 4, rank × class with coin rows 2,
+    rank × archetype 1); in 300 pools each, rank × window 39 and rank × class × window 66, and with the coin unknown
+    in a third of the games coin × window 40, rank × coin × window 92 and rank × coin 7. Rank × window: 7 in 100 at
+    60 to 100 installations, none at 150 to 250; rank × coin × window: 51 and 28 in 100.
+  - Simplest case (the first `todo` test of `records-disclosure.test.mjs`; the next three are rank × class, rank ×
+    coin and coin × window). `7d` and `30d` of `all` and of `diamond` are all published: 20, 42, 10 and 20 games of
+    10, 19, 5 and 10 installations, and every pair and line of them leaves 10 games of 5 installations or more. But
+    `(30d, all) − (7d, all) − (30d, diamond) + (7d, diamond)` is the older games without a rank: 12 games of 4
+    installations.
+  - What bounds it. Each group in the combination is published by itself (5 installations, 10 games) and passes
+    against every group next to it. The corner holds only games outside every narrower published group on both
+    coordinates: older games of the patch, games without a rank or in a league with no group of its own, games with
+    the coin unknown or with the Coin, small classes. It gives the view's numbers for those games (how many, how many
+    won), never who played them: records carry no name or id and no route returns an installation id. It is likely
+    while the cells are thinly filled, so most in a young pool, and it lasts longer the more coordinates a view
+    crosses.
+  - What would close it: an exact audit of each family of groups in the pass (the linear algebra the tests use),
+    noise on published counts, or fewer overlapping groups (most cases involve the window: one window per patch
+    instead of `patch`, `30d` and `7d` removes that coordinate, a product decision). Not closed.
 - **Approximate disclosure through overlapping buckets.** The check stops exact differences, not near ones: when
   diamond holds one game outside `d4-1`, `d4-legend − diamond` is `legend` minus that game. A published value that is
   `null` likewise says its denominator is under 10. Bounded by: the slack is the remainder the other bucket keeps.

@@ -287,8 +287,12 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
       if (!Number.isSafeInteger(games) || games < 0 || !(installs instanceof Map || installs instanceof Set) || typeof floor !== 'number'
         || !coords || typeof coords !== 'object' || Array.isArray(coords)) throw broken('group');
       for (const dim in coords) if (Object.hasOwn(coords, dim) && coords[dim] !== undefined && !scalar(coords[dim])) throw broken('group');
+      // A map stands for one group (review m5): with two, a number on it would take whichever fate was set last.
+      if (installs instanceof Installs) {
+        if (installs[OWNER] !== group && installs[OWNER]?.[SEEN] === pass) throw broken('group');
+        installs[OWNER] = group;
+      }
       group[SEEN] = pass;
-      if (installs instanceof Installs) installs[OWNER] = group;
       if (group[HIDDEN] !== pass && installs.size >= minInstalls && games >= floor) eligible.push(window, group);
     }
     const windows = new Map();
@@ -354,7 +358,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
         depth += d.ladder ? (d.ladder.height.get(value) ?? 1) : d.nest ? 1 : 0;
       }
       if (view.byKey.has(key)) throw broken('repeated');
-      const item = { key, view, depth, group, games: group.games, installs: group.installs, out: false, ord: 0, partOf: null, wholeOf: null };
+      const item = { key, view, depth, group, games: group.games, installs: group.installs, out: false, ord: 0, partOf: null, wholeOf: null, inside: null };
       view.byKey.set(key, item);
       items.push(item);
     }
@@ -405,8 +409,8 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
    * groups"). `views`: [{key, entries, nesting}], `entries` [{window, group}] with each Group the view may publish in a
    * window of the pass, `nesting` its row coordinates ('split' or 'overlap'). Groups of different views with the same
    * window and coordinates are hidden together. Returns {hidden, failed}: how many groups it hid and, by view key, the
-   * NestingError of each view whose groups are malformed, repeated, or not inside the group their coordinates say holds
-   * them (such a view must not be published).
+   * NestingError of each view whose groups are malformed, repeated, share an installs map, or are not inside the group
+   * their coordinates say holds them (such a view must not be published).
    */
   function nestViews(views) {
     armed = true;
@@ -502,8 +506,8 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     };
 
     // Pairs, widest first: a published group inside a published one leaves a difference that passes the thresholds,
-    // or the inner one is hidden. The nearest holder answers for every wider one (their differences hold its own,
-    // review m2), so a walk goes past a holder only when that holder is hidden.
+    // or the inner one is hidden. The nearest holder answers for every wider one (review m2), so a walk goes past a
+    // holder only when that holder is hidden, and the group becomes its stand-in (`inside`, review M3).
     const depths = [];
     for (const view of live()) for (const item of view.items) (depths[item.depth] ??= []).push(item);
     for (const level of depths) {
@@ -513,6 +517,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
           climb(item, holder => {
             if (find(holder.ord) === find(item.ord) || restPasses(holder, [item])) return STOP;
             if (!holder.out) { hide(item); return DONE; }
+            (holder.inside ??= []).push(item);
             return UP;
           });
         } catch (e) { fail(item.view, e); }
@@ -577,16 +582,40 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
 
     // Each line until it is safe, again whenever one of its groups is hidden (QA Q1, review M1): a published whole's
     // rest (hidden parts and `left`) passes and is never one hidden part alone; a hidden whole is never all published.
+    // Stand-ins of one level are subtracted too (review M3; docs/analytics-records.md, "Nested groups").
     const least = list => list.reduce((a, b) => ((a.games - b.games || a.installs.size - b.installs.size || a.ord - b.ord) <= 0 ? a : b));
+    /** The smallest group to hide when `whole` less its published parts and one stand-in of the hidden `part` fails, or null. */
+    const standIn = (whole, open, part) => {
+      for (const sub of part.wholeOf ?? []) {
+        if (sub.parts.some(p => p.out)) continue;
+        const known = [...open, ...sub.parts];
+        if (!restPasses(whole, known)) return least(known);
+      }
+      for (const inner of part.inside ?? []) {
+        if (inner.out) continue;
+        const known = [...open, inner];
+        if (!restPasses(whole, known)) return least(known);
+      }
+      return null;
+    };
     const settle = ({ whole, parts, left }) => {
       for (;;) {
         const open = parts.filter(p => !p.out);
         let victim = null;
         if (whole.out) {
           if (left === 0 && open.length === parts.length) victim = least(open);
+          else if (open.length === parts.length) {
+            climb(whole, holder => {
+              if (holder.out) return UP;
+              if (restPasses(holder, open)) return STOP;
+              victim = least(open);
+              return DONE;
+            });
+          }
         } else if (open.length < parts.length || left > 0) {
           if (open.length > 0 && !restPasses(whole, open)) victim = least(open);
           else if (parts.length - open.length === 1 && left === 0) victim = open.length > 0 ? least(open) : whole;
+          else for (const part of parts) if (part.out && (victim = standIn(whole, open, part)) !== null) break;
         }
         if (victim === null) return;
         hide(victim);
