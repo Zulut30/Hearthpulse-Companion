@@ -324,44 +324,70 @@ choice hint, only options with a value.
 
 ### `bg.hero.records`: Battlegrounds heroes from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-hero-1`).
 
-Battlegrounds game records; slices: mode (solo, Duos), MMR range. `pick`: games that picked the hero / `offered`, the
-games whose offer holds it; `placement` (mean, interval and the count of each place), `top` (top 4, Duos top 2) and
-`first` among the games that picked it. The offer is the record's: up to four heroes seen at the pick, rerolled ones
-appended and cut at four, always with the pick; a record without one counts only in the place numbers. Unlike
-`bg.hero.offer_pick_placement`, a hero rerolled away early is in `offered`. The floor of `pick` differs too: here 5
-installations that were offered the hero, in `bg-hero-1` 5 installations that picked it; a cross-check of the two
-paths compares only heroes with a value on both, since a value on one side and `null` on the other is a difference
-of floors, not of numbers. A Duos record with a place above 4 is not counted. Order: `placement`. Display: U3, the
-Heroes tab (the own block moves here from the capture snapshot).
+Battlegrounds game records; slices: mode (solo, Duos), MMR range. The slice is every record of the mode and range, the
+same records in all four Battlegrounds views. `pick`: games that picked the hero / `offered`, the games whose offer
+holds it (`offered` is `null` with `pick`); `placement` (mean, interval and the count of each place), `top` (top 4,
+Duos top 2) and `first` among the games that picked it. The offer is the record's: up to four heroes seen
+at the pick, rerolled ones appended and cut at four, always with the pick; a record without one counts only in the
+place numbers. Unlike `bg.hero.offer_pick_placement`, a hero rerolled away early is in `offered`. The floor of `pick`
+differs too: here 5 installations that were offered the hero, in `bg-hero-1` 5 installations that picked it; a
+cross-check of the two paths compares only heroes with a value on both, since a value on one side and `null` on the
+other is a difference of floors, not of numbers. A Duos record with a place above 4 is not counted. Order:
+`placement`, the rest by `offered` (a `null` last), then by id. Display: U3, the Heroes tab (the own block moves here
+from the capture snapshot).
 
 ### `bg.trinket.records`: Battlegrounds trinkets from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-trinket-1`).
 
-Battlegrounds game records with trinkets; slices: mode, MMR range. `pick`: games that picked the trinket / games whose
-offers held it; `placement` and `top` among the games that picked it. A record keeps every trinket offered in the game
-as one list, so the lesser and the greater offer cannot be told apart, and a trinket offered twice counts once.
-Order: `placement`. Display: U3, the Trinkets tab.
+Battlegrounds game records; slices: mode, MMR range; a game without trinkets counts in the slice's totals only.
+`pick`: games that picked the trinket / games whose offers held it, from 5 installations among both (its `num` is the
+picks' own count, A6 round 4: a trinket picked by fewer, or never, has no `pick`); `placement` and `top` among the
+games that picked it. A record keeps every trinket offered in the game as one list, so the lesser and the greater offer
+cannot be told apart, and a trinket offered twice counts once. Order: `placement`. Display: U3, the Trinkets tab.
+Known limit: a trinket's picks overlap and make no line. When every game with trinkets picks as many, all their picks
+are published and so are every hero's, the slice minus them can be the games without trinkets of fewer than 5
+installations; and as every game that reaches an offer picks one trinket of it, the heroes' picks minus the published
+trinkets' picks can be the places of a trinket hidden for its few installations (review round 2, m5). With the noise
+neither is exact: in the tests' scenes (two games of one installation) one snapshot reads the count off by 1.5–1.9
+games on average (10 at most), the sum of the places by 7 (32 at most) and the hidden trinket's place counts by 14 in
+all (2,000 noise keys); read in every pass, the count stays off by 1.3–1.6 games on average (5.2 at most) and the sum
+by 7.5–8.4 (32 at most), the steady part of the shifts (400 keys, 48 passes; the `todo` tests of
+`view-bg-trinkets.test.mjs`).
 
 ### `bg.comp.records`: Battlegrounds final comps from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-comp-1`).
 
-Battlegrounds game records with `bg.comp`, the main tribe of the final board (a tribe of at least 4 minions, else
-`MIXED`); slices: mode, MMR range. `share`: games with the comp / the slice's games with a comp; `placement`, `top` and
-`first` among the games with the comp. An association between ending with a comp and the place, not the comp's
-effect. Order: `placement`. Display: U3, the Comps tab.
+Battlegrounds game records; slices: mode, MMR range; the comp is `bg.comp`, the main tribe of the final board (a tribe
+of at least 4 minions, else `MIXED`), and a game without it counts in the slice's totals only. `share`: games with the
+comp / the slice's games with a comp; `placement`, `top` and `first` among the games with the comp. An association
+between ending with a comp and the place, not the comp's effect. Order: `placement`. Display: U3, the Comps tab. Known
+limit: the games with a comp are checked against the slice, not against another view's own games, and the two differ
+both ways. While an older app sends no `bg.comp`, the tier-2 row of `bg.tierup.records` minus the comps can be its
+games, when every game with a comp also has a whole list of tier-ups and the games with neither come from 5
+installations. And for as long as games come back from a reconnect (a comp, but no whole list), the comps minus the
+tier-2 row can be those games, when every game with a whole list has a comp (review round 2, M2): a lasting way, not
+one that ends once every app sends the comp. With the noise neither is exact: in the tests' scenes (two or three games
+of one installation) one snapshot reads the count off by 2.2–2.7 games on average (11 at most) and the sum of the
+places by 12 (55 at most; 2,000 noise keys); read in every pass, the count stays off by 1.6 games on average (5.5 at
+most) and the sum by 8 (31 at most), the steady part of the shifts (400 keys, 48 passes; the `todo` tests of
+`view-bg-comps.test.mjs`).
 
 ### `bg.tierup.records`: tavern tier-up timing from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-tierup-1`).
 
-Battlegrounds game records that reached tavern tier t (2–7); slices: mode, MMR range. `turn`: the mean first turn on
-which the tavern reached t (never rankable); `placement`: the mean place of those games. A game that never reached t
-is not in its row, so the rows are different sets of games. Rows are the tiers in order. Display: U3, the
-Battlegrounds page.
+Battlegrounds game records; slices: mode, MMR range. Row t (2–7) is the games at tier t or higher whose list of
+tier-ups is whole: one step a tier, tier 2, 3, ... in that order. A game back from a reconnect lists only what came
+after it and a list that skips a tier says nothing sure of the tiers below, so such a game, one whose tavern never
+left tier 1 and one without the list count in the slice's totals only. `turn`: the mean turn on which the tavern reached
+t, a Battlegrounds round (1 the first shop, 0 before it; never rankable); `placement`: the mean place of those games,
+held with its interval within the places (1–8, Duos 1–4). The rows are different sets of games. Rows are the tiers in order. Display: U3, the Battlegrounds page. Known limit:
+the tier-2 row and the comps of `bg.comp.records` differ by the games either leaves out, an older app's without a comp
+or the games back from a reconnect without a whole list (see there).
 
 ### `arena.class.runs`: Arena classes by finished runs
 
