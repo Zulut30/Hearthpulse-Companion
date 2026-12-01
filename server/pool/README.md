@@ -37,8 +37,9 @@ the record's `build`, the `band` "d4-1" of diamond, `bg.comp` and the Arena run 
 
 A small Cloudflare Worker that collects the Battlegrounds games players choose to share and serves the totals:
 heroes, final boards, trinkets, tribes, tavern tier timing, combat odds, picks (Discover, triple rewards, trinkets)
-and the cards played. It also collects the Discover-style picks of shared Ranked and Casual Constructed games and
-serves what players take from each card (the pick hint on the app's card pool panel). It is built to stay inside
+and the cards played. It also kept the Discover-style picks of shared Ranked and Casual Constructed games; the app stopped
+sending them (TASK-2026-11-26-pro-collection C4), the rows age out in 60 days, and the pick hint reads the
+`constructed-choices` record view instead. It is built to stay inside
 Cloudflare's free plan.
 
 It can also serve **base Battlegrounds statistics** (heroes, cards, trinkets and comp guides) from D1 at `/v1/meta`.

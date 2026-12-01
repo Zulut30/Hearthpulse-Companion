@@ -2,8 +2,8 @@
 // deck (rec.d.cards, filled by the deck deriver before this one) and the opponent's from the cards it showed
 // (body.oplays, body.ocls), by the app's own rules - GameRecords.DeckFits, ConstructedMeta.Match and
 // ArchetypeGuess.FromSeenCards - over one dictionary built from HSGuru's catalogue and HearthstoneJSON's heroes
-// (server/pool/data/archetypes.json, made by tools/archetypes/server_dictionary.py). The client's guess (body.oarch, a
-// localised name) is never read. The version is the dictionary's rules: the views' envelopes name it and a new
+// (server/pool/data/archetypes.json, made by tools/archetypes/server_dictionary.py). The client's guess (body.oarch, the
+// English HSGuru key since A9; a localised name before it) is never read. The version is the dictionary's rules: the views' envelopes name it and a new
 // dictionary rebuilds them. Unknown or unclear is null, and derive never throws.
 import { readFileSync } from 'node:fs';
 

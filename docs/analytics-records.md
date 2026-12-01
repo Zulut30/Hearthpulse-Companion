@@ -423,7 +423,13 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   picks are the places of a trinket hidden for its few installations (`bg.trinket.records`, D1 review round 2, m5).
   With the noise two games of one installation read off by 1.9 games and 7 in the place sum on average in one
   snapshot, 10 and 32 at most (2,000 keys); read in every pass, by 1.6 and 7.5 on average, 5.2 and 26 at most (400
-  keys, 48 passes; `view-bg-trinkets.test.mjs`).
+  keys, 48 passes; `view-bg-trinkets.test.mjs`). Measured again on the final noise (D1 final review, m6): at most 6.0
+  games, the place sum off by 5.6 to 7.3 on average; with one publication a day, 48 passes are 48 days, longer than a
+  balance patch.
+- **Cards across three views (scene R)** (C3, the `todo` in `view-constructed-cards.test.mjs`). A deck list of the
+  patch, the counted lists of the patch, a card and the 7-day slice add up to 3 games of one installation without the
+  noise; with it one snapshot reads them exactly in 13 % of 300 keys, off by 3.2 games (RMS) and by 10 at most (C3 final
+  review, m7).
 - **A card's kept and opening** (review C1 m7). `mulligan.card` does not compare them: where no copy of the card came
   in the exchange, `opening` is inside `kept`, and `kept − opening`, the games that offered the card and threw it back
   (and those without a deck code of their class), is a count without wins (`kept` publishes copies) that the review's
@@ -432,16 +438,17 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   makes groups of an unknown coordinate, which are never compared. Bounded by: the rule above and the view's review;
   the foundation cannot tell.
 - **Different bases across views.** Views that count different records under the same coordinates are tied, and each
-  pair in the fate is checked; but a group of one view is never subtracted from the group of another: classes `MAGE` of
-  `constructed-classes` minus mulligan `MAGE` of `constructed-mulligan` is the `MAGE` games without a mulligan record,
-  perhaps one old client's, unchecked by the rules. With the noise it is two counts of two places, each with a steady
+  pair in the fate is checked; but a group of one view is never subtracted from the group of another. The Constructed
+  views count every record of a slice (`constructed-mulligan` since C1 round 2), so their slices are one group; a
+  future view that counts a subset under the same coordinates would leave the difference unchecked by the rules. With the noise it is two counts of two places, each with a steady
   shift of its own (the view is part of the place): σ 2.3 in one snapshot, 1.6 however often read. Not closed: it
   needs each view's base as a group of the other. The Battlegrounds views share one slice, and each one's own base (the
   games with a comp, the tier rows) is checked against it, not against another's: the comps and the tier-2 row differ
   by the games either leaves out, an older app's without a comp or, for as long as reconnects happen, the games back
   from one (a comp, no whole list of tier-ups; D1 review round 2, M2). With the noise two or three games of one
   installation read off by about 2.5 games and 12 in the place sum on average in one snapshot, 11 and 55 at most (2,000
-  keys); read in every pass, by 1.6 and 8 on average, 5.5 and 31 at most (400 keys, 48 passes; `view-bg-comps.test.mjs`).
+  keys); read in every pass, by 1.6 and 8 on average, 5.5 and 31 at most (400 keys, 48 passes; `view-bg-comps.test.mjs`;
+  6.3 games at most on the final noise, D1 final review m6).
 - **A line or a table across views** (review n6). A view that publishes a slice's totals without its rows, beside one
   that publishes the rows as slices of their own, makes a line no view holds; with windows or buckets beside them, a
   table no view holds (the second case of "Tables the rule does not read"). Their rests are not checked by the rules.
