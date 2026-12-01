@@ -7,7 +7,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import * as choicesView from '../node/records/views/constructed-choices.mjs';
-import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView } from '../node/records/loader.mjs';
 import { steadyNumbers } from './records-audit.mjs';
 import { ranked, recordsKit } from './records-kit.mjs';
@@ -311,22 +310,46 @@ test('an option missing from a few installations\' choices of its source is hidd
   assert.deepEqual(src.options, [option('OPT_A', 13, RATE(0, 13), null)]);
 });
 
-test('a forget withdraws the view; ten minutes after the last pass it is rebuilt without that installation\'s choices', () => {
+test('A6 r.8: a forget withdraws the whole view, the slices without the installation\'s records too; the next publication counts without it', () => {
+  // AC15 and, in platinum, SRC_4 of installations 21-25, two games each (P taken in the won one, Q in the lost one): a
+  // slice with numbers that holds no record of installation 1, as an empty rank does not either.
   const kit = kitOf();
   ac15(kit);
-  kit.refresh();
+  for (let n = 21; n <= 25; n++) {
+    kit.add(n, ranked({ rank: 'platinum', res: 'W', choices: [choice('SRC_4', ['OPT_P', 'OPT_Q'], ['OPT_P'])] }),
+      ranked({ rank: 'platinum', res: 'L', choices: [choice('SRC_4', ['OPT_P', 'OPT_Q'], ['OPT_Q'])] }));
+  }
+  assert.equal(kit.refresh().built, true);
+  const asks = [{}, { rank: 'gold' }, { fmt: 'wild' }, { rank: 'platinum' }, { rank: 'silver' }];
+  for (const q of asks) assert.equal(kit.answer(VIEW, q).available, true, JSON.stringify(q));
+  assert.deepEqual(kit.answer(VIEW, { rank: 'gold' }).data, STANDARD);
+  // Platinum: SRC_4, 10 games and choices of 5 installations, P and Q offered in each.
+  const platinum = () => kit.answer(VIEW, { rank: 'platinum' }).data.sources.map(s => [s.source, s.offers, s.installs, s.options.map(o => [o.card, o.offered])]);
+  const PLATINUM = [['SRC_4', 10, 5, [['OPT_P', 10], ['OPT_Q', 10]]]];
+  assert.deepEqual(platinum(), PLATINUM);
+
   kit.forget(1);
-  assert.equal(kit.answer(VIEW).reason, 'rebuilding');
-  assert.equal(kit.refresh().built, false, 'not within ten minutes of the last pass');
-  kit.advance(REBUILD_AFTER_DELETION);
+  for (const q of asks) {
+    const a = kit.answer(VIEW, q);
+    assert.deepEqual([a.available, a.reason, a.published, a.data], [false, 'rebuilding', null, null], JSON.stringify(q));
+  }
+  assert.deepEqual(kit.logs, [{ ok: true, status: 'records_withdrawn', view: VIEW, withdrawals: 1 }]);
+  assert.deepEqual(kit.status().withdrawals, { [VIEW]: 1 });
+  assert.equal(kit.refresh().built, false, 'nothing is rebuilt before the next publication');
+
+  kit.nextPublication();
   assert.equal(kit.refresh().built, true);
   // By hand, without installation 1 (one α and one β game): SRC_1 19 games of 10 installations, 28 choices. A offered
   // 31 − 3 = 28, taken 20 − 2 = 18, in 18 decided games, 9 won. E: 9 games of 9 installations, taken in each, all lost.
-  const [src1, src2] = kit.answer(VIEW).data.sources;
+  const [src1, src2] = kit.answer(VIEW, { rank: 'gold' }).data.sources;
   assert.deepEqual([src1.offers, src1.installs], [28, 10]);
   assert.deepEqual(src1.options[0], option('OPT_A', 28, RATE(18, 28), RATE(9, 18)));
   assert.deepEqual([src2.source, src2.offers, src2.installs], ['SRC_2', 9, 9]);
   assert.deepEqual(src2.options[0], option('OPT_E', 9, RATE(9, 9), RATE(0, 9)));
+  // Wild: installations 2-5, four, so the slice publishes nothing. Platinum as it was: installation 1 played none of it.
+  assert.deepEqual(kit.answer(VIEW, { fmt: 'wild' }).data, NONE);
+  assert.deepEqual(platinum(), PLATINUM);
+  assert.deepEqual(kit.status().withdrawals, {});
 });
 
 /** Eight noise keys as steadyNumbers makes them, and four more. */

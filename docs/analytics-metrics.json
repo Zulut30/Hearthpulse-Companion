@@ -539,7 +539,7 @@
       "smallSample": "a source is listed from 5 installations among its choices, an option from 5 installations among the choices that offered it (the view has no suppressed count, task contract K5: a source or option under it is just absent); each number needs 5 installations among the records of its own denominator, else null; a value with fewer than 10 in its denominator (choices for picked, games for winrate) keeps num/den but value and interval are null; a slice under 5 installations publishes nothing (records.thresholdRule)",
       "statistics": "picked and winrate: Wilson interval, z = 1.96; the win rate when picked is an association: the pick depends on the game the player is in",
       "rankable": "the options of a source are ordered by picked among the options whose picked is rankable (half-width at most 5 points); the rest are listed below them by offers",
-      "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "withdrawal": "as every record view (records.withdrawal): a forget of an installation whose records it took withdraws it as a whole until the next publication",
       "api": "GET /stats/v2/analytics/records/constructed-choices?fmt=standard|wild&rank=<bucket>",
       "display": "U2: the overlay's choice hint, rows only for options with a value",
       "status": "implemented"
