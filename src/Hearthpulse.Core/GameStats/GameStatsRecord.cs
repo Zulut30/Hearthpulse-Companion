@@ -211,11 +211,11 @@ public static class GameStatsRecord
 
     /// <summary>
     /// The opponent's starting-deck cards it played (the row's <c>opponent_cards</c>, what
-    /// <see cref="Stats.ArchetypeGuess"/> reads); null without the game's card facts (no mulligan: Arena, Brawl, a game
-    /// picked up after it).
+    /// <see cref="Stats.ArchetypeGuess"/> reads); null when the row has no card facts of the game, neither a mulligan nor
+    /// opponent cards (Arena, Brawl, a game picked up after its mulligan with none of them).
     /// </summary>
     private static List<CardTurn>? OpponentDeckPlays(GameRecord game) =>
-        game.Mulligan is null ? null : [.. GameCards.Turns(game.OpponentCards)];
+        game.Mulligan is null && game.OpponentCards is null ? null : [.. GameCards.Turns(game.OpponentCards)];
 
     /// <summary>
     /// <c>[turn, card, created]</c>: 0 for one of <paramref name="deckPlays"/> on that turn (crossed off, so a second

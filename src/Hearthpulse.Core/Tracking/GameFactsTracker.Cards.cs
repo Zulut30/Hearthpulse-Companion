@@ -28,6 +28,9 @@ public sealed partial class GameFactsTracker
     // The deck card each drawn or offered entity was, by entity id, for plays after it transformed in hand.
     private readonly Dictionary<int, string> _deckCardOf = new();
 
+    // Entity id -> index in _plays of its play that began as a card back.
+    private readonly Dictionary<int, int> _unnamedPlays = new();
+
     /// <summary>
     /// An entity at the moment of an event: its card then, and whether it came from the controller's own starting deck
     /// (created in the deck, not stolen, not generated; the coin is created in hand).
@@ -95,9 +98,28 @@ public sealed partial class GameFactsTracker
             // A card that transformed in hand (it may have a CREATOR now) is still the deck card it was drawn as, as
             // long as its owner plays it.
             var play = Note(source, GameState.PlayerTurnOf(game.Turn));
-            _plays.Add(_deckCardOf.TryGetValue(play.Id, out var drawnAs)
-                ? play with { CardId = drawnAs, FromDeck = source.Controller == source.InitialController }
-                : play);
+            if (_deckCardOf.TryGetValue(play.Id, out var drawnAs))
+            {
+                play = play with { CardId = drawnAs, FromDeck = source.Controller == source.InitialController };
+            }
+            else if (play.CardId.Length == 0)
+            {
+                _unnamedPlays[play.Id] = _plays.Count;
+            }
+
+            _plays.Add(play);
+        }
+    }
+
+    /// <summary>
+    /// A play that began as a card back is the card its entity shows next: one played face up in its play block, a
+    /// Secret when it goes off. A CHANGE_ENTITY after that (a Polymorph or Hex on the table) does not rename it.
+    /// </summary>
+    private void NamePlay(Entity entity)
+    {
+        if (entity.CardId.Length > 0 && _unnamedPlays.Remove(entity.Id, out var at))
+        {
+            _plays[at] = _plays[at] with { CardId = entity.CardId, CardType = entity.CardType };
         }
     }
 
@@ -124,6 +146,7 @@ public sealed partial class GameFactsTracker
         _draws.Clear();
         _plays.Clear();
         _deckCardOf.Clear();
+        _unnamedPlays.Clear();
     }
 
     private void RememberDeckCard(Noted noted)
@@ -138,7 +161,7 @@ public sealed partial class GameFactsTracker
         new(entity.Id, entity.Controller, turn, entity.CardId,
             entity.IsOriginalDeckCard && entity.InitialZone == "DECK" && entity.InitialController == entity.Controller, entity.CardType);
 
-    /// <summary>The card noted, or for a card hidden then (an opponent card shown later) the entity's card now.</summary>
+    /// <summary>The card noted or named since (<see cref="NamePlay"/>), else the entity's card now.</summary>
     private static string CardOf(GameState game, Noted noted) =>
         noted.CardId.Length > 0 ? noted.CardId : game.Entities.GetValueOrDefault(noted.Id)?.CardId ?? string.Empty;
 

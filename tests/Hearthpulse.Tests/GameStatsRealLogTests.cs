@@ -182,7 +182,7 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
         int games = 0, plays = 0, made = 0, unnamed = 0, agree = 0, agreedBefore = 0, backs = 0, backsNamed = 0;
         foreach (var (game, _) in KeptGames(store))
         {
-            if (game.Mode is not ("Ranked" or "Casual") || game.Mulligan is null || store.Load(game.Replay) is not { } text
+            if (game.Mode is not ("Ranked" or "Casual") || (game.Mulligan is null && game.OpponentCards is null) || store.Load(game.Replay) is not { } text
                 || GameStatsRecord.Build(game, new string('a', 32), text, null, CardDb.Empty, "0.30.0") is not { } record)
             {
                 continue;

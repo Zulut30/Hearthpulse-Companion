@@ -244,10 +244,10 @@ public sealed partial class GameStatsTests
     [Fact]
     public void Without_the_games_card_facts_a_card_back_stays_unnamed()
     {
-        // No mulligan in the row (a reconnect, Arena, Brawl): nothing tells what a card back was, so only what the replay
-        // shows face up is there, without the flag.
+        // Neither a mulligan nor the opponent's deck plays in the row (Arena, Brawl): nothing tells what a card back was, so
+        // only what the replay shows face up is there, without the flag.
         var (row, replay) = PlayQuestGame();
-        var record = GameStatsRecord.Build(row with { Mulligan = null }, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
+        var record = GameStatsRecord.Build(row with { Mulligan = null, OpponentCards = null }, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
         Assert.Equal("""[[1,"PRIEST_Q"],[2,"PRIEST_L"],[3,"PRIEST_Y"]]""", record["oplays"]!.ToJsonString());
     }
 }

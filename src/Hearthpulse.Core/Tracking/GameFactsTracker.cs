@@ -45,7 +45,11 @@ public sealed partial class GameFactsTracker : IPowerListener
     // A hero reroll turns an offered hero in hand into another one (CHANGE_ENTITY, reported as revealed) without a new
     // choice block, so a hero card showing up in the local hand while the pick is open is offered too.
     // Inferred from the log grammar; no kept log has a reroll to check it against yet.
-    public void OnEntityRevealed(GameState game, Entity entity) => NoteRerolled(game, entity);
+    public void OnEntityRevealed(GameState game, Entity entity)
+    {
+        NoteRerolled(game, entity);
+        NamePlay(entity);
+    }
 
     public void OnEntityCreated(GameState game, Entity entity) => NoteRerolled(game, entity);
 
