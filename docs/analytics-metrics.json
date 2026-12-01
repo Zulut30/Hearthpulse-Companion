@@ -639,7 +639,7 @@
       "title": "Arena classes by finished runs: share of runs, mean wins, runs with 7 or more wins, win rate of their games",
       "view": "arena-classes",
       "line": "arena",
-      "modes": ["arena_run"],
+      "modes": ["arena", "arena_run"],
       "unit": "one finished Arena run of one installation (an arena_run record: 12 wins or the loss limit)",
       "numerator": "share: runs of the class; seven: runs of the class with at least 7 wins; winrate: the wins of the class's runs; wins: the sum of their wins",
       "denominator": "share: the runs of the slice (one Arena kind); seven and wins: the runs of the class; winrate: the wins plus losses of the class's runs",
@@ -650,7 +650,7 @@
       "smallSample": "a class is listed from 5 installations among its runs (else it counts in suppressed); each number needs 5 installations among the runs of its own denominator, else null; a value with fewer than 10 in its denominator (runs; games for winrate) keeps its counts but value and interval are null; a slice under 5 installations publishes nothing (records.thresholdRule)",
       "statistics": "share and seven: Wilson interval over runs, z = 1.96; winrate: Wilson interval over games, nominal and too narrow (the games of one run are not independent); wins: mean +/- 1.96 s / sqrt(n), null when n < 2",
       "rankable": "classes are ordered by wins among the classes whose wins is rankable (half-width at most 0.3 wins); the rest are listed below them by runs",
-      "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "withdrawal": "as every record view (records.withdrawal): a forget of an installation whose records it took withdraws it as a whole until the next publication",
       "api": "GET /stats/v2/analytics/records/arena-classes?kind=arena|underground&window=patch|7d|30d&patch=<id>|unknown",
       "display": "U4: My Stats, Arena, a Hearthpulse statistics block beside the external class numbers",
       "status": "implemented"

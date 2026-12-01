@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import * as arenaClasses from '../node/records/views/arena-classes.mjs';
-import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView, loadModules } from '../node/records/loader.mjs';
 import { steadyNumbers } from './records-audit.mjs';
 import { TODAY, arenaRun, install, recordsKit } from './records-kit.mjs';
@@ -45,8 +44,8 @@ const RUNS = [
 ];
 
 /**
- * A kit with the fixture's runs, two runs without a build and ten Arena games (mode arena), which the view never reads;
- * with `noise`, the key of the noise on published counts (none by default: the hand calculation is exact).
+ * A kit with the fixture's runs, two runs without a build and ten Arena games (mode arena), which the view takes and
+ * never counts; with `noise`, the key of the noise on published counts (none by default: the hand calculation is exact).
  */
 function fixture(noise = null) {
   const kit = recordsKit({ views: [arenaClasses], patches: PATCHES, noise });
@@ -173,21 +172,41 @@ test('the rest of a kind after its listed classes passes the thresholds, or its 
   assert.deepEqual(d.rows.map(r => [r.cls, r.runs, r.installs]), [['PRIEST', 12, 5]]);
 });
 
-test('a forget withdraws the view; the pass ten minutes after the last one publishes it without that installation\'s runs', () => {
-  const kit = recordsKit({ views: [arenaClasses], patches: PATCHES });
-  for (let n = 1; n <= 5; n++) kit.add(n, arenaRun({ cls: 'PRIEST' }, { build: BUILD }), arenaRun({ cls: 'PRIEST' }, { build: BUILD }));
-  kit.refresh();
-  assert.equal(kit.answer(VIEW).data.runs, 10);
+test('A6 r.8: a forget withdraws the whole view, the other kind too, and so does one of Arena games only; the next publication counts without it', () => {
+  const kit = fixture();
+  const asks = [{}, { kind: 'underground' }, { window: '7d' }, { patch: 'unknown' }];
+  const withdrawn = () => {
+    for (const q of asks) {
+      const a = kit.answer(VIEW, q);
+      assert.deepEqual([a.available, a.reason, a.published, a.data], [false, 'rebuilding', null, null], JSON.stringify(q));
+    }
+  };
+  // Arena, as in AC17: 50 runs of installations 1-29, four classes listed, ROGUE and SHAMAN suppressed.
+  const arenaOf = d => [d.runs, d.installs, d.suppressed, d.rows.map(r => [r.cls, r.runs, r.installs])];
+  const ARENA = [50, 29, 2, [['PRIEST', 10, 5], ['WARRIOR', 10, 5], ['MAGE', 12, 6], ['HUNTER', 6, 5]]];
+  assert.deepEqual(arenaOf(kit.answer(VIEW).data), ARENA);
 
-  kit.forget(5);
-  assert.deepEqual([kit.answer(VIEW).available, kit.answer(VIEW).reason], [false, 'rebuilding']);
-  assert.equal(kit.refresh().built, false, 'a forget a minute is not a pass a minute');
-  kit.advance(REBUILD_AFTER_DELETION);
+  // Installation 30: two Underground runs and nothing in Arena.
+  kit.forget(30);
+  withdrawn();
+  assert.deepEqual(kit.logs, [{ ok: true, status: 'records_withdrawn', view: VIEW, withdrawals: 1 }]);
+  assert.deepEqual(kit.status().withdrawals, { [VIEW]: 1 });
+  assert.equal(kit.refresh().built, false, 'nothing is rebuilt before the next publication');
+
+  kit.nextPublication();
   assert.equal(kit.refresh().built, true);
-  // Eight runs of four installations: the kind publishes nothing.
-  const after = kit.answer(VIEW);
-  assert.equal(after.available, true);
-  assert.deepEqual(after.data, HIDDEN);
+  // Underground: DEMONHUNTER's eight runs of installations 31-34, under 5 installations: the kind publishes nothing.
+  assert.deepEqual(kit.answer(VIEW, { kind: 'underground' }).data, HIDDEN);
+  assert.deepEqual(arenaOf(kit.answer(VIEW).data), ARENA);
+  assert.deepEqual(kit.status().withdrawals, {});
+
+  // Installation 40: one Arena game and no run. The view took it with the line's modes, so it goes all the same.
+  kit.forget(40);
+  withdrawn();
+  assert.deepEqual(kit.logs.slice(1), [{ ok: true, status: 'records_withdrawn', view: VIEW, withdrawals: 1 }]);
+  kit.nextPublication();
+  assert.equal(kit.refresh().built, true);
+  assert.deepEqual(arenaOf(kit.answer(VIEW).data), ARENA, 'its game was never counted');
 });
 
 test('the pool loads the view with the catalog: arena.class.runs is implemented with the rules arena-run-1', async () => {

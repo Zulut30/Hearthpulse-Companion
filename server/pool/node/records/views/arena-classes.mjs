@@ -11,7 +11,9 @@ export const key = 'arena-classes';
 export const metric = 'arena.class.runs';
 export const rules = 'arena-run-1';
 export const line = 'arena';
-export const modes = ['arena_run'];
+// Every mode of the line, Arena games too, which `add` never counts: a forget withdraws the views that took an
+// installation's records (A6 round 8), and this way the withdrawal does not tell whether it sent games or runs.
+export const modes = ['arena', 'arena_run'];
 
 const KINDS = Object.freeze(['arena', 'underground']);
 export const query = { kind: oneOf(KINDS, 'arena') };
@@ -30,7 +32,7 @@ export const start = () => new Map();
 
 export function add(acc, rec) {
   const run = rec.body.run;
-  // validateEvent stored only finished runs of this shape; anything else in a body is not counted.
+  // validateEvent stored only finished runs of this shape; anything else, such as an Arena game, is not counted.
   if (!run || !KINDS.includes(run.kind) || typeof run.cls !== 'string' || !CLASS.test(run.cls) || !score(run.wins) || !score(run.losses)) return;
   let slice = acc.get(run.kind);
   if (!slice) acc.set(run.kind, slice = Object.assign(new Group({ kind: run.kind }), { classes: new Map() }));

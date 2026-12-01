@@ -671,8 +671,8 @@ the installation played.
 - **Why the whole view.** Withdrawing only the slices a deleting installation's records were in (round 7) told, by
   which slices went to `rebuilding`, the formats, rank buckets, class and archetype it played: someone who used the
   right to deletion is not to be described so. The whole view tells which views took its records, which is their line
-  and modes: of the views of wave 2 the Constructed and Battlegrounds ones take every mode of their line (Ranked;
-  solo and Duos), the Arena one the run summaries, so a withdrawal tells Constructed, Battlegrounds or Arena, and the
+  and modes: the views of wave 2 take every mode of their line (Ranked; solo and Duos; Arena games and run summaries,
+  of which the Arena one counts only the runs), so a withdrawal tells Constructed, Battlegrounds or Arena, and the
   minute. It names no one: telling whose it was needs knowing who switched off sharing at that minute. A view whose
   modes are fewer than its line's (Duos alone beside solo) tells that mode too, so a new view takes its line's modes
   unless its numbers need fewer. Withdrawing every view at every forget would tell nothing more and blank the lines the

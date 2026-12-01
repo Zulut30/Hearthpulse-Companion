@@ -372,8 +372,9 @@ its runs with 7 wins or more / its runs; `winrate`: wins / wins and losses of it
 independent, so the interval is too narrow); `wins`: the mean wins of its runs. A run is sent once, when its last game
 ends it (12 wins or the loss limit), with a deck id and no imported game, and only when it began after sending was
 last off. Known bias: an app that starts in the middle of a run has only its later games, so that run's wins or losses
-are understated (0-2 before the app, then 12-0: sent as 12-0), and a run retired before its end is never sent. Order:
-`wins`. Display: U4, My Stats → Arena.
+are understated (0-2 before the app, then 12-0: sent as 12-0), and a run retired before its end is never sent. The view
+also takes the Arena games (`arena`) and counts none of them, so a forget withdraws it whether an installation sent
+games or runs, and the withdrawal does not tell which. Order: `wins`. Display: U4, My Stats → Arena.
 
 ## Field matrix
 
