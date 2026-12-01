@@ -15,7 +15,7 @@ import { COIN, RANKS } from '../node/records/buckets.mjs';
 import * as deck from '../node/records/derive/deck.mjs';
 import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import * as view from '../node/records/views/constructed-mulligan.mjs';
-import { auditPool, disclosures } from './records-audit.mjs';
+import { auditPool, disclosures, steadyNumbers } from './records-audit.mjs';
 import { TODAY, install, ranked, recordsKit } from './records-kit.mjs';
 
 const GOLDEN = new URL('./golden/constructed-mulligan.json', import.meta.url);
@@ -52,6 +52,7 @@ const rate = (num, den, value, low, high, rankable = false) => ({ num, den, valu
 const mean = (n, m, low, high) => ({ n, mean: m, low, high, rankable: false });
 const times = (k, ...values) => Array.from({ length: k }, () => values).flat();
 const card = (data, id) => data.cards.find(c => c.card === id);
+const byName = (a, b) => (a.card < b.card ? -1 : a.card > b.card ? 1 : 0);
 
 /**
  * The games: round r (0..4) of install n (1..6), each played twice. A round's mulligan, draws and plays are the same for
@@ -405,7 +406,7 @@ function reviewProbe(pool, withD, sixth) {
   pool.add(6, ...sixth.map(([res, o]) => ranked({ cls: 'MAGE', deck: DY, mull: q, res, ...o })));
 }
 
-test("review M1, probe 1: drawn minus opening would be one installation's two games won: opening is hidden, drawn stays", () => {
+test("review M1, probe 1: drawn minus opening would be one installation's two games won: opening is hidden, kept with it, drawn stays", () => {
   const kit = kitOf();
   const pool = auditPool(kit);
   // D kept in the opening hand of two games of installs 1-5; install 6 draws it on turn 4 in two games, both won.
@@ -413,13 +414,12 @@ test("review M1, probe 1: drawn minus opening would be one installation's two ga
   reviewProbe(pool, { mull: { o: ['CARD_D', 'CARD_Q'], k: ['CARD_D', 'CARD_Q'] } }, [['W', later], ['W', later], ['L', {}]]);
   assert.equal(kit.refresh().built, true);
   // By hand: drawn 7 of 12 (6 installations), opening 5 of 10 (5): their difference is install 6's two games, both
-  // won, so opening is hidden; base - drawn is the 16 games without D of all six: drawn passes.
+  // won, so opening is hidden; base - drawn is the 16 games without D of all six: drawn passes. Kept counts the same
+  // ten games as opening, two in each of installs 1-5: the same records, one fate (A6 round 4), so kept goes with it,
+  // and drawn - kept, install 6's two games as a count, is no longer published.
   const D = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_D');
-  assert.deepEqual([D.drawn, D.opening, D.kept], [rate(7, 12, 0.583, 0.32, 0.807), null, rate(10, 10, 1, 0.722, 1)]);
-  // Kept counts the same ten games here, so drawn - kept is install 6's two games as a count, with no result: kept and
-  // drawn do not nest (an offered copy may go back to the deck), rows that overlap only in data (a known limit). The
-  // groups that publish results give nothing away.
-  assert.deepEqual(audit(pool, kit, { counts: false }), []);
+  assert.deepEqual([D.drawn, D.opening, D.kept], [rate(7, 12, 0.583, 0.32, 0.807), null, null]);
+  assert.deepEqual(audit(pool, kit), []);
 });
 
 test("review M1, probe 2: drawn minus played would be one installation's two games lost: played, turnPlayed and turns held are hidden", () => {
@@ -487,6 +487,57 @@ test('QA Q2: cards with a rankable opening win rate come first, highest first; t
   const cards = kit.answer(KEY, { cls: 'MAGE' }).data.cards;
   assert.deepEqual(cards.map(c => [c.card, c.opening.num, c.opening.den, c.opening.rankable]),
     [['CARD_T', 210, 210, true], ['CARD_R', 300, 420, true], ['CARD_U', 150, 270, false]]);
+});
+
+/** Eight noise keys, as steadyNumbers makes them: eight readings of the same records. */
+const KEYS = Array.from({ length: 8 }, (_, k) => `${(k + 1).toString(16)}`.repeat(64).slice(0, 64));
+
+test('A6 r.4: cards without a rankable opening win rate follow their published games, never the true ones', () => {
+  // Five installations, twelve games each with Q1 kept: P drawn on turn 2 in six games of each (30), R in the same six
+  // and one more of install 1 (31). Neither is in an opening hand, and every game of a card drew it: its row and drawn
+  // games are the same records, so drawn.den is the row's published count. Truly R comes before P; under a key whose
+  // shifts turn the two round, the list follows the published counts, so the order gives away no true count.
+  let turned = 0;
+  for (const noise of KEYS) {
+    const kit = recordsKit({ views: [view], derivers: [deck, archetypes], noise });
+    for (let n = 1; n <= 5; n++) {
+      for (let g = 0; g < 12; g++) {
+        const draws = [...(g < 6 ? [[2, 'CARD_P', 0]] : []), ...(g < 6 || (n === 1 && g === 6) ? [[3, 'CARD_R', 0]] : [])];
+        kit.add(n, ranked({ cls: 'MAGE', deck: DY, res: g % 2 === 0 ? 'W' : 'L', mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] }, draws }));
+      }
+    }
+    assert.equal(kit.refresh().built, true);
+    const cards = kit.answer(KEY, { cls: 'MAGE' }).data.cards;
+    const shown = JSON.stringify(cards.map(c => [c.card, c.drawn.den]));
+    assert.deepEqual(cards.map(c => c.card).sort(), ['CARD_P', 'CARD_Q1', 'CARD_R']);
+    for (let i = 1; i < cards.length; i++) {
+      const [a, b] = [cards[i - 1], cards[i]];
+      assert.equal(a.opening?.rankable ?? false, false);
+      assert.ok(a.drawn.den > b.drawn.den || (a.drawn.den === b.drawn.den && a.card < b.card), shown);
+    }
+    if (cards.findIndex(c => c.card === 'CARD_P') < cards.findIndex(c => c.card === 'CARD_R')) turned++;
+    kit.close();
+  }
+  assert.ok(turned > 0, 'some key turns P and R round');
+});
+
+test('A6 r.4: under the noise only the installations and suppressed stay put: every count goes through a helper', () => {
+  const build = noise => {
+    const kit = recordsKit({ views: [view], derivers: [deck, archetypes], noise });
+    addGames((n, ...games) => kit.add(n, ...games));
+    kit.refresh();
+    return kit;
+  };
+  // Cards by name: the noise may reorder cards of close games, and a path names a card by its place. Only the counts:
+  // a value, an interval or a delta is no count, and here some are whole under every key (Q1's kept, every copy
+  // offered kept: 1; E held 0 turns in every game: a mean of 0; A drawn in every game won or lost: base's records, a
+  // delta of 0).
+  const notCounts = new Set(['value', 'low', 'high', 'mean', 'delta']);
+  const ask = kit => GOLDEN_QUERIES.map(q => {
+    const data = kit.answer(KEY, q).data;
+    return JSON.parse(JSON.stringify({ ...data, cards: [...data.cards].sort(byName) }, (k, v) => (notCounts.has(k) ? undefined : v)));
+  });
+  assert.deepEqual(steadyNumbers(build, ask), ['*.cards.*.installs', '*.installs', '*.suppressed']);
 });
 
 test('QA Q3: a play before its copy came has no known arrival: no negative turns held', () => {

@@ -253,7 +253,10 @@ const rateOf = a => (a === null ? null : { num: a[0], den: a[1], value: a[2], lo
 const meanOf = a => (a === null ? null : { n: a[0], mean: a[1], low: a[2], high: a[3], rankable: a[4] === 1 });
 const qualityOf = ok => (ok === 1 ? 'ok' : 'small_sample');
 
-/** One card's numbers; `games` (the row's, never published) orders the cards whose opening win rate cannot be ranked. */
+/**
+ * One card's numbers; `games`, the row's published count (not in the answer), orders the cards whose opening win rate
+ * cannot be ranked: an order by the true games would give the true counts away (A6 round 4, "Noise").
+ */
 function cardNumbers(r, base, stats) {
   const kept = stats.rate(r.keptNum, r.keptDen, r.kept);
   const opening = stats.rate(r.openingW, r.opening.games, r.opening);
@@ -262,7 +265,7 @@ function cardNumbers(r, base, stats) {
   const turnsHeld = stats.mean(moments(r.heldN, r.heldSum, r.heldSq), r.held);
   const turnPlayed = stats.mean(moments(r.played.games, r.firstSum, r.firstSq), r.played);
   return {
-    card: r.card, games: r.games, opening,
+    card: r.card, games: stats.count(r), opening,
     row: [r.card, r.installs.size, packRate(kept), packRate(opening), packRate(drawn), packRate(played), packMean(turnsHeld), packMean(turnPlayed),
       [delta(opening, base), delta(drawn, base), delta(played, base)], stats.quality(kept, opening, drawn, played, turnsHeld, turnPlayed) === 'ok' ? 1 : 0],
   };
@@ -273,7 +276,8 @@ const byCard = (a, b) => (a.card < b.card ? -1 : a.card > b.card ? 1 : 0);
 /**
  * The window's slices: {slices: {"<fmt>|<rank>|<coin>|<cls>[|<arch>]": [games, installs, ok, base, suppressed, cards]}},
  * a card [card, installs, kept, opening, drawn, played, turnsHeld, turnPlayed, deltas, ok]. A slice whose totals are
- * hidden is left out. Cards with a rankable opening win rate come first, highest first; the rest follow by games.
+ * hidden is left out. Cards with a rankable opening win rate come first, highest first; the rest follow by their
+ * published games.
  */
 export function finish(acc, ctx) {
   const { stats } = ctx;

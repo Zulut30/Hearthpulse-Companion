@@ -248,11 +248,12 @@ earlier game's deck); copies match first in, first out; turns are the player's o
 card was drawn in, so `opening` and `played` sit inside `drawn` by construction, and the nesting check compares them.
 Each number needs 5 installations among its own records: `base` among the games won or lost, `turnsHeld` among the games
 with a played copy of known arrival. A tie counts in `games` only: `games` minus `base.den` is the slice's ties, which
-no threshold checks (a known limit, as in `constructed.archetype`). A deck copy is an approximation: a card whose id is in the list, not a tracked card. A copy of a listed card
+no threshold checks, give or take the two counts' shifts (a known limit, as in `constructed.archetype`). A deck copy is an approximation: a card whose id is in the list, not a tracked card. A copy of a listed card
 that an effect generated counts as one, a listed card whose id changed in the hand (Corrupt or Infuse, for example)
 is played as created, and a card returned to the hand, or traded into the deck and drawn again, arrives again. So
 `drawn`, `played`, `turnsHeld` and `turnPlayed` are approximate; an exact count needs a new record field and a new
-rules version. No slice by opponent class (eleven times the volume). Order: `opening`. Display: U1 (the archetype
+rules version. No slice by opponent class (eleven times the volume). Order: `opening`, then the row's published
+games (a count the answer does not hold, so the order shows no true count). Display: U1 (the archetype
 card of the meta page) and U2 (the overlay's tooltip and summary, only cards with a value); the keep/replace call
 and the hand estimate do not use it.
 
