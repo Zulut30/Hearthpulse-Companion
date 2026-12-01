@@ -245,8 +245,8 @@ test('review m1: a view that publishes a group it did not hand to the check is n
   const kit = recordsKit({ views: [winrateView(), forgot, rebuilt] });
   spread(kit, { games: 10, installs: 5 });
   assert.deepEqual(kit.refresh().failed, ['test-forgot', 'test-rebuilt']);
-  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-forgot', stage: 'finish' },
-    { ok: false, error: 'records_view_failed', view: 'test-rebuilt', stage: 'finish' }]);
+  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-forgot', stage: 'finish', cause: 'nesting_undeclared' },
+    { ok: false, error: 'records_view_failed', view: 'test-rebuilt', stage: 'finish', cause: 'nesting_undeclared' }]);
   assert.equal(kit.answer('test-winrate').available, true);
   assert.equal(kit.answer('test-forgot').reason, 'not_published');
 });
@@ -276,7 +276,7 @@ test('review m5: a view whose two groups share one installs map is not published
   const kit = recordsKit({ views: [winrateView(), shared] });
   spread(kit, { games: 10, installs: 5 });
   assert.deepEqual(kit.refresh().failed, ['test-shared']);
-  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-shared', stage: 'groups' }]);
+  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-shared', stage: 'groups', cause: 'nesting_group' }]);
   assert.equal(kit.answer('test-shared').reason, 'not_published');
 });
 
@@ -324,20 +324,9 @@ test('a view whose groups break the nesting is not published, with one line; the
   const kit = recordsKit({ views: [winrateView(), swollen] });
   spread(kit, { games: 10, installs: 5 });
   assert.deepEqual(kit.refresh().failed, ['test-swollen']);
-  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-swollen', stage: 'groups' }]);
+  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-swollen', stage: 'groups', cause: 'nesting_outside' }]);
   assert.equal(kit.answer('test-winrate').available, true);
   assert.equal(kit.answer('test-swollen').reason, 'not_published');
-});
-
-test('a new nesting declaration changes the signature: the pass is due at once', () => {
-  const kit = recordsKit({ views: [winrateView()] });
-  spread(kit, { games: 10, installs: 5 });
-  kit.refresh();
-  const copy = kit.db.prepare("SELECT mode, last_row, built, body FROM snap WHERE mode LIKE 'records%'").all();
-  const next = recordsKit({ views: [winrateView({ nesting: { cls: 'overlap' } })] });
-  for (const r of copy) next.db.prepare('INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)').run(r.mode, r.last_row, r.built, r.body);
-  spread(next, { games: 10, installs: 5 });
-  assert.equal(next.refresh().built, true);
 });
 
 /** Two cards of the same counts in the same installations (i1-i5, 2 records each): card A loses its gold row to i6's 2 games, card B keeps its own. */

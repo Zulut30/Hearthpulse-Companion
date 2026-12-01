@@ -4,14 +4,14 @@
 // gives. A view or deriver is checked against the loader's contract when the kit is made.
 import { openDatabase } from '../node/sqlite.mjs';
 import { forgetEvents, pruneEvents, validateEvent } from '../src/events.js';
-import { answer, refresh, status, withdraw } from '../node/records/index.mjs';
+import { answer, forget, logWithdrawal, publicationOf, publicationTime, refresh, status, withdraw } from '../node/records/index.mjs';
 import { checkDeriver, checkView } from '../node/records/loader.mjs';
 import { checkPatches } from '../node/records/periods.mjs';
 import { oneOf, param } from '../node/records/buckets.mjs';
 import { Group } from '../node/records/stats.mjs';
 
 export const DAY = 86_400_000;
-/** The frozen clock: 2026-11-26 12:00 UTC. Days in a test are TODAY - n. */
+/** The frozen clock: 2026-11-26 12:00 UTC, after the day's publication hour. Days in a test are TODAY - n. */
 export const NOW = Date.UTC(2026, 10, 26, 12);
 export const TODAY = Math.floor(NOW / DAY);
 /** No patch in any line: every build is unknown. */
@@ -51,7 +51,9 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
   };
   const lines = [];
   const log = line => lines.push(JSON.parse(line));
-  const env = { DB: store.DB };
+  // As the service does: a forget withdraws the record views that took its records, said once it commits.
+  let withdrawal = null;
+  const env = { DB: store.DB, RECORDS: { forget: iid => { withdrawal = forget(store.sqlite, iid, { log }); } } };
   const reply = (body, code = 200) => ({ status: code, body });
   const insert = store.sqlite.prepare('INSERT INTO e (id, iid, day, mode, fmt, v, body) VALUES (?, ?, ?, ?, ?, 1, ?)');
   let clock = now;
@@ -74,9 +76,9 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
     refresh(options = {}) {
       return refresh(store.sqlite, { modules, patches: kit.patches, now: clock, thresholds, log, timer: () => 0, noise, ...options });
     },
-    /** The route's answer {status, body} for a query object. */
+    /** The route's answer {status, body} for a query object, at the kit's clock. */
     request(view, query = {}) {
-      return answer(store.sqlite, view, new URLSearchParams(query), { modules, log });
+      return answer(store.sqlite, view, new URLSearchParams(query), { modules, log, now: clock });
     },
     /** The K4 envelope of a 200 answer (anything else throws). */
     answer(view, query = {}) {
@@ -84,12 +86,27 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
       if (a.status !== 200) throw new Error(`kit answer ${a.status}: ${JSON.stringify(a.body)}`);
       return a.body;
     },
-    /** POST /v1/events/forget for install n, through the shared code. */
-    forget(n) { return forgetEvents({ iid: install(n) }, env, reply); },
+    /**
+     * POST /v1/events/forget for install n, through the shared code, in one transaction as the service runs it. Every
+     * write is done when the call returns (awaited or not): it commits when the records are gone, else rolls back.
+     */
+    forget(n) {
+      store.sqlite.exec('BEGIN IMMEDIATE');
+      withdrawal = null;
+      const answer = forgetEvents({ iid: install(n) }, env, reply);
+      if (store.sqlite.prepare('SELECT COUNT(*) AS n FROM e WHERE iid = ?').get(install(n)).n === 0) {
+        store.sqlite.exec('COMMIT');
+        logWithdrawal(withdrawal, log);
+      } else store.sqlite.exec('ROLLBACK');
+      withdrawal = null;
+      return answer;
+    },
+    /** Moves the frozen clock to the next day's publication (PUBLISH_HOUR UTC), `ms` after it. */
+    nextPublication(ms = 0) { clock = publicationTime(publicationOf(clock) + 1) + ms; },
     /** The records step of the minute's clean-up on `today` (default: the kit's day). */
     prune(today = kit.today) { return pruneEvents(env, today); },
     withdraw() { return withdraw(store.sqlite); },
-    status() { return status(store.sqlite); },
+    status() { return status(store.sqlite, clock); },
     close() { store.close(); },
   };
   return kit;
