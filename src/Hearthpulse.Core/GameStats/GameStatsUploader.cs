@@ -8,10 +8,12 @@ namespace Hearthpulse.Core.GameStats;
 
 /// <summary>
 /// Sends every finished game the player agreed to share as a game record (<see cref="GameStatsRecord"/>,
-/// docs/game-stats.md). A game is built from its history row and its saved replay off the log and UI threads, waits
-/// in <see cref="GameStatsQueue"/>, and goes out in batches of up to 20 with a growing pause after a failure. Turning
+/// docs/game-stats.md), and after the game that ends an Arena run the run's summary (<see cref="ArenaRunRecord"/>). A
+/// game is built from its history row and its saved replay off the log and UI threads, waits in
+/// <see cref="GameStatsQueue"/>, and goes out in batches of up to 20 with a growing pause after a failure. Turning
 /// sharing off drops what waits and asks the pool to delete what this install sent; that request is kept until the
-/// pool confirms it. On by default (<see cref="AppSettings.GameStatsOff"/> is the opt-out).
+/// pool confirms it. The moment sharing was last off is kept too (<see cref="GameStatsQueues.WithdrawnAt"/>): an Arena
+/// run begun before it sends no summary. On by default (<see cref="AppSettings.GameStatsOff"/> is the opt-out).
 /// Every queue belongs to one pool address (<see cref="GameStatsQueues"/>): a record and a deletion request go only to
 /// the pool they were queued for, and wait in their own folder while the settings name another pool.
 /// </summary>
@@ -102,10 +104,18 @@ public sealed class GameStatsUploader : IDisposable
 
     /// <summary>
     /// A game ended (the session raises it again once a Battlegrounds rating arrives; only the first counts). Builds and
-    /// queues its record when the player shares game records. Called on the log thread: the work runs on the pool.
+    /// queues its record when the player shares game records. Called on the log thread: the work runs on the pool. An
+    /// Arena game that ends while sharing is off only moves <see cref="GameStatsQueues.WithdrawnAt"/>: the run it belongs
+    /// to sends no summary later.
     /// </summary>
     public void OnGameFinished(GameOutcome outcome)
     {
+        if (_settings.GameStatsOff && outcome is { Mode: "Arena", RatingAfter: null })
+        {
+            // One small file, written here like the history row and the replay the session saved for this game.
+            _queues.MarkWithdrawn();
+        }
+
         if (outcome.RatingAfter is not null || outcome.Key is null || !GameStatsClient.Sharing(_settings))
         {
             return;
@@ -136,19 +146,34 @@ public sealed class GameStatsUploader : IDisposable
 
     /// <summary>
     /// Builds the record of a finished game and queues it for <paramref name="destination"/>, the pool it ended under,
-    /// unless sharing was withdrawn since <paramref name="generation"/> (<see cref="GameStatsQueues.Generation"/>).
+    /// unless sharing was withdrawn since <paramref name="generation"/> (<see cref="GameStatsQueues.Generation"/>). The
+    /// game that ends an Arena run brings the run's summary after it (<see cref="QueueRunSummary"/>).
     /// </summary>
     internal void Enqueue(GameOutcome outcome, string destination, int generation)
     {
         if (Prepare() && Build(outcome) is { } record && _queues.Add(destination, record, generation))
         {
-            // A game that ended an Arena run: the run's summary follows it (docs/game-stats.md, "Arena run summary").
-            if (ArenaRunRecord.For(outcome, _history, _settings, _version) is { } run)
+            QueueRunSummary(outcome, destination, generation);
+            Kick();
+        }
+    }
+
+    /// <summary>
+    /// Queues the summary of the Arena run the game ended (docs/game-stats.md, "Arena run summary") with the withdrawal
+    /// count of the game's own record. A failure here is logged as the summary's: that record is queued already and goes.
+    /// </summary>
+    internal void QueueRunSummary(GameOutcome outcome, string destination, int generation)
+    {
+        try
+        {
+            if (ArenaRunRecord.For(outcome, _history, _settings, _version, _queues.WithdrawnAt) is { } run)
             {
                 _queues.Add(destination, run, generation);
             }
-
-            Kick();
+        }
+        catch (Exception ex)
+        {
+            Diag.Error("Game stats: building the Arena run summary failed", ex);
         }
     }
 
@@ -173,13 +198,14 @@ public sealed class GameStatsUploader : IDisposable
     /// The player turned sharing off: what waits is dropped, in every pool's queue, and each pool that may hold
     /// something of this install is asked to delete it (the request waits for that pool's address). A pool nothing
     /// was sent to is asked nothing, and no install id is made for the occasion. Works whatever state the move of an
-    /// earlier version's queue is in.
+    /// earlier version's queue is in. The moment is kept (<see cref="GameStatsQueues.WithdrawnAt"/>).
     /// </summary>
     public void Withdraw()
     {
         Prepare();
         var destination = PoolDestination.Of(_settings);
         _queues.Withdraw(destination);
+        _queues.MarkWithdrawn();
         Report(destination);
         Kick();
     }
@@ -199,7 +225,9 @@ public sealed class GameStatsUploader : IDisposable
         if (_settings.GameStatsOff)
         {
             // The refusal holds on every pass, not only at the click: also for what a late move or a restart brought in.
+            // Its moment moves on with it, past Arena games played while the app was closed.
             _queues.Withdraw(destination);
+            _queues.MarkWithdrawn();
         }
 
         _queues.Sweep(destination);

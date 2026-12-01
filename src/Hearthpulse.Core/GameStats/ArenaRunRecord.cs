@@ -14,8 +14,9 @@ namespace Hearthpulse.Core.GameStats;
 /// </summary>
 /// <remarks>
 /// A run is sent once, when the game that ends it ends (12 wins or the loss limit), and only when one of its games has
-/// a deck id (Decks.log named the run's deck, so the run is not a guess from classes alone) and none was brought over
-/// from another tracker (those stay on this PC, docs/migration.md). Runs that ended before are never sent.
+/// a deck id (Decks.log named the run's deck, so the run is not a guess from classes alone), none was brought over
+/// from another tracker (those stay on this PC, docs/migration.md) and it began after sharing was last off (else the
+/// pool deleted some of its games or never got them). Runs that ended before are never sent.
 /// </remarks>
 public static class ArenaRunRecord
 {
@@ -32,32 +33,34 @@ public static class ArenaRunRecord
     /// The record of the run that the finished game ended, read from the history; null when the game ended no run that
     /// is sent (see <see cref="Build"/>).
     /// </summary>
-    public static JsonObject? For(GameOutcome outcome, HistoryStore history, AppSettings settings, string? appVersion)
+    /// <param name="withdrawnAt">The last moment sharing was found off (<see cref="GameStatsQueues.WithdrawnAt"/>).</param>
+    public static JsonObject? For(GameOutcome outcome, HistoryStore history, AppSettings settings, string? appVersion, DateTime? withdrawnAt)
     {
         ArgumentNullException.ThrowIfNull(outcome);
         ArgumentNullException.ThrowIfNull(history);
         ArgumentNullException.ThrowIfNull(settings);
         return outcome is { Mode: "Arena", Key: { } key }
-            ? Build(key, history.Recent(RecentGames, "Arena"), runKey => GameStatsClient.RecordId(runKey, settings), appVersion)
+            ? Build(key, history.Recent(RecentGames, "Arena"), runKey => GameStatsClient.RecordId(runKey, settings), appVersion, withdrawnAt)
             : null;
     }
 
     /// <summary>
     /// The record of the run whose last game is <paramref name="gameKey"/>, or null: the game is not in a run or not its
-    /// last game, the run is not over, no game of it has a deck id, one came from another tracker, or the class or the
-    /// score is not one the pool takes (a class of 4-14 capital letters; 0-12 wins and 0 to the loss limit, over at
-    /// exactly one of the two).
+    /// last game, the run is not over, no game of it has a deck id, one came from another tracker, the run began before
+    /// <paramref name="withdrawnAt"/>, or the class or the score is not one the pool takes (a class of 4-14 capital
+    /// letters; 0-12 wins and 0 to the loss limit, over at exactly one of the two).
     /// </summary>
     /// <param name="gameKey">The history key of the game that just ended.</param>
     /// <param name="arenaGames">Arena games of the history, at least the newest ones; runs are split as My Stats splits them (<see cref="ArenaStats.Runs"/>).</param>
     /// <param name="recordId">The record id of a run key (<see cref="GameStatsClient.RecordId"/>).</param>
     /// <param name="appVersion">The app's version, x.y.z.</param>
-    public static JsonObject? Build(string gameKey, IEnumerable<GameRecord> arenaGames, Func<string, string> recordId, string? appVersion)
+    /// <param name="withdrawnAt">The last moment sharing was found off, null when it never was.</param>
+    public static JsonObject? Build(string gameKey, IEnumerable<GameRecord> arenaGames, Func<string, string> recordId, string? appVersion, DateTime? withdrawnAt)
     {
         ArgumentNullException.ThrowIfNull(arenaGames);
         ArgumentNullException.ThrowIfNull(recordId);
         var run = ArenaStats.Runs(arenaGames).FirstOrDefault(r => r.Games.Any(g => g.Key == gameKey));
-        if (run is null || run.Games[^1].Key != gameKey || !Sendable(run))
+        if (run is null || run.Games[^1].Key != gameKey || !Sendable(run, withdrawnAt))
         {
             return null;
         }
@@ -98,10 +101,11 @@ public static class ArenaRunRecord
     internal static string Key(ArenaRun run) =>
         "arena_run|arena-" + run.Started.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture);
 
-    private static bool Sendable(ArenaRun run)
+    private static bool Sendable(ArenaRun run, DateTime? withdrawnAt)
     {
         var limit = ArenaStats.MaxLosses(run.Games[^1]);
         return run.Finished && run.DeckId is > 0 && !run.Games.Any(g => g.FromOtherTracker)
+            && (withdrawnAt is not { } off || run.Started.ToUniversalTime() > off.ToUniversalTime())
             && run.PlayerClass.Length is >= 4 and <= 14 && run.PlayerClass.All(char.IsAsciiLetterUpper)
             && run.Wins is >= 0 and <= ArenaStats.MaxWins && run.Losses >= 0 && run.Losses <= limit
             && (run.Wins == ArenaStats.MaxWins) != (run.Losses == limit);
