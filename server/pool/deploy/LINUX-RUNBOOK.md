@@ -206,17 +206,47 @@ Accounting performance limit: both usage() and metadata() scan capture records. 
 ## Record views (TASK-2026-11-26-pro-collection, A0)
 
 The service computes Hearthpulse's own numbers from game records and serves them at `GET /v2/analytics/records/<view>`
-([docs/analytics-records.md](../../../docs/analytics-records.md)). The pass runs in the service queue at most once a
-minute when due (new records wait 30 minutes after the last pass, views a deletion withdrew 10 minutes; a new day or a
-new version rebuild at once), in one transaction; no migration (`snap` rows `records` and `records:<view>`). Deletions
-can so make a pass every 10 minutes: a known limit (analytics-records.md, "Nested groups"), not a fault.
+([docs/analytics-records.md](../../../docs/analytics-records.md)). It publishes them **once a day**: the first pass
+from 04:00 UTC (the timer looks every minute) builds every view in the service queue, in one transaction; nothing
+else does, neither new records, nor a deletion, nor a new version, so a deploy's new view answers `not_published`, and
+a view of new rules `rebuilding`, until the next 04:00. No migration (`snap` rows `records`, `records:<view>`, and per
+view its index `records-in:<view>` and its count of withdrawals `records-out:<view>`).
+
+**Deletion withdraws whole views.** A forget withdraws, in its own transaction, every view whose publication took that
+installation's records, as a whole, until the next publication: all of its slices answer `rebuilding`, the other
+views keep their numbers. Not only the slices its records were in: which slices went would tell the format, rank,
+class and archetype of someone who used their right to deletion; which views go tells only Constructed,
+Battlegrounds or Arena. For each view it withdrew the service logs `{"ok":true,"status":"records_withdrawn","view":…,
+"withdrawals":…}` once the forget commits (no installation in it), and `records.withdrawals` of `/healthz` shows the
+same by view: how many forgets withdrew it since the day's publication. The limit of misuse: one fake installation
+with one record can blank the views of that record's line every day, from a forget soon after 04:00 UTC to the next
+publication (analytics-records.md, "Deletion"). Watch for it after the deploy:
+
+```
+journalctl -u hearthpulse-pool --since "$(date -u +%F) 04:00" | grep records_withdrawn
+curl -s http://127.0.0.1:3181/healthz
+```
+
+(`records.withdrawals` in the second.) A view withdrawn on most days soon after 04:00, or several withdrawals of a
+view in a day, is misuse or more opt-outs than the pool can carry: tell the owner. Nothing on the host needs changing,
+and each withdrawal ends at the next publication.
+
+**The publication hour after a deploy.** `curl -s http://127.0.0.1:3181/healthz` shows `records.built`, the time of
+the last publication, and `records.next`, the next one (ms since 1970, UTC; `date -ud @<ms/1000>` reads them). Right
+after the first deploy of the daily rule the pass publishes within a minute (`built` is now, `next` tomorrow 04:00
+UTC); after a later deploy `built` stays the morning's. After 04:01 UTC: `built` moved to between 04:00 and 04:01 of
+the day and `next` to the next day's 04:00, and `journalctl -u hearthpulse-pool --since "$(date -u +%F) 04:00" | grep
+records_` shows no `records_refresh_failed`. A `next` in the past means the day's publication is late (the answers say
+`stale: true` 15 minutes after the hour): look for `records_refresh_failed` lines, which repeat every minute until the
+pass goes through.
 
 Published counts carry the pool's noise (analytics-records.md, "Noise"). Its key is the `snap` row `records-key`, 32
 random bytes the first pass made: no host setting, nothing to configure. Keep it with the database (a backup carries
 it); never delete, edit or copy it elsewhere, never print it. The pass that makes it logs
-`{"ok":true,"status":"records_noise_key","change":"made"}`. `"change":"replaced"` means the row was gone while views
-had been published: every published count took a new shift, which gives anyone who saved the old numbers a second
-reading, so find out how the row went. A row that is not a key stops every pass (`records_refresh_failed`, cause
+`{"ok":true,"status":"records_noise_key","change":"made"}` (also on production's first deploy of the noise: its
+earlier passes published no view). `"change":"replaced"` means the row was gone while a view row was there: every
+published count took a new shift, which gives anyone who saved the old numbers a second reading, so find out how the
+row went. A row that is not a key stops every pass (`records_refresh_failed`, cause
 `records_noise_key_invalid`, once a minute; the published views stay as they were) and is never overwritten: put the
 key back from a backup, or, when no backup has it, delete the row and let the next pass make a new one.
 
@@ -232,9 +262,13 @@ sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "ATTACH '<the current pool.sqlite,
 Then start the service. A copy that already holds the same key needs nothing; when the current database is lost as
 well, the copy's key, or a new one, stands, and the counts move once.
 
-`/healthz` shows `records: {built, views, published, withdrawn, failed, passMs}`: `passMs` is how long the last pass
-took, and the whole service waits that long (a pass is synchronous). Until the first view is merged (wave 2) no view
-is loaded and every `/v2/analytics/records/<view>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
+`/healthz` shows `records: {built, next, views, published, withdrawn, withdrawals, failed, passMs, under0}`: `built`
+and `next` the last and the next publication, `withdrawn` the views withdrawn now, `withdrawals` the views forgets
+withdrew since the publication with how many forgets each (`{"<view>": n}`), `passMs` how long the last
+pass took (the whole service waits that long: a pass is synchronous), `under0` the groups it hid for a corner under 0
+(a number that jumps with a deploy of a view says its groups stopped nesting as it declares: tell the owner). Until
+the first view is merged (wave 2) no view is loaded and every `/v2/analytics/records/<view>` answers the service's 404
+`{"ok":false,"error":"unknown_view"}`.
 
 **nginx, once, in the first deploy that carries A0.** The include's `location = /stats/v2/analytics/bg/heroes` becomes
 `location ^~ /stats/v2/analytics/` with the same directives (GET only, zone `hearthpulse_stats_read`), so every later
@@ -278,15 +312,18 @@ intake of records included. Fix the file and deploy again; the views rebuild wit
 
 | Code | Meaning | What waits |
 |---|---|---|
-| `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back. `cause: records_noise_key_invalid`: the `records-key` row is not a key ("Record views" above) | every view keeps its previous row; the next minute tries again |
-| `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none); the others publish; retried by the next pass due anyway (new records 30 minutes after the last pass, a new day or version), so a broken view shows once in 30 minutes, not every minute |
+| `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back. `cause: records_noise_key_invalid`: the `records-key` row is not a key ("Record views" above) | every view keeps its previous row; the next minute tries again, until the day's publication goes through |
+| `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice; `cause`: our code, as `noise_name` for one name on two counts of a group or `nesting_outside`, or `error` for any other throw), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`, `cause: nesting_undeclared`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none) and its index, said `stale`; the others publish; retried by the next day's publication, so a broken view shows once a day |
+| `records_index_unreadable` | a forget found a view's index unreadable (`view`) | that view is withdrawn until the next publication, which writes the index anew |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |
 | `records_module_rejected` | at start, a module under `node/records/derive` or `views` did not load or broke the contract (`module`, `reason`) | that module is left out until a fixed deploy |
 | `records_patches_invalid` | at start, `server/pool/data/balance-patches.json` is missing or malformed (`cause: invalid_balance_patches`) | every view is off until a deploy with a fixed file; the rest of the service runs |
 
 A code that repeats every minute is a stuck step, as for the upkeep codes above.
 
-Not a failure: `{"ok":true,"status":"records_noise_key","change":"made"}` once, when the first pass makes the noise key;
+Not a failure: `{"ok":true,"status":"records_withdrawn","view":…,"withdrawals":…}`, a forget that withdrew a view
+("Record views" above, watched for misuse). Nor `{"ok":true,"status":"records_noise_key","change":"made"}` once,
+when the first pass makes the noise key;
 `"change":"replaced"` is the same key lost and made again ("Record views" above).
 
 One line is not a failure: `{"ok":true,"status":"records_pass_slow","passMs":…,"records":…,"views":…}` says a pass took

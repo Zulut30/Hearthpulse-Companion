@@ -1,12 +1,13 @@
 // The record pass and its views (TASK-2026-11-26-pro-collection A0): thresholds and ranking (AC5), withdrawal on
 // deletion (AC6), the loader against the contract and the catalogue (AC8), and what a broken view or deriver does.
-// A6: the cost of the pass after a deletion (m5), the floors of the thresholds (L-m2), the catalogue's thresholds.
+// A6: the duration of the pass (m5), the floors of the thresholds (L-m2), the catalogue's thresholds; round 7: one
+// publication a day; round 8: a forget that withdraws the views that took its records until the next one.
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { REBUILD_AFTER_DELETION, SLOW_PASS_MS, recordThresholds } from '../node/records/index.mjs';
+import { PUBLISH_HOUR, SLOW_PASS_MS, installKey, recordThresholds } from '../node/records/index.mjs';
 import { CATALOG_FILE, catalogProblems, loadModules, readCatalog } from '../node/records/loader.mjs';
 import { Group, THRESHOLDS, createStats } from '../node/records/stats.mjs';
 import { DAY, TODAY, install, ranked, recordsKit, traceView, winrateView } from './records-kit.mjs';
@@ -129,7 +130,7 @@ test('m2: the totals of a slice are numbers too: null under 5 installations, sma
     'a hidden slice is not in the snapshot');
 });
 
-test('AC6: a forget withdraws every view in its own batch; the next pass has lost that install; a clean-up that deletes nothing withdraws nothing', async () => {
+test('AC6: a forget withdraws the views of its records in its own transaction; the next publication has lost that install; a clean-up that deletes nothing withdraws nothing', async () => {
   const kit = recordsKit({ views: [winrateView(), traceView()] });
   spread(kit, { cls: 'MAGE', games: 12, installs: 6, wins: 8, first: 1 });
   kit.refresh();
@@ -138,7 +139,7 @@ test('AC6: a forget withdraws every view in its own batch; the next pass has los
   // The minute's clean-up: nothing older than 180 days, nothing deleted, nothing withdrawn.
   await kit.prune();
   for (const view of ['test-winrate', 'test-trace']) assert.equal(kit.answer(view).available, true, `${view} after an empty clean-up`);
-  assert.equal(kit.refresh().built, false, 'and no rebuild is due');
+  assert.equal(kit.refresh().built, false, 'and no pass is due');
 
   // A forget that fails inside its batch withdraws nothing: the withdrawal is in the same transaction as the delete.
   kit.db.exec("CREATE TRIGGER forget_fails BEFORE DELETE ON e BEGIN SELECT RAISE(ABORT, 'synthetic'); END");
@@ -148,32 +149,40 @@ test('AC6: a forget withdraws every view in its own batch; the next pass has los
 
   const forgot = await kit.forget(6);
   assert.deepEqual(forgot.body, { ok: true, deleted: 2 });
-  for (const view of ['test-winrate', 'test-trace']) {
-    const a = kit.answer(view);
-    assert.deepEqual([a.available, a.reason, a.data, a.published, a.period], [false, 'rebuilding', null, null, null], view);
+  // Both views took install 6's records: each goes as a whole, a rank install 6 never played in as well.
+  for (const [view, query] of [['test-winrate', {}], ['test-winrate', { rank: 'gold' }], ['test-winrate', { rank: 'silver' }], ['test-trace', {}]]) {
+    const a = kit.answer(view, query);
+    assert.deepEqual([a.available, a.reason, a.data, a.published, a.period], [false, 'rebuilding', null, null, null], `${view} ${JSON.stringify(query)}`);
   }
-  // A forget of an install with no records deletes nothing and leaves the (rebuilt) views alone.
-  assert.equal(kit.refresh().built, false, 'withdrawn, but the last pass is not REBUILD_AFTER_DELETION old (m5)');
-  kit.advance(REBUILD_AFTER_DELETION);
-  assert.equal(kit.refresh().built, true, 'then it is due');
+  assert.deepEqual(kit.logs.filter(l => l.status === 'records_withdrawn'),
+    [{ ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }]);
+  // Nothing is rebuilt in the day: the views wait for the next publication, which counts without install 6.
+  assert.equal(kit.refresh().built, false, 'no new snapshot after a deletion');
+  kit.nextPublication();
+  assert.equal(kit.refresh().built, true, 'the next day at the publication hour');
   const after = kit.answer('test-winrate').data.rows[0];
-  assert.deepEqual([after.games, after.installs], [10, 5], 'the pass no longer counts install 6');
+  assert.deepEqual([after.games, after.installs], [10, 5], 'the publication no longer counts install 6');
+  // A forget of an install with no records deletes nothing and withdraws nothing.
   assert.deepEqual((await kit.forget(99)).body, { ok: true, deleted: 0 });
   assert.equal(kit.answer('test-winrate').available, true);
 });
 
-test('AC6: the clean-up that deletes records older than 180 days withdraws the views', async () => {
+test('AC6: the clean-up deletes records older than 180 days and withdraws nothing, as no view reads them', async () => {
   const kit = recordsKit({ views: [traceView()] });
-  kit.add(1, ranked({ day: TODAY - 100 }));
+  kit.add(1, ranked({ day: TODAY - 80 }));
   kit.add(2, ranked({ day: TODAY - 181 }));
+  kit.add(3, ranked({ day: TODAY - 1 }));
   kit.refresh();
-  assert.equal(kit.answer('test-trace').available, true);
+  const before = kit.answer('test-trace');
+  assert.deepEqual(before.data.records.map(r => r[1]), [TODAY - 1], 'the pass reads 90 days, the 30 days of the unknown build show one');
   await kit.prune();
-  assert.equal(kit.answer('test-trace').reason, 'rebuilding');
+  assert.equal(kit.db.prepare('SELECT COUNT(*) AS n FROM e').get().n, 2);
+  assert.deepEqual(kit.answer('test-trace'), before, 'the same answer');
+  // A publication that read the record the clean-up deletes (80 days old then), 101 days later and none in between, is
+  // withdrawn by it.
+  await kit.prune(TODAY + 101);
   assert.equal(kit.db.prepare('SELECT COUNT(*) AS n FROM e').get().n, 1);
-  kit.advance(REBUILD_AFTER_DELETION);
-  assert.equal(kit.refresh().built, true);
-  assert.equal(kit.answer('test-trace').available, true);
+  assert.equal(kit.answer('test-trace').reason, 'rebuilding');
 });
 
 test('Q4: a record exactly 180 days old is kept, and the clean-up that keeps it withdraws nothing', async () => {
@@ -187,31 +196,73 @@ test('Q4: a record exactly 180 days old is kept, and the clean-up that keeps it 
   assert.equal(kit.refresh().built, false, 'and no pass is due');
 });
 
-test('a pass is due only when something changed: new records wait 30 minutes, a version or the patches rebuild at once', () => {
+test('round 7: the views publish once a day at 04:00 UTC; every poll of a day reads one snapshot, and new records wait for the next', () => {
+  assert.equal(PUBLISH_HOUR, 4);
   const kit = recordsKit({ views: [winrateView()] });
   spread(kit, { cls: 'MAGE', games: 10, installs: 5, wins: 5 });
-  assert.equal(kit.refresh().built, true, 'nothing built yet');
-  assert.equal(kit.refresh().built, false);
+  assert.equal(kit.refresh().built, true, 'nothing published yet: the day\'s publication, at 12:00');
+  const first = kit.answer('test-winrate');
+  assert.deepEqual([first.published, first.stale, first.data.games], [kit.now, false, 10]);
+  assert.equal(kit.status().next, Date.UTC(2026, 10, 27, 4), 'the next one: tomorrow at 04:00 UTC');
   spread(kit, { cls: 'MAGE', games: 1, installs: 1, first: 7 });
-  kit.advance(29 * 60_000);
-  assert.equal(kit.refresh().built, false, 'new records, 29 minutes after the build');
-  assert.equal(kit.answer('test-winrate').stale, true, 'they wait for the next build');
-  kit.advance(60_000);
-  assert.equal(kit.refresh().built, true, '30 minutes');
-  assert.equal(kit.answer('test-winrate').stale, false);
-  assert.equal(kit.answer('test-winrate').data.games, 11);
+  // Polled at any time up to 03:59 the next morning, with records coming in: no pass, the same answer.
+  for (const at of [Date.UTC(2026, 10, 26, 12, 1), Date.UTC(2026, 10, 26, 23, 59), Date.UTC(2026, 10, 27, 4) - 1]) {
+    kit.advance(at - kit.now);
+    assert.equal(kit.refresh().built, false, new Date(at).toISOString());
+    assert.deepEqual(kit.answer('test-winrate'), first, new Date(at).toISOString());
+  }
+  kit.advance(1);
+  assert.equal(kit.refresh().built, true, '04:00 UTC');
+  const second = kit.answer('test-winrate');
+  assert.deepEqual([second.published, second.stale, second.data.games], [Date.UTC(2026, 10, 27, 4), false, 11], 'a new snapshot, the new record in it');
+  kit.advance(3_600_000);
+  assert.equal(kit.refresh().built, false);
+  assert.deepEqual(kit.answer('test-winrate'), second, 'two polls of a day: one snapshot');
 
-  // A new rules version: the old snapshot is not served under it, and the pass is due at once.
-  const next = recordsKit({ views: [winrateView({ rules: 'test-winrate-2' })] });
+  // A day's publication that does not come (the service down) is stale 15 minutes after the hour; the first pass of
+  // the service publishes it.
+  kit.advance(Date.UTC(2026, 10, 28, 4, 14, 59) - kit.now);
+  assert.equal(kit.answer('test-winrate').stale, false);
+  kit.advance(1000);
+  assert.deepEqual([kit.answer('test-winrate').stale, kit.status().next], [true, Date.UTC(2026, 10, 28, 4)], 'late: next is past');
+  assert.equal(kit.refresh().built, true);
+  assert.equal(kit.answer('test-winrate').stale, false);
+  // A clock set back a day publishes nothing again.
+  kit.advance(-2 * DAY);
+  assert.equal(kit.refresh().built, false);
+
+  // A pool that starts before 04:00 publishes at once (the publication of the day before), and again at 04:00.
+  const early = recordsKit({ views: [winrateView()], now: Date.UTC(2026, 10, 26, 3) });
+  spread(early, { cls: 'MAGE', games: 10, installs: 5 });
+  assert.equal(early.refresh().built, true);
+  early.advance(59 * 60_000);
+  assert.equal(early.refresh().built, false, '03:59');
+  early.advance(60_000);
+  assert.equal(early.refresh().built, true, '04:00');
+});
+
+test('round 7: a new version, view or patches file waits for the next publication; a snapshot of other rules answers rebuilding until then', () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  spread(kit, { cls: 'MAGE', games: 10, installs: 5, wins: 5 });
+  kit.refresh();
   const copy = kit.db.prepare("SELECT mode, last_row, built, body FROM snap WHERE mode LIKE 'records%'").all();
-  for (const r of copy) next.db.prepare('INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)').run(r.mode, r.last_row, r.built, r.body);
+  const into = other => { for (const r of copy) other.db.prepare('INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)').run(r.mode, r.last_row, r.built, r.body); };
+  const next = recordsKit({ views: [winrateView({ rules: 'test-winrate-2' }), traceView()] });
+  into(next);
+  spread(next, { cls: 'MAGE', games: 10, installs: 5, wins: 5 });
   assert.equal(next.answer('test-winrate').reason, 'rebuilding', 'a snapshot of rules test-winrate-1');
-  assert.equal(next.refresh().built, true, 'another signature');
+  assert.equal(next.answer('test-trace').reason, 'not_published', 'a new view');
+  assert.equal(next.refresh().built, false, 'the day\'s publication is done');
+  next.nextPublication();
+  assert.equal(next.refresh().built, true);
   assert.equal(next.answer('test-winrate').rulesVersion, 'test-winrate-2');
+  assert.equal(next.answer('test-trace').available, true);
 
   const patched = recordsKit({ views: [winrateView()], patches: { v: 1, lines: { constructed: [{ id: 'b1', fromBuild: 1, fromDay: 0 }] } } });
-  for (const r of copy) patched.db.prepare('INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)').run(r.mode, r.last_row, r.built, r.body);
-  assert.equal(patched.refresh().built, true, 'a new patches file');
+  into(patched);
+  assert.equal(patched.refresh().built, false, 'a new patches file');
+  patched.nextPublication();
+  assert.equal(patched.refresh().built, true);
 });
 
 test('the snapshot is parsed once per build, not on every request', () => {
@@ -264,33 +315,32 @@ test('a view that throws logs its key and nothing else; a view that would publis
   kit.add(1, ranked());
   const result = kit.refresh();
   assert.deepEqual(result.failed, ['test-broken', 'test-leaky']);
+  // The cause of a throw is a code of ours or "error": the message here quotes the record, so it is "error" (n7).
   assert.deepEqual(kit.logs, [
-    { ok: false, error: 'records_view_failed', view: 'test-broken', stage: 'add' },
+    { ok: false, error: 'records_view_failed', view: 'test-broken', stage: 'add', cause: 'error' },
     { ok: false, error: 'records_view_failed', view: 'test-leaky', stage: 'install_id' },
   ]);
   assert.equal(kit.answer('test-winrate').available, true);
   assert.equal(kit.answer('test-broken').reason, 'not_published');
   assert.equal(kit.answer('test-leaky').reason, 'not_published');
-  assert.equal(kit.refresh().built, false, 'a view that failed is not retried until something changes');
+  assert.equal(kit.refresh().built, false, 'a view that failed is not retried before the next publication');
   assert.equal(kit.status().failed, 2);
 });
 
-test('m1: a view that keeps failing is retried 30 minutes after the pass, as new records are, not by a pass a minute', () => {
+test('m1: a view that keeps failing is retried at the next publication, not by a pass a minute', () => {
   const broken = traceView({ key: 'test-broken', start: () => { throw new Error('boom'); } });
   const kit = recordsKit({ views: [winrateView(), broken] });
   kit.add(1, ranked());
   assert.equal(kit.refresh().built, true);
-  for (let minute = 1; minute < 30; minute++) {
+  for (let minute = 1; minute <= 60; minute++) {
     kit.advance(60_000);
     kit.add(2, ranked());
     assert.equal(kit.refresh().built, false, `a record a minute: minute ${minute}`);
   }
-  kit.advance(60_000);
-  kit.add(2, ranked());
-  assert.deepEqual(kit.refresh(), { built: true, views: 1, failed: ['test-broken'], records: 31 }, '30 minutes after the pass');
-  assert.deepEqual(kit.logs.map(l => l.error), ['records_view_failed', 'records_view_failed'], 'one line a pass');
-  kit.advance(DAY);
-  assert.equal(kit.refresh().built, true, 'a new day retries it at once');
+  kit.nextPublication();
+  assert.deepEqual(kit.refresh(), { built: true, views: 1, failed: ['test-broken'], records: 61 }, 'the next publication');
+  assert.deepEqual(kit.logs.map(l => [l.error, l.stage, l.cause]), [['records_view_failed', 'start', 'error'], ['records_view_failed', 'start', 'error']],
+    'one line a publication');
 });
 
 test('Q2: a view that would publish a record id is held back as one with an install id is', () => {
@@ -300,6 +350,7 @@ test('Q2: a view that would publish a record id is held back as one with an inst
   kit.add(1, game);
   assert.deepEqual(kit.refresh().failed, ['test-record-id']);
   assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-record-id', stage: 'record_id' }]);
+  assert.equal(JSON.stringify(kit.logs).includes(game.id), false);
   assert.equal(kit.answer('test-record-id').reason, 'not_published');
   assert.equal(kit.answer('test-winrate').available, true, 'the other view publishes');
   const rows = JSON.stringify(kit.db.prepare('SELECT mode, body FROM snap').all());
@@ -349,15 +400,23 @@ test('a pass that fails leaves every published row as it was', () => {
   assert.equal(a.data.records.length, 1);
 });
 
-test('the view of a removed module is no longer kept', () => {
+test('the view of a removed module is no longer kept, nor its index or withdrawals; a forget before that reaches its index too', () => {
   const kit = recordsKit({ views: [traceView(), traceView({ key: 'test-gone' })] });
   kit.add(1, ranked());
+  kit.add(2, ranked());
   kit.refresh();
-  const rows = () => kit.db.prepare("SELECT mode FROM snap WHERE mode LIKE 'records:%' ORDER BY mode").all().map(r => r.mode);
-  assert.deepEqual(rows(), ['records:test-gone', 'records:test-trace']);
+  const rows = () => kit.db.prepare("SELECT mode FROM snap WHERE mode LIKE 'records%' AND mode NOT IN ('records', 'records-key') ORDER BY mode").all()
+    .map(r => r.mode);
+  assert.deepEqual(rows(), ['records-in:test-gone', 'records-in:test-trace', 'records:test-gone', 'records:test-trace']);
+  // A deploy removes the module: its rows stay until the next publication, and a forget takes its installation out of
+  // them as well, so no key of it is left anywhere.
   kit.modules.views.splice(kit.modules.views.findIndex(v => v.key === 'test-gone'), 1);
-  assert.equal(kit.refresh().built, true, 'another set of views');
-  assert.deepEqual(rows(), ['records:test-trace']);
+  kit.forget(1);
+  assert.deepEqual(rows(), ['records-in:test-gone', 'records-in:test-trace', 'records-out:test-gone', 'records-out:test-trace', 'records:test-gone', 'records:test-trace']);
+  assert.equal(kit.db.prepare("SELECT body FROM snap WHERE mode = 'records-in:test-gone'").get().body, JSON.stringify([installKey(install(2))]));
+  kit.nextPublication();
+  assert.equal(kit.refresh().built, true);
+  assert.deepEqual(rows(), ['records-in:test-trace', 'records:test-trace']);
 });
 
 // ---- The loader (AC8, loader part) ---------------------------------------------------------------------------------
@@ -460,33 +519,45 @@ test('withdraw() empties every view row and leaves the state row', () => {
   assert.equal(kit.withdraw(), 1);
   assert.equal(kit.withdraw(), 0, 'already withdrawn');
   assert.equal(kit.answer('test-trace').reason, 'rebuilding');
-  assert.deepEqual(kit.status(), { built: kit.now, views: 1, published: 0, withdrawn: 1, failed: 0, passMs: 0 });
-  kit.advance(DAY);
+  assert.deepEqual(kit.status(), { built: kit.now, next: Date.UTC(2026, 10, 27, 4), views: 1, published: 0, withdrawn: 1, withdrawals: {}, failed: 0,
+    passMs: 0, under0: 0 });
+  kit.nextPublication();
   assert.equal(kit.refresh().built, true);
   assert.equal(kit.status().published, 1);
 });
 
-// ---- A6: the cost of the pass (m5), the floors of the thresholds (L-m2), the catalogue ------------------------------
+// ---- A6: the duration of the pass (m5), the floors of the thresholds (L-m2), the catalogue ---------------------------
 
-test('m5: a forget a minute rebuilds the withdrawn views at most once in REBUILD_AFTER_DELETION, and they answer rebuilding meanwhile', async () => {
+test('round 7: a forget a minute makes no pass: what it withdrew waits for the next publication', async () => {
+  // Fake installations that send a record and forget it, again and again: no pass in the day, so no new snapshot to
+  // average and no snapshot before and after a deletion to subtract. Installation 99's records were never published,
+  // so its forgets withdraw nothing; one counted by the publication withdraws the view, once (round 8).
   const kit = recordsKit({ views: [winrateView()] });
   spread(kit, { cls: 'MAGE', games: 12, installs: 6, wins: 6 });
+  spread(kit, { cls: 'MAGE', games: 10, installs: 5, rank: 'silver', first: 11 });
   assert.equal(kit.refresh().built, true);
-  const passes = [];
-  for (let minute = 1; minute <= 25; minute++) {
+  const gold = kit.answer('test-winrate', { rank: 'gold' });
+  const silver = kit.answer('test-winrate', { rank: 'silver' });
+  for (let minute = 1; minute <= 30; minute++) {
     kit.advance(60_000);
     kit.add(99, ranked());
     assert.deepEqual((await kit.forget(99)).body, { ok: true, deleted: 1 }, `minute ${minute}`);
-    if (kit.refresh().built) passes.push(minute);
-    else assert.equal(kit.answer('test-winrate').reason, 'rebuilding', `minute ${minute}`);
+    assert.equal(kit.refresh().built, false, `minute ${minute}`);
+    assert.deepEqual(kit.answer('test-winrate', { rank: 'gold' }), gold, `minute ${minute}: nothing of 99 was published`);
   }
-  assert.equal(REBUILD_AFTER_DELETION, 10 * 60_000);
-  assert.deepEqual(passes, [10, 20], 'one pass in ten minutes, the first ten minutes after the last one');
-  // A deletion after a quiet spell is rebuilt on the first pass after it.
-  kit.advance(REBUILD_AFTER_DELETION);
-  kit.add(99, ranked());
-  await kit.forget(99);
+  assert.deepEqual(kit.logs, [], 'no withdrawal');
+  assert.equal(silver.available, true);
+  await kit.forget(6);
+  for (const rank of ['gold', undefined, 'silver']) assert.equal(kit.answer('test-winrate', rank ? { rank } : {}).reason, 'rebuilding', rank ?? 'all');
+  assert.deepEqual(kit.status().withdrawals, { 'test-winrate': 1 });
+  // Forgotten again (its key went with the first forget): nothing more.
+  await kit.forget(6);
+  assert.deepEqual(kit.logs, [{ ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }]);
+  assert.equal(kit.refresh().built, false);
+  kit.nextPublication();
   assert.equal(kit.refresh().built, true);
+  assert.deepEqual([kit.answer('test-winrate', { rank: 'gold' }).data.games, kit.answer('test-winrate', { rank: 'silver' }).data, kit.status().withdrawals],
+    [10, silver.data, {}], 'the next publication counts without 6');
 });
 
 test('m5: the time of the last pass is records.passMs of /healthz, and a pass over 5 s logs one line of counts', () => {
