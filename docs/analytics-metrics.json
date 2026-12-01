@@ -646,24 +646,26 @@
     {
       "id": "arena.class.runs",
       "version": 1,
+      "rulesVersion": "arena-run-1",
       "area": "arena",
       "title": "Arena classes by finished runs: share of runs, mean wins, runs with 7 or more wins, win rate of their games",
       "view": "arena-classes",
       "line": "arena",
-      "modes": ["arena_run"],
+      "modes": ["arena", "arena_run"],
       "unit": "one finished Arena run of one installation (an arena_run record: 12 wins or the loss limit)",
       "numerator": "share: runs of the class; seven: runs of the class with at least 7 wins; winrate: the wins of the class's runs; wins: the sum of their wins",
       "denominator": "share: the runs of the slice (one Arena kind); seven and wins: the runs of the class; winrate: the wins plus losses of the class's runs",
       "fields": ["record.mode", "record.day", "record.build", "record.iid", "record.run.kind", "record.run.cls", "record.run.wins", "record.run.losses", "derived.patch"],
-      "missing": "a run is sent once, when its last game ends it (12 wins, or 3 losses in Arena and 5 in Underground), only when one of its games has a deck id and none was brought over from another tracker; old runs are not sent; known bias: an app that starts in the middle of a run has only its later games, so that run's wins are understated, and a run retired before its end is never sent; Arena and Underground are never mixed (kind); the patch is the build of the run's last game",
+      "missing": "a run is sent once, when its last game ends it (12 wins, or 3 losses in Arena and 5 in Underground), only when one of its games has a deck id, none was brought over from another tracker and it began after sending was last off (else some of its games were deleted or never sent); old runs are not sent; known bias: an app that starts in the middle of a run has only its later games, so that run's wins or losses are understated (0-2 before the app, then 12-0: sent as 12-0), and a run retired before its end is never sent; Arena and Underground are never mixed (kind); the patch is the build of the run's last game",
       "groupBy": ["derived.patch", "record.run.kind", "record.run.cls"],
       "windows": ["patch", "7d", "30d"],
       "smallSample": "a class is listed from 5 installations among its runs (else it counts in suppressed); each number needs 5 installations among the runs of its own denominator, else null; a value with fewer than 10 in its denominator (runs; games for winrate) keeps its counts but value and interval are null; a slice under 5 installations publishes nothing (records.thresholdRule)",
       "statistics": "share and seven: Wilson interval over runs, z = 1.96; winrate: Wilson interval over games, nominal and too narrow (the games of one run are not independent); wins: mean +/- 1.96 s / sqrt(n), null when n < 2",
       "rankable": "classes are ordered by wins among the classes whose wins is rankable (half-width at most 0.3 wins); the rest are listed below them by runs",
-      "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "withdrawal": "as every record view (records.withdrawal): a forget of an installation whose records it took withdraws it as a whole until the next publication",
+      "api": "GET /stats/v2/analytics/records/arena-classes?kind=arena|underground&window=patch|7d|30d&patch=<id>|unknown",
       "display": "U4: My Stats, Arena, a Hearthpulse statistics block beside the external class numbers",
-      "status": "defined"
+      "status": "implemented"
     }
   ],
   "fieldMatrix": [
@@ -749,7 +751,6 @@
     { "field": "record.run.cls", "status": "have", "source": "arena_run record run.cls: the run's class" },
     { "field": "record.run.wins", "status": "have", "source": "arena_run record run.wins: 0-12" },
     { "field": "record.run.losses", "status": "have", "source": "arena_run record run.losses: 0-3 in Arena, 0-5 in Underground; a run is sent only when finished (12 wins or the loss limit)" },
-    { "field": "record.run.deck", "status": "have", "source": "arena_run record run.deck: the final deck code, optional" },
     { "field": "derived.patch", "status": "derived", "source": "the server's balance patch of record.build in its line (server/pool/data/balance-patches.json, ADR 0014); null, the unknown group, without a build or below the first entry" },
     { "field": "derived.ranks", "status": "derived", "source": "the rank buckets of a Ranked record from record.rank and record.band: all, its league, d4-1 with the band, d4-legend for d4-1 or legend; all only without a rank" },
     { "field": "derived.mmr", "status": "derived", "source": "the MMR ranges of a Battlegrounds record from record.bg.mmr: all, 0-3999, 4000-5999, 6000-7999, 8000+ (the value is a multiple of 500, so it never straddles a bound); all only without mmr" },

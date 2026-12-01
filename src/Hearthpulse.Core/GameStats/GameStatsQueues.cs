@@ -18,10 +18,13 @@ public sealed class GameStatsQueues
 {
     private const string UnknownPrefix = "unknown-";
     private const string LayoutFile = "layout";
+    private const string WithdrawnFile = "withdrawn";
     private readonly string _root;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, GameStatsQueue> _open = new(StringComparer.Ordinal);
     private int _generation;
+    private DateTime? _withdrawnAt;
+    private bool _withdrawnRead;
 
     public GameStatsQueues(string root) => _root = root;
 
@@ -39,6 +42,56 @@ public sealed class GameStatsQueues
     /// game ended, and <see cref="Add"/> refuses it once a withdrawal came in between.
     /// </summary>
     public int Generation => Volatile.Read(ref _generation);
+
+    /// <summary>
+    /// The last moment sharing was found off (UTC, <see cref="MarkWithdrawn"/>), kept across restarts as the write time of
+    /// <c>game-stats/withdrawn</c>; null when it never was in this data folder. An Arena run begun before it, or at that
+    /// very moment, sends no summary (<see cref="ArenaRunRecord"/>): some of its games were deleted from the pool or never
+    /// sent.
+    /// </summary>
+    public DateTime? WithdrawnAt
+    {
+        get
+        {
+            lock (_lock)
+            {
+                if (!_withdrawnRead)
+                {
+                    var path = Path.Combine(_root, WithdrawnFile);
+                    _withdrawnAt = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+                    _withdrawnRead = true;
+                }
+
+                return _withdrawnAt;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sharing is off now, or was until now: turned off, still off at a pass, off when an Arena game ended, or being
+    /// turned on. Saves this moment as <see cref="WithdrawnAt"/>; when the file cannot be written, the moment still holds
+    /// until the app closes.
+    /// </summary>
+    public void MarkWithdrawn()
+    {
+        lock (_lock)
+        {
+            var now = UtcNow();
+            _withdrawnAt = now;
+            _withdrawnRead = true;
+            try
+            {
+                Directory.CreateDirectory(_root);
+                var path = Path.Combine(_root, WithdrawnFile);
+                File.WriteAllBytes(path, []);
+                File.SetLastWriteTimeUtc(path, now);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Diag.Info($"{Label}: the moment sharing went off could not be saved ({ex.GetType().Name})");
+            }
+        }
+    }
 
     /// <summary>
     /// The queue of one pool address (<see cref="PoolDestination.Normalize"/>). Null when its folder holds something
