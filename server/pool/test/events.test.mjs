@@ -15,7 +15,7 @@ const NOON = at(TODAY, 12);
 /** What the pair route answers with no table to serve, as the app's tests read it too (MulliganPairsTests). */
 const UNPUBLISHED = JSON.parse(readFileSync(new URL("fixtures/mulligan-pairs-unpublished.json", import.meta.url), "utf8")).answers;
 /** What the summary answers with none to serve. */
-const noSummary = (reason) => ({ rules: "events-summary-2", window: 30, updated: null, reason, games: null, days: [], discover: [], mulligan: [] });
+const noSummary = (reason) => ({ rules: "events-summary-2", window: 30, updated: null, reason, games: null, discover: [], mulligan: [] });
 
 const ranked = (overrides = {}) => ({
   id: "a".repeat(32), day: TODAY, mode: "ranked", fmt: "standard", rank: "diamond", cls: "MAGE", hero: "HERO_08",
@@ -190,7 +190,7 @@ test("POST /v1/events/forget deletes every record of the install and nobody else
   assert.equal((await post("/v1/events/forget", { iid: "nope" }, env)).status, 400);
 });
 
-test("the summary counts games per day and builds Discover and mulligan totals from 10 games", async () => {
+test("the summary counts the window's games and builds Discover and mulligan totals from 10 games", async () => {
   const env = sqlite();
   const games = Array.from({ length: 12 }, (_, i) => casual({
     id: i.toString(16).padStart(32, "0"),
@@ -201,7 +201,6 @@ test("the summary counts games per day and builds Discover and mulligan totals f
   for (let i = 0; i < 12; i += 2) await post("/v1/events", { v: 1, iid: (i + 1).toString(16).padStart(32, "0"), games: games.slice(i, i + 2) }, env);
   await post("/v1/events", { v: 1, iid: IID, games: [bg()] }, env);
   const summary = JSON.parse(await rebuildEvents(env, true));
-  assert.deepEqual(summary.days, [{ day: TODAY, mode: "casual", fmt: "standard", games: 12 }], "a day cell needs five installs");
   const x = summary.discover.find((r) => r.card === "CARD_X");
   assert.deepEqual(x, { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "CARD_S", card: "CARD_X", offered: 12, picked: 9, rate: 0.75 });
   assert.equal(summary.discover[0].card, "CARD_X");
@@ -237,11 +236,9 @@ test("summary cells require ten distinct games even when five installs repeat th
     }
     const summary = JSON.parse(await rebuildEvents(env, true));
     if (count < 10) {
-      assert.deepEqual(summary.days, [], `${count} games cannot publish a day`);
       assert.deepEqual(summary.discover, [], `${count * 2} offers are only ${count} games`);
       assert.deepEqual(summary.mulligan, []);
     } else {
-      assert.equal(summary.days[0].games, 10);
       assert.deepEqual(summary.discover.find(r => r.card === "CARD_X"),
         { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC", card: "CARD_X", offered: 20, picked: 20, rate: 1 });
       assert.equal(summary.mulligan.find(r => r.card === "CARD_A").offered, 10);
@@ -316,8 +313,8 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
       // Arena Mage, no format: two copies of CARD_A in every hand, both kept in 5 games, one in 5 (copies: 10 + 5 of
       // 20); the same SRC_1 offers X and Y, Y always taken.
       ...ten((i) => arena({ id: id(), mull: mull([A, A], i < 5 ? [A, A] : [A]), choices: [[3, "discover", "SRC_1", [X, Y], [Y]]] })),
-      // Ranked Standard Mage, CARD_A always kept and SRC_1's X always taken: games, no day and no cell (the record views
-      // publish Ranked), and nothing added to a Casual or Arena cell.
+      // Ranked Standard Mage, CARD_A always kept and SRC_1's X always taken: games and no cell (the record views publish
+      // Ranked), and nothing added to a Casual or Arena cell.
       ...ten(() => ranked({ id: id(), mull: mull([A], [A]), choices: [[3, "discover", "SRC_1", [X, Y], [X]]] })),
       // Ten finished Arena runs: they sum up games, they are not games.
       ...ten(() => ({ id: id(), day: TODAY, mode: "arena_run", run: { kind: "arena", cls: "MAGE", wins: 7, losses: 3 } })),
@@ -329,7 +326,6 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
     // taken.
     assert.deepEqual({ ...JSON.parse(built), updated: 0 }, {
       rules: "events-summary-2", window: 30, updated: 0, games: 50,
-      days: [{ day: TODAY, mode: "arena", fmt: null, games: 10 }, { day: TODAY, mode: "casual", fmt: "standard", games: 30 }],
       discover: [
         { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 10, rate: 1 },
         { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 0, rate: 0 },
@@ -377,23 +373,7 @@ test("each cell needs 10 games and 5 installs of its own: other modes, formats, 
   const summary = JSON.parse(await rebuildEvents(env, true));
   assert.deepEqual(summary.mulligan, []);
   assert.deepEqual(summary.discover, []);
-  // A day is a cell of a mode and format: the 18 Casual Standard games of two classes make one; the others stay under.
-  assert.deepEqual(summary.days, [{ day: TODAY, mode: "casual", fmt: "standard", games: 18 }]);
   assert.equal(summary.games, 46);
-});
-
-test("a day is a Casual, Arena or Brawl day: Ranked and Battlegrounds days of 10 games from 5 installs are no row", async () => {
-  // Ten games each from five installs: Ranked Standard, Battlegrounds solo and duos, and Casual Standard. The record views
-  // publish the first three by rank or rating and hide a group a published one would give away; a day of the summary
-  // would stand outside that check (A3 review m8).
-  const env = sqlite();
-  let n = 0;
-  const ten = (make) => Array.from({ length: 10 }, () => make({ id: recordId(0xf000 + n++) }));
-  await deal(env, [...ten(ranked), ...ten(bg), ...ten((overrides) => bg({ mode: "duos", ...overrides })), ...ten(casual)]);
-
-  const summary = JSON.parse(await rebuildEvents(env, true));
-  assert.deepEqual(summary.days, [{ day: TODAY, mode: "casual", fmt: "standard", games: 10 }]);
-  assert.equal(summary.games, 40, "games still counts every game of the window");
 });
 
 test("each mode, format and class keeps its own 200 cards and its own 200 options", async () => {
@@ -720,6 +700,28 @@ const readBoth = async (env) => Promise.all([
 const served = (env) => env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs') AND body <> ''").get().n;
 const keptBoth = () => hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]);
 
+/**
+ * The reading A12 round 2 shuts out. A count published under a day that was over before the first publication changes
+ * only by the records deleted or sent late since, so the first publication's count minus the next's is what a forget
+ * deleted of that day. Every row under such a day that both bodies hold, anywhere in them, with its counts as that
+ * difference.
+ */
+function closedDayDifferences(before, after, publicationDay) {
+  const rows = (body, found = new Map()) => {
+    if (Array.isArray(body)) body.forEach((x) => rows(x, found));
+    else if (body && typeof body === "object") {
+      if (Number.isInteger(body.day) && body.day < publicationDay) {
+        found.set(JSON.stringify(Object.entries(body).filter(([name, value]) => name === "day" || typeof value !== "number")), body);
+      }
+      Object.values(body).forEach((x) => rows(x, found));
+    }
+    return found;
+  };
+  const next = rows(after);
+  return [...rows(before)].filter(([key]) => next.has(key)).map(([key, row]) => Object.fromEntries(Object.entries(row)
+    .map(([name, value]) => [name, name !== "day" && typeof value === "number" ? value - next.get(key)[name] : value])));
+}
+
 for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", nodeSqlite]]) {
   test(`A12 on ${adapter}: the summary and the pair table are built once a day, from 04:00 UTC; reads, new records and the clean-up build nothing`, async () => {
     const env = open();
@@ -811,6 +813,41 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
     assert.deepEqual((await readBoth(env)).map((text) => JSON.stringify(JSON.parse(text))),
       [JSON.stringify(noSummary("rebuilding")), JSON.stringify(UNPUBLISHED.rebuilding)]);
   });
+
+  test(`A12 round 2 on ${adapter}: the summary holds no count of a day, published or not; games counts every mode`, async () => {
+    // Ten games each from five installs: Ranked Standard, Battlegrounds solo and duos, and Casual Standard. The Casual ten
+    // made a day row until A12 round 2 (A3 review m8 had kept Ranked and Battlegrounds out of the days).
+    const env = open();
+    let n = 0;
+    const ten = (make) => Array.from({ length: 10 }, () => make({ id: recordId(0xf000 + n++) }));
+    await deal(env, [...ten(ranked), ...ten(bg), ...ten((overrides) => bg({ mode: "duos", ...overrides })), ...ten(casual)]);
+    const fields = async () => Object.keys(JSON.parse((await readBoth(env))[0])).sort();
+
+    assert.deepEqual(await fields(), ["discover", "games", "mulligan", "reason", "rules", "updated", "window"]);
+    assert.equal(JSON.parse(await rebuildEvents(env, true, NOON)).games, 40, "games counts every game of the window");
+    assert.deepEqual(await fields(), ["discover", "games", "mulligan", "rules", "updated", "window"]);
+  });
+
+  test(`A12 round 2 on ${adapter}: yesterday's publication minus today's around a forget: no count of a day, games moves with the day's records`, async () => {
+    const env = open();
+    let n = 0;
+    const games = (count, day) => Array.from({ length: count }, () => casual({ id: recordId(0xd000 + n++), day }));
+    // Five installs: a game each on the day the next publication leaves out, two each two days ago. Install 6 played 7
+    // games two days ago, and forgets after the first publication; the five play two games each today.
+    await deal(env, [...games(5, TODAY - 30), ...games(10, TODAY - 2)]);
+    await post("/v1/events", { v: 1, iid: installId(6), games: games(7, TODAY - 2) }, env);
+    await rebuildEvents(env, false, at(TODAY, 4));
+    const before = (await readBoth(env)).map((text) => JSON.parse(text));
+    assert.equal((await (await post("/v1/events/forget", { iid: installId(6) }, env)).json()).deleted, 7);
+    await deal(env, games(10, TODAY));
+    await rebuildEvents(env, false, at(TODAY + 1, 4));
+    const after = (await readBoth(env)).map((text) => JSON.parse(text));
+
+    // Before round 2 the Casual Standard day two days ago read 17 games, then 10: install 6's 7.
+    assert.deepEqual(closedDayDifferences(before, after, TODAY), []);
+    // The window's games lost the 7 deleted and the 5 of the day left out, and took in the 10 of today: 22, then 20.
+    assert.deepEqual([before[0].games, after[0].games], [22, 20]);
+  });
 }
 
 test("A12: the Worker's cron runs at the publication hour every day", () => {
@@ -873,7 +910,6 @@ test("a forget that lands between the build's reads and its publication is not p
   assert.deepEqual(JSON.parse(env.db.prepare("SELECT body FROM snap WHERE mode = 'mull-pairs'").get().body).groups, {});
   const summary = JSON.parse(env.db.prepare("SELECT body FROM snap WHERE mode = 'events'").get().body);
   assert.equal(summary.games, null, "the summary went through the same fence: 200 games of 5 installs before, 4 installs after");
-  assert.deepEqual(summary.days, [], "four installs are no day cell");
 });
 
 test("the summary goes through the same fence", async () => {
@@ -887,7 +923,6 @@ test("the summary goes through the same fence", async () => {
   const summary = await response.json();
   assert.equal(summary.updated, NOON, "published");
   assert.equal(summary.games, null, "20 games of 5 installs before the forget, 16 of 4 after");
-  assert.deepEqual(summary.days, []);
   assert.deepEqual(summary.mulligan, [], "20 offers of 5 installs before the forget, 16 of 4 after");
 });
 

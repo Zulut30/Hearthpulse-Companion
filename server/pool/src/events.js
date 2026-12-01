@@ -6,9 +6,9 @@
 // of the install that sent it so the player can have all of their records deleted (POST /v1/events/forget).
 // Records are kept for KEEP_DAYS. Once a day, at PUBLISH_HOUR UTC, the cron job (the Node service: the timer of its
 // record pass) publishes the summary (/v1/events/summary) over the days from the publication day - WINDOW_DAYS on,
-// which is 31 days plus a record dated tomorrow: the games and, of the Casual, Arena and Brawl games, the games per day
-// and for each mode, format and class the most picked Discover options and the mulligan keep rate per card, each from
-// MIN_CELL games of MIN_PLAYERS installs or more. The same build makes the opening-hand pair table
+// which is 31 days plus a record dated tomorrow: the games and, of the Casual, Arena and Brawl games, for each mode,
+// format and class the most picked Discover options and the mulligan keep rate per card, each from MIN_CELL games of
+// MIN_PLAYERS installs or more. The same build makes the opening-hand pair table
 // (/v1/events/mulligan-pairs, metric mulligan.pair_winrate of docs/analytics-metrics.md). A read serves what was
 // published and builds nothing.
 // Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a deletion of
@@ -386,9 +386,9 @@ export async function rebuildEvents(env, force = false, now = Date.now()) {
 
 // The summary's rules (docs/game-stats.md): no cell sums modes, formats or classes.
 const SUMMARY_RULES = "events-summary-2";
-// The modes of the mulligan and choice cells and of the days. Not Ranked or Battlegrounds: the record views publish
-// their numbers (Ranked's keep rates and choices by rank, the games of both by rank or rating) under the nesting check
-// of docs/analytics-records.md, which a summary cell or day of the same games would get around (A3 review m2, m8).
+// The modes of the mulligan and choice cells. Not Ranked or Battlegrounds: the record views publish their numbers
+// (Ranked's keep rates and choices by rank, the games of both by rank or rating) under the nesting check of
+// docs/analytics-records.md, which a summary cell of the same games would get around (A3 review m2).
 // A finished Arena run (arena_run) is no game and holds no mulligan or choice.
 const CELL_MODES = ["casual", "arena", "brawl"];
 // A list has at most 3 modes x 5 formats x 12 classes (GAME_CLASSES and none) = 180 groups. The body's ceiling in
@@ -436,10 +436,6 @@ async function buildOnce(env, now) {
   const since = today - WINDOW_DAYS;
   const last = (await env.DB.prepare("SELECT COUNT(*) AS n FROM e").first())?.n ?? 0;
 
-  // A day is a cell too, of CELL_MODES only.
-  const days = (await env.DB.prepare(
-    `SELECT day, mode, fmt, COUNT(*) AS games FROM e WHERE day >= ?1 AND mode IN (${quoted(CELL_MODES)}) GROUP BY day, mode, fmt
-     HAVING COUNT(DISTINCT iid) >= ?2 AND COUNT(*) >= ?3 ORDER BY day, mode, fmt`).bind(since, MIN_PLAYERS, MIN_CELL).all()).results;
   // An option offered by a Discover-style card, and whether it was the one taken, by the player's class: a neutral
   // source offers each class cards of its own. A format, class or source the record does not name is a cell of its own
   // (null), here and in the mulligan below, never merged into a named one. Both queries hand over at most TOP cells a
@@ -480,13 +476,15 @@ async function buildOnce(env, now) {
     `SELECT (SELECT COUNT(*) FROM e WHERE day >= ?1 AND mode <> 'arena_run') AS games,
             (SELECT COUNT(*) FROM (SELECT DISTINCT iid FROM e INDEXED BY e_by_day WHERE day >= ?1 AND mode <> 'arena_run' LIMIT ?2)) AS installs`)
     .bind(since, MIN_PLAYERS).first();
+  // No count of a day: a past day's changes between two publications only by the records deleted or sent late since,
+  // so one publication against the next would give a forget's games of that day (A12 round 2). `games` moves with every
+  // day's records as well (docs/game-stats.md, "Known limit: publications in time").
   const head = {
     rules: SUMMARY_RULES,
     window: WINDOW_DAYS,
     updated: now,
     // Like every other number, from MIN_PLAYERS installs (rule K3 of the record views): a pilot's games are not shown.
     games: (total?.installs ?? 0) >= MIN_PLAYERS ? total.games : null,
-    days: days.map((r) => ({ day: r.day, mode: r.mode, fmt: r.fmt ?? null, games: r.games })),
   };
   const group = (r) => [r.mode, r.fmt, r.cls];
   const [discoverRows, mulliganRows] = capRows([
@@ -521,7 +519,7 @@ const unpublished = (row) => (row ? "rebuilding" : "not_published");
 export async function eventsSummary(request, env, ctx, reply) {
   const row = await env.DB.prepare("SELECT body FROM snap WHERE mode = 'events'").first();
   if (row?.body) return reply(row.body, 200, NO_STORE);
-  return reply({ rules: SUMMARY_RULES, window: WINDOW_DAYS, updated: null, reason: unpublished(row), games: null, days: [],
+  return reply({ rules: SUMMARY_RULES, window: WINDOW_DAYS, updated: null, reason: unpublished(row), games: null,
     discover: [], mulligan: [] }, 200, NO_STORE);
 }
 

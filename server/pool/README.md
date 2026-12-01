@@ -165,11 +165,13 @@ npx wrangler d1 execute hearthpulse-pool --remote --file=migrations/0004_meta.sq
   (1 to 20 records, each rebuilt from known fields only, at most 24 KB; 8,000 a day), `POST /v1/events/forget` with
   `{"iid":...}` deletes every record of that install, `GET /v1/events/summary` (rules `events-summary-2`) returns
   the games (from 5 installs) and, of the Casual, Arena and Brawl games (Ranked's and Battlegrounds' numbers are the
-  record views'), the games per day and for each mode, format and class the most picked Discover options (a cell per
-  kind and source card) and the mulligan keep rate per card, each cell from 10 games and 5 installs of its own, at
-  most 200 a group, in a body under 1,000,000 bytes; a finished Arena run is not a game. The keep rate's `offered`
-  and `kept` count copies, a game keeping at most the copies it was offered; the floor counts games. Records are
-  kept 180 days. The summary and the pair table below are published once a day, at 04:00 UTC (`PUBLISH_HOUR`, the
+  record views'), for each mode, format and class the most picked Discover options (a cell per kind and source card)
+  and the mulligan keep rate per card, each cell from 10 games and 5 installs of its own, at most 200 a group, in a
+  body under 1,000,000 bytes; a finished Arena run is not a game. No count is a day's: two publications would give a
+  forget's games of that day ([docs/game-stats.md](../../docs/game-stats.md), "Known limit: publications in time").
+  The keep rate's `offered` and `kept` count copies, a game keeping at most the copies it was offered; the floor
+  counts games. Records are kept 180 days.
+  The summary and the pair table below are published once a day, at 04:00 UTC (`PUBLISH_HOUR`, the
   hour of the Node service's record views): by the cron run of that hour (`wrangler.toml`; a later run of the day
   publishes only when it failed), on the Node service by its record-pass timer. A read never builds them, and the
   records that come in wait for the next publication. With nothing to serve, before the first publication or

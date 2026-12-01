@@ -287,8 +287,8 @@ budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent
 - `POST /v1/events` `{"v":1,"iid":"<32 hex>","games":[…]}`, 1-20 records, body up to 512 KB, one record up to 24 KB
   after validation; 8,000 records a day in all (`EVENTS_DAILY`, then `503`), plus the Worker's rate limiter.
 - `POST /v1/events/forget` `{"iid":"…"}` → `{"ok":true,"deleted":n}`.
-- `GET /v1/events/summary` → `{rules, window, updated, games, days:[{day, mode, fmt, games}], discover:[{mode, fmt,
-  cls, kind, source, card, offered, picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}`, rules
+- `GET /v1/events/summary` → `{rules, window, updated, games, discover:[{mode, fmt, cls, kind, source, card, offered,
+  picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}`, rules
   `events-summary-2`. The window is `day ≥ T − 30`, T the publication day ("Publication" below), with no upper end:
   31 days, and a record dated tomorrow (a clock running ahead, which the intake accepts) counts at once. A body
   without `rules` is the earlier summary, which summed every mode, format and class into one cell a card. With
@@ -301,15 +301,15 @@ budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent
     without a format, class or source is a cell of its own (`null`), never merged into a named one. So is a class the
     game does not have (a made-up one, or one newer than `GAME_CLASSES` in `events.js`): it counts in the cell
     without a class, and a sender opens no group of its own.
-  - **Modes.** The cells and the days are Casual, Arena and Brawl games. Ranked and Battlegrounds games count only in
+  - **Modes.** The cells are Casual, Arena and Brawl games. Ranked and Battlegrounds games count only in
     `games`: their numbers are record views (`/v2/analytics/records/<view>`,
     [analytics-metrics.md](analytics-metrics.md)), Ranked's keep rates and choices by rank (`constructed-mulligan`,
     `constructed-choices`) and the games of both by rank or rating, which hide a group whose difference from a
-    published one falls under the floor ([analytics-records.md](analytics-records.md)). A summary cell or day of the
-    same games would stand outside that check.
-  - **Floors.** A cell is published from 10 games and 5 installs of its own, a day from 10 games and 5 installs of
-    that day, mode and format. `games` counts every game of the window and is `null` under 5 installs, as in rule K3
-    of the record views. `games` and `days` count games: a finished Arena run (`arena_run`) is not one.
+    published one falls under the floor ([analytics-records.md](analytics-records.md)). A summary cell of the same
+    games would stand outside that check.
+  - **Floors.** A cell is published from 10 games and 5 installs of its own. `games` counts every game of the window,
+    of every mode (a finished Arena run, `arena_run`, is not a game), and is `null` under 5 installs, as in rule K3 of
+    the record views. No count of a day ("Known limit: publications in time" below).
   - **Size.** At most 200 cards (most offered first) and 200 options (most picked first) a mode, format and class, cut
     in the query itself: a build holds no more rows than that, however many cells above the floor a sender's records
     open. 3 modes × 5 formats × 12 classes (both counting none) make at most 180 groups a list. The body stays under
@@ -329,9 +329,10 @@ budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent
     (the Node service logs `events_publish_failed`). `updated` is the publication time. Never cached (`no-store`): a
     withdrawal must reach every reader. The cost, a known limit (A3, QA Q2): measured 2026-12-01 on a shared Windows 11
     machine, Node 24.19, the service's SQLite adapter: 46,500 synthetic records of 1.6 KB in the window, half of them
-    Ranked, build 12.8-13.9 s (days 2.4-2.7 s, pair table 2.2-2.6 s, choices and mulligan 3.8-4.2 s each); one sender
-    posing as five installs, 1,000 records of 120 choices of 8 options, 4.3-5.2 s and a 27 KB body. The choice query
-    grows with the options offered in the window, about 4-5 s a million.
+    Ranked, build 12.8-13.9 s (days 2.4-2.7 s, a query A12 round 2 removed, not measured since; pair table 2.2-2.6 s,
+    choices and mulligan 3.8-4.2 s each); one sender posing as five installs, 1,000 records of 120 choices of 8
+    options, 4.3-5.2 s and a 27 KB body. The choice query grows with the options offered in the window, about 4-5 s a
+    million.
 - `GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>` → `{v, metric, rules, fmt, cls, window, updated,
   minGames, minInstalls, pairs:[{a, b, installs, both:[games, wins], onlyA, onlyB, none}]}`: opening-hand pairs of
   Ranked games over the last 30 days (metric `mulligan.pair_winrate`, [analytics-metrics.md](analytics-metrics.md)).
@@ -362,11 +363,24 @@ budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent
     the next run built it again. `UPDATE snap SET body = '' WHERE mode IN ('events', 'mull-pairs')` withdraws both
     until the next publication; deleting the rows instead makes the next run publish them again.
   - **Known limit: publications in time.** The rule stops a second reading within a day, not the difference of two
-    days' publications. A cell of a past day (`days`) changes between two publications only by records deleted or
-    sent late, and the summary has no noise: the cell of one publication against the next gives the Casual, Arena or
-    Brawl games of that day a forget deleted, when no record of that day came late and the cell stays above its
-    floor. The other numbers move with the window as well (a day of records in, a day out). The record views add
-    noise to every count ([analytics-records.md](analytics-records.md), "Noise", "Differences in time").
+    days' publications, and the summary has no noise; the record views add it to every count
+    ([analytics-records.md](analytics-records.md), "Noise", "Differences in time").
+    - No count of a day (A12 round 2). A past day's count changes between two publications only by records deleted or
+      sent late, so one publication against the next gives what a forget deleted of that day. The body had one until
+      then, `days` (the games of each Casual, Arena or Brawl day, mode and format), which nothing read: not the app,
+      the site or the Twitch extension. `rules` stayed `events-summary-2`, which no production pool had published
+      (deploy 1 runs the code before A3).
+    - `games` (checked in round 2; `events.test.mjs`, "yesterday's publication minus today's"). From one publication
+      to the next it gains the records that came in for the window and loses the day that left it and the records
+      deleted; a reader sees only the sum. Nothing published gives either of the first two exactly: no count of a day;
+      `/healthz`, with the exact stored and daily counts, answers on the host only (nginx `allow 127.0.0.1`); the
+      record views publish Ranked and Battlegrounds by group, with noise, over windows of their own. The records that
+      came in are a day of every installation's games of every mode, and a forget's games are read only within them:
+      the fewer a day, the closer the difference comes to them. It is exact on a day when no record came in and none
+      left, as on a day without a game in a pool's first 31 days.
+    - The cells move the same way, with their own records, far fewer. A quiet group (a Brawl class, a rare card or
+      option) often takes in and loses no game in a day, and its cells then give the deleted installation's offers and
+      picks or keeps in them exactly, as a count of a day did. Not closed.
 - **Deletion fence.** A forget and the clean-up raise row `events-rev` of `snap` in the batch that deletes records. A
   build reads that row before the records and writes both views in one batch, each on the condition that the row has
   not moved; if it has, nothing is written and the build counts again from the records that are left (three times,
