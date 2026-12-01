@@ -8,7 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { REBUILD_AFTER_DELETION, SLOW_PASS_MS, recordThresholds } from '../node/records/index.mjs';
 import { CATALOG_FILE, catalogProblems, loadModules, readCatalog } from '../node/records/loader.mjs';
-import { THRESHOLDS, createStats } from '../node/records/stats.mjs';
+import { Group, THRESHOLDS, createStats } from '../node/records/stats.mjs';
 import { DAY, TODAY, install, ranked, recordsKit, traceView, winrateView } from './records-kit.mjs';
 
 /** The Wilson score interval worked out by hand, apart from the code under test (z = 1.96). */
@@ -525,7 +525,8 @@ test('L-m2: a setting may raise the thresholds of the record views, never lower 
   // The pass with the settings at 1: a row of 4 installations stays out, and a deck row still needs 50 games.
   set('1', '1');
   const decks = traceView({ key: 'test-decks', start: () => new Map(),
-    add: (acc, rec) => { const cell = acc.get(rec.body.cls) ?? acc.set(rec.body.cls, { games: 0, installs: new Set() }).get(rec.body.cls); cell.games++; cell.installs.add(rec.iid); },
+    add: (acc, rec, ctx) => { (acc.get(rec.body.cls) ?? acc.set(rec.body.cls, new Group({ deck: rec.body.cls }, ctx.stats.minDeckGames)).get(rec.body.cls)).add(rec.iid); },
+    groups: acc => [...acc.values()],
     finish: (acc, ctx) => ({ thresholds: ctx.thresholds, minDeckGames: ctx.stats.minDeckGames, decks: ctx.stats.deckRows(acc.values(), c => ({ games: c.games })) }) });
   const kit = recordsKit({ views: [winrateView(), decks] });
   spread(kit, { cls: 'PRIEST', games: 12, installs: 4, first: 1 });
