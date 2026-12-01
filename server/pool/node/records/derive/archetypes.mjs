@@ -157,10 +157,13 @@ export function opponentArchetype(dict, fmt, ocls, seenIds) {
   return scored[0].hits - runnerUp >= MIN_LEAD ? scored[0].archetype.key : null;
 }
 
-/** The card ids of body.oplays ([[turn, card id], ...]); anything else shows no cards. */
+/**
+ * The card ids of body.oplays its starting deck held, as ArchetypeGuess reads them: a row flagged created
+ * ([turn, card id, 1]) is left out, an older app's [turn, card id] counts. Anything else shows no cards.
+ */
 function seenOf(oplays) {
   const ids = [];
-  if (Array.isArray(oplays)) for (const row of oplays) if (Array.isArray(row) && typeof row[1] === 'string') ids.push(row[1]);
+  if (Array.isArray(oplays)) for (const row of oplays) if (Array.isArray(row) && typeof row[1] === 'string' && row[2] !== 1) ids.push(row[1]);
   return ids;
 }
 

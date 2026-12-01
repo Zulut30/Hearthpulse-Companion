@@ -89,6 +89,45 @@ public sealed class ConstructedApiMetaTests
         Assert.Equal("Квест Охотник на демонов", labels["Quest DH"]);
     }
 
+    [Theory]
+    [InlineData("Aggro Paladin", "Aggro Paladin")]
+    [InlineData("Агро Паладин", "Aggro Paladin")]
+    [InlineData(" Агро Паладин ", "Aggro Paladin")]
+    [InlineData("Зоолок", "Zoolock")]
+    [InlineData("Рафаам Чернокнижник", null)]
+    [InlineData("Чистый Паладин", null)]
+    [InlineData("Чистый Паладин (Archmage Paladin)", "Archmage Paladin")]
+    [InlineData("Охотник на демонов на возвещении (Herald DH)", "Herald DH")]
+    [InlineData("Чистый Паладин (Unknown Paladin)", null)]
+    [InlineData("Квест Охотник (Pirate)", null)]
+    [InlineData("Неизвестный архетип", null)]
+    [InlineData(" ", null)]
+    [InlineData(null, null)]
+    public void A_saved_archetype_gives_back_its_english_key(string? saved, string? key) =>
+        Assert.Equal(key, ArchetypeNames.KeyOf(saved));
+
+    [Fact]
+    public void A_label_gives_back_only_a_name_it_labels()
+    {
+        using var stream = typeof(ArchetypeNames).Assembly.GetManifestResourceStream("Hearthpulse.SiteArchetypeLabels.json")!;
+        using var doc = JsonDocument.Parse(stream);
+        var names = doc.RootElement.GetProperty("labels").EnumerateObject().Select(p => p.Name).ToList();
+
+        foreach (var name in names)
+        {
+            var label = ArchetypeNames.RussianLabel(name);
+            if (ArchetypeNames.KeyOf(label) is { } key)
+            {
+                Assert.Equal(label, ArchetypeNames.RussianLabel(key));
+            }
+
+            Assert.Equal(name, ArchetypeNames.KeyOf($"{label} ({name})"));
+        }
+
+        // Only the labels several names share (Archmage and Pure Paladin...) give none.
+        Assert.True(names.Count(n => ArchetypeNames.KeyOf(ArchetypeNames.RussianLabel(n)) == n) > names.Count * 4 / 5);
+    }
+
     [Fact]
     public void Hsguru_archetypes_find_their_hsreplay_counterpart_by_name_or_cards()
     {

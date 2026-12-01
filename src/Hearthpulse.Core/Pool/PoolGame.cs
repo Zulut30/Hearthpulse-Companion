@@ -179,6 +179,9 @@ public sealed record PoolGame(string GameId, string Mode, int Bracket, IReadOnly
 
     internal static int Today => (int)(DateTime.UtcNow - DateTime.UnixEpoch).TotalDays;
 
+    /// <summary>The UTC day <paramref name="startedAt"/> falls on, in days since 1970-01-01.</summary>
+    internal static int DayOf(DateTime startedAt) => (int)(startedAt.ToUniversalTime() - DateTime.UnixEpoch).TotalDays;
+
     /// <summary>
     /// The record for a finished game, or null when it is not a Battlegrounds game of public matchmaking with a placement
     /// (a friendly lobby or a game against the AI stays on this PC: <see cref="GameRecords.IsPrivateBattlegrounds"/>).
@@ -196,7 +199,12 @@ public sealed record PoolGame(string GameId, string Mode, int Bracket, IReadOnly
         }
 
         var game = Basic(outcome.Mode, outcome.Placement, outcome.HeroCardId, outcome.RatingBefore, outcome.OfferedHeroes, outcome.Key, baseHero, secret);
-        return game is null ? null : game with { Details = details && outcome.Details is { } d ? PoolDetails.From(d, races) : null };
+        // The day the game started, as for an earlier game: a game the catch-up finds at start-up may be days old.
+        return game is null ? null : game with
+        {
+            Details = details && outcome.Details is { } d ? PoolDetails.From(d, races) : null,
+            Day = outcome.StartedAt is { } started ? DayOf(started) : Today,
+        };
     }
 
     /// <summary>A game from the local history, sent once when the player agrees to share.</summary>
@@ -213,7 +221,7 @@ public sealed record PoolGame(string GameId, string Mode, int Bracket, IReadOnly
         return game is null ? null : game with
         {
             Details = PoolDetails.FromHistory(record, races),
-            Day = (int)(record.StartedAt.ToUniversalTime() - DateTime.UnixEpoch).TotalDays,
+            Day = DayOf(record.StartedAt),
             Source = "history",
         };
     }

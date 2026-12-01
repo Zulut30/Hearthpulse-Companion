@@ -50,6 +50,8 @@ public sealed class ArchetypeAgreementTests
         Assert.Equal(records.Count, answers.Count);
         Assert.True(records.Count(r => Has(r, "cards") && r.GetProperty("cards").GetArrayLength() > 0 && Text(r, "deck") is not null) >= 200, "200 deck codes or more");
         Assert.True(records.Count(r => Has(r, "oplays") && r.GetProperty("oplays").GetArrayLength() > 0) >= 200, "200 opponents or more");
+        Assert.True(records.Count(r => Has(r, "oplays") && r.GetProperty("oplays").EnumerateArray().Any(Created)) >= 40,
+            "40 opponents or more that also played cards made during the game");
 
         var wrong = new List<string>();
         int arch = 0, oarch = 0;
@@ -118,8 +120,9 @@ public sealed class ArchetypeAgreementTests
     /// <summary>
     /// The app's answer for a record the way the pool reads it. Own: what <see cref="GameRecords.Build"/> names for the
     /// game the record tells (its mode, format and hero class) played with the record's deck code. Opponent:
-    /// <see cref="ArchetypeGuess.FromSeenCards"/> over the cards the record shows, where the pool names one (ranked,
-    /// casual) in a format the dictionary has.
+    /// <see cref="ArchetypeGuess.FromSeenCards"/> over the cards the record shows but those flagged created, which the
+    /// app never reads (<c>GameStatsTests.Oplays.cs</c>), where the pool names one (ranked, casual) in a format the
+    /// dictionary has.
     /// </summary>
     private static (string? Own, string? Opponent) AppAnswer(JsonElement record, IReadOnlyDictionary<string, ConstructedMeta> metas, CardDb cards)
     {
@@ -131,7 +134,9 @@ public sealed class ArchetypeAgreementTests
             return (own, null);
         }
 
-        var seen = Has(record, "oplays") ? record.GetProperty("oplays").EnumerateArray().Select(p => p[1].GetString()!).ToList() : [];
+        var seen = Has(record, "oplays")
+            ? record.GetProperty("oplays").EnumerateArray().Where(p => !Created(p)).Select(p => p[1].GetString()!).ToList()
+            : [];
         return (own, ArchetypeGuess.FromSeenCards(meta, Text(record, "ocls"), seen)?.Key);
     }
 
@@ -212,7 +217,7 @@ public sealed class ArchetypeAgreementTests
     }
 
     /// <summary>The dictionary as a meta per format in its order, the most played first as ApiConstructedMeta orders one: the file holds no game counts.</summary>
-    private static Dictionary<string, ConstructedMeta> Metas(JsonElement dictionary)
+    internal static Dictionary<string, ConstructedMeta> Metas(JsonElement dictionary)
     {
         var metas = new Dictionary<string, ConstructedMeta>(StringComparer.Ordinal);
         foreach (var format in dictionary.GetProperty("formats").EnumerateObject())
@@ -274,6 +279,9 @@ public sealed class ArchetypeAgreementTests
         $"{key}: {string.Join(",", ids)} / {string.Join(",", dbf.Select(d => d.ToString(CultureInfo.InvariantCulture)))}";
 
     private static bool Has(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array;
+
+    /// <summary>An <c>oplays</c> row flagged created: <c>[turn, card, 1]</c>.</summary>
+    private static bool Created(JsonElement row) => row.GetArrayLength() > 2 && row[2].ValueKind == JsonValueKind.Number && row[2].GetInt32() == 1;
 
     private static string? Text(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

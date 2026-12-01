@@ -204,7 +204,10 @@ export function validateEvent(g, today) {
     if (mull) out.mull = mull;
     const plays = rows(g.plays, MAX.plays, (r) => turn(r[0]) && card(r[1]) && int(r[2], 0, 30) && int(r[3], 0, 1), (r) => [r[0], r[1], r[2], r[3]]);
     if (plays) out.plays = plays;
-    const oplays = turnCard(g.oplays, MAX.oplays);
+    // [turn, card] from an older app, [turn, card, created] from a newer one: created 1 when the card was not in the
+    // opponent's starting deck. A row with another third element is dropped.
+    const oplays = rows(g.oplays, MAX.oplays, (r) => turn(r[0]) && card(r[1]) && (r.length === 2 || int(r[2], 0, 1)),
+      (r) => (r.length === 2 ? [r[0], r[1]] : [r[0], r[1], r[2]]));
     if (oplays) out.oplays = oplays;
     const choices = rows(g.choices, MAX.choices, choiceRow, choiceOf);
     if (choices) out.choices = choices;

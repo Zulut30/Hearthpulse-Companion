@@ -226,7 +226,11 @@ A code is read once a pass (the pass gives every record the same `ctx`, which ke
 starts over when full; review m2 of B2); each record still gets a Map of its own.
 
 **`archetypes` (B1).** It fills `rec.d.arch` and `rec.d.oarch` by the app's rules from `data/archetypes.json`, null
-when unclear; the version is the dictionary's (`arch-YYYYMMDD-<hash>`), `arch-none` without one.
+when unclear; the version is the dictionary's (`arch-YYYYMMDD-<hash>`), `arch-none` without one. The opponent's
+archetype reads only the `body.oplays` cards of its starting deck, as the app's `ArchetypeGuess` does: a row
+`[turn, card, 1]` (made during the game, taken from the player, the Coin) is left out, a row `[turn, card, 0]` counts,
+and the `[turn, card]` rows of an app before the flag all count, as before. Stored records of those apps answer as they
+did, so the flag changes no version; a pool before it keeps the rows and drops the flag.
 
 ## A view (`views/<key>.mjs`)
 

@@ -318,6 +318,19 @@ public sealed class ProfileEventsContractTests
     }
 
     [Fact]
+    public void An_archetype_saved_with_its_russian_label_is_sent_as_its_english_key_or_not_at_all()
+    {
+        // A row saved before 2026-11-30 under Russian community stats holds the label, not the key.
+        JsonObject Payload(string archetype) => ProfileEvents.ForGame(ConstructedExample() with { OpponentArchetype = archetype })!.Payload;
+
+        Assert.Equal("Aggro Paladin", (string?)Payload("Агро Паладин")["opponentArchetype"]);
+        Assert.Equal("Archmage Paladin", (string?)Payload("Чистый Паладин (Archmage Paladin)")["opponentArchetype"]);
+        // A label two archetypes share, or one no table here knows, names none of them.
+        Assert.False(Payload("Чистый Паладин").ContainsKey("opponentArchetype"));
+        Assert.False(Payload("Неизвестный архетип").ContainsKey("opponentArchetype"));
+    }
+
+    [Fact]
     public void A_battletag_shape_that_appears_only_after_cleaning_drops_the_name_not_the_game()
     {
         // A tab removed, or a cut at 80 characters, makes the text look like a BattleTag: only the field is left out.

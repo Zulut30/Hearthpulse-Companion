@@ -126,10 +126,15 @@ public sealed partial class MatchPage
             : replay.OpponentPlayed.Select(c => c.CardId).ToList();
         var fits = ArchetypeGuess.FitsFormat(meta, game.Format);
         var guessed = fits ? ArchetypeGuess.FromSeenCards(meta, game.OpponentClass, shown) : null;
-        // A game keeps the name its meta had when it was saved, maybe the English one: it is shown in the interface language.
-        var archetype = (game.OpponentArchetype is { Length: > 0 } saved ? names.Display(saved) : null) ?? guessed?.Name;
+        // A game keeps its archetype's English key (older games the name their meta had, maybe a Russian one): it is shown
+        // in the interface language. The meta's archetype is found by the key first: two archetypes can share a label.
+        var saved = game.OpponentArchetype is { Length: > 0 } ? game.OpponentArchetype : null;
+        var key = saved is null ? null : names.KeyOf(saved) ?? saved;
+        var archetype = (saved is not null ? names.DisplaySaved(saved) : null) ?? guessed?.Name;
         var metaArchetype = fits && archetype is not null
-            ? meta!.ForClass(game.OpponentClass).FirstOrDefault(a => string.Equals(a.Name, archetype, StringComparison.OrdinalIgnoreCase)) ?? guessed
+            ? meta!.ForClass(game.OpponentClass).FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase))
+              ?? meta.ForClass(game.OpponentClass).FirstOrDefault(a => string.Equals(a.Name, archetype, StringComparison.OrdinalIgnoreCase))
+              ?? guessed
             : null;
         // Without a clear call the guessed list still comes from the closest archetype (the page marks it a guess).
         var closest = metaArchetype is null && fits ? ArchetypeGuess.Closest(meta, game.OpponentClass, shown) : null;

@@ -168,7 +168,7 @@ public sealed partial class DeckPageTests
         "DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE ",
     ];
 
-    private static (GameRecord Record, GameState Game) ParseRanked(ConstructedMeta? meta = null, IEnumerable<string>? lines = null)
+    internal static (GameRecord Record, GameState Game) ParseRanked(ConstructedMeta? meta = null, IEnumerable<string>? lines = null)
     {
         var parser = new PowerParser(DateOnly.FromDateTime(At));
         var battlegrounds = new BattlegroundsTracker { Cards = Cards };
@@ -232,8 +232,9 @@ public sealed partial class DeckPageTests
         Assert.NotNull(record.OpponentCards);
     }
 
+    /// <summary>An archetype of English community stats: HSGuru's name is its key and its shown name.</summary>
     private static MetaArchetype Archetype(int id, string name, string heroClass, params string[] core) =>
-        new(id, name.ToLowerInvariant(), name, heroClass, 1000, 520, 0.52, 0.05, 0, 0, 0, 0, core, []);
+        new(id, name, name, heroClass, 1000, 520, 0.52, 0.05, 0, 0, 0, 0, core, []);
 
     private static ConstructedMeta Meta(params MetaArchetype[] archetypes) =>
         new("standard", "all", "past-7", DateTime.UtcNow, 10000, archetypes, []);

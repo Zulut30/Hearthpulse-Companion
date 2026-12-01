@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.CardPool;
+using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Memory;
 using Hearthpulse.Core.Pool;
@@ -169,7 +170,8 @@ public static class GameStatsRecord
         Put(record, "ocls", game.OpponentClass);
         Put(record, "hero", cards?.BaseHeroId(game.HeroCardId) ?? game.HeroCardId);
         Put(record, "deck", game.DeckCode);
-        Put(record, "oarch", game.OpponentArchetype);
+        // The English key whatever the interface language; an old Russian label that maps to no single key goes without.
+        Put(record, "oarch", ArchetypeNames.KeyOf(game.OpponentArchetype));
         if (game.WentFirst is { } first)
         {
             record["first"] = first;
@@ -177,7 +179,7 @@ public static class GameStatsRecord
 
         if (replayText is not null && MatchReplay.ParseSeen(replayText) is { } replay)
         {
-            Constructed(record, replay, DeckCards(game.DeckCode, cards), cards);
+            Constructed(record, replay, DeckCards(game.DeckCode, cards), OpponentDeckPlays(game), cards);
         }
 
         return record;
@@ -208,7 +210,35 @@ public static class GameStatsRecord
         return deck.Cards.Keys.Select(dbf => cards.Get(dbf)?.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
     }
 
-    private static void Constructed(JsonObject record, MatchReplay replay, HashSet<string>? deck, CardDb? cards)
+    /// <summary>
+    /// The opponent's starting-deck cards it played (the row's <c>opponent_cards</c>, what
+    /// <see cref="Stats.ArchetypeGuess"/> reads); null without the game's card facts (no mulligan: Arena, Brawl, a game
+    /// picked up after it).
+    /// </summary>
+    private static List<CardTurn>? OpponentDeckPlays(GameRecord game) =>
+        game.Mulligan is null ? null : [.. GameCards.Turns(game.OpponentCards)];
+
+    /// <summary>
+    /// <c>[turn, card, created]</c>: 0 for one of <paramref name="deckPlays"/> on that turn (crossed off, so a second
+    /// copy needs a second one), 1 for any other card; <c>[turn, card]</c> without the deck plays.
+    /// </summary>
+    private static JsonArray OpponentPlay(int turn, string card, List<CardTurn>? deckPlays)
+    {
+        if (deckPlays is null)
+        {
+            return new JsonArray(Turn(turn), card);
+        }
+
+        var at = deckPlays.FindIndex(p => p.Turn == turn && p.CardId == card);
+        if (at >= 0)
+        {
+            deckPlays.RemoveAt(at);
+        }
+
+        return new JsonArray(Turn(turn), card, at >= 0 ? 0 : 1);
+    }
+
+    private static void Constructed(JsonObject record, MatchReplay replay, HashSet<string>? deck, List<CardTurn>? opponentDeck, CardDb? cards)
     {
         if (replay.Mulligan is { Offered.Count: > 0 } m)
         {
@@ -241,7 +271,7 @@ public static class GameStatsRecord
             }
             else if (action.Player == ReplayPlayer.Opponent && opponent.Count < MaxOpponentPlays)
             {
-                opponent.Add(new JsonArray(Turn(frame.PlayerTurn), card));
+                opponent.Add(OpponentPlay(frame.PlayerTurn, card, opponentDeck));
             }
         }
 

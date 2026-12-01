@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
@@ -5,6 +6,7 @@ using Hearthpulse.Core.GameStats;
 using Hearthpulse.Core.Hearthstone;
 using Hearthpulse.Core.Logs;
 using Hearthpulse.Core.Memory;
+using Hearthpulse.Core.Pool;
 using Hearthpulse.Core.Replay;
 using Hearthpulse.Core.SourceCapture;
 using Hearthpulse.Core.Tracking;
@@ -113,6 +115,49 @@ public sealed class RecoveredGameTests(ITestOutputHelper output) : IDisposable
         Assert.Null(outcome.Details);
         Assert.Null(outcome.OfferedHeroes);
         Assert.Empty(_rig.Session.Current.Session.Placements);
+    }
+
+    [Fact]
+    public void A_recovered_bg_game_is_shared_with_the_day_it_was_played()
+    {
+        // Played on 26 November and found when the app starts on a later day: the shared game keeps the day of its start.
+        var lines = SessionRig.At("12:30:00.0000000", BattlegroundsReplayTests.Game5th()).ToList();
+        var lost = lines.FindIndex(l => l.Contains("tag=PLAYSTATE value=LOST", StringComparison.Ordinal));
+        _rig.CatchUp(lines.Take(lost + 1));
+        _rig.Tick(TimeSpan.FromSeconds(2));
+
+        var saved = Assert.Single(_rig.History.Recent());
+        var outcome = Assert.Single(_rig.Outcomes);
+        Assert.True(outcome.Recovered);
+        Assert.Equal(saved.StartedAt, outcome.StartedAt);
+        var game = PoolGame.From(outcome, id => id)!;
+        Assert.NotEqual(PoolGame.Today, game.Day);
+        Assert.Equal(GameStatsRecord.Day(saved.StartedAt), game.Day);
+    }
+
+    [Fact]
+    public void A_recovered_bg_game_over_midnight_utc_is_shared_with_the_utc_day_it_started()
+    {
+        // Started at 23:50 UTC on 26 November and lost at 00:20 UTC on the 27th, written in the PC's own time as the log
+        // does. East of UTC both times fall on the 27th there: only the day in UTC is the 26th.
+        static DateTime Local(int day, int hour, int minute) =>
+            DateTime.SpecifyKind(new DateTime(2026, 11, day, hour, minute, 0, DateTimeKind.Utc).ToLocalTime(), DateTimeKind.Unspecified);
+        static string Time(DateTime local) => local.ToString("HH:mm:ss.fffffff", CultureInfo.InvariantCulture);
+        var opened = Local(26, 23, 40);
+        using var rig = new SessionRig("hp-recovered-midnight", "Hearthstone_" + opened.ToString("yyyy_MM_dd_HH_mm_ss", CultureInfo.InvariantCulture), opened)
+        {
+            Now = new DateTime(2026, 11, 27, 9, 0, 0, DateTimeKind.Utc),
+        };
+        var bodies = BattlegroundsReplayTests.Game5th();
+        var lost = Array.FindIndex(bodies, l => l.Contains("tag=PLAYSTATE value=LOST", StringComparison.Ordinal));
+        rig.CatchUp([.. SessionRig.At(Time(Local(26, 23, 50)), bodies.Take(lost)), .. SessionRig.At(Time(Local(27, 0, 20)), [bodies[lost]])]);
+        rig.Tick(TimeSpan.FromSeconds(2));
+
+        var saved = Assert.Single(rig.History.Recent());
+        var game = PoolGame.From(Assert.Single(rig.Outcomes), id => id)!;
+        Assert.Equal(20783, game.Day);
+        Assert.Equal(20784, PoolGame.DayOf(saved.EndedAt));
+        Assert.Equal(GameStatsRecord.Day(saved.StartedAt), game.Day);
     }
 
     [Fact]

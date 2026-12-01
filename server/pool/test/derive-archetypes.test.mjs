@@ -22,6 +22,8 @@ const GOLDEN = new URL('./golden/archetypes-agreement.json', import.meta.url);
 const CLASSES = ['DEATHKNIGHT', 'DEMONHUNTER', 'DRUID', 'HUNTER', 'MAGE', 'PALADIN', 'PRIEST', 'ROGUE', 'SHAMAN', 'WARLOCK', 'WARRIOR'];
 const SEED = 20261126;
 const PER_FORMAT = 130;
+/** Agreement records per format whose opponent also played cards made during the game. */
+const MADE_PER_FORMAT = 24;
 
 /** A record as the scan hands it to the derivers (contract K2), the deck already decoded into rec.d.cards. */
 function rec({ mode = 'ranked', fmt = 'standard', cls, cards, deck, ocls, oplays }) {
@@ -207,6 +209,22 @@ test('the deriver never reads the client\'s guess of the opponent (body.oarch)',
   for (const oarch of [a.key, 'Пират-воин']) assert.equal(guess(oarch, own.slice(0, 2)), null, oarch);
 });
 
+test('the deriver leaves out the opponent cards flagged created, and counts the rows of an older app', () => {
+  const { cls, a, own } = clearCall();
+  const guess = oplays => answer({ cls, cards: [], ocls: cls, oplays })[1];
+  // Three core cards only this archetype has, all from the opponent's starting deck: named.
+  assert.equal(guess(own.map((id, i) => [i + 1, id, 0])), a.key);
+  // The rows of an app before the flag: every card counts, as before.
+  assert.equal(guess(own.map((id, i) => [i + 1, id])), a.key);
+  // One of them made during the game (a Discover, a copy): two deck cards name nothing, as in the app.
+  assert.equal(guess(own.map((id, i) => [i + 1, id, i === 0 ? 1 : 0])), null);
+  assert.equal(guess(own.map((id, i) => [i + 1, id, 1])), null, 'all three made');
+  // A made copy and a deck copy of one card: the deck copy counts it.
+  assert.equal(guess([...own.map((id, i) => [i + 1, id, i === 0 ? 1 : 0]), [4, own[0], 0]]), a.key);
+  // Only 1 marks a made card; the pool stores no other value (validateEvent drops such a row).
+  assert.equal(guess(own.map((id, i) => [i + 1, id, i === 0 ? 2 : 0])), a.key);
+});
+
 test('the deriver names no own archetype for a deck whose hero is of another class, as the app names none', () => {
   const { formats, heroes } = read(DICTIONARY);
   const [cls] = Object.keys(formats.standard);
@@ -376,7 +394,9 @@ function prng(seed) {
  * less, two archetypes, the class's cards mixed, the wrong class or format, noise, each in a deck code whose hero is
  * mostly of the record's class, else of another class, of no playable class, unknown or missing; opponents with an
  * archetype's own cards, 3, 4, 5 or more hits, two archetypes close together, two hits, the wrong class or format,
- * noise, repeats and a generated card. Then edges (modes, formats, classes, empty, unknown and broken decks, heroes).
+ * noise, repeats and a generated card. Then edges (modes, formats, classes, empty, unknown and broken decks, heroes,
+ * cards made during the game). Last, opponents that also played cards the game made: their rows [turn, card, 1], as the
+ * app flags a card its starting deck did not hold, and the deck cards [turn, card, 0].
  */
 function makeCases(dict, cardIds) {
   const next = prng(SEED);
@@ -528,10 +548,52 @@ function makeCases(dict, cardIds) {
     edges.push({ case: 'edge/equal-share', fmt: pair.fmt, cls: pair.cls, cards: both, deck: deckCode(pair.fmt, [heroes[pair.cls][0]], both), ocls: pair.cls,
       oplays: plays([...pair.first.coreIds.slice(0, 4), ...pair.second.coreIds.slice(0, 4)]) });
   }
+  // Three core cards only one archetype of the class has, the first of them made during the game: two deck cards name
+  // nothing; the same rows from an older app (no flag), or all three from the deck, name it; and so does a deck copy
+  // of the made card played later.
+  const clear = classes('standard').flatMap(c => of('standard', c).map(x => ({ ocls: c, own: distinct('standard', c, x) })))
+    .find(x => x.own.length >= 3);
+  if (clear) {
+    const [first, second, third] = clear.own;
+    const made = [[1, first, 1], [2, second, 0], [3, third, 0]];
+    edges.push(
+      { case: 'edge/created', ocls: clear.ocls, oplays: made },
+      { case: 'edge/created-old', ocls: clear.ocls, oplays: made.map(([t, id]) => [t, id]) },
+      { case: 'edge/created-deck', ocls: clear.ocls, oplays: made.map(([t, id]) => [t, id, 0]) },
+      { case: 'edge/created-again', ocls: clear.ocls, oplays: [...made, [4, first, 0]] },
+    );
+  }
   for (const edge of edges) {
     const record = { ...base, ...edge };
     if (record.deck === null) delete record.deck;
     records.push(record);
+  }
+
+  // Opponents that also played cards made during the game: another archetype's core cards, some of its own core
+  // cards, the Coin, or nothing but made cards. Rows in play order, two to a turn.
+  const madeKinds = {
+    'made-other': (fmt, cls, a) => ({ deck: sample(distinct(fmt, cls, a), int(3, 5)), made: sample(otherThan(of(fmt, cls), a).coreIds, int(2, 5)) }),
+    'made-own': (fmt, cls, a) => {
+      const shown = sample(a.coreIds, int(3, 6));
+      const k = int(1, shown.length);
+      return { deck: shown.slice(k), made: shown.slice(0, k) };
+    },
+    'made-coin': (fmt, cls, a) => ({ deck: sample(a.coreIds, int(2, 5)), made: ['GAME_005', ...noise(fmt, cls, 0, 2)] }),
+    'made-only': (fmt, cls, a) => ({ deck: [], made: sample(a.coreIds, int(3, 6)) }),
+  };
+  const madeKindNames = Object.keys(madeKinds);
+  for (const fmt of ['standard', 'wild']) {
+    for (let i = 0; i < MADE_PER_FORMAT; i++) {
+      const ownClass = pick(classes(fmt));
+      const opponentClass = pick(classes(fmt));
+      const kind = madeKindNames[i % madeKindNames.length];
+      const own = decks['core-all'](fmt, ownClass, pick(of(fmt, ownClass)));
+      const shown = madeKinds[kind](fmt, opponentClass, pick(of(fmt, opponentClass)));
+      const rows = sample([...shown.deck.map(id => [id, 0]), ...shown.made.map(id => [id, 1])], shown.deck.length + shown.made.length);
+      const list = deck(own.cards);
+      records.push({ case: `${fmt}/core-all/${kind}/hero`, mode: 'ranked', fmt, cls: own.cls, cards: list,
+        deck: deckCode(fmt, [pick(heroes[own.cls])], list), ocls: opponentClass, oplays: rows.map(([id, created], j) => [1 + Math.floor(j / 2), id, created]) });
+    }
   }
   return { v: 1, rules: dict.rules, seed: SEED, records };
 }
@@ -572,6 +634,7 @@ test('agreement cases: made for the shipped dictionary, at least 200 decks and 2
   assert.equal(golden.answers.length, cases.records.length);
   assert.ok(cases.records.filter(r => Array.isArray(r.cards) && r.cards.length > 0 && typeof r.deck === 'string').length >= 200);
   assert.ok(cases.records.filter(r => Array.isArray(r.oplays) && r.oplays.length > 0).length >= 200);
+  assert.ok(cases.records.filter(r => Array.isArray(r.oplays) && r.oplays.some(p => p[2] === 1)).length >= 40, 'opponents that played made cards');
   assert.deepEqual(cases, makeCases(read(DICTIONARY), read(CARD_IDS)), 'the cases are the generator\'s for this dictionary and seed');
   // Both answers and nulls in good number on both sides, or the agreement says little.
   for (const side of [0, 1]) {
@@ -601,6 +664,12 @@ test('agreement cases: the edges answer as the rules say', () => {
     assert.deepEqual(by[edge], [null, null], edge);
   }
   assert.equal(by['edge/two-seen'][1], null);
+  // Cards made during the game are left out, as the app leaves them out; an older app's rows count as before.
+  assert.equal(by['edge/created'][1], null, 'two deck cards');
+  for (const edge of ['edge/created-old', 'edge/created-deck', 'edge/created-again']) {
+    assert.equal(typeof by[edge][1], 'string', edge);
+    assert.equal(by[edge][1], by['edge/created-deck'][1], edge);
+  }
   for (const edge of ['edge/skin', 'edge/unknown-hero', 'edge/no-hero']) assert.deepEqual(by[edge], by['edge/ranked'], edge);
   for (const edge of ['edge/other-hero', 'edge/neutral-hero', 'edge/second-hero']) assert.deepEqual(by[edge], [null, by['edge/ranked'][1]], edge);
   const pair = equalShare(read(DICTIONARY));

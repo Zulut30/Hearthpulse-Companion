@@ -462,6 +462,9 @@ public sealed record GameOutcome(string Mode, string Result, int Placement, int?
     /// <summary>The history key of the game (see <see cref="GameRecords.KeyOf"/>).</summary>
     public string? Key { get; init; }
 
+    /// <summary>When the game started (its history row's start); null when not known.</summary>
+    public DateTime? StartedAt { get; init; }
+
     /// <summary>The game's type and format as the log names them (GT_RANKED, FT_STANDARD...).</summary>
     public string GameType { get; init; } = string.Empty;
 

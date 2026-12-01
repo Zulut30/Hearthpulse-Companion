@@ -25,8 +25,18 @@ public static class ArchetypeNames
     /// </summary>
     private static readonly Lazy<Dictionary<string, string>> SiteLabels = new(LoadSiteLabels);
 
-    /// <summary>Built-in Russian labels of HSGuru names (HeartPulse <c>ARCHETYPE_FALLBACK_LABELS</c>).</summary>
-    private static readonly Dictionary<string, string> Labels = new Dictionary<string, string>
+    /// <summary>The names and labels of <c>SiteArchetypeLabels.json</c>, the names spelt as HSGuru spells them.</summary>
+    private static readonly Lazy<List<(string English, string Russian)>> SiteEntries = new(LoadSiteEntries);
+
+    /// <summary>
+    /// The English names behind each Russian label <see cref="RussianLabel"/> gives a name of the site's or the built-in
+    /// list, each once whatever its case or apostrophe style; a label two names share has both ("Чистый Паладин" is
+    /// Archmage Paladin and Pure Paladin).
+    /// </summary>
+    private static readonly Lazy<Dictionary<string, List<string>>> NamesByLabel = new(LoadNamesByLabel);
+
+    /// <summary>Built-in Russian labels of HSGuru names (HeartPulse <c>ARCHETYPE_FALLBACK_LABELS</c>), spelt as HSGuru spells them.</summary>
+    private static readonly Dictionary<string, string> BuiltIn = new()
     {
         ["Ace Hunter"] = "Эйс Охотник",
         ["Aggro Paladin"] = "Агро Паладин",
@@ -113,7 +123,10 @@ public static class ArchetypeNames
         ["Void DemonHunter"] = "Бездна Охотник на демонов",
         ["Wallow Warlock"] = "Валлоу Чернокнижник",
         ["Zee Shaman"] = "Зи Шаман",
-    }.ToDictionary(p => TranslationKey(p.Key), p => p.Value, StringComparer.Ordinal);
+    };
+
+    /// <summary><see cref="BuiltIn"/> by <see cref="TranslationKey"/>.</summary>
+    private static readonly Dictionary<string, string> Labels = BuiltIn.ToDictionary(p => TranslationKey(p.Key), p => p.Value, StringComparer.Ordinal);
 
     /// <summary>
     /// "Quest DH" → "quest demon hunter", "Zoolock" → "zoo warlock", "Harold DK" → "herald death knight": lower case,
@@ -223,13 +236,75 @@ public static class ArchetypeNames
         return result;
     }
 
+    /// <summary>
+    /// The English HSGuru name of an archetype saved with a game. A name without Cyrillic letters is one already; a
+    /// Russian label (rows saved under Russian community stats before 2026-11-30) gives the one name it labels
+    /// (<see cref="RussianLabel"/>, or the "label (name)" form of <see cref="Distinct"/>). Null for a label of several
+    /// names or of none known here: a name only the downloaded dictionary translates, a label with a qualifier.
+    /// </summary>
+    /// <remarks>
+    /// Only the site's and the built-in labels are read (review m1): a label the downloaded dictionary gave a retired name
+    /// gives the name the site labels so («Фейс Охотник» of No Hand Hunter gives Face Hunter), one only the dictionary has
+    /// gives none. <see cref="ArchetypeTranslations.KeyOf"/> reads the dictionary for the pages.
+    /// </remarks>
+    public static string? KeyOf(string? saved)
+    {
+        if (string.IsNullOrWhiteSpace(saved))
+        {
+            return null;
+        }
+
+        if (!HasCyrillic(saved))
+        {
+            return saved;
+        }
+
+        var label = saved.Trim();
+        if (NamesByLabel.Value.TryGetValue(label, out var names))
+        {
+            return names.Count == 1 ? names[0] : null;
+        }
+
+        return Bracketed(label) is { } form && RussianLabel(form.Name) == form.Label ? form.Name : null;
+    }
+
+    /// <summary>The site's and the built-in names <see cref="RussianLabel"/> gives <paramref name="label"/>, each once.</summary>
+    internal static IReadOnlyList<string> NamesLabelled(string label) =>
+        NamesByLabel.Value.TryGetValue(label, out var names) ? names : [];
+
+    /// <summary>The label and the English name of the "label (name)" form <see cref="Distinct"/> gives; null for any other text.</summary>
+    internal static (string Label, string Name)? Bracketed(string text)
+    {
+        var open = text.LastIndexOf(" (", StringComparison.Ordinal);
+        if (open <= 0 || text[^1] != ')')
+        {
+            return null;
+        }
+
+        var name = text[(open + 2)..^1];
+        return name.Length > 0 && !HasCyrillic(name) ? (text[..open], name) : null;
+    }
+
+    internal static bool HasCyrillic(string text) => text.Any(c => c is >= '\u0400' and <= '\u052f');
+
     /// <summary>Trimmed, single-spaced, lower case, one apostrophe style (the site's <c>archetypeTranslationKey</c>).</summary>
-    private static string TranslationKey(string name) =>
+    internal static string TranslationKey(string name) =>
         string.Join(' ', name.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToLower(CultureInfo.InvariantCulture).Replace('\u2019', '\'');
 
     private static Dictionary<string, string> LoadSiteLabels()
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (english, russian) in SiteEntries.Value)
+        {
+            result.TryAdd(TranslationKey(english), russian);
+        }
+
+        return result;
+    }
+
+    private static List<(string English, string Russian)> LoadSiteEntries()
+    {
+        var result = new List<(string English, string Russian)>();
         using var stream = typeof(ArchetypeNames).Assembly.GetManifestResourceStream("Hearthpulse.SiteArchetypeLabels.json");
         if (stream is null)
         {
@@ -241,7 +316,27 @@ public static class ArchetypeNames
         {
             if (label.Value.GetString() is { Length: > 0 } russian)
             {
-                result.TryAdd(TranslationKey(label.Name), russian);
+                result.Add((label.Name, russian));
+            }
+        }
+
+        return result;
+    }
+
+    private static Dictionary<string, List<string>> LoadNamesByLabel()
+    {
+        var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var english in SiteEntries.Value.Select(e => e.English).Concat(BuiltIn.Keys))
+        {
+            var label = RussianLabel(english);
+            if (!result.TryGetValue(label, out var names))
+            {
+                result[label] = names = [];
+            }
+
+            if (!names.Exists(other => TranslationKey(other) == TranslationKey(english)))
+            {
+                names.Add(english);
             }
         }
 

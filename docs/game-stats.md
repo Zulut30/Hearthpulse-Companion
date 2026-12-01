@@ -27,11 +27,11 @@ Built from the game's history row and its saved replay, after the game, off the 
 | `rank` | league only (`bronze` … `diamond`, `legend`), Ranked only; never the legend number | history row |
 | `band` | `d4-1` for a Ranked game at Diamond 4 to Diamond 1 (star level 47-50), else left out; without a star level (memory reading off) never, the rank text is not parsed for it | history row (`rank_star_level`) |
 | `cls`, `hero`, `deck` | your class, base hero, deck code (no deck name) | history row |
-| `ocls`, `oarch` | opponent's class and archetype (the archetype the app named from cards it saw) | history row |
+| `ocls`, `oarch` | opponent's class and archetype (the archetype the app named from cards it saw, by its English HSGuru name in every interface language; an older row's Russian label goes as the name it stands for, left out when it stands for several or none; only the site's and the built-in labels are read, so a label the downloaded dictionary `api.blizzcore.ru` gave an archetype of a past meta, the same as a listed archetype's, goes as the listed one: «Фейс Охотник» of No Hand Hunter as Face Hunter) | history row |
 | `res`, `first` | `W` `L` `T`; whether you went first | history row |
 | `mull` | `{o, k, r, n}`: offered, kept, replaced, received (the Coin left out) | replay |
 | `plays` | `[turn, card, mana spent, created]`: every card you played; created = not in the deck list (0 without a deck) | replay frames |
-| `oplays` | `[turn, card]`: cards the opponent played face up | replay frames |
+| `oplays` | `[turn, card, created]`: cards the opponent played face up; created = 1 when the card was not in its starting deck (made during the game, taken from you, the Coin), as for the opponent's archetype the app reads only its deck cards; `[turn, card]` when the history row has no card facts of the game (Arena, Brawl, a game picked up after the mulligan) | replay frames + history row (`opponent_cards`) |
 | `choices` | `[turn, kind, source, [offered], [picked]]`, kind from the source's mechanics: `discover` `adapt` `chooseone` `dredge` `excavate` `choice` | replay |
 | `draws` | `[turn, card, created]`: every card that came into your hand after the mulligan | replay |
 | `exc` | `[turn, treasure]`: Excavate treasures that came into your hand | replay + `Excavate.Treasures` |
