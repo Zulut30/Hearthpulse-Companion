@@ -251,6 +251,46 @@ test('review m1: a view that publishes a group it did not hand to the check is n
   assert.equal(kit.answer('test-forgot').reason, 'not_published');
 });
 
+test('review m5: an installs map stands for one group; two groups of a pass that share one are refused', () => {
+  // The review's probe: all (base) 13 records of 6 installations, gold (base) 10 of 5; all − gold is i6's 3 records,
+  // so gold is hidden. A second group of gold's records under another value of a coordinate the view does not nest
+  // (n), built on gold's map, took the map over: rate(5, 10, gold.installs) gave 5 of 10, the hidden group's number.
+  const all = group({ rank: 'all', n: 'base' }, { ...each(5, 2), i6: 3 });
+  const gold = group({ rank: 'gold', n: 'base' }, each(5, 2));
+  const twin = Object.assign(new Group({ rank: 'gold', n: 'played' }), { games: gold.games, installs: gold.installs });
+  for (const order of [[all, gold, twin], [all, twin, gold]]) {
+    assert.throws(() => createStats().nest(order.map(g => at('patch', g))), /nesting_group/);
+  }
+  // With a map of its own, the number on gold's map is gold's: hidden. The copy has gold's records under another
+  // coordinate: one fate with gold (review C3 r.2), so it is hidden too.
+  const s = createStats();
+  const copy = group({ rank: 'gold', n: 'played' }, Object.fromEntries(gold.installs));
+  assert.equal(s.nest([at('patch', all), at('patch', gold), at('patch', copy)]), 2);
+  assert.equal(s.rate(5, 10, gold.installs), null);
+  assert.equal(s.shown(copy), false);
+});
+
+test('review m5: a view whose two groups share one installs map is not published, with one line', () => {
+  const shared = winrateView({ key: 'test-shared', groups: acc => [...acc.values()].flatMap(slice => [slice,
+    Object.assign(new Group({ ...slice.coords, n: 'played' }), { games: slice.games, installs: slice.installs }), ...slice.classes.values()]) });
+  const kit = recordsKit({ views: [winrateView(), shared] });
+  spread(kit, { games: 10, installs: 5 });
+  assert.deepEqual(kit.refresh().failed, ['test-shared']);
+  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-shared', stage: 'groups' }]);
+  assert.equal(kit.answer('test-shared').reason, 'not_published');
+});
+
+test('review m6: a walk goes on through a key no group has; archetype rows without class rows meet their slice', () => {
+  // The review's probe: a view with archetype rows and no class rows. Slice 12 records of 6 installations, the
+  // archetype 10 of 5: the slice holds it only through the class key {fmt, rank, cls}, which no group has. Slice −
+  // archetype is i6's 2 records, so the archetype is hidden; a walk that ended at the missing key kept it.
+  const s = createStats();
+  const slice = group({ fmt: 'standard', rank: 'gold' }, { ...each(5, 2), i6: 2 });
+  const arch = group({ fmt: 'standard', rank: 'gold', cls: 'MAGE', arch: 'Spell Mage' }, each(5, 2));
+  assert.equal(s.nest([at('patch', slice), at('patch', arch)], { cls: 'split', arch: 'split' }), 1);
+  assert.deepEqual([slice, arch].map(s.shown), [true, false]);
+});
+
 test('the helpers read the check: a hidden group gives no totals, no number, and counts in suppressed', () => {
   const s = createStats();
   const all = group({ rank: 'all' }, { ...each(5, 2), i6: 3 });

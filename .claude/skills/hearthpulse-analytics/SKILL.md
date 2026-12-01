@@ -65,8 +65,11 @@ field needs a client update and has no history.
 6. Thresholds are the catalogue's: 5 distinct installations (`owner`) among the observations the number is made of,
    then 10 in the denominator for a value. Below either, the field is `null` and the row `small_sample`. Never pad,
    interpolate or borrow from another group. A record view hands every group it may publish to the nesting check
-   (`groups`, `nesting`), which hides what subtracting published groups would reveal: rules and known limits in
-   [analytics-records.md](../../../docs/analytics-records.md), "Nested groups".
+   (`groups`, `nesting`), which hides what subtracting published groups would reveal, and publishes every count
+   through a helper (`totals`, `count`, `rate`, `mean`, `placement`), which adds the pool's noise: a shift of −2…+2
+   picked by the group's records, so no difference of published numbers is exact. Thresholds read the true counts.
+   Rules, noise and known limits: [analytics-records.md](../../../docs/analytics-records.md), "Nested groups" and
+   "Noise".
 7. Uncertainty travels with the value: Wilson interval (z = 1.96) for a share, mean ± 1.96·s/√n for a mean, `null`
    below n = 2. A shrunk estimate states its prior, as the lobby-tribe effect does (`delta · n / (n + 150)`, used
    from 100 games).
