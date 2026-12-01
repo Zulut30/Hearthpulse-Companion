@@ -38,7 +38,9 @@ The event lines show only what the local player could see at that moment. This i
   local player's `HAND` and `SECRET` zones, an opponent's quest. The opponent's hand and secrets are card backs: no
   id, no tags, no creator (`CREATOR_DBID` is never read), only "entered hand on turn N" and how it got there as the
   player saw it (`ORIGIN`: start / drawn / created / returned / stolen / coin / unknown). An opponent's secret-zone
-  card is a card back whatever order `ZONE=SECRET` and `SECRET=1` arrive in.
+  card is a card back whatever order `ZONE=SECRET` and `SECRET=1` arrive in. An opponent's quest is face up from the
+  play that shows it, its `P` line included, though its `SHOW_ENTITY` gives `ZONE=SECRET` before `QUEST=1`: a card
+  shown into a secret zone is placed once all the tags of its reveal are in (`Entity.Revealing`).
 - **A deck is a number of cards, nothing more** (`D L 24`, `D O 25`). No card in a deck has a replay id: a card that
   goes into a deck (a mulligan, a trade, a shuffle) only ends its hand or table id (`X n`), and a drawn card is a new
   id in the hand. Which card was drawn therefore cannot be told from the file: the review of v1 found that per-card

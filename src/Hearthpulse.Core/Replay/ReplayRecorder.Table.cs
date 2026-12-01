@@ -151,7 +151,7 @@ public sealed partial class ReplayRecorder
 
         LeaveDeck(entity.Id);
         // An opponent's secret-zone card is a card back unless it is a quest (shown face up). Not keyed on SECRET=1:
-        // that tag can arrive after ZONE=SECRET.
+        // that tag can arrive after ZONE=SECRET. So can QUEST=1, within its reveal, which OnTagChanged lets finish.
         var hidden = (side == 'O' && zone == "HAND") || (side == 'O' && zone == "SECRET" && !entity.Has("QUEST"));
         if (hidden)
         {

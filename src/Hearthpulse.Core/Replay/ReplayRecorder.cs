@@ -226,7 +226,13 @@ public sealed partial class ReplayRecorder : IPowerListener
 
         if (tag is GameTag.Zone or GameTag.Controller or GameTag.ZonePosition or GameTag.CardType or GameTag.Secret)
         {
-            Sync(game, entity, created: false);
+            // A card shown into a secret zone waits for the rest of its tags (OnEntityRevealed): an opponent's quest gets
+            // QUEST=1 after ZONE=SECRET, and its play would go to a card back.
+            if (!(entity.Revealing && entity.Zone == "SECRET"))
+            {
+                Sync(game, entity, created: false);
+            }
+
             return;
         }
 
