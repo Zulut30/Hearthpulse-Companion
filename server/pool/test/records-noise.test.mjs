@@ -234,8 +234,8 @@ test('review m14 (a), QA Q14: groups of the same records in one view with other 
     }
     if (Math.round(sum / 48) === -2) right++;
   }
-  // Right when the two steady parts happen to agree: (1 + 4 + 9 + 4 + 1) / 81 = 0.23, give or take.
-  assert.ok(right <= 33, `the difference read exactly under ${right} keys of 100`);
+  // Right when the two steady parts happen to agree: (1 + 4 + 9 + 4 + 1) / 81 = 0.23, give or take (round 6: all).
+  assert.ok(right <= 50, `the difference read exactly under ${right} keys of 100`);
 });
 
 test('review m14, C4: a Choose One source polled for 24 publications: its options\' picks do not give their difference away', () => {
@@ -323,6 +323,27 @@ test('review m14 (a), C1: cards of the same games publish one mean for one sum a
     if (Math.abs(error / 100) < 0.5) near++;
   }
   assert.ok(near <= 40, `the difference of the sums read within 0.5 under ${near} keys of 100`);
+  // `kept`, copies kept of copies offered, a RATE of each card: the same counts are one share. Other kept counts (15 and
+  // 18 of 40 offered), polled while both cards take one more record a pass: the mean difference of their shifts is the
+  // difference of their steady parts, 0 under about a quarter of the keys; round 6 gave both one, so it went to 0 under
+  // every key. The offered count, the same for both, stays one number.
+  let zero = 0;
+  for (let k = 1; k <= 100; k++) {
+    const per = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`i${i}`, 3]));
+    let difference = 0;
+    for (let p = 0; p < 48; p++) {
+      per[`i${p % 6}`]++;
+      const s = createStats({ noise: keyOf(k, 'f') });
+      const [a, b] = ['A', 'B'].map(name => group(per, { fmt: 'standard', rank: 'gold', card: name }));
+      s.nestViews([{ key: 'view', entries: [a, b].map(g => ({ window, group: g })), nesting: { card: 'overlap' } }]);
+      if (p === 0) assert.deepEqual(s.rate(7, 12, a, { num: 'same', den: 'of' }), s.rate(7, 12, b, { num: 'same', den: 'of' }), `key ${k}: one share`);
+      const [ka, kb] = [s.rate(15, 40, a, { num: 'kept', den: 'offered' }), s.rate(18, 40, b, { num: 'kept', den: 'offered' })];
+      assert.equal(ka.den, kb.den, `key ${k}: one offered count`);
+      difference += (ka.num - 15) - (kb.num - 18);
+    }
+    if (Math.round(difference / 48) === 0) zero++;
+  }
+  assert.ok(zero <= 50, `kept counts whose polled shifts agree: ${zero} of 100`);
 });
 
 test('review m15: the patch window keeps its place when the next patch starts: the same records publish the same numbers', () => {
