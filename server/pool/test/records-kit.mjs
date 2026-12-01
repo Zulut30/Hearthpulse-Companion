@@ -17,6 +17,8 @@ export const TODAY = Math.floor(NOW / DAY);
 /** No patch in any line: every build is unknown. */
 export const NO_PATCHES = Object.freeze({ v: 1, lines: { constructed: [], battlegrounds: [], arena: [] } });
 export const THRESHOLDS = Object.freeze({ minInstalls: 5, minGames: 10 });
+/** A fixed noise key for tests that publish with noise (`recordsKit({noise: NOISE_KEY})`); the pool makes its own. */
+export const NOISE_KEY = 'a6'.repeat(32);
 
 let sequence = 0;
 /** A record id no other record of the run has. */
@@ -33,9 +35,10 @@ export const arenaRun = (run = {}, o = {}) => ({ id: rid(), day: TODAY, mode: 'a
 
 /**
  * A pool with records, the pass and the route. Options: views, derivers (plain module objects), patches (the file's
- * content), now (frozen), thresholds.
+ * content), now (frozen), thresholds, noise (the key of the noise on published counts; none by default, so numbers
+ * worked out by hand are published as they are).
  */
-export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, now = NOW, thresholds = THRESHOLDS } = {}) {
+export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, now = NOW, thresholds = THRESHOLDS, noise = null } = {}) {
   const store = openDatabase(':memory:');
   const checked = fn => (m, i) => {
     const out = fn(m);
@@ -69,7 +72,7 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
     },
     /** The pass at the kit's clock, timed by a stopwatch that stands still; options as refresh() takes them (force, ...). */
     refresh(options = {}) {
-      return refresh(store.sqlite, { modules, patches: kit.patches, now: clock, thresholds, log, timer: () => 0, ...options });
+      return refresh(store.sqlite, { modules, patches: kit.patches, now: clock, thresholds, log, timer: () => 0, noise, ...options });
     },
     /** The route's answer {status, body} for a query object. */
     request(view, query = {}) {
@@ -98,7 +101,8 @@ const HIDDEN_SLICE = Object.freeze({ games: null, installs: null, quality: 'smal
 /**
  * A small view for tests and the pattern for real ones: per format and rank bucket, games, wins and installs by
  * class. Each slice and class cell is a Group; `groups` lists them all for the nesting check, `nesting` says classes
- * split their slice. A slice with hidden totals is left out and answered as a slice nobody played.
+ * split their slice. A slice with hidden totals is left out and answered as a slice nobody played. Every count it
+ * publishes comes from a helper (`totals`, `count`, `rate`), so the noise reaches it.
  * data: {games, installs, quality, suppressed, rows: [{cls, games, installs, winrate: RATE, quality}]}.
  */
 export function winrateView(o = {}) {
@@ -128,7 +132,7 @@ export function winrateView(o = {}) {
         if (totals.games === null) continue;
         const { rows, suppressed } = ctx.stats.rows(slice.classes.values(), cell => {
           const winrate = ctx.stats.rate(cell.wins, cell.games, cell);
-          return { cls: cell.cls, games: cell.games, installs: cell.installs.size, winrate, quality: ctx.stats.quality(winrate) };
+          return { cls: cell.cls, games: ctx.stats.count(cell), installs: cell.installs.size, winrate, quality: ctx.stats.quality(winrate) };
         });
         body[key] = { ...totals, suppressed,
           rows: ctx.stats.rankFirst(rows, r => ctx.stats.rankable(r.winrate), (a, b) => b.games - a.games || (a.cls < b.cls ? -1 : 1)) };

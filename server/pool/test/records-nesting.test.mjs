@@ -261,11 +261,13 @@ test('review m5: an installs map stands for one group; two groups of a pass that
   for (const order of [[all, gold, twin], [all, twin, gold]]) {
     assert.throws(() => createStats().nest(order.map(g => at('patch', g))), /nesting_group/);
   }
-  // With a map of its own, the number on gold's map is gold's: hidden.
+  // With a map of its own, the number on gold's map is gold's: hidden. The copy has gold's records under another
+  // coordinate: one fate with gold (review C3 r.2), so it is hidden too.
   const s = createStats();
   const copy = group({ rank: 'gold', n: 'played' }, Object.fromEntries(gold.installs));
-  assert.equal(s.nest([at('patch', all), at('patch', gold), at('patch', copy)]), 1);
+  assert.equal(s.nest([at('patch', all), at('patch', gold), at('patch', copy)]), 2);
   assert.equal(s.rate(5, 10, gold.installs), null);
+  assert.equal(s.shown(copy), false);
 });
 
 test('review m5: a view whose two groups share one installs map is not published, with one line', () => {
