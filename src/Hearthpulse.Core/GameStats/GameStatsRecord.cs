@@ -19,9 +19,9 @@ namespace Hearthpulse.Core.GameStats;
 /// <remarks>
 /// Only what the local player saw during the game (ADR 0005): a Constructed replay is read without its post-game part
 /// (<see cref="MatchReplay.ParseSeen"/>), so an opponent card is in the record only once the game showed it; a card back
-/// it played takes the card the history row counts for it (<c>opponent_cards</c>) once an event showed that card. No name,
-/// BattleTag, account, deck name or legend number: the rank is its league (plus one band inside Diamond), the rating is
-/// rounded down to 500.
+/// it played takes the card the history row counts for it (<c>opponent_cards</c>) once an event showed that card, a shown
+/// copy for each card back. No name, BattleTag, account, deck name or legend number: the rank is its league (plus one
+/// band inside Diamond), the rating is rounded down to 500.
 /// </remarks>
 public static class GameStatsRecord
 {
@@ -239,24 +239,30 @@ public static class GameStatsRecord
 
     /// <summary>
     /// Each card back the opponent played (a Secret, an objective) takes, at its place and turn, a history-row deck play of
-    /// that turn the face-up plays left and an event line showed face up later (a Secret gone off, an objective ended).
+    /// that turn the face-up plays left and an event line showed face up later (a Secret gone off, an objective ended): a
+    /// card goes to no more card backs than the copies of it the event lines showed.
     /// </summary>
-    private static void NameCardBacks(JsonArray opponent, List<(int At, int Turn)> backs, List<CardTurn>? deckPlays, IReadOnlySet<string> shown)
+    private static void NameCardBacks(JsonArray opponent, List<(int At, int Turn)> backs, List<CardTurn>? deckPlays, MatchReplay replay)
     {
         if (deckPlays is null || backs.Count == 0)
         {
             return;
         }
 
-        // The row counts a card's use on the table (a location, a minion's ability) as a play too: never a card back.
-        var faceUp = opponent.Select(row => row!.AsArray()[1]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        // The row counts a card's use on the table (a location, a minion's ability) as a play too: a card played or used
+        // face up, one put on the table from the deck too, is never a card back.
+        var used = replay.Frames.Select(f => f.Action).Where(a => a is { Kind: ReplayActionKind.Use, Player: ReplayPlayer.Opponent }).Select(a => a.CardId).OfType<string>();
+        var faceUp = opponent.Select(row => row!.AsArray()[1]!.GetValue<string>()).Concat(used).ToHashSet(StringComparer.Ordinal);
+        var copies = new Dictionary<string, int>(replay.OpponentShown, StringComparer.Ordinal);
         var named = new List<(int At, JsonArray Row)>();
         foreach (var (at, turn) in backs)
         {
-            var left = deckPlays.FindIndex(p => p.Turn == turn && shown.Contains(p.CardId) && !faceUp.Contains(p.CardId));
+            var left = deckPlays.FindIndex(p => p.Turn == turn && copies.GetValueOrDefault(p.CardId) > 0 && !faceUp.Contains(p.CardId));
             if (left >= 0)
             {
-                named.Add((at, new JsonArray(Turn(turn), deckPlays[left].CardId, 0)));
+                var card = deckPlays[left].CardId;
+                copies[card]--;
+                named.Add((at, new JsonArray(Turn(turn), card, 0)));
                 deckPlays.RemoveAt(left);
             }
         }
@@ -317,7 +323,7 @@ public static class GameStatsRecord
             }
         }
 
-        NameCardBacks(opponent, backs, opponentDeck, replay.OpponentShown);
+        NameCardBacks(opponent, backs, opponentDeck, replay);
         record["plays"] = plays;
         record["oplays"] = opponent;
 

@@ -114,13 +114,15 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
                 continue;
             }
 
-            // An opponent card in the record was shown during the game: an event line names it, not only the post-game part.
+            // An opponent card in the record was shown during the game, a copy for each of its rows: event lines name it under
+            // as many replay ids, not only the post-game part.
             var body = ReplayFile.Read(text)!.Value.Body;
             var shown = body.Where(l => l.StartsWith("E ", StringComparison.Ordinal)).Select(l => l.Split(' '))
-                .Where(t => t.Length > 5 && t[2] == "O" && t[5] != "-").Select(t => t[5]).ToHashSet(StringComparer.Ordinal);
-            foreach (var play in record["oplays"]!.AsArray())
+                .Where(t => t.Length > 5 && t[2] == "O" && t[5] != "-").Select(t => (Card: t[5], Id: t[1])).Distinct()
+                .CountBy(s => s.Card, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+            foreach (var (card, rows) in record["oplays"]!.AsArray().CountBy(play => (string)play![1]!, StringComparer.Ordinal))
             {
-                Assert.Contains((string)play![1]!, shown);
+                Assert.True(rows <= shown.GetValueOrDefault(card), $"{card}: {rows} rows, {shown.GetValueOrDefault(card)} copies shown");
             }
 
             Assert.All(record["plays"]!.AsArray(), p => Assert.InRange((int)p![0]!, 0, GameStatsRecord.MaxTurn));

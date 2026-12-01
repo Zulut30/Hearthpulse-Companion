@@ -143,8 +143,10 @@ Decks.log writes as the one card gives null. The sideboard (E.T.C., Zilliax) is 
 when unclear; the version is the dictionary's (`arch-YYYYMMDD-<hash>`), `arch-none` without one. The opponent's
 archetype reads only the `body.oplays` cards of its starting deck, as the app's `ArchetypeGuess` does: a row
 `[turn, card, 1]` (made during the game, taken from the player, the Coin) is left out, a row `[turn, card, 0]` counts,
-and the `[turn, card]` rows of an app before the flag all count, as before. Stored records of those apps answer as they
-did, so the flag changes no version; a pool before it keeps the rows and drops the flag.
+and `[turn, card]` rows all count, as before. An app before the flag sends only those; the app with it sends them for a
+game whose history row has neither a mulligan nor `opponent_cards` (Arena, Brawl, a game picked up after its mulligan
+with no opponent deck card in its row). Stored records of an app before the flag answer as they did, so the flag changes
+no version; a pool before it keeps the rows and drops the flag.
 
 ## A view (`views/<key>.mjs`)
 

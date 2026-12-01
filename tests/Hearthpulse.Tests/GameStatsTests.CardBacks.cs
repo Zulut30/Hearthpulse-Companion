@@ -52,9 +52,10 @@ public sealed partial class GameStatsTests
 
     /// <summary>
     /// Our minion <paramref name="id"/> played, and their Secret <paramref name="secret"/> going off: shown where it is,
-    /// SECRET=1 among its tags, then put in the graveyard (the log of 24.11 16:12, MAW_006).
+    /// SECRET=1 among its tags, then put in the graveyard (the log of 24.11 16:12, MAW_006); with <paramref name="leaves"/>
+    /// false it stays in the secret zone to the end of the game.
     /// </summary>
-    private static string[] WePlayIntoTheirSecret(int id, string cardId, int secret, string secretCardId) =>
+    private static string[] WePlayIntoTheirSecret(int id, string cardId, int secret, string secretCardId, bool leaves = true) =>
     [
         $"DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName={cardId} id={id} zone=HAND zonePos=1 cardId={cardId} player=1] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ",
         $"DebugPrintPower() -     TAG_CHANGE Entity=[entityName={cardId} id={id} zone=HAND zonePos=1 cardId={cardId} player=1] tag=ZONE value=PLAY ",
@@ -67,16 +68,37 @@ public sealed partial class GameStatsTests
         $"DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={secret} zone=SECRET zonePos=0 cardId= player=2] tag=NUM_TURNS_IN_PLAY value=0 ",
         $"DebugPrintPower() -     BLOCK_START BlockType=TRIGGER Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={secret} zone=SECRET zonePos=0 cardId= player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=-1 Target=0 SubOption=-1 TriggerKeyword=SECRET",
         "DebugPrintPower() -     BLOCK_END",
-        $"DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={secret} zone=SECRET zonePos=0 cardId= player=2] tag=ZONE value=GRAVEYARD ",
+        .. leaves
+            ? [$"DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={secret} zone=SECRET zonePos=0 cardId= player=2] tag=ZONE value=GRAVEYARD "]
+            : Array.Empty<string>(),
         "DebugPrintPower() - BLOCK_END",
     ];
 
     /// <summary>
-    /// Death Knight (us, first) against Priest, Ranked. Their turn 1: the quest PRIEST_Q; 2: a Secret (PRIEST_S, going off
-    /// on our turn 3) and a location PRIEST_L; 3: an objective PRIEST_O (ending on turn 4), the location used, a minion
-    /// PRIEST_Y, a Secret that never goes off; 4: an objective PRIEST_P still in play at the end.
+    /// Their deck card <paramref name="id"/> put on the table by an effect, with no play of its own, as the log of 24.11
+    /// 15:21 has Patches the Pirate come from the deck (Hearthstone_2026_11_24_15_14_08/Power.log lines 1736-1806): shown
+    /// in the deck in one trigger, moved to the table in the next.
     /// </summary>
-    private static string[] QuestGame() =>
+    private static string[] FromTheirDeck(int id, string cardId) =>
+    [
+        $"DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=DECK zonePos=0 cardId= player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=1 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET",
+        $"DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=DECK zonePos=0 cardId= player=2] CardID={cardId}",
+        "DebugPrintPower() -         tag=CONTROLLER value=2",
+        "DebugPrintPower() -         tag=CARDTYPE value=MINION",
+        "DebugPrintPower() -         tag=ZONE value=DECK",
+        "DebugPrintPower() -         tag=REVEALED value=1",
+        "DebugPrintPower() - BLOCK_END",
+        $"DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=DECK zonePos=0 cardId= player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 TriggerKeyword=TAG_NOT_SET",
+        $"DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=DECK zonePos=0 cardId= player=2] tag=ZONE value=PLAY ",
+        $"DebugPrintPower() -     TAG_CHANGE Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=DECK zonePos=0 cardId= player=2] tag=ZONE_POSITION value=2 ",
+        "DebugPrintPower() - BLOCK_END",
+    ];
+
+    /// <summary>
+    /// Death Knight (us, first) against Priest, Ranked, through our turn 1: their deck is the card backs 20-26, 20-23 dealt
+    /// to their hand.
+    /// </summary>
+    private static string[] Opening() =>
     [
         "DebugPrintPower() - CREATE_GAME",
         "DebugPrintPower() -     GameEntity EntityID=1",
@@ -119,6 +141,29 @@ public sealed partial class GameStatsTests
         "DebugPrintPower() - TAG_CHANGE Entity=Me#1 tag=MULLIGAN_STATE value=DONE ",
         GameEntity("STEP", "MAIN_READY"),
         .. CurrentPlayer(1, 0),
+    ];
+
+    /// <summary>Game turn <paramref name="turn"/> begins: theirs when it is even.</summary>
+    private static string[] StartTurn(int turn) =>
+    [
+        GameEntity("TURN", turn.ToString(CultureInfo.InvariantCulture)),
+        .. turn % 2 == 0 ? CurrentPlayer(0, 1) : CurrentPlayer(1, 0),
+    ];
+
+    private static string[] WeWin() =>
+    [
+        "DebugPrintPower() - TAG_CHANGE Entity=Me#1 tag=PLAYSTATE value=WON ",
+        "DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE ",
+    ];
+
+    /// <summary>
+    /// The <see cref="Opening"/>, then their turn 1: the quest PRIEST_Q; 2: a Secret (PRIEST_S, going off on our turn 3)
+    /// and a location PRIEST_L; 3: an objective PRIEST_O (ending on turn 4), the location used, a minion PRIEST_Y, a Secret
+    /// that never goes off; 4: an objective PRIEST_P still in play at the end.
+    /// </summary>
+    private static string[] QuestGame() =>
+    [
+        .. Opening(),
         // Their turn 1: the quest.
         GameEntity("TURN", "2"),
         .. CurrentPlayer(0, 1),
@@ -153,12 +198,11 @@ public sealed partial class GameStatsTests
         Zone(26, "HAND"),
         "DebugPrintPower() - TAG_CHANGE Entity=[entityName=PRIEST_O id=22 zone=SECRET zonePos=0 cardId=PRIEST_O player=2] tag=ZONE value=GRAVEYARD ",
         .. TheyPlayObjective(26, "PRIEST_P"),
-        "DebugPrintPower() - TAG_CHANGE Entity=Me#1 tag=PLAYSTATE value=WON ",
-        "DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE ",
+        .. WeWin(),
     ];
 
-    /// <summary>The quest game's history row (archetype guess included) and its replay file.</summary>
-    private static (GameRecord Row, string Replay) PlayQuestGame()
+    /// <summary>The history row (archetype guess included) and the replay file of the quest game, or of <paramref name="lines"/>.</summary>
+    private static (GameRecord Row, string Replay) PlayQuestGame(string[]? lines = null)
     {
         var parser = new PowerParser(new DateOnly(2026, 11, 30));
         var battlegrounds = new BattlegroundsTracker { Cards = PriestCards };
@@ -174,7 +218,7 @@ public sealed partial class GameStatsTests
             row = GameRecords.Build(game, battlegrounds, PriestCards, null, "test", facts: facts, meta: QuestMeta);
             replay = recorder.Text(new ReplayHeader());
         }));
-        Feed(parser, QuestGame());
+        Feed(parser, lines ?? QuestGame());
         parser.Flush();
         Assert.NotNull(row);
         Assert.NotNull(replay);
@@ -249,5 +293,86 @@ public sealed partial class GameStatsTests
         var (row, replay) = PlayQuestGame();
         var record = GameStatsRecord.Build(row with { Mulligan = null, OpponentCards = null }, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
         Assert.Equal("""[[1,"PRIEST_Q"],[2,"PRIEST_L"],[3,"PRIEST_Y"]]""", record["oplays"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void A_card_back_takes_a_deck_play_of_its_own_turn_only()
+    {
+        // Their Secret of turn 2 never goes off, so nothing names it; PRIEST_S, played face down on their turn 4, goes off on
+        // our turn 5. The card goes to the card back of turn 4, not to the first card back of the game.
+        var (row, replay) = PlayQuestGame(
+        [
+            .. Opening(),
+            .. StartTurn(2),
+            .. StartTurn(3),
+            .. StartTurn(4), .. TheyPlaySecret(21),
+            .. StartTurn(5),
+            .. StartTurn(6),
+            .. StartTurn(7),
+            .. StartTurn(8), .. TheyPlaySecret(22),
+            .. StartTurn(9), .. WePlayIntoTheirSecret(5, "CARD_B", 22, "PRIEST_S"),
+            .. WeWin(),
+        ]);
+        Assert.Equal([new CardTurn("PRIEST_S", 4)], GameCards.Turns(row.OpponentCards));
+
+        var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
+
+        Assert.Equal("""[[4,"PRIEST_S",0]]""", record["oplays"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void A_card_names_no_more_card_backs_than_the_events_showed_copies_of_it()
+    {
+        // Two copies of their Secret PRIEST_S: the one played on their turn 2 goes off on our turn 3, into the graveyard; the
+        // one played on their turn 3 is shown where it stands on our turn 4 and is still in the secret zone at the end. The
+        // history row names both plays, the events show one copy: one card back takes the card, the first.
+        var (row, replay) = PlayQuestGame(
+        [
+            .. Opening(),
+            .. StartTurn(2),
+            .. StartTurn(3),
+            .. StartTurn(4), .. TheyPlaySecret(21),
+            .. StartTurn(5), .. WePlayIntoTheirSecret(5, "CARD_B", 21, "PRIEST_S"),
+            .. StartTurn(6), .. TheyPlaySecret(22),
+            .. StartTurn(7), .. WePlayIntoTheirSecret(6, "CARD_C", 22, "PRIEST_S", leaves: false),
+            .. WeWin(),
+        ]);
+        Assert.Equal([new CardTurn("PRIEST_S", 2), new CardTurn("PRIEST_S", 3)], GameCards.Turns(row.OpponentCards));
+        var (header, body) = ReplayFile.Read(replay)!.Value;
+        var events = body.Take(header.Events).ToList();
+        ReplayChecks.AssertNothingHidden(events);
+        Assert.Single(events, e => e.Contains("PRIEST_S", StringComparison.Ordinal));
+        Assert.Equal(1, MatchReplay.ParseSeen(replay)!.OpponentShown["PRIEST_S"]);
+
+        var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
+
+        Assert.Equal("""[[2,"PRIEST_S",0]]""", record["oplays"]!.ToJsonString());
+    }
+
+    [Fact]
+    public void A_card_back_never_takes_a_deck_card_used_where_it_stands()
+    {
+        // Their turn 2: a minion played, and PRIEST_T put on the table from their deck by an effect. Their turn 3: they use
+        // PRIEST_T where it stands (a PLAY block of a card on the table) and play a Secret that never goes off. The history
+        // row counts the use as a play of PRIEST_T; the replay has it as a use, never a play from hand, so no card back's.
+        var (row, replay) = PlayQuestGame(
+        [
+            .. Opening(),
+            .. StartTurn(2),
+            .. StartTurn(3),
+            .. StartTurn(4), .. TheyPlay(22, "PRIEST_Y"), .. FromTheirDeck(24, "PRIEST_T"),
+            .. StartTurn(5),
+            .. StartTurn(6),
+            "DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=PRIEST_T id=24 zone=PLAY zonePos=2 cardId=PRIEST_T player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ",
+            "DebugPrintPower() - BLOCK_END",
+            .. TheyPlaySecret(21),
+            .. WeWin(),
+        ]);
+        Assert.Equal([new CardTurn("PRIEST_Y", 2), new CardTurn("PRIEST_T", 3)], GameCards.Turns(row.OpponentCards));
+        Assert.Contains(MatchReplay.ParseSeen(replay)!.Frames, f => f.Action is { Kind: ReplayActionKind.Use, Player: ReplayPlayer.Opponent, CardId: "PRIEST_T" });
+
+        var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
+
+        Assert.Equal("""[[2,"PRIEST_Y",0]]""", record["oplays"]!.ToJsonString());
     }
 }
