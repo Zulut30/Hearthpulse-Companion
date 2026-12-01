@@ -45,7 +45,14 @@ public sealed class ArchetypeTranslations
 
     private readonly Dictionary<string, string> _russian;
 
-    private ArchetypeTranslations(Dictionary<string, string> russian) => _russian = russian;
+    /// <summary>The list's names by the label it gives them, where that label is the one shown (the site has none for them).</summary>
+    private readonly Lazy<Dictionary<string, List<string>>> _namesByLabel;
+
+    private ArchetypeTranslations(Dictionary<string, string> russian)
+    {
+        _russian = russian;
+        _namesByLabel = new(LoadNamesByLabel);
+    }
 
     /// <summary>No names: every archetype keeps its built-in label.</summary>
     public static ArchetypeTranslations Empty { get; } = new(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase));
@@ -65,6 +72,57 @@ public sealed class ArchetypeTranslations
 
     /// <summary>An archetype name in the interface language: <see cref="RussianLabel"/> in Russian, the English name otherwise.</summary>
     public string Display(string english) => Loc.IsRussian ? RussianLabel(english) : english;
+
+    /// <summary>
+    /// <see cref="ArchetypeNames.KeyOf"/>, and a label the site's and the built-in lists lack read from this list too: the
+    /// one name the list gives it (none for a label it gives several), or the "label (name)" form with the list's label.
+    /// </summary>
+    /// <remarks>
+    /// A label those lists have keeps their name though this list gives it a retired name too (review m1): counting it as
+    /// several would take the key from current archetypes such as Burnlock and Azshara Druid. Sending keeps to the lists.
+    /// </remarks>
+    public string? KeyOf(string? saved)
+    {
+        if (ArchetypeNames.KeyOf(saved) is { } key)
+        {
+            return key;
+        }
+
+        if (_russian.Count == 0 || string.IsNullOrWhiteSpace(saved) || ArchetypeNames.NamesLabelled(saved.Trim()).Count > 0)
+        {
+            return null;
+        }
+
+        var label = saved.Trim();
+        var names = Labelled(label).DistinctBy(ArchetypeNames.TranslationKey, StringComparer.Ordinal).ToList();
+        if (names.Count > 0)
+        {
+            return names.Count == 1 ? names[0] : null;
+        }
+
+        return ArchetypeNames.Bracketed(label) is { } form && RussianLabel(form.Name) == form.Label ? form.Name : null;
+    }
+
+    /// <summary>
+    /// An archetype saved with a game in the interface language: its English name (<see cref="KeyOf"/>) or its Russian
+    /// label, every archetype of a label another has too with the English name in brackets, since an older row may hold
+    /// the bare label of any of them. An older label of no single name is shown as saved.
+    /// </summary>
+    public string DisplaySaved(string saved)
+    {
+        if (KeyOf(saved) is not { } key)
+        {
+            return saved;
+        }
+
+        if (!Loc.IsRussian)
+        {
+            return key;
+        }
+
+        var label = RussianLabel(key);
+        return SharesLabel(key, label) ? $"{label} ({key})" : label;
+    }
 
     /// <summary>
     /// After the n-th failed fetch in a row, wait 1, 2, 4, then 6 hours before asking again, so a blocked host costs one
@@ -161,6 +219,48 @@ public sealed class ArchetypeTranslations
     /// <summary>Trimmed, single-spaced, typographic apostrophes as plain ones ("Mecha’thun Druid" = "Mecha'thun druid").</summary>
     private static string Key(string name) =>
         string.Join(' ', name.Replace('’', '\'').Replace('‘', '\'').Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+    private IEnumerable<string> Labelled(string label) =>
+        _namesByLabel.Value.TryGetValue(label, out var names) ? names : [];
+
+    /// <summary>
+    /// Whether another name has <paramref name="name"/>'s <paramref name="label"/>: among the site's and the built-in
+    /// names, and for a label from this list also among the list's own. A site's or built-in label is not marked for a
+    /// name only the list labels alike, mostly one of a past meta.
+    /// </summary>
+    private bool SharesLabel(string name, string label)
+    {
+        var others = ArchetypeNames.NamesLabelled(label).AsEnumerable();
+        if (label != ArchetypeNames.RussianLabel(name))
+        {
+            others = others.Concat(Labelled(label));
+        }
+
+        var self = ArchetypeNames.TranslationKey(name);
+        return others.Any(other => ArchetypeNames.TranslationKey(other) != self);
+    }
+
+    private Dictionary<string, List<string>> LoadNamesByLabel()
+    {
+        var result = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var (english, russian) in _russian)
+        {
+            // The site's label comes first, so the list's is never shown for such a name; a name in Cyrillic is no HSGuru name.
+            if (ArchetypeNames.HasCyrillic(english) || ArchetypeNames.SiteLabel(english) is not null)
+            {
+                continue;
+            }
+
+            if (!result.TryGetValue(russian, out var names))
+            {
+                result[russian] = names = [];
+            }
+
+            names.Add(english);
+        }
+
+        return result;
+    }
 
     private static string? Text(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()?.Trim() : null;

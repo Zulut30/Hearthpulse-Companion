@@ -129,9 +129,10 @@ public sealed partial class MatchPage
         // A game keeps its archetype's English key (older games the name their meta had, maybe a Russian one): it is shown
         // in the interface language. The meta's archetype is found by the key first: two archetypes can share a label.
         var saved = game.OpponentArchetype is { Length: > 0 } ? game.OpponentArchetype : null;
-        var archetype = (saved is not null ? names.Display(saved) : null) ?? guessed?.Name;
+        var key = saved is null ? null : names.KeyOf(saved) ?? saved;
+        var archetype = (saved is not null ? names.DisplaySaved(saved) : null) ?? guessed?.Name;
         var metaArchetype = fits && archetype is not null
-            ? meta!.ForClass(game.OpponentClass).FirstOrDefault(a => string.Equals(a.Key, saved, StringComparison.OrdinalIgnoreCase))
+            ? meta!.ForClass(game.OpponentClass).FirstOrDefault(a => string.Equals(a.Key, key, StringComparison.OrdinalIgnoreCase))
               ?? meta.ForClass(game.OpponentClass).FirstOrDefault(a => string.Equals(a.Name, archetype, StringComparison.OrdinalIgnoreCase))
               ?? guessed
             : null;

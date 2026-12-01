@@ -31,7 +31,7 @@ Names are English and stay the same in every interface language. An unknown valu
 | `player_class` | `MAGE`, ... |
 | `hero_card_id`, `hero` | the player's hero card and its name in the interface language (empty when the card is not known) |
 | `deck_name`, `deck_code` | the deck as Hearthstone named it, and its code |
-| `opponent_class`, `opponent_archetype` | the opponent's class; its archetype when its played cards placed it clearly, by its English HSGuru name (an older row's Russian label that stands for no single name stays as saved) |
+| `opponent_class`, `opponent_archetype` | the opponent's class; its archetype when its played cards placed it clearly, by its English HSGuru name (an older row's Russian label that stands for no single name stays as saved; the label is read as for `oarch` in docs/game-stats.md, without the downloaded dictionary) |
 | `went_first` | `true` / `false` |
 | `turns` | turns played |
 | `rating_before`, `rating_after`, `rating_change` | Battlegrounds rating around the game |

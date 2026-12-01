@@ -65,7 +65,7 @@ public sealed partial class MatchPage
 
             if (game.OpponentArchetype is { Length: > 0 } archetype)
             {
-                facts.Add(new MatchFact(Loc.T("Match.Fact.OpponentDeck"), names.Display(archetype)));
+                facts.Add(new MatchFact(Loc.T("Match.Fact.OpponentDeck"), names.DisplaySaved(archetype)));
             }
         }
         else
