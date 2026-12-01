@@ -1,13 +1,14 @@
-// The noise on published counts (TASK-2026-11-26-pro-collection A6 round 4, owner 2026-12-01: "правило 2×2 + шум";
-// docs/analytics-records.md, "Noise"): each count moves by −2…+2, picked by its group's records and its own value, so the
-// same records give the same numbers on every pass and no difference of published numbers is exact. Thresholds read the
-// true counts, and a published count never contradicts what was decided on its true value.
+// The noise on published counts (TASK-2026-11-26-pro-collection A6, owner 2026-12-01: "правило 2×2 + шум"; round 5:
+// the hybrid shift, review M4; docs/analytics-records.md, "Noise"): each count moves by a steady shift, picked by
+// where its group is published and the count's name, plus a cell shift, picked by the group's records and the count's
+// value. Reading the route again and again averages the cell shift away, never the steady one. Every decision
+// (thresholds, sides of a bound, rankable) reads the true counts, and a published count never contradicts it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, Moments, NOISE, createStats } from '../node/records/stats.mjs';
 import { NOISE_ROW } from '../node/records/index.mjs';
 import { steadyNumbers } from './records-audit.mjs';
-import { NOISE_KEY, ranked, recordsKit, winrateView } from './records-kit.mjs';
+import { NOISE_KEY, TODAY, ranked, recordsKit, winrateView } from './records-kit.mjs';
 
 /** A seeded generator (mulberry32): the same groups on every run. */
 function random(seed) {
@@ -27,52 +28,184 @@ function group(perInstall, coords = {}, floor = 0) {
   return g;
 }
 
-/** `count` groups of 5 to 14 installations with `low` to `high` records each, all different. */
+/** `count` groups of 5 to 14 installations with `low` to `high` records each, all different, each its own coordinates. */
 function groups(seed, count, low = 2, high = 5) {
   const next = random(seed);
   return Array.from({ length: count }, (_, k) => {
     const per = {};
     const installs = 5 + Math.floor(next() * 10);
     for (let i = 0; i < installs; i++) per[`g${k}i${Math.floor(next() * 1e6)}`] = low + Math.floor(next() * (high - low + 1));
-    return group(per);
+    return group(per, { cls: `C${seed}x${k}` });
   });
 }
+/** A key of the noise for trial k. */
+const keyOf = (k, pad = '0') => `${k.toString(16)}`.padStart(64, pad);
+/** The total shift's weights out of 81: the steady part's and the cell part's tables, both −2…+2 weighted 1, 2, 3, 2, 1. */
+const BOTH = new Map([[-4, 1], [-3, 4], [-2, 10], [-1, 16], [0, 19], [1, 16], [2, 10], [3, 4], [4, 1]]);
 
-test('a count moves by −2 to +2, weighted 1, 2, 3, 2, 1 out of 9: mean 0, and a third of the counts stay', () => {
+test('a count moves by a steady and a cell shift, each −2 to +2 weighted 1, 2, 3, 2, 1: −4 to +4 in all, mean 0', () => {
+  assert.deepEqual([NOISE.steady.shifts, NOISE.steady.weights, NOISE.cell.shifts, NOISE.cell.weights],
+    [[-2, -1, 0, 1, 2], [1, 2, 3, 2, 1], [-2, -1, 0, 1, 2], [1, 2, 3, 2, 1]]);
   const s = createStats({ noise: NOISE_KEY });
-  const seen = new Map(NOISE.shifts.map(x => [x, 0]));
+  const seen = new Map([...BOTH.keys()].map(x => [x, 0]));
   let sum = 0;
-  // 2,000 groups of 14 games or more and at most 14 installations: no shift meets a bound.
+  // 2,000 groups of 15 games or more and at most 14 installations: no shift meets a bound.
   for (const g of groups(1, 2000, 3, 5)) {
     const shift = s.count(g) - g.games;
     assert.ok(seen.has(shift), `shift ${shift}`);
     seen.set(shift, seen.get(shift) + 1);
     sum += shift;
   }
-  NOISE.shifts.forEach((x, i) => {
-    const share = seen.get(x) / 2000;
-    assert.ok(Math.abs(share - NOISE.weights[i] / 9) < 0.035, `shift ${x}: ${share}`);
-  });
-  assert.ok(Math.abs(sum / 2000) < 0.1, `mean ${sum / 2000}`);
+  for (const [x, w] of BOTH) assert.ok(Math.abs(seen.get(x) / 2000 - w / 81) < 0.035, `shift ${x}: ${seen.get(x) / 2000}`);
+  assert.ok(Math.abs(sum / 2000) < 0.15, `mean ${sum / 2000}`);
 });
 
-test('the same records give the same shift on every pass and in every group; other records with as many games give another', () => {
+test('the same records in the same place give the same number in every pass; other records with as many games move by the cell part', () => {
   const a = createStats({ noise: NOISE_KEY });
   const b = createStats({ noise: NOISE_KEY });
   const list = groups(2, 500, 2, 4);
   let same = 0;
   for (const g of list) {
-    // The same records under other coordinates, counted by another pass: the same number.
-    const twin = group(Object.fromEntries(g.installs), { cls: 'OTHER' });
-    assert.equal(b.count(twin), a.count(g));
-    // One record moved from one installation to another: as many games, other records.
+    // The same records and coordinates, counted by another pass: the same number.
+    assert.equal(b.count(group(Object.fromEntries(g.installs), g.coords)), a.count(g));
+    // One record moved from one installation to another: as many games, other records, the same place.
     const [[first, n], [second, m]] = g.installs;
-    const moved = group({ ...Object.fromEntries(g.installs), [first]: n - 1, [second]: m + 1 });
-    assert.equal(moved.games, g.games);
+    const moved = group({ ...Object.fromEntries(g.installs), [first]: n - 1, [second]: m + 1 }, g.coords);
     if (a.count(moved) === a.count(g)) same++;
   }
-  // Independent shifts agree with chance (1 + 4 + 9 + 4 + 1) / 81 = 0.23; a shift picked by the value alone would agree always.
+  // The steady shifts are equal, the cell shifts independent: they agree by chance (1 + 4 + 9 + 4 + 1) / 81 = 0.23.
   assert.ok(same / 500 > 0.15 && same / 500 < 0.32, `same ${same / 500}`);
+});
+
+test('review M4: the steady shift holds while the records change, so a group read in every pass averages to the truth plus it', () => {
+  // A group that takes one more record before each of 120 passes: its cell shift is drawn again every pass, its steady
+  // shift never. The mean of (published − true) is the steady shift, a whole number of −2 to +2, and it is not 0 in
+  // about two groups of three (round 4 read every such group exactly).
+  let off = 0;
+  let loose = 0;
+  for (let k = 0; k < 150; k++) {
+    let error = 0;
+    const per = Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`m${k}i${i}`, 6]));
+    for (let p = 1; p <= 120; p++) {
+      per[`m${k}i${p % 5}`]++;
+      const g = group(per, { cls: `M${k}` });
+      error += createStats({ noise: NOISE_KEY }).count(g) - g.games;
+    }
+    const mean = error / 120;
+    assert.ok(Math.abs(Math.round(mean)) <= 2, `group ${k}: ${mean}`);
+    // The cell shifts' mean of 120 draws: σ 0.1, so the mean sits on its whole number but in a few groups.
+    if (Math.abs(mean - Math.round(mean)) > 0.3) loose++;
+    if (Math.round(mean) !== 0) off++;
+  }
+  assert.ok(loose <= 6, `groups whose mean is not near a whole number: ${loose}`);
+  assert.ok(off > 150 * 0.5 && off < 150 * 0.82, `groups still off after 120 passes: ${off} of 150`);
+});
+
+test('review M4, the probe as a test: two views of other bases polled for 48 passes, their difference stays off by the steady shifts', () => {
+  // The review's avg-bases.mjs: winrateView and the same view of the games going first share coordinates. MAGE of the
+  // first minus MAGE of the second is installation 99's 3 games with the Coin, all won. Two shared games going first
+  // come between passes, so both rows change and their cell shifts are drawn again. Round 4: the rounded mean of the
+  // 24 and 48 readings was exact in 32 and 40 trials of 40.
+  const base = winrateView();
+  const firstOnly = winrateView({ key: 'test-first', metric: 'test.first', rules: 'test-first-1',
+    add(acc, rec, ctx) { if (rec.body.first === true) base.add(acc, rec, ctx); } });
+  const trials = 24;
+  let right = 0;
+  let squares = 0;
+  for (let t = 0; t < trials; t++) {
+    const next = random(1000 + t);
+    const kit = recordsKit({ views: [winrateView(), firstOnly], noise: keyOf(t + 1, 'd') });
+    for (let i = 1; i <= 30; i++) for (let g = 0; g < 3; g++) kit.add(i, ranked({ res: next() < 0.5 ? 'W' : 'L', first: true }));
+    for (let g = 0; g < 3; g++) kit.add(99, ranked({ res: 'W', first: false }));
+    let games = 0;
+    let wins = 0;
+    for (let p = 1; p <= 48; p++) {
+      kit.refresh({ force: true });
+      const a = kit.answer('test-winrate', { rank: 'gold' }).data.rows.find(r => r.cls === 'MAGE');
+      const b = kit.answer('test-first', { rank: 'gold' }).data.rows.find(r => r.cls === 'MAGE');
+      games += a.games - b.games;
+      wins += a.winrate.num - b.winrate.num;
+      for (let g = 0; g < 2; g++) kit.add(1 + Math.floor(next() * 30), ranked({ res: next() < 0.5 ? 'W' : 'L', first: true }));
+    }
+    kit.close();
+    if (Math.round(games / 48) === 3 && Math.round(wins / 48) === 3) right++;
+    squares += (games / 48 - 3) ** 2;
+  }
+  // Both read right only when both steady differences are 0: about one trial in twenty (0.235²).
+  assert.ok(right <= trials / 4, `trials read exactly after 48 passes: ${right} of ${trials}`);
+  // The mean stays off by the difference of two steady shifts, σ = √(8/3) ≈ 1.6, however many passes.
+  assert.ok(Math.sqrt(squares / trials) > 1, `root mean square error of the games after 48 passes: ${Math.sqrt(squares / trials)}`);
+});
+
+test('the steady shift is drawn again with the patch and the window: the same records elsewhere move independently', () => {
+  // The same records and coordinates in two places of one view: the cell shifts agree, the steady shifts are
+  // independent, so the counts agree by chance, (1 + 4 + 9 + 4 + 1) / 81 = 0.23, not always. The unknown build is keyed
+  // by its line's newest patch, so it too changes once a patch.
+  const places = [
+    [{ line: 'constructed', patch: 'p1', window: 'patch', latest: 'p1' }, { line: 'constructed', patch: 'p2', window: 'patch', latest: 'p2' }],
+    [{ line: 'constructed', patch: 'p1', window: '7d', latest: 'p1' }, { line: 'constructed', patch: 'p1', window: '30d', latest: 'p1' }],
+    [{ line: 'constructed', patch: 'unknown', window: '30d', latest: 'p1' }, { line: 'constructed', patch: 'unknown', window: '30d', latest: 'p2' }],
+  ];
+  for (const [one, two] of places) {
+    let same = 0;
+    for (const g of groups(9, 300, 3, 5)) {
+      const counts = [one, two].map(window => {
+        const s = createStats({ noise: NOISE_KEY });
+        const copy = group(Object.fromEntries(g.installs), g.coords);
+        s.nestViews([{ key: 'test-view', entries: [{ window, group: copy }] }]);
+        return s.count(copy);
+      });
+      if (counts[0] === counts[1]) same++;
+    }
+    assert.ok(same / 300 > 0.15 && same / 300 < 0.33, `${JSON.stringify([one, two])}: ${same / 300}`);
+  }
+  // In one place the same records always give the same number, pass after pass.
+  for (const g of groups(10, 100, 3, 5)) {
+    const window = { line: 'constructed', patch: 'p1', window: 'patch', latest: 'p1' };
+    const counts = [0, 1].map(() => {
+      const s = createStats({ noise: NOISE_KEY });
+      const copy = group(Object.fromEntries(g.installs), g.coords);
+      s.nestViews([{ key: 'test-view', entries: [{ window, group: copy }] }]);
+      return s.count(copy);
+    });
+    assert.equal(counts[0], counts[1]);
+  }
+});
+
+test('groups of the same records publish the same numbers: the 7 days, 30 days and patch of a first week share one steady shift', () => {
+  const P1 = { v: 1, lines: { constructed: [{ id: 'p1', fromBuild: 100, fromDay: TODAY - 40 }] } };
+  const kit = recordsKit({ views: [winrateView()], patches: P1, noise: NOISE_KEY });
+  for (let i = 0; i < 40; i++) kit.add(1 + (i % 8), ranked({ build: 100, res: i % 3 === 0 ? 'W' : 'L' }));
+  kit.refresh();
+  const numbers = window => {
+    const d = kit.answer('test-winrate', { window, rank: 'gold' }).data;
+    return [d.games, d.installs, d.rows[0].games, d.rows[0].installs, d.rows[0].winrate.num, d.rows[0].winrate.den];
+  };
+  // Every record is this week's: the three windows are the same records, so the same numbers (and not the truth).
+  assert.deepEqual(numbers('7d'), numbers('patch'));
+  assert.deepEqual(numbers('30d'), numbers('patch'));
+  // A record ten days old: 30 days and the patch are still one set of records, 7 days another.
+  kit.add(1, ranked({ build: 100, day: TODAY - 10 }));
+  kit.refresh({ force: true });
+  assert.deepEqual(numbers('30d'), numbers('patch'));
+  kit.close();
+});
+
+test('a count of things is drawn by its view as well: one name in two views of the same records is two counts', () => {
+  // Groups of the same records share their place, so their games are one number; a count of things is drawn by its
+  // view and name too, since two views may mean other things by one name (the wins of every game, the wins going
+  // first): a shared steady shift would let their difference average out exactly.
+  const window = { line: 'constructed', patch: 'p1', window: 'patch', latest: 'p1' };
+  let same = 0;
+  for (const g of groups(12, 300, 3, 5)) {
+    const s = createStats({ noise: NOISE_KEY });
+    const a = group(Object.fromEntries(g.installs), g.coords);
+    const b = group(Object.fromEntries(g.installs), { ...g.coords, arch: 'X' });
+    s.nestViews([{ key: 'view-a', entries: [{ window, group: a }] }, { key: 'view-b', entries: [{ window, group: b }] }]);
+    assert.equal(s.count(a), s.count(b));
+    if (s.count(7, a, { as: 'wins' }) === s.count(7, b, { as: 'wins' })) same++;
+  }
+  assert.ok(same / 300 > 0.15 && same / 300 < 0.33, `same ${same / 300}`);
 });
 
 test('another key gives other shifts: the key decides them, not the records alone', () => {
@@ -80,21 +213,23 @@ test('another key gives other shifts: the key decides them, not the records alon
   const b = createStats({ noise: 'b7'.repeat(32) });
   const list = groups(3, 500);
   const same = list.filter(g => a.count(g) === b.count(g)).length / 500;
-  assert.ok(same > 0.15 && same < 0.32, `same ${same}`);
+  // Two independent totals agree by chance Σ w² / 81² = 1107 / 6561 = 0.17.
+  assert.ok(same > 0.11 && same < 0.24, `same ${same}`);
 });
 
 test('without a key every count is published as it is', () => {
   const s = createStats();
   for (const g of groups(4, 50)) {
     assert.equal(s.count(g), g.games);
-    assert.deepEqual([s.totals(g).games, s.rate(3, g.games, g).num, s.rate(3, g.games, g).den], [g.games, 3, g.games]);
+    assert.equal(s.installs(g), g.installs.size);
+    assert.deepEqual([s.totals(g).games, s.totals(g).installs, s.rate(3, g.games, g).num, s.rate(3, g.games, g).den], [g.games, g.installs.size, 3, g.games]);
   }
 });
 
 test('thresholds read the true counts, and a published count stays on their side: 9 games never show 10, 10 never show 9', () => {
   const next = random(5);
   for (let k = 0; k < 400; k++) {
-    const s = createStats({ noise: `${k}`.padStart(64, '0') });
+    const s = createStats({ noise: keyOf(k) });
     const games = 7 + (k % 7);
     const per = {};
     for (let i = 0; i < 5; i++) per[`i${i}`] = 1;
@@ -107,14 +242,14 @@ test('thresholds read the true counts, and a published count stays on their side
     } else {
       assert.deepEqual([t.quality, t.games <= 9, r.value, r.den <= 9], ['small_sample', true, null, true], `${games}: ${JSON.stringify([t, r])}`);
     }
-    // Every installation has a record: the games are never published under the installations.
-    assert.ok(t.games >= 5 && r.num <= r.den, JSON.stringify([t, r]));
+    // A published group has 5 installations and so 5 records at least: neither shows fewer, nor installations over games.
+    assert.ok(t.games >= 5 && t.installs >= 5 && t.installs <= t.games && r.num <= r.den, JSON.stringify([t, r]));
   }
 });
 
 test('a deck row stays on the side of its floor: 50 games never show 49, 49 never show 50', () => {
   for (let k = 0; k < 200; k++) {
-    const s = createStats({ noise: `${k}`.padStart(64, 'c') });
+    const s = createStats({ noise: keyOf(k, 'c') });
     for (const games of [49, 50]) {
       const per = { i0: games - 4, i1: 1, i2: 1, i3: 1, i4: 1 };
       const row = group(per, { deck: 'x' }, s.minDeckGames);
@@ -128,31 +263,138 @@ test('a share takes its row\'s own published count when the row is given, and no
   const s = createStats({ noise: NOISE_KEY });
   const next = random(6);
   for (const slice of groups(7, 200, 4, 6)) {
-    const row = group(Object.fromEntries([...slice.installs].map(([iid, n]) => [iid, Math.max(1, Math.floor(n / 2))])));
+    const row = group(Object.fromEntries([...slice.installs].map(([iid, n]) => [iid, Math.max(1, Math.floor(n / 2))])), { ...slice.coords, cls: 'MAGE' });
     const share = s.rate(row, slice, slice);
     assert.deepEqual([share.num, share.den], [s.count(row), s.count(slice)]);
-    const none = s.rate(0, slice.games, slice);
-    assert.ok(none.num >= 0 && none.num <= 2, JSON.stringify(none));
+    // Each count of things of the slice under a name of its own.
+    const none = s.rate(0, slice.games, slice, { num: 'none' });
+    assert.ok(none.num >= 0 && none.num <= 4, JSON.stringify(none));
     const wins = Math.floor(next() * slice.games);
-    assert.ok(s.rate(wins, slice.games, slice).num <= s.count(slice));
+    assert.ok(s.rate(wins, slice.games, slice, { num: 'wins' }).num <= s.count(slice));
     // One game short of all: its shift may push it over the games, never past them.
-    const most = s.rate(slice.games - 1, slice.games, slice);
+    const most = s.rate(slice.games - 1, slice.games, slice, { num: 'most' });
     assert.ok(most.num <= most.den, JSON.stringify(most));
   }
 });
 
-test('the games never go under the installations: a group of one record per installation shows at least its installations', () => {
+test('QA Q13: the installations move too, never under 5 nor over the published games, up and down alike', () => {
   const s = createStats({ noise: NOISE_KEY });
-  let moved = 0;
-  for (let k = 0; k < 300; k++) {
-    const installs = 10 + (k % 20);
-    const g = group(Object.fromEntries(Array.from({ length: installs }, (_, i) => [`o${k}i${i}`, 1])));
-    const shown = s.count(g);
-    assert.ok(shown >= installs && shown <= installs + 2, `${installs} → ${shown}`);
-    if (shown !== installs) moved++;
+  let up = 0;
+  let down = 0;
+  for (const g of groups(11, 1000, 2, 4)) {
+    const shown = s.installs(g);
+    assert.equal(s.totals(g).installs, shown);
+    assert.ok(shown >= 5 && shown <= s.count(g), `${g.installs.size} of ${g.games} → ${shown} of ${s.count(g)}`);
+    if (g.installs.size >= 7) { if (shown > g.installs.size) up++; else if (shown < g.installs.size) down++; }
   }
-  // A shift down meets the bound (4 in 9 of them stay at the installations), a shift up does not.
-  assert.ok(moved > 60 && moved < 160, `moved ${moved}`);
+  // Away from the bound of 5 a shift up is as likely as one down.
+  assert.ok(up > 250 && down > 250 && Math.abs(up - down) < 120, `up ${up}, down ${down}`);
+  // One record an installation: the games may now go under the installations' true count, the installations follow.
+  for (let k = 0; k < 300; k++) {
+    const g = group(Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`o${k}i${i}`, 1])), { cls: `O${k}` });
+    const games = s.count(g);
+    assert.ok(games >= 10 && s.installs(g) <= games, `${games}, ${s.installs(g)}`);
+  }
+});
+
+test('review m8: a count of things with `sided` is its RATE\'s denominator, on the same side of 10', () => {
+  for (let k = 0; k < 400; k++) {
+    const s = createStats({ noise: keyOf(k, '5') });
+    const g = group({ a: 3, b: 3, c: 2, d: 2, e: 2 }, { hero: `H${k}` });
+    for (let offered = 8; offered <= 11; offered++) {
+      const option = group({ a: 2, b: 2, c: 2, d: 2, e: 2 }, { hero: `H${k}`, option: offered });
+      const own = s.count(offered, option, { sided: true });
+      const picked = s.rate(Math.floor(offered / 2), offered, option);
+      assert.equal(own, picked.den, `${offered}: ${own} vs ${JSON.stringify(picked)}`);
+      assert.ok(offered >= 10 ? own >= 10 : own <= 9);
+    }
+    // Without `sided` a count is a count of things like any other: only not under 0.
+    assert.ok(s.count(9, g, { as: 'copies' }) >= 0);
+  }
+});
+
+test('a name stands for one count of a group in a pass; one count published twice is one number', () => {
+  for (const noise of [null, NOISE_KEY]) {
+    const s = createStats({ noise });
+    const g = group({ a: 4, b: 4, c: 4, d: 4, e: 4 }, { hero: 'X' });
+    // Two win rates of one group with the default name of their numerator: two counts under one name.
+    s.rate(7, g.games, g);
+    assert.throws(() => s.rate(5, g.games, g), /noise_name/);
+    // Named apart they publish.
+    assert.ok(s.rate(5, g.games, g, { num: 'first' }));
+    // A count with the value of one already published lends that name: the same number however it is asked.
+    const places = [1, 1, 1, 1, 1, 2, 2, 3, 4, 5, 6, 7, 8, 8, 8, 2, 3, 4, 5, 6];
+    const h = group({ a: 4, b: 4, c: 4, d: 4, e: 4 }, { hero: 'Y' });
+    const p = s.placement(places, h);
+    const first = s.rate(5, h.games, h, { num: 'first' });
+    assert.equal(first.num, p.dist[0]);
+    assert.equal(s.count(5, h, { as: 'firsts' }), p.dist[0]);
+  }
+  // A view whose two rates share a name is not published, without noise too: its own tests meet it.
+  const twice = winrateView({ key: 'test-twice', finish(acc, ctx) {
+    const body = {};
+    for (const [key, slice] of acc) {
+      const { rows } = ctx.stats.rows(slice.classes.values(), cell => ({ cls: cell.cls, a: ctx.stats.rate(cell.wins, cell.games, cell), b: ctx.stats.rate(cell.wins - 1, cell.games, cell) }));
+      body[key] = { rows };
+    }
+    return body;
+  } });
+  const kit = recordsKit({ views: [twice] });
+  for (let i = 0; i < 12; i++) kit.add(1 + (i % 6), ranked({ res: i % 2 ? 'W' : 'L' }));
+  kit.refresh();
+  assert.deepEqual(kit.logs.filter(l => l.error === 'records_view_failed').map(l => [l.view, l.stage]), [['test-twice', 'finish']]);
+  kit.close();
+});
+
+test('a share is rankable by its true interval: the noise never makes one rankable, nor takes it away', () => {
+  // The fewest games of a 50 % share whose Wilson interval is 5 points wide at most, found without noise.
+  const exact = createStats();
+  const big = n => group(Object.fromEntries(Array.from({ length: Math.ceil(n / 4) }, (_, i) => [`r${n}i${i}`, i < Math.ceil(n / 4) - 1 ? 4 : n - 4 * (Math.ceil(n / 4) - 1)])), { n });
+  let first = 300;
+  while (!exact.rate(first / 2, first, big(first)).rankable) first += 2;
+  for (let k = 0; k < 300; k++) {
+    const s = createStats({ noise: keyOf(k, '9') });
+    for (const n of [first - 4, first - 2, first, first + 2]) {
+      const g = big(n);
+      assert.equal(s.rate(n / 2, n, g).rankable, n >= first, `${n} of key ${k}`);
+    }
+  }
+});
+
+test('QA Q10: the interval of ten places never closes under the noise, and a mean is rankable by its true interval', () => {
+  // The QA witness: 10 places of 5 installations, without noise 4.5 in [3.153, 5.847]; round 4 closed it to one
+  // point in some keys and called it rankable.
+  const places = [3, 7, 1, 5, 8, 2, 6, 4, 5, 4];
+  const exact = createStats().placement(places, group({ a: 2, b: 2, c: 2, d: 2, e: 2 }));
+  assert.deepEqual([exact.mean, exact.low, exact.high, exact.rankable], [4.5, 3.153, 5.847, false]);
+  for (let k = 0; k < 2000; k++) {
+    const s = createStats({ noise: keyOf(k, 'e') });
+    const p = s.placement(places, group({ a: 2, b: 2, c: 2, d: 2, e: 2 }, { hero: 'Q10' }));
+    assert.ok(p.low < p.mean && p.mean < p.high && p.rankable === false, `key ${k}: ${JSON.stringify(p)}`);
+    // Never narrower than a third of the true one: the squared deviations move by a few values' worth only.
+    assert.ok(p.high - p.low > (exact.high - exact.low) / 3, `key ${k}: ${JSON.stringify(p)}`);
+  }
+  // A mean of wins just inside and just outside the limit of 0.3: rankable as its true interval says, under every key.
+  const near = (n, spread) => Array.from({ length: n }, (_, i) => 4 + ((i % 2) ? spread : -spread));
+  for (const [n, spread, rankable] of [[160, 1.92, true], [160, 1.94, false]]) {
+    const values = near(n, spread);
+    const truth = createStats().mean(values, group(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`w${i}`, 8]))), 'wins');
+    assert.equal(truth.rankable, rankable, `${n}, ${spread}: ${JSON.stringify(truth)}`);
+    for (let k = 0; k < 300; k++) {
+      const g = group(Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`w${i}`, 8])), { cls: `W${spread}` });
+      assert.equal(createStats({ noise: keyOf(k, 'f') }).mean(values, g, 'wins').rankable, rankable, `${spread}, key ${k}`);
+    }
+  }
+});
+
+test('QA Q11: a placement\'s mean and interval stay within 1 to 8, ten first places too', () => {
+  for (let k = 0; k < 2000; k++) {
+    const s = createStats({ noise: keyOf(k, 'a') });
+    const p = s.placement(Array(10).fill(1), group({ a: 2, b: 2, c: 2, d: 2, e: 2 }, { hero: 'Q11' }));
+    assert.ok(p.mean >= 1 && p.mean <= 8 && p.low >= 1 && p.high <= 8, `key ${k}: ${JSON.stringify(p)}`);
+    const d = s.placement(Array(12).fill(4), group({ a: 3, b: 3, c: 2, d: 2, e: 2 }, { hero: 'duos' }), 4);
+    assert.ok(d.mean >= 1 && d.mean <= 4 && d.high <= 4, `key ${k}: ${JSON.stringify(d)}`);
+  }
 });
 
 test('a mean takes a published count of values and moves by a few values\' worth: little on a thousand, more on ten', () => {
@@ -163,13 +405,13 @@ test('a mean takes a published count of values and moves by a few values\' worth
   for (let k = 0; k < 100; k++) {
     const per = {};
     for (let i = 0; i < 100; i++) per[`m${k}i${i}`] = 10;
-    const big = group(per);
+    const big = group(per, { cls: `B${k}` });
     const values = Array.from({ length: 1000 }, () => 1 + Math.floor(next() * 8));
     const a = s.mean(values, big, 'place');
     const b = exact.mean(values, big, 'place');
     assert.equal(a.n, s.count(big));
     assert.ok(Math.abs(a.mean - b.mean) < 0.05, `${a.mean} vs ${b.mean}`);
-    const small = group(Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`s${k}i${i}`, 2])));
+    const small = group(Object.fromEntries(Array.from({ length: 5 }, (_, i) => [`s${k}i${i}`, 2])), { cls: `S${k}` });
     const few = values.slice(0, 10);
     if (s.mean(few, small, 'place').mean !== exact.mean(few, small, 'place').mean) far++;
   }
@@ -177,16 +419,18 @@ test('a mean takes a published count of values and moves by a few values\' worth
   // The sum moves too, not only the count: the mean is not the true sum over the published count.
   let plain = 0;
   for (let k = 0; k < 100; k++) {
-    const g = group(Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`q${k}i${i}`, 5])));
+    const g = group(Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`q${k}i${i}`, 5])), { cls: `Q${k}` });
     const values = Array.from({ length: 30 }, () => 1 + Math.floor(next() * 8));
     const m = s.mean(values, g, 'place');
     if (m.mean === Math.round((values.reduce((a, b) => a + b, 0) / m.n) * 1000) / 1000) plain++;
   }
   assert.ok(plain < 10, `means that are the true sum over the published count: ${plain}`);
-  // A Moments gives the same as its values.
+  // A Moments gives the same as its values; two means of one group need names of their own.
   const g = group({ a: 4, b: 4, c: 4, d: 4, e: 4 });
   const values = [1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4, 5, 6, 7, 8, 1, 2, 3, 4];
   assert.deepEqual(s.mean(values.reduce((m, x) => m.add(x), new Moments()), g, 'place'), s.mean(values, g, 'place'));
+  assert.throws(() => s.mean(values.map(x => x * 2), g, 'place'), /noise_name/);
+  assert.ok(s.mean(values.map(x => x * 2), g, null, { as: 'turns' }));
 });
 
 test('a placement publishes every place\'s count with its shift, none under 0', () => {
@@ -197,7 +441,7 @@ test('a placement publishes every place\'s count with its shift, none under 0', 
   const a = s.placement(places, g);
   const b = exact.placement(places, g);
   assert.deepEqual(b.dist, [6, 6, 6, 6, 6, 5, 5, 0]);
-  assert.ok(a.dist.every((c, i) => c >= 0 && Math.abs(c - b.dist[i]) <= 2), JSON.stringify(a.dist));
+  assert.ok(a.dist.every((c, i) => c >= 0 && Math.abs(c - b.dist[i]) <= 4), JSON.stringify(a.dist));
   assert.notDeepEqual(a.dist, b.dist);
   assert.equal(a.n, s.count(g));
 });
@@ -211,7 +455,7 @@ function fill(kit) {
 const ranks = ['all', 'gold', 'platinum', 'diamond'];
 const answers = kit => ranks.map(rank => kit.answer('test-winrate', { rank }).data);
 
-test('a pass with a key publishes moved counts; a rebuild publishes the same, a new record moves its groups\' counts', () => {
+test('a pass with a key publishes moved counts; a rebuild publishes the same, a new record moves its groups\' cell shifts', () => {
   const exact = recordsKit({ views: [winrateView()] });
   fill(exact);
   exact.refresh();
@@ -220,17 +464,17 @@ test('a pass with a key publishes moved counts; a rebuild publishes the same, a 
   kit.refresh();
   const truth = answers(exact);
   const first = answers(kit);
-  // The installations are exact; the games and wins move by 2 at most, and the games of a slice and its row are one count.
+  // The games, installations and wins move by 4 at most, and the games of a slice and its row are one count.
   first.forEach((d, i) => {
-    assert.equal(d.installs, truth[i].installs);
-    assert.ok(Math.abs(d.games - truth[i].games) <= 2 && d.rows[0].games === d.games && d.rows[0].winrate.den === d.games, JSON.stringify(d));
-    assert.ok(Math.abs(d.rows[0].winrate.num - truth[i].rows[0].winrate.num) <= 2);
+    assert.ok(Math.abs(d.installs - truth[i].installs) <= 4 && d.installs <= d.games, JSON.stringify(d));
+    assert.ok(Math.abs(d.games - truth[i].games) <= 4 && d.rows[0].games === d.games && d.rows[0].winrate.den === d.games, JSON.stringify(d));
+    assert.ok(Math.abs(d.rows[0].winrate.num - truth[i].rows[0].winrate.num) <= 4);
   });
   assert.notDeepEqual(first.map(d => d.games), truth.map(d => d.games));
   // A rebuild: the same records, the same numbers.
   assert.equal(kit.refresh({ force: true }).built, true);
   assert.deepEqual(answers(kit), first);
-  // One more gold game: gold and all have other records now and take new shifts; platinum and diamond keep theirs.
+  // One more gold game: gold and all have other records now and take new cell shifts; platinum and diamond keep theirs.
   kit.add(100, ranked({ rank: 'gold', res: 'L' }));
   kit.refresh({ force: true });
   const after = answers(kit);
@@ -241,13 +485,14 @@ test('a pass with a key publishes moved counts; a rebuild publishes the same, a 
   [exact, kit].forEach(k => k.close());
 });
 
-test('the pool makes its noise key once, in the pass, keeps it in its own row and never serves it', () => {
+test('the pool makes its noise key once, in the pass, says so in one line, keeps it in its own row and never serves it', () => {
   const kit = recordsKit({ views: [winrateView()] });
   fill(kit);
   // The service's pass: no key given, so the pool's own.
   assert.equal(kit.refresh({ noise: undefined }).built, true);
   const key = kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body;
   assert.match(key, /^[0-9a-f]{64}$/);
+  assert.deepEqual(kit.logs.filter(l => l.status === 'records_noise_key'), [{ ok: true, status: 'records_noise_key', change: 'made' }]);
   const own = answers(kit);
   // The numbers are that key's: the same records with the key given publish the same.
   const same = recordsKit({ views: [winrateView()], noise: key });
@@ -258,12 +503,33 @@ test('the pool makes its noise key once, in the pass, keeps it in its own row an
   kit.refresh({ noise: undefined, force: true });
   assert.equal(kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body, key);
   assert.deepEqual(answers(kit), own);
+  assert.equal(kit.logs.filter(l => l.status === 'records_noise_key').length, 1);
   kit.forget(100);
   assert.equal(kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body, key);
   assert.equal(kit.status().views, 1, 'the key is no view');
   assert.equal(kit.request('records-key').status, 404);
   assert.equal(JSON.stringify(own).includes(key.slice(0, 12)), false);
+  assert.equal(JSON.stringify(kit.logs).includes(key.slice(0, 12)), false);
   [kit, same].forEach(k => k.close());
+});
+
+test('review m10: a row that is not a key stops the pass and is never overwritten; a lost row makes a new key, said as replaced', () => {
+  const kit = recordsKit({ views: [winrateView()] });
+  fill(kit);
+  kit.refresh({ noise: undefined });
+  const before = answers(kit);
+  // A damaged row: the pass fails and rolls back, the row and the published numbers stay as they were.
+  kit.db.prepare('UPDATE snap SET body = ? WHERE mode = ?').run('not a key', NOISE_ROW);
+  kit.add(100, ranked({ rank: 'gold' }));
+  assert.throws(() => kit.refresh({ noise: undefined, force: true }), /records_noise_key_invalid/);
+  assert.equal(kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body, 'not a key');
+  assert.deepEqual(answers(kit), before);
+  // The operator deletes it: the next pass makes a new key and says that every count took a new shift.
+  kit.db.prepare('DELETE FROM snap WHERE mode = ?').run(NOISE_ROW);
+  kit.refresh({ noise: undefined, force: true });
+  assert.match(kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body, /^[0-9a-f]{64}$/);
+  assert.deepEqual(kit.logs.filter(l => l.status === 'records_noise_key').map(l => l.change), ['made', 'replaced']);
+  kit.close();
 });
 
 test('steadyNumbers finds a count a view publishes as it is: the noise does not reach it', () => {
@@ -284,8 +550,48 @@ test('steadyNumbers finds a count a view publishes as it is: the noise does not 
     return kit;
   };
   const ask = key => kit => ranks.map(rank => kit.answer(key, { rank }).data);
-  // The pattern view publishes every count through a helper: only the installations and suppressed stay.
-  assert.deepEqual(steadyNumbers(build(winrateView()), ask('test-winrate')), ['*.installs', '*.rows.*.installs', '*.suppressed']);
-  // A row's games written as they are: found.
-  assert.deepEqual(steadyNumbers(build(raw), ask('test-raw')), ['*.installs', '*.rows.*.games', '*.rows.*.installs', '*.suppressed']);
+  // The pattern view publishes every count through a helper: only `suppressed` stays.
+  assert.deepEqual(steadyNumbers(build(winrateView()), ask('test-winrate')), ['*.suppressed']);
+  // A row's games and installations written as they are: found.
+  assert.deepEqual(steadyNumbers(build(raw), ask('test-raw')), ['*.rows.*.games', '*.rows.*.installs', '*.suppressed']);
+});
+
+test('review m12: steadyNumbers does not take a count on a bound for one written as it is (32 keys)', () => {
+  // 44 groups of 10 games of 5 installations, none won, listed in a fixed order: each group's games sit on the side of
+  // minGames, its installations on 5 and its wins on 0, each a bound. A count stays on its bound under one key with a
+  // chance of about 0.6, so under 8 keys some of these 132 counts do, under 32 none. (A list sorted by its published
+  // counts is another matter: its last place tends to hold the bound under every key.)
+  const CLASSES = ['MAGE', 'PRIEST', 'ROGUE', 'WARLOCK', 'HUNTER', 'DRUID', 'PALADIN', 'SHAMAN', 'WARRIOR', 'DEMONHUNTER', 'DEATHKNIGHT'];
+  const bound = {
+    key: 'test-bound', metric: 'test.bound', rules: 'test-bound-1', line: 'constructed', modes: ['ranked'], query: {},
+    start: () => new Map(),
+    add(acc, rec) {
+      const id = `${rec.body.rank}|${rec.body.cls}`;
+      let g = acc.get(id);
+      if (!g) acc.set(id, g = new Group({ rank: rec.body.rank, cls: rec.body.cls }));
+      g.add(rec.iid);
+    },
+    groups: acc => [...acc.values()],
+    finish: (acc, ctx) => ({ list: [...acc.keys()].sort().map(id => {
+      const g = acc.get(id);
+      return { id, games: ctx.stats.count(g), installs: ctx.stats.installs(g), wins: ctx.stats.count(0, g, { as: 'wins' }) };
+    }) }),
+    slice: body => body,
+  };
+  const build = key => {
+    const kit = recordsKit({ views: [bound], noise: key });
+    let n = 200;
+    for (const rank of ['bronze', 'silver', 'gold', 'platinum']) {
+      for (const cls of CLASSES) {
+        for (let i = 0; i < 10; i++) kit.add(n + (i % 5), ranked({ rank, cls, res: 'L' }));
+        n += 5;
+      }
+    }
+    kit.refresh();
+    return kit;
+  };
+  const ask = kit => kit.answer('test-bound').data;
+  assert.equal(ask(build(NOISE_KEY)).list.length, 44);
+  assert.notDeepEqual(steadyNumbers(build, ask, 8), []);
+  assert.deepEqual(steadyNumbers(build, ask), []);
 });

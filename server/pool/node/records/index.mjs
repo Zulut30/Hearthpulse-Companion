@@ -54,15 +54,19 @@ const versions = derivers => Object.fromEntries(derivers.map(d => [d.name, d.ver
 /**
  * The pool's noise key (docs/analytics-records.md, "Noise"): 32 random bytes the first pass that needs one makes and
  * keeps in `snap` row records-key, in the pass's transaction. Not a host setting and never served, logged or sent: whoever
- * reads it can read the records themselves. A new key gives every count a new shift, so it is never replaced.
+ * reads it can read the records themselves. A new key gives every count a new shift, so a row that is not a key is
+ * never replaced: the pass fails (records_noise_key_invalid) until the operator puts the key back or deletes the row
+ * (LINUX-RUNBOOK, "Record views"). Returns {key, made}: `made` when this pass made it.
  */
 function noiseKey(db, now) {
   const row = db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW);
-  if (row && /^[0-9a-f]{64}$/.test(row.body)) return row.body;
+  if (row) {
+    if (typeof row.body === 'string' && /^[0-9a-f]{64}$/.test(row.body)) return { key: row.body, made: false };
+    throw new Error('records_noise_key_invalid');
+  }
   const key = randomBytes(32).toString('hex');
-  db.prepare(`INSERT INTO snap (mode, last_row, built, body) VALUES (?, 0, ?, ?)
-    ON CONFLICT(mode) DO UPDATE SET last_row = excluded.last_row, built = excluded.built, body = excluded.body`).run(NOISE_ROW, now, key);
-  return key;
+  db.prepare('INSERT INTO snap (mode, last_row, built, body) VALUES (?, 0, ?, ?)').run(NOISE_ROW, now, key);
+  return { key, made: true };
 }
 
 /**
@@ -133,8 +137,9 @@ function build(db, { modules, patches, today, now, thresholds, noise, log }) {
   };
   const runs = modules.views.map(view => {
     const run = { view, modes: new Set(view.modes), failed: false, windows: [] };
+    const latest = latestPatch(patches, view.line);
     for (const w of windowsOf(patches, view.line, today)) {
-      const window = Object.freeze({ line: view.line, patch: w.patch, window: w.window, fromDay: w.fromDay, toDay: w.toDay });
+      const window = Object.freeze({ line: view.line, patch: w.patch, window: w.window, fromDay: w.fromDay, toDay: w.toDay, latest });
       run.windows.push({ w, window, ctx: Object.freeze({ today, now, window, thresholds, stats }), acc: undefined, low: null, high: null });
     }
     try { for (const x of run.windows) x.acc = view.start(x.ctx); } catch { fail(run, 'start'); }
@@ -232,8 +237,10 @@ export function refresh(db, { modules, patches, now = Date.now(), force = false,
       db.exec('RELEASE records_refresh');
       return { built: false };
     }
-    const key = noise === undefined ? noiseKey(db, now) : noise;
-    const result = build(db, { modules, patches, today, now, thresholds, noise: key, log });
+    // A key made with views published before is a replaced one: every count takes a new shift once (review m10).
+    const made = noise === undefined ? noiseKey(db, now) : { key: noise, made: false };
+    const change = made.made ? (readState(db) === null ? 'made' : 'replaced') : null;
+    const result = build(db, { modules, patches, today, now, thresholds, noise: made.key, log });
     const upsert = db.prepare(`INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)
       ON CONFLICT(mode) DO UPDATE SET last_row = excluded.last_row, built = excluded.built, body = excluded.body`);
     for (const p of result.published) upsert.run(rowOf(p.key), count, now, p.text);
@@ -244,6 +251,7 @@ export function refresh(db, { modules, patches, now = Date.now(), force = false,
     upsert.run(STATE, count, now, JSON.stringify({ v: 1, sig, day: today, failed: result.failed, passMs }));
     db.exec('RELEASE records_refresh');
     m.parsed.clear();
+    if (change !== null) log(JSON.stringify({ ok: true, status: 'records_noise_key', change }));
     if (passMs > SLOW_PASS_MS) {
       log(JSON.stringify({ ok: true, status: 'records_pass_slow', passMs, records: result.counts.read, views: result.published.length }));
     }

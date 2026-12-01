@@ -182,12 +182,14 @@ The machine copy is `records` in the JSON (task contract K3).
   published group after its published parts, would come from fewer than 5 installations or 10 games, or when that
   rest would be exactly one hidden group, or when the corner of a two-by-two table it makes with published groups
   wider along two coordinates would; groups with the same records, and groups of different views with the same
-  window and coordinates, are hidden together. Every published count then moves by −2…+2 (weights 1, 2, 3, 2, 1),
-  picked by the records of its group and its own value: the same records publish the same numbers, shares and
-  intervals come from the moved counts, the installations stay exact, and no count crosses the threshold its true
-  value is on. So no subtraction of published numbers gives an exact count of what the thresholds hide; what the
-  rules do not see, near differences, views with different bases and records sent to re-read a group are known
-  limits ([analytics-records.md](analytics-records.md), "Nested groups" and "Noise").
+  window and coordinates, are hidden together. Every published count, the installations included, then moves by a
+  steady shift, drawn by where its group is published and its name and the same for a whole patch, plus a shift drawn
+  by its group's records and its value, each −2…+2 (weights 1, 2, 3, 2, 1). One snapshot gives no exact count, and
+  reading the route in every pass averages only the second shift away; shares and intervals come from the moved
+  counts, every decision (the thresholds, the nesting check, `rankable`) reads the true counts, and no count crosses
+  the threshold its true value is on. What the rules do not see, near differences, views with different bases, counts
+  that sit on a bound and records sent to move a group across a decision are known limits
+  ([analytics-records.md](analytics-records.md), "Nested groups" and "Noise").
 - **Uncertainty.** A share carries a Wilson interval (z = 1.96); a mean, mean ± 1.96·s/√n, `null` below n = 2; a
   place, also the count of each place (1–8, Duos 1–4).
 - **Order (`rankable`).** A share is rankable when the half-width of its interval is at most 5 points, a mean place at

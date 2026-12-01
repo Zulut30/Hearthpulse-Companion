@@ -67,10 +67,12 @@ test('AC7: after the pass the view is published, and the routes that were there 
   assert.equal(published.available, true);
   assert.deepEqual(published.period.patch, 'unknown');
   // The service publishes with the pool's noise key: 12 MAGE games of 6 installations, 6 won, each count moved by at
-  // most 2, the games never under the installations nor under 10 (a value is shown), the wins never over the games.
+  // most 4, the games never under 10 (a value is shown), the installations never under 5 nor over the games, the wins
+  // never over the games.
   const [row] = published.data.rows;
-  assert.deepEqual([published.data.rows.length, row.cls, row.installs, row.games, row.winrate.den], [1, 'MAGE', 6, row.winrate.den, row.games]);
-  assert.ok(row.games >= 10 && row.games <= 14 && row.winrate.num >= 4 && row.winrate.num <= Math.min(8, row.games), JSON.stringify(row));
+  assert.deepEqual([published.data.rows.length, row.cls, row.games, row.winrate.den], [1, 'MAGE', row.winrate.den, row.games]);
+  assert.ok(row.games >= 10 && row.games <= 16 && row.installs >= 5 && row.installs <= Math.min(10, row.games), JSON.stringify(row));
+  assert.ok(row.winrate.num >= 2 && row.winrate.num <= Math.min(10, row.games), JSON.stringify(row));
   const text = JSON.stringify(published);
   for (let n = 0; n < 12; n += 2) assert.equal(text.includes(iid(n)), false, 'no install id');
   // The key was made by this pass, kept in its own row and nowhere else.
@@ -111,9 +113,10 @@ test('AC6 on the service: the minute upkeep that deletes nothing keeps the views
   assert.equal((await f.pool.refreshRecords({ now: Date.now() + REBUILD_AFTER_DELETION })).built, true,
     'a withdrawn view rebuilds on the first pass REBUILD_AFTER_DELETION after the last one');
   const rebuilt = await (await get(f.pool, '/v2/analytics/records/test-winrate')).json();
-  // 10 games of 5 installations left; with the noise the games are 10 to 12 (a value is shown, so never under 10).
-  assert.equal(rebuilt.data.rows[0].installs, 5);
-  assert.ok(rebuilt.data.rows[0].games >= 10 && rebuilt.data.rows[0].games <= 12, String(rebuilt.data.rows[0].games));
+  // 10 games of 5 installations left; with the noise the games are 10 to 14 (a value is shown, so never under 10) and
+  // the installations 5 to 9, never over the games.
+  const left = rebuilt.data.rows[0];
+  assert.ok(left.games >= 10 && left.games <= 14 && left.installs >= 5 && left.installs <= 9, JSON.stringify(left));
 });
 
 test('N5: a malformed balance-patches.json switches the views off with its own line; the service starts and takes records', async t => {

@@ -339,3 +339,68 @@ test('a new nesting declaration changes the signature: the pass is due at once',
   spread(next, { games: 10, installs: 5 });
   assert.equal(next.refresh().built, true);
 });
+
+/** Two cards of the same counts in the same installations (i1-i5, 2 records each): card A loses its gold row to i6's 2 games, card B keeps its own. */
+function twoCards(s, { a, b, aAll, bAll }) {
+  s.nestViews([{ key: 'test-cards', nesting: { card: 'overlap' }, entries: [aAll, a, bAll, b].map(g => ({ window: { patch: 'p', window: 'patch' }, group: g })) }]);
+  // By hand: (gold, A) inside (all, A) leaves i6's 2 games, so it goes; (gold, B) inside (all, B) leaves 20 games of 5
+  // installations and stays, unless the check takes it for the same records as (gold, A).
+  return [s.shown(a), s.shown(b)];
+}
+
+test('review m9: groups filled after the scan with their records\' hash are tied only to the same records', () => {
+  const s = createStats();
+  const hashOf = (prefix, iid, n) => Array.from({ length: n }, (_, j) => s.hashOf({ id: `${prefix}-${iid}-${j}` })).reduce((sum, h) => (sum + h) >>> 0, 0);
+  const fill = (coords, per, prefix) => {
+    const g = new Group(coords);
+    for (const [iid, n] of Object.entries(per)) g.add(iid, n, prefix === null ? undefined : hashOf(prefix, iid, n));
+    return g;
+  };
+  const groups = prefix => ({
+    a: fill({ fmt: 'standard', rank: 'gold', card: 'A' }, each(5, 2), prefix && 'a'),
+    aAll: fill({ fmt: 'standard', card: 'A' }, { ...each(5, 2), i6: 2 }, prefix && 'a'),
+    b: fill({ fmt: 'standard', rank: 'gold', card: 'B' }, each(5, 2), prefix && 'b'),
+    bAll: fill({ fmt: 'standard', card: 'B' }, { ...each(5, 2), ...each(5, 4, 7) }, prefix && 'b'),
+  });
+  // With the hashes of their records (a view that counts per installation and sums stats.hashOf of what it counted):
+  // other records, so card B keeps its row.
+  assert.deepEqual(twoCards(s, groups('x')), [false, true]);
+  // Without them the records are unknown, and the same counts per installation tie the two: B goes with A.
+  assert.deepEqual(twoCards(createStats(), groups(null)), [false, false]);
+});
+
+test('review n5: Group.add counts the record of the moment for its own installation only; a late add makes the records unknown', () => {
+  const s = createStats();
+  const a = new Group({ fmt: 'standard', rank: 'gold', card: 'A' });
+  const aAll = new Group({ fmt: 'standard', card: 'A' });
+  const b = new Group({ fmt: 'standard', rank: 'gold', card: 'B' });
+  const bAll = new Group({ fmt: 'standard', card: 'B' });
+  // The pass hands A's 10 records one by one, installations taking turns. A view adds each to A when it comes, and the
+  // same records to B one record late, while the next one is handed over: B is A's records under another name.
+  let late = null;
+  const hand = (rec, now) => {
+    s.record(rec);
+    now(rec);
+    if (late !== null) { b.add(late.iid); bAll.add(late.iid); }
+    late = null;
+  };
+  for (let k = 0; k < 10; k++) {
+    hand({ iid: `i${1 + (k % 5)}`, id: `a${k}` }, rec => { a.add(rec.iid); aAll.add(rec.iid); });
+    late = { iid: `i${1 + (k % 5)}` };
+  }
+  for (let k = 0; k < 2; k++) hand({ iid: 'i6', id: `a6-${k}` }, rec => aAll.add(rec.iid));
+  for (let k = 0; k < 20; k++) hand({ iid: `i${7 + (k % 5)}`, id: `b${k}` }, rec => bAll.add(rec.iid));
+  s.record(null);
+  assert.deepEqual([...b.installs], [...a.installs]);
+  // B was given each record while another installation's was handed over: its records are unknown, so the same
+  // counts tie it to A, and it goes with A. Counted by the record of the moment, B would look like other records.
+  assert.deepEqual(twoCards(s, { a, aAll, b, bAll }), [false, false]);
+});
+
+test('review n3: a bucket value outside its ladder is refused (nesting_group)', () => {
+  for (const coords of [{ fmt: 'standard', rank: 'Gold' }, { fmt: 'standard', rank: null }, { mode: 'bg', mmr: '6000-8000' }, { fmt: 'standard', coin: 'second' }]) {
+    assert.throws(() => createStats().nest([at('patch', group(coords, each(5, 2)))]), /nesting_group/, JSON.stringify(coords));
+  }
+  // The ladder's own values are taken.
+  assert.equal(createStats().nest([at('patch', group({ fmt: 'standard', rank: 'gold', coin: 'first' }, each(5, 2)))]), 0);
+});
