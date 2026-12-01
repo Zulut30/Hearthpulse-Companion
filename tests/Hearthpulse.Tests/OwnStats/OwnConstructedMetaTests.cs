@@ -90,14 +90,15 @@ public sealed class OwnConstructedMetaTests : IDisposable
 
         // By archetype: Spell Mage against Control Warrior is hidden by the pool (suppressed); by class, ROGUE against
         // PALADIN (ROGUE minus it is 5 games) and the two ROGUE pairs of fewer than five installations. MAGE against
-        // PALADIN: 10 of 30. PRIEST's cells keep their games, their win rates are hidden: PRIEST's decided games minus
-        // those against PALADIN are the 5 against WARRIOR.
+        // PALADIN: 10 of 30. PRIEST's cells and Control Priest's, the same records, are hidden too: PRIEST's decided
+        // games minus those against PALADIN are the 5 against WARRIOR, and that cell has no tie, so its games are its
+        // decided games.
         var (archetypes, classes) = (await Load(answers[0].Body, OwnMatchupGrouping.Archetype), await Load(answers[1].Body, OwnMatchupGrouping.Class));
-        Assert.Equal((1, 3), (archetypes.Suppressed, archetypes.Rows.Count));
-        Assert.Equal(new OwnMatchupRow("Spell Mage", "Aggro Paladin", 10, 5, Rate(5, 10, 0.5), "ok"), Numbers(archetypes.Rows[2]));
-        Assert.Equal((3, 4), (classes.Suppressed, classes.Rows.Count));
+        Assert.Equal((3, 1), (archetypes.Suppressed, archetypes.Rows.Count));
+        Assert.Equal(new OwnMatchupRow("Spell Mage", "Aggro Paladin", 10, 5, Rate(5, 10, 0.5), "ok"), Numbers(archetypes.Rows[0]));
+        Assert.Equal((5, 2), (classes.Suppressed, classes.Rows.Count));
         Assert.Equal(new OwnMatchupRow("MAGE", "PALADIN", 30, 5, Rate(10, 30, 0.333), "ok"), Numbers(classes.Rows[0]));
-        Assert.Equal(new OwnMatchupRow("PRIEST", "WARRIOR", 10, 5, null, "small_sample"), classes.Rows[3]);
+        Assert.Equal(new OwnMatchupRow("MAGE", "WARRIOR", 10, 5, Rate(10, 10, 1), "ok"), Numbers(classes.Rows[1]));
     }
 
     [Fact]

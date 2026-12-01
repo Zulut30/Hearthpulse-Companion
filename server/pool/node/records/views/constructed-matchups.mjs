@@ -23,21 +23,6 @@ export const nesting = { cls: 'split', arch: 'split', ocls: 'split', oarch: 'spl
 /** A slice under 5 installations, and one nobody played: the two answer the same. */
 const HIDDEN = Object.freeze({ suppressed: null, rows: Object.freeze([]) });
 
-// Installations as numbers of the pass, as in constructed-classes.mjs: the same number in every window.
-const passes = new WeakMap();
-let lastStats = null;
-let lastIid = null;
-let lastInstall = 0;
-function installOf(rec, stats) {
-  if (rec.iid === lastIid && stats === lastStats) return lastInstall;
-  let installs = passes.get(stats);
-  if (!installs) passes.set(stats, installs = new Map());
-  let n = installs.get(rec.iid);
-  if (n === undefined) installs.set(rec.iid, n = installs.size);
-  [lastStats, lastIid, lastInstall] = [stats, rec.iid, n];
-  return n;
-}
-
 /** A group with fields of its own and its decided games (W or L), the group of its win rate (constructed-classes.mjs). */
 const node = (coords, own = {}) => Object.assign(new Group(coords), own, { decided: Object.assign(new Group({ ...coords, n: 'wl' }), { wins: 0 }) });
 
@@ -48,6 +33,7 @@ function child(map, key, make) {
   return g;
 }
 
+/** Records per installation id, as in constructed-classes.mjs (the noise reads them). */
 function count(g, install, res) {
   g.add(install);
   if (res !== 'W' && res !== 'L') return;
@@ -61,11 +47,11 @@ export function start() {
   return new Map();
 }
 
-export function add(acc, rec, ctx) {
+export function add(acc, rec) {
   const { cls, ocls, res } = rec.body;
   const slices = SLICES.get(rec.fmt);
   if (!slices || typeof cls !== 'string') return;
-  const install = installOf(rec, ctx.stats);
+  const install = rec.iid;
   const arch = named(rec.d?.arch);
   const vs = named(ocls);
   // The opponent's archetype is one of its class's (derive/archetypes.mjs): without that class it is unknown.
@@ -126,7 +112,7 @@ function matrix(stats, gate, cells) {
   const { rows, suppressed } = stats.rows(cells, cell => {
     const d = cell.decided;
     const winrate = stats.rate(d.wins, d.games, d);
-    return { a: cell.a, b: cell.b, games: cell.games, installs: cell.installs.size, winrate, quality: stats.quality(winrate) };
+    return { a: cell.a, b: cell.b, games: stats.count(cell), installs: cell.installs.size, winrate, quality: stats.quality(winrate) };
   });
   return { suppressed, rows: rows.sort((x, y) => compareNames(x.a, y.a) || compareNames(x.b, y.b)) };
 }

@@ -56,24 +56,8 @@
           }
         ],
         "data": {
-          "suppressed": 1,
+          "suppressed": 3,
           "rows": [
-            {
-              "a": "Control Priest",
-              "b": "Aggro Paladin",
-              "games": 10,
-              "installs": 5,
-              "winrate": null,
-              "quality": "small_sample"
-            },
-            {
-              "a": "Control Priest",
-              "b": "Control Warrior",
-              "games": 10,
-              "installs": 5,
-              "winrate": null,
-              "quality": "small_sample"
-            },
             {
               "a": "Spell Mage",
               "b": "Aggro Paladin",
@@ -146,7 +130,7 @@
           }
         ],
         "data": {
-          "suppressed": 3,
+          "suppressed": 5,
           "rows": [
             {
               "a": "MAGE",
@@ -177,22 +161,6 @@
                 "rankable": false
               },
               "quality": "ok"
-            },
-            {
-              "a": "PRIEST",
-              "b": "PALADIN",
-              "games": 10,
-              "installs": 5,
-              "winrate": null,
-              "quality": "small_sample"
-            },
-            {
-              "a": "PRIEST",
-              "b": "WARRIOR",
-              "games": 10,
-              "installs": 5,
-              "winrate": null,
-              "quality": "small_sample"
             }
           ]
         }

@@ -21,23 +21,6 @@ export const nesting = { cls: 'split', arch: 'split', ocls: 'split', oarch: 'spl
 /** A slice whose totals are hidden, and one nobody played: the two answer the same. */
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', rows: Object.freeze([]) });
 
-// Installations as numbers of the pass: keyed by the 32-character id, Group.add took 2.6 s of a pass over 100,000
-// records, by a number 0.14 s (handover-C2). Every window of a pass shares ctx.stats; the shortcut keeps an id, not a
-// record (review n1).
-const passes = new WeakMap();
-let lastStats = null;
-let lastIid = null;
-let lastInstall = 0;
-function installOf(rec, stats) {
-  if (rec.iid === lastIid && stats === lastStats) return lastInstall;
-  let installs = passes.get(stats);
-  if (!installs) passes.set(stats, installs = new Map());
-  let n = installs.get(rec.iid);
-  if (n === undefined) installs.set(rec.iid, n = installs.size);
-  [lastStats, lastIid, lastInstall] = [stats, rec.iid, n];
-  return n;
-}
-
 /**
  * A group with fields of its own and, beside it, its decided games (W or L), the group of its win rate. The check
  * never compares the two (a tie must not hide a win rate); both sets are declared alike, slice and coin buckets too, so
@@ -45,6 +28,8 @@ function installOf(rec, stats) {
  */
 const node = (coords, own = {}) => Object.assign(new Group(coords), own, { decided: Object.assign(new Group({ ...coords, n: 'wl' }), { wins: 0 }) });
 
+// Records are kept per installation id, never a number of the pass: the noise keys a group by its records per
+// installation, so the same records publish the same counts in every view and pass (A6 round 4, "Noise").
 function count(g, install, res) {
   g.add(install);
   if (res !== 'W' && res !== 'L') return;
@@ -59,11 +44,11 @@ export function start() {
   return new Map();
 }
 
-export function add(acc, rec, ctx) {
+export function add(acc, rec) {
   const cls = rec.body.cls;
   const slices = SLICES.get(rec.fmt);
   if (!slices || typeof cls !== 'string') return;
-  const install = installOf(rec, ctx.stats);
+  const install = rec.iid;
   const { res } = rec.body;
   const coin = rec.coin[1];
   const fmt = rec.fmt;
@@ -97,10 +82,11 @@ export function finish(acc, { stats }) {
   for (const [at, slice] of acc) {
     const totals = stats.totals(slice);
     if (totals.games === null) continue;
+    // A row's games and its share of the slice are its own published count (A6 round 4: rate(row, slice, slice)).
     const { rows } = stats.rows(slice.rows.values(), row => {
-      const numbers = { winrate: winrate(stats, row), share: stats.rate(row.games, slice.games, slice),
+      const numbers = { winrate: winrate(stats, row), share: stats.rate(row, slice, slice),
         first: winrate(stats, row.parts.first), coin: winrate(stats, row.parts.coin) };
-      return { cls: row.cls, games: row.games, installs: row.installs.size, ...numbers, quality: stats.quality(...Object.values(numbers)) };
+      return { cls: row.cls, games: stats.count(row), installs: row.installs.size, ...numbers, quality: stats.quality(...Object.values(numbers)) };
     });
     body[at] = { ...totals, rows: order(stats, rows) };
   }

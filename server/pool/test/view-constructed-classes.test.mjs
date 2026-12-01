@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
-import { createStats } from '../node/records/stats.mjs';
 import * as view from '../node/records/views/constructed-classes.mjs';
 import { TODAY, ranked, recordsKit } from './records-kit.mjs';
 import { auditRecords, cellsOf, exactAudit, publishedGroups } from './constructed-audit.mjs';
@@ -107,23 +106,14 @@ test("review m1: the decided games are a group; all ranks minus gold would be on
   // By hand: all ranks 22 games of 11 installations, 12 decided (installations 1-5 and 11), 7 won; gold 10 games of 1-5,
   // all decided, 5 won; silver 12 games, 10 ties of 6-10 and installation 11's 2 wins. All minus gold is 12 games of 6
   // installations, but its decided games minus gold's are installation 11's 2: gold's decided games are hidden, and its
-  // win rate with them (before, 7 of 12 minus 5 of 10 gave 2 wins of 2). Silver's 2 decided games are one installation's.
+  // win rate with them (before, 7 of 12 minus 5 of 10 gave 2 wins of 2). Gold has no tie, so its slice, its MAGE row
+  // and their coin parts are those very records: one fate (A6 round 4, the same records under other coordinates), gold
+  // answers as a slice nobody played. Then all = gold + silver would give gold back: silver goes too (a line keeps two
+  // unknowns). Silver's 2 decided games are one installation's anyway.
   const row = rank => kit.answer('constructed-classes', { rank }).data.rows.map(r => [r.games, r.winrate]);
-  assert.deepEqual([row('all'), row('gold'), row('silver')], [[[22, rateByHand(7, 12)]], [[10, null]], [[12, null]]]);
+  assert.deepEqual([row('all'), row('gold'), row('silver')], [[[22, rateByHand(7, 12)]], [], []]);
   // Games minus decided games is a row's ties, published as in C1 (a tie must not hide a win rate). Whether gold has
   // any, a reader cannot tell: the audit that does not know which cells are empty finds nothing.
   const cells = cellsOf(kit, { classes: ['MAGE'], archsOf: cls => (cls === 'MAGE' ? ['Spell Mage'] : []), opponents: [[null, null]], patch: '34.2.0' });
   assert.deepEqual(exactAudit(pool, cells, publishedGroups(kit)), []);
-});
-
-test("review n1: an installation's number belongs to its pass; the record asked for last is numbered afresh in a new pass", () => {
-  const rec = iid => ({ iid, fmt: 'standard', ranks: ['all'], coin: ['any', 'first'], body: { cls: 'MAGE', res: 'W' }, d: {} });
-  const [first, second] = [createStats(), createStats()];
-  const [a, b] = [rec('a'), rec('b')];
-  view.add(view.start(), a, { stats: first });
-  view.add(view.start(), b, { stats: first });
-  const acc = view.start();
-  view.add(acc, b, { stats: second });
-  // b is installation 1 of the first pass and the first of the second: number 0 there, not the 1 asked for just before.
-  assert.deepEqual([...view.groups(acc)[0].installs.keys()], [0]);
 });

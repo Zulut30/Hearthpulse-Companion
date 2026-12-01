@@ -24,16 +24,14 @@ test('AC13: class by class and archetype by archetype by hand; a pair without 5 
   // - MAGE v WARRIOR: Spell Mage's two Coin games, both won: 10 of 10.
   // - PRIEST v PALADIN: F W and C L of installations 6-10, 10 games; PRIEST v WARRIOR: F W and the tie, 10 games. Win
   //   rates: PRIEST's 15 decided games minus PALADIN's 10 are WARRIOR's 5, under 10 games, so PALADIN's decided games are
-  //   hidden, and then WARRIOR's, else PRIEST's minus them would give PALADIN's back. The games stay.
+  //   hidden. They are all of the cell's games (no tie): the same records, one fate (A6 round 4), so the cell goes with
+  //   them, and then WARRIOR's, else PRIEST's 20 games minus PALADIN's would give PALADIN's back.
   // - ROGUE v PALADIN: ROGUE's 10 games minus its 5 are the 5 against WARRIOR and DRUID: hidden. ROGUE v WARRIOR
-  //   (installations 13-15) and ROGUE v DRUID (11, 12): under 5 installations. Suppressed: 3.
+  //   (installations 13-15) and ROGUE v DRUID (11, 12): under 5 installations. Suppressed: 5.
   const byClass = kit.answer('constructed-matchups', { by: 'class' });
   assert.deepEqual([byClass.available, byClass.rulesVersion], [true, 'cons-matchup-1']);
   assert.deepEqual(byClass.data, {
-    suppressed: 3, rows: [
-      row('MAGE', 'PALADIN', 30, 5, [10, 30]), row('MAGE', 'WARRIOR', 10, 5, [10, 10]), row('PRIEST', 'PALADIN', 10, 5, null),
-      row('PRIEST', 'WARRIOR', 10, 5, null),
-    ],
+    suppressed: 5, rows: [row('MAGE', 'PALADIN', 30, 5, [10, 30]), row('MAGE', 'WARRIOR', 10, 5, [10, 10])],
   });
 
   // Archetype by archetype: only games in which both archetypes are known (the unrecognised MAGE and ROGUE decks, and
@@ -43,15 +41,10 @@ test('AC13: class by class and archetype by archetype by hand; a pair without 5 
   // - Spell Mage v Control Warrior: the Coin W against the wall, 5 games of 5 installations; MAGE v WARRIOR minus it is
   //   the 5 games against a WARRIOR that showed nothing clear: under 10, so the nesting check hides it (suppressed).
   //   Read from the client's guess, every Spell Mage game would be against Aggro Paladin: 20 games, 15 won.
-  // - Control Priest v Aggro Paladin and v Control Warrior: the same records as PRIEST's two cells, win rates hidden
-  //   with them.
+  // - Control Priest v Aggro Paladin and v Control Warrior: the same records as PRIEST's two cells, hidden with them.
+  //   Suppressed: 3.
   const byArchetype = kit.answer('constructed-matchups', { by: 'archetype' });
-  assert.deepEqual(byArchetype.data, {
-    suppressed: 1, rows: [
-      row('Control Priest', 'Aggro Paladin', 10, 5, null), row('Control Priest', 'Control Warrior', 10, 5, null),
-      row('Spell Mage', 'Aggro Paladin', 10, 5, [5, 10]),
-    ],
-  });
+  assert.deepEqual(byArchetype.data, { suppressed: 3, rows: [row('Spell Mage', 'Aggro Paladin', 10, 5, [5, 10])] });
   assert.deepEqual(kit.answer('constructed-matchups').data, byArchetype.data, 'without `by`, archetype by archetype');
 
   for (const query of [{ fmt: 'wild' }, { fmt: 'wild', by: 'class' }, { rank: 'silver', by: 'class' }]) {
@@ -70,11 +63,12 @@ test('a record without the opponent\'s class is in no matrix, but in the classes
   for (let n = 1; n <= 5; n++) kit.add(n, game({}), game({}), game({ ocls: undefined }), game({ oplays: [[1, 'TEST_VAGUE']] }));
   kit.refresh();
   // MAGE: 20 games. MAGE v PALADIN: 15 (the 5 without ocls are in no cell): MAGE minus it, the classes' row minus the
-  // cell, would be those 5 games, under 10: the cell is hidden. Spell Mage v Aggro Paladin: 10; the class cell minus it
-  // (the 5 whose opponent showed nothing clear) is hidden with the cell, and against the wider groups it passes: Spell
-  // Mage minus it is 10 games of 5 installations, the 5 without ocls and the 5 unclear.
+  // cell, would be those 5 games, under 10: the cell is hidden. The class matrix's records are those 15 games too, its
+  // only cell's: one fate (A6 round 4), so the matrix answers as one nobody played. Spell Mage v Aggro Paladin: 10; the
+  // class cell minus it (the 5 whose opponent showed nothing clear) is hidden with the cell, and against the wider
+  // groups it passes: Spell Mage minus it is 10 games of 5 installations, the 5 without ocls and the 5 unclear.
   assert.equal(kit.answer('constructed-classes').data.rows[0].games, 20);
-  assert.deepEqual(kit.answer('constructed-matchups', { by: 'class' }).data, { suppressed: 1, rows: [] });
+  assert.deepEqual(kit.answer('constructed-matchups', { by: 'class' }).data, HIDDEN);
   assert.deepEqual(kit.answer('constructed-matchups', { by: 'archetype' }).data, { suppressed: 0, rows: [row('Spell Mage', 'Aggro Paladin', 10, 5, [10, 10])] });
 });
 
