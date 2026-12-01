@@ -1,0 +1,283 @@
+// The view constructed-choices (metric constructed.choice, rules choice-1; TASK-2026-11-26-pro-collection C4, AC15):
+// choices from a source card in Ranked records, per format and rank bucket. Every expectation is worked out by hand in
+// the comments; intervals by a Wilson formula written out here, not taken from the code under test. The golden answer
+// (golden/constructed-choices.json) is also read by the app's parser test (OwnChoicesTests); remake it with
+// HP_REGEN_CHOICES=1 after a deliberate change.
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import test from 'node:test';
+import * as choicesView from '../node/records/views/constructed-choices.mjs';
+import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
+import { checkView } from '../node/records/loader.mjs';
+import { ranked, recordsKit } from './records-kit.mjs';
+
+const VIEW = 'constructed-choices';
+const GOLDEN = new URL('./golden/constructed-choices.json', import.meta.url);
+const NONE = { sources: [] };
+
+/** A choice row as the app sends it: [turn, kind, source, offered, picked]. */
+const choice = (source, offered, picked, kind = 'discover', turn = 3) => [turn, kind, source, offered, picked];
+
+const r3 = x => Math.round(x * 1000) / 1000;
+/** RATE by hand: counts always; value and Wilson interval (z = 1.96) from 10 in the denominator; rankable within ±5 points. */
+function RATE(num, den) {
+  if (den < 10) return { num, den, value: null, low: null, high: null, rankable: false };
+  const z2 = 1.96 * 1.96;
+  const p = num / den;
+  const centre = (p + z2 / (2 * den)) / (1 + z2 / den);
+  const half = 1.96 * Math.sqrt(p * (1 - p) / den + z2 / (4 * den * den)) / (1 + z2 / den);
+  const low = Math.max(0, centre - half);
+  const high = Math.min(1, centre + half);
+  return { num, den, value: r3(p), low: r3(low), high: r3(high), rankable: (high - low) / 2 <= 0.05 + 1e-9 };
+}
+const option = (card, offered, picked, winrate) => ({
+  card, offered, picked, winrate,
+  quality: picked?.value !== null && picked?.value !== undefined && winrate?.value !== null && winrate?.value !== undefined ? 'ok' : 'small_sample',
+});
+
+/**
+ * The records of AC15. Installations 1-10 play two Ranked Standard gold games each:
+ * - α, won: SRC_1 offers A B C, A taken; two choices without a source (one a Discover, one of kind "choice");
+ * - β, lost: SRC_1 offers A B D, B taken, then SRC_1 again offers A C D, A taken; SRC_2 (kind "choice", with its
+ *   source) offers E F (installations 1-4 also Y), E taken.
+ * Installation 11 plays one tied game: SRC_1 offers A B C, C taken. Installations 12-15 (four) take G from SRC_3.
+ * Installations 1-5 play two won Wild games: SRC_1 offers A B, B taken. Not counted: the same choices in a Casual
+ * game and in a Ranked Classic game of installations 1-10.
+ */
+function ac15(kit) {
+  for (let n = 1; n <= 10; n++) {
+    const nulls = [choice(null, ['NUL_X', 'NUL_Y'], ['NUL_X']), choice(null, ['NUL_X', 'NUL_Z'], ['NUL_Z'], 'choice')];
+    const src1 = choice('SRC_1', ['OPT_A', 'OPT_B', 'OPT_C'], ['OPT_A']);
+    kit.add(n,
+      ranked({ res: 'W', choices: [src1, ...nulls] }),
+      ranked({ res: 'L', choices: [
+        choice('SRC_1', ['OPT_A', 'OPT_B', 'OPT_D'], ['OPT_B']),
+        choice('SRC_1', ['OPT_A', 'OPT_C', 'OPT_D'], ['OPT_A'], 'discover', 5),
+        choice('SRC_2', n <= 4 ? ['OPT_E', 'OPT_F', 'OPT_Y'] : ['OPT_E', 'OPT_F'], ['OPT_E'], 'choice', 6),
+      ] }),
+      ranked({ mode: 'casual', choices: [src1] }),
+      ranked({ fmt: 'classic', choices: [src1] }));
+  }
+  kit.add(11, ranked({ res: 'T', choices: [choice('SRC_1', ['OPT_A', 'OPT_B', 'OPT_C'], ['OPT_C'])] }));
+  for (let n = 12; n <= 15; n++) kit.add(n, ranked({ choices: [choice('SRC_3', ['OPT_G', 'OPT_H'], ['OPT_G'])] }));
+  for (let n = 1; n <= 5; n++) {
+    for (let g = 0; g < 2; g++) kit.add(n, ranked({ fmt: 'wild', res: 'W', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_B'])] }));
+  }
+}
+
+/**
+ * Standard gold (and all: every record is gold) of AC15, by hand.
+ * SRC_1: α 10 + β 10 + the tie 1 = 21 games of installations 1-11; choices: α 10, β 20 (two each), tie 1 = 31.
+ * - A: offered in every SRC_1 choice, 31; taken in α (10) and in β's second choice (10) = 20. Taken in 20 decided
+ *   games (α won, β lost): 10 of 20 won.
+ * - B: offered α 10 + β's first 10 + tie 1 = 21; taken in β's first, 10; those 10 games were lost: 0 of 10.
+ * - C: offered α 10 + β's second 10 + tie 1 = 21; taken once, in the tie: no decided game, so no win rate.
+ * - D: offered in both β choices, 20; never taken.
+ * None of these shares is within ±5 points, so the options go by offers: A 31, B 21, C 21 (B before C), D 20.
+ * SRC_2 (kind "choice"): β 10 games and choices, installations 1-10. E offered 10 and taken 10, in lost games: 0 of 10.
+ * F offered 10, never taken. Y offered by installations 1-4 only: not listed. SRC_3 (four installations): not listed.
+ * The choices without a source, the Casual and the Classic games count nowhere.
+ */
+const STANDARD = {
+  sources: [
+    { source: 'SRC_1', kind: 'discover', offers: 31, installs: 11, options: [
+      option('OPT_A', 31, RATE(20, 31), RATE(10, 20)),
+      option('OPT_B', 21, RATE(10, 21), RATE(0, 10)),
+      option('OPT_C', 21, RATE(1, 21), null),
+      option('OPT_D', 20, RATE(0, 20), null),
+    ] },
+    { source: 'SRC_2', kind: 'choice', offers: 10, installs: 10, options: [
+      option('OPT_E', 10, RATE(10, 10), RATE(0, 10)),
+      option('OPT_F', 10, RATE(0, 10), null),
+    ] },
+  ],
+};
+
+/** Wild gold of AC15: SRC_1, 10 games of installations 1-5, A B offered each time, B taken in won games: 10 of 10. */
+const WILD = {
+  sources: [
+    { source: 'SRC_1', kind: 'discover', offers: 10, installs: 5, options: [
+      option('OPT_A', 10, RATE(0, 10), null),
+      option('OPT_B', 10, RATE(10, 10), RATE(10, 10)),
+    ] },
+  ],
+};
+
+const kitOf = () => recordsKit({ views: [choicesView] });
+
+test('the view keeps the loader\'s contract: overlapping sources and options, the picked games nested by bucket and window only', () => {
+  const { view, reason } = checkView(choicesView);
+  assert.equal(reason, undefined);
+  assert.deepEqual(view.nesting, { source: 'overlap', card: 'overlap' });
+  assert.deepEqual(Object.keys(view.query), ['fmt', 'rank']);
+});
+
+test('AC15: offered, picked and the win rate when picked are the hand counts; a choice without a source counts nowhere', () => {
+  const kit = kitOf();
+  ac15(kit);
+  assert.equal(kit.refresh().built, true);
+
+  for (const rank of ['gold', 'all']) assert.deepEqual(kit.answer(VIEW, { fmt: 'standard', rank }).data, STANDARD, rank);
+  for (const rank of ['gold', 'all']) assert.deepEqual(kit.answer(VIEW, { fmt: 'wild', rank }).data, WILD, rank);
+  // A bucket nobody played answers as a slice under the threshold: no sources.
+  assert.deepEqual(kit.answer(VIEW, { fmt: 'standard', rank: 'silver' }).data, NONE);
+  // The defaults are Standard and every rank.
+  assert.deepEqual(kit.answer(VIEW).data, STANDARD);
+  const text = JSON.stringify(kit.answer(VIEW, { fmt: 'standard', rank: 'all' }));
+  for (const absent of ['NUL_X', 'NUL_Y', 'NUL_Z', 'OPT_Y', 'SRC_3', 'OPT_G']) assert.ok(!text.includes(absent), absent);
+  assert.equal(kit.request(VIEW, { fmt: 'classic' }).status, 400);
+  assert.equal(kit.request(VIEW, { cls: 'MAGE' }).status, 400);
+});
+
+test('the golden answer: AC15, Standard gold, the whole envelope', () => {
+  const kit = kitOf();
+  ac15(kit);
+  kit.refresh();
+  const answer = kit.answer(VIEW, { fmt: 'standard', rank: 'gold' });
+  if (process.env.HP_REGEN_CHOICES === '1') writeFileSync(GOLDEN, JSON.stringify(answer, null, 2) + '\n');
+  assert.deepEqual(answer, JSON.parse(readFileSync(GOLDEN, 'utf8')), 'remake the golden with HP_REGEN_CHOICES=1 after a deliberate change');
+  assert.equal(answer.available, true);
+  assert.deepEqual(answer.data, STANDARD);
+});
+
+test('a game counts once in the win rate, however many of its choices took the option', () => {
+  const kit = kitOf();
+  // Installations 1-5, two won games each; each game takes A from SRC_1 twice.
+  for (let n = 1; n <= 5; n++) {
+    for (let g = 0; g < 2; g++) {
+      kit.add(n, ranked({ choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A']), choice('SRC_1', ['OPT_A', 'OPT_C'], ['OPT_A'], 'discover', 7)] }));
+    }
+  }
+  kit.refresh();
+  // By hand: 10 games, 20 choices. A offered 20, taken 20; the games that took it: 10, all won. B and C offered 10
+  // each in 10 games of five installations, never taken.
+  const [src] = kit.answer(VIEW, { rank: 'gold' }).data.sources;
+  assert.deepEqual([src.offers, src.installs], [20, 5]);
+  assert.deepEqual(src.options, [
+    option('OPT_A', 20, RATE(20, 20), RATE(10, 10)),
+    option('OPT_B', 10, RATE(0, 10), null),
+    option('OPT_C', 10, RATE(0, 10), null),
+  ]);
+});
+
+test('a tie counts in offered and picked, not in the win rate; the kind is the one most of the source\'s choices had', () => {
+  const kit = kitOf();
+  // Installations 1-5: a won, a lost and a tied game, each taking A from SRC_1 offering A B; the won game's choice is
+  // of kind dredge, the other two adapt.
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n, ranked({ res: 'W', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A'], 'dredge')] }),
+      ranked({ res: 'L', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A'], 'adapt')] }),
+      ranked({ res: 'T', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A'], 'adapt')] }));
+  }
+  kit.refresh();
+  // By hand: 15 games, 15 choices (10 adapt, 5 dredge). A offered 15, taken 15; the decided games that took it: 10, 5
+  // won. B offered 15, never taken.
+  const [src] = kit.answer(VIEW, { rank: 'gold' }).data.sources;
+  assert.deepEqual([src.kind, src.offers, src.installs], ['adapt', 15, 5]);
+  assert.deepEqual(src.options, [option('OPT_A', 15, RATE(15, 15), RATE(5, 10)), option('OPT_B', 15, RATE(0, 15), null)]);
+});
+
+test('options whose picked share may order them come first, by that share; the rest below, by offers', () => {
+  const kit = kitOf();
+  // 430 won games of installations 1-5, one SRC_1 choice each:
+  // 240 × X Y Z → X, 120 × X Y Z → Y, 40 × X Y Z → Z, 15 × W V → W, 5 × W V → V, 10 × V X → X.
+  const plan = [[240, ['OPT_X', 'OPT_Y', 'OPT_Z'], 'OPT_X'], [120, ['OPT_X', 'OPT_Y', 'OPT_Z'], 'OPT_Y'], [40, ['OPT_X', 'OPT_Y', 'OPT_Z'], 'OPT_Z'],
+    [15, ['OPT_W', 'OPT_V'], 'OPT_W'], [5, ['OPT_W', 'OPT_V'], 'OPT_V'], [10, ['OPT_V', 'OPT_X'], 'OPT_X']];
+  let i = 0;
+  for (const [count, offered, taken] of plan) {
+    for (let g = 0; g < count; g++) kit.add(1 + (i++ % 5), ranked({ choices: [choice('SRC_1', offered, [taken])] }));
+  }
+  kit.refresh();
+  // By hand: X offered 410, taken 250 (0.610 ± 0.047), Y 400 → 120 (0.300 ± 0.045), Z 400 → 40 (0.100 ± 0.030): all
+  // within ±5 points, in that order. W offered 20, taken 15 (0.75 but ± 0.18), V offered 30, taken 5: below, by offers.
+  const [src] = kit.answer(VIEW, { rank: 'gold' }).data.sources;
+  assert.deepEqual(src.options.map(o => [o.card, o.offered, o.picked.num, o.picked.rankable]), [
+    ['OPT_X', 410, 250, true], ['OPT_Y', 400, 120, true], ['OPT_Z', 400, 40, true], ['OPT_V', 30, 5, false], ['OPT_W', 20, 15, false],
+  ]);
+  assert.deepEqual(src.options[0].picked, RATE(250, 410));
+  assert.deepEqual(src.options[4].picked, RATE(15, 20));
+});
+
+test('m6: d4-legend − d4-1 would be one installation\'s picks at legend; d4-1 and diamond publish nothing', () => {
+  const kit = kitOf();
+  // Installations 1-5 at diamond 4-1: a won game taking A and a lost game taking B, from SRC_1 offering A B.
+  // Installation 6 at legend: three won games taking A.
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n, ranked({ rank: 'diamond', band: 'd4-1', res: 'W', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A'])] }),
+      ranked({ rank: 'diamond', band: 'd4-1', res: 'L', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_B'])] }));
+  }
+  for (let g = 0; g < 3; g++) kit.add(6, ranked({ rank: 'legend', res: 'W', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A'])] }));
+  kit.refresh();
+  // By hand: all = d4-legend = 13 games of 6 installations; diamond = d4-1 = 10 of 5; legend = 3 of 1 (under 5).
+  // all − diamond and d4-legend − d4-1 are legend's 3 games of one installation: the inner groups go. all − d4-legend
+  // is empty: both stay. A offered 13, taken 8 (5 + 3), in 8 won games of 6 installations (under 10: no value);
+  // B offered 13, taken 5, in 5 lost games of 5 installations.
+  for (const rank of ['d4-1', 'diamond', 'legend']) assert.deepEqual(kit.answer(VIEW, { rank }).data, NONE, rank);
+  for (const rank of ['all', 'd4-legend']) {
+    assert.deepEqual(kit.answer(VIEW, { rank }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 13, installs: 6, options: [
+      option('OPT_A', 13, RATE(8, 13), RATE(8, 8)),
+      option('OPT_B', 13, RATE(5, 13), RATE(0, 5)),
+    ] }] }, rank);
+  }
+});
+
+test('m6 for the win rate: the games that took an option in a bucket are checked against those of the wider bucket', () => {
+  const kit = kitOf();
+  // SRC_1 offers A B in every game. Installations 1-5 at diamond 4-1: two won games taking A. Installations 6-10 at
+  // legend: two lost games taking B; installation 6 also one won game taking A.
+  const ab = taken => [choice('SRC_1', ['OPT_A', 'OPT_B'], [taken])];
+  for (let n = 1; n <= 5; n++) for (let g = 0; g < 2; g++) kit.add(n, ranked({ rank: 'diamond', band: 'd4-1', res: 'W', choices: ab('OPT_A') }));
+  for (let n = 6; n <= 10; n++) for (let g = 0; g < 2; g++) kit.add(n, ranked({ rank: 'legend', res: 'L', choices: ab('OPT_B') }));
+  kit.add(6, ranked({ rank: 'legend', res: 'W', choices: ab('OPT_A') }));
+  kit.refresh();
+  // By hand: the source and both options hold every game: all and d4-legend 21 games of 10 installations, diamond and
+  // d4-1 10 of 5, legend 11 of 5; every difference is 10 or 11 games of 5 installations, so all of them are listed.
+  // The games that took A: all and d4-legend 11 of 6 installations, diamond and d4-1 10 of 5; the difference is
+  // installation 6's one won game at legend, so A's win rate goes at diamond and d4-1: 11 of 11 less 10 of 10 would
+  // be that game. The games that took B are all at legend: 10 of 5 installations in all, legend and d4-legend.
+  for (const rank of ['d4-1', 'diamond']) {
+    assert.deepEqual(kit.answer(VIEW, { rank }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 10, installs: 5, options: [
+      option('OPT_A', 10, RATE(10, 10), null),
+      option('OPT_B', 10, RATE(0, 10), null),
+    ] }] }, rank);
+  }
+  for (const rank of ['all', 'd4-legend']) {
+    assert.deepEqual(kit.answer(VIEW, { rank }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 21, installs: 10, options: [
+      option('OPT_A', 21, RATE(11, 21), RATE(11, 11)),
+      option('OPT_B', 21, RATE(10, 21), RATE(0, 10)),
+    ] }] }, rank);
+  }
+});
+
+test('an option missing from a few installations\' choices of its source is hidden: the source minus the option would show them', () => {
+  const kit = kitOf();
+  // SRC_1: installations 1-10 play a won game offering A B, B taken; installations 1-3 also a won game offering A C,
+  // C taken.
+  for (let n = 1; n <= 10; n++) kit.add(n, ranked({ choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_B'])] }));
+  for (let n = 1; n <= 3; n++) kit.add(n, ranked({ choices: [choice('SRC_1', ['OPT_A', 'OPT_C'], ['OPT_C'])] }));
+  kit.refresh();
+  // By hand: SRC_1 13 games of 10 installations; A in all 13 (the same games: nothing to subtract); B in 10 games of
+  // 10 installations, so SRC_1 − B is the 3 games of installations 1-3 offering A C: under 10 games, B goes. C has
+  // three installations: never listed.
+  const [src] = kit.answer(VIEW, { rank: 'gold' }).data.sources;
+  assert.deepEqual([src.offers, src.installs], [13, 10]);
+  assert.deepEqual(src.options, [option('OPT_A', 13, RATE(0, 13), null)]);
+});
+
+test('a forget withdraws the view; ten minutes after the last pass it is rebuilt without that installation\'s choices', () => {
+  const kit = kitOf();
+  ac15(kit);
+  kit.refresh();
+  kit.forget(1);
+  assert.equal(kit.answer(VIEW).reason, 'rebuilding');
+  assert.equal(kit.refresh().built, false, 'not within ten minutes of the last pass');
+  kit.advance(REBUILD_AFTER_DELETION);
+  assert.equal(kit.refresh().built, true);
+  // By hand, without installation 1 (one α and one β game): SRC_1 19 games of 10 installations, 28 choices. A offered
+  // 31 − 3 = 28, taken 20 − 2 = 18, in 18 decided games, 9 won. E: 9 games of 9 installations, taken in each, all lost.
+  const [src1, src2] = kit.answer(VIEW).data.sources;
+  assert.deepEqual([src1.offers, src1.installs], [28, 10]);
+  assert.deepEqual(src1.options[0], option('OPT_A', 28, RATE(18, 28), RATE(9, 18)));
+  assert.deepEqual([src2.source, src2.offers, src2.installs], ['SRC_2', 9, 9]);
+  assert.deepEqual(src2.options[0], option('OPT_E', 9, RATE(9, 9), RATE(0, 9)));
+});
