@@ -13,8 +13,8 @@
 // Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a forget withdraws
 // both published views with the records (the clean-up: when it deletes one, or records came in since the build).
 // A finished Arena run is one record of its own (mode "arena_run", contract K1 of TASK-2026-11-26-pro-collection). The
-// Node service also builds the views of node/records from the records (docs/analytics-records.md): a deletion
-// withdraws them in its batch too, but only when it deletes a record.
+// Node service also publishes the views of node/records from the records once a day (docs/analytics-records.md): a
+// forget withdraws the views that took its records until the next publication.
 
 const CARD = /^[A-Za-z0-9_]{3,64}$/;
 const TRIBE = /^[A-Z0-9_]{2,24}$/;
@@ -64,12 +64,22 @@ const GAME_CLASSES = ["DEATHKNIGHT", "DEMONHUNTER", "DRUID", "HUNTER", "MAGE", "
 const quoted = (list) => list.map((x) => `'${x}'`).join(", ");
 // Every published view built from the records: withdrawn together whenever records are deleted.
 const WITHDRAW = "DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')";
-// The views of the Node service's record pass are `snap` rows with this prefix (node/records/index.mjs; none in D1).
-// A deletion empties them, so they answer "rebuilding" until the next pass, in the batch that deletes the records and
-// only when it deletes one: the minute's clean-up that finds nothing old leaves them published. The condition is read
-// before the delete, in the same batch.
+// The views of the Node service's record pass are `snap` rows with this prefix (node/records/index.mjs; none in D1),
+// published once a day from the records of the 90 days up to that day. A forget withdraws the views that took the
+// deleted records through env.RECORDS (the Node service's hook, in the forget's transaction; docs/analytics-records.md,
+// "Deletion"). The clean-up withdraws a view only when its publication read a record the clean-up deletes, which a
+// view published in the last 91 days never did: 180 days old is older than any view reads. That publication's index
+// and count of withdrawals (`records-in:<view>`, `records-out:<view>`) go with it, so no key of an installation outlives
+// the records it read (review n12). The first day a publication read is 89 days before its publication day, which is
+// the day of `built`, or the day before for a pass before 04:00 UTC (review m16): 90 days before `built`'s day takes
+// both. Read before the delete.
 export const RECORD_VIEWS = "records:";
-const WITHDRAW_RECORDS = `UPDATE snap SET body = '' WHERE mode LIKE '${RECORD_VIEWS}%' AND EXISTS (SELECT 1 FROM e WHERE `;
+const WITHDRAW_RECORDS = `UPDATE snap SET body = '' WHERE mode LIKE '${RECORD_VIEWS}%' AND octet_length(body) > 0
+  AND EXISTS (SELECT 1 FROM e WHERE e.day >= snap.built / ${DAY} - 90 AND `;
+// The same first day, for the index rows of each view (`v`).
+const DROP_RECORD_INDEXES = `DELETE FROM snap WHERE (mode LIKE 'records-in:%' OR mode LIKE 'records-out:%')
+  AND EXISTS (SELECT 1 FROM snap AS v WHERE v.mode = '${RECORD_VIEWS}' || substr(snap.mode, instr(snap.mode, ':') + 1)
+    AND EXISTS (SELECT 1 FROM e WHERE e.day >= v.built / ${DAY} - 90 AND e.day < ?1))`;
 // The deletion fence. D1 gives a build no transaction across its reads, so a forget can land between the moment a
 // build read the records and the moment it publishes. Row 'events-rev' of `snap` counts deletions (in last_row): every
 // batch that deletes records raises it, a build notes it before its first read, and PUBLISH writes only while it is
@@ -258,10 +268,12 @@ export async function submitEvents(body, env, reply) {
 /** POST /v1/events/forget: {iid}. Deletes every record that install sent. Only the app knows its install id. */
 export async function forgetEvents(body, env, reply) {
   if (typeof body?.iid !== "string" || !HEX32.test(body.iid)) return reply({ error: "send {iid}" }, 400);
+  // The Node service withdraws its record views that took these records, in the request's transaction. Its hook is
+  // synchronous (node:sqlite), as the batch below is: every write of a forget is done when this call returns.
+  env.RECORDS?.forget(body.iid);
   // One batch (a transaction in D1 and in the Node service): the records and every view built from them go together,
   // and the fence rises with them, so a build that read these records before the delete cannot publish them after it.
-  const [, result] = await env.DB.batch([
-    env.DB.prepare(WITHDRAW_RECORDS + "iid = ?1)").bind(body.iid),
+  const [result] = await env.DB.batch([
     env.DB.prepare("DELETE FROM e WHERE iid = ?1").bind(body.iid),
     env.DB.prepare(WITHDRAW),
     env.DB.prepare(DELETED).bind(Date.now()),
@@ -277,6 +289,7 @@ const WITHDRAW_CHANGED = `${WITHDRAW} AND (EXISTS (SELECT 1 FROM e WHERE day < ?
 /** Deletes records older than KEEP_DAYS and the events' old daily counters. */
 export async function pruneEvents(env, today = Math.floor(Date.now() / DAY)) {
   await env.DB.batch([
+    env.DB.prepare(DROP_RECORD_INDEXES).bind(today - KEEP_DAYS),
     env.DB.prepare(WITHDRAW_RECORDS + "day < ?1)").bind(today - KEEP_DAYS),
     env.DB.prepare(WITHDRAW_CHANGED).bind(today - KEEP_DAYS),
     env.DB.prepare("DELETE FROM e WHERE day < ?1").bind(today - KEEP_DAYS),

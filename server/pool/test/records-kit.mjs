@@ -4,18 +4,21 @@
 // gives. A view or deriver is checked against the loader's contract when the kit is made.
 import { openDatabase } from '../node/sqlite.mjs';
 import { forgetEvents, pruneEvents, validateEvent } from '../src/events.js';
-import { answer, refresh, status, withdraw } from '../node/records/index.mjs';
+import { answer, forget, logWithdrawal, publicationOf, publicationTime, refresh, status, withdraw } from '../node/records/index.mjs';
 import { checkDeriver, checkView } from '../node/records/loader.mjs';
 import { checkPatches } from '../node/records/periods.mjs';
 import { oneOf, param } from '../node/records/buckets.mjs';
+import { Group } from '../node/records/stats.mjs';
 
 export const DAY = 86_400_000;
-/** The frozen clock: 2026-11-26 12:00 UTC. Days in a test are TODAY - n. */
+/** The frozen clock: 2026-11-26 12:00 UTC, after the day's publication hour. Days in a test are TODAY - n. */
 export const NOW = Date.UTC(2026, 10, 26, 12);
 export const TODAY = Math.floor(NOW / DAY);
 /** No patch in any line: every build is unknown. */
 export const NO_PATCHES = Object.freeze({ v: 1, lines: { constructed: [], battlegrounds: [], arena: [] } });
 export const THRESHOLDS = Object.freeze({ minInstalls: 5, minGames: 10 });
+/** A fixed noise key for tests that publish with noise (`recordsKit({noise: NOISE_KEY})`); the pool makes its own. */
+export const NOISE_KEY = 'a6'.repeat(32);
 
 let sequence = 0;
 /** A record id no other record of the run has. */
@@ -32,9 +35,10 @@ export const arenaRun = (run = {}, o = {}) => ({ id: rid(), day: TODAY, mode: 'a
 
 /**
  * A pool with records, the pass and the route. Options: views, derivers (plain module objects), patches (the file's
- * content), now (frozen), thresholds.
+ * content), now (frozen), thresholds, noise (the key of the noise on published counts; none by default, so numbers
+ * worked out by hand are published as they are).
  */
-export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, now = NOW, thresholds = THRESHOLDS } = {}) {
+export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, now = NOW, thresholds = THRESHOLDS, noise = null } = {}) {
   const store = openDatabase(':memory:');
   const checked = fn => (m, i) => {
     const out = fn(m);
@@ -47,7 +51,9 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
   };
   const lines = [];
   const log = line => lines.push(JSON.parse(line));
-  const env = { DB: store.DB };
+  // As the service does: a forget withdraws the record views that took its records, said once it commits.
+  let withdrawal = null;
+  const env = { DB: store.DB, RECORDS: { forget: iid => { withdrawal = forget(store.sqlite, iid); } } };
   const reply = (body, code = 200) => ({ status: code, body });
   const insert = store.sqlite.prepare('INSERT INTO e (id, iid, day, mode, fmt, v, body) VALUES (?, ?, ?, ?, ?, 1, ?)');
   let clock = now;
@@ -66,13 +72,13 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
       }
       return games.length;
     },
-    /** The pass at the kit's clock; options as refresh() takes them (force, ...). */
+    /** The pass at the kit's clock, timed by a stopwatch that stands still; options as refresh() takes them (force, ...). */
     refresh(options = {}) {
-      return refresh(store.sqlite, { modules, patches: kit.patches, now: clock, thresholds, log, ...options });
+      return refresh(store.sqlite, { modules, patches: kit.patches, now: clock, thresholds, log, timer: () => 0, noise, ...options });
     },
-    /** The route's answer {status, body} for a query object. */
+    /** The route's answer {status, body} for a query object, at the kit's clock. */
     request(view, query = {}) {
-      return answer(store.sqlite, view, new URLSearchParams(query), { modules, log });
+      return answer(store.sqlite, view, new URLSearchParams(query), { modules, log, now: clock });
     },
     /** The K4 envelope of a 200 answer (anything else throws). */
     answer(view, query = {}) {
@@ -80,12 +86,27 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
       if (a.status !== 200) throw new Error(`kit answer ${a.status}: ${JSON.stringify(a.body)}`);
       return a.body;
     },
-    /** POST /v1/events/forget for install n, through the shared code. */
-    forget(n) { return forgetEvents({ iid: install(n) }, env, reply); },
+    /**
+     * POST /v1/events/forget for install n, through the shared code, in one transaction as the service runs it. Every
+     * write is done when the call returns (awaited or not): it commits when the records are gone, else rolls back.
+     */
+    forget(n) {
+      store.sqlite.exec('BEGIN IMMEDIATE');
+      withdrawal = null;
+      const answer = forgetEvents({ iid: install(n) }, env, reply);
+      if (store.sqlite.prepare('SELECT COUNT(*) AS n FROM e WHERE iid = ?').get(install(n)).n === 0) {
+        store.sqlite.exec('COMMIT');
+        logWithdrawal(withdrawal, log);
+      } else store.sqlite.exec('ROLLBACK');
+      withdrawal = null;
+      return answer;
+    },
+    /** Moves the frozen clock to the next day's publication (PUBLISH_HOUR UTC), `ms` after it. */
+    nextPublication(ms = 0) { clock = publicationTime(publicationOf(clock) + 1) + ms; },
     /** The records step of the minute's clean-up on `today` (default: the kit's day). */
     prune(today = kit.today) { return pruneEvents(env, today); },
     withdraw() { return withdraw(store.sqlite); },
-    status() { return status(store.sqlite); },
+    status() { return status(store.sqlite, clock); },
     close() { store.close(); },
   };
   return kit;
@@ -96,34 +117,39 @@ const HIDDEN_SLICE = Object.freeze({ games: null, installs: null, quality: 'smal
 
 /**
  * A small view for tests and the pattern for real ones: per format and rank bucket, games, wins and installs by
- * class. A slice with hidden totals is left out of the snapshot and answered as a slice nobody played.
+ * class. Each slice and class cell is a Group; `groups` lists them all for the nesting check, `nesting` says classes
+ * split their slice. A slice with hidden totals is left out and answered as a slice nobody played. Every count it
+ * publishes comes from a helper (`totals`, `count`, `installs`, `rate`), so the noise reaches it.
  * data: {games, installs, quality, suppressed, rows: [{cls, games, installs, winrate: RATE, quality}]}.
  */
 export function winrateView(o = {}) {
   return {
     key: 'test-winrate', metric: 'test.winrate', rules: 'test-winrate-1', line: 'constructed', modes: ['ranked'],
     query: { fmt: oneOf(['standard', 'wild'], 'standard'), rank: param.rank },
+    nesting: { cls: 'split' },
     start: () => new Map(),
     add(acc, rec) {
       for (const rank of rec.ranks) {
-        const slice = acc.get(`${rec.fmt}|${rank}`) ?? acc.set(`${rec.fmt}|${rank}`, { games: 0, installs: new Set(), classes: new Map() }).get(`${rec.fmt}|${rank}`);
-        slice.games++;
-        slice.installs.add(rec.iid);
+        const key = `${rec.fmt}|${rank}`;
+        let slice = acc.get(key);
+        if (!slice) acc.set(key, slice = Object.assign(new Group({ fmt: rec.fmt, rank }), { classes: new Map() }));
+        slice.add(rec.iid);
         const cls = rec.body.cls ?? null;
-        const cell = slice.classes.get(cls) ?? slice.classes.set(cls, { cls, games: 0, wins: 0, installs: new Set() }).get(cls);
-        cell.games++;
+        let cell = slice.classes.get(cls);
+        if (!cell) slice.classes.set(cls, cell = Object.assign(new Group({ fmt: rec.fmt, rank, cls }), { cls, wins: 0 }));
+        cell.add(rec.iid);
         if (rec.body.res === 'W') cell.wins++;
-        cell.installs.add(rec.iid);
       }
     },
+    groups: acc => [...acc.values()].flatMap(slice => [slice, ...slice.classes.values()]),
     finish(acc, ctx) {
       const body = {};
       for (const [key, slice] of acc) {
-        const totals = ctx.stats.totals(slice.games, slice.installs);
+        const totals = ctx.stats.totals(slice);
         if (totals.games === null) continue;
         const { rows, suppressed } = ctx.stats.rows(slice.classes.values(), cell => {
-          const winrate = ctx.stats.rate(cell.wins, cell.games, cell.installs);
-          return { cls: cell.cls, games: cell.games, installs: cell.installs.size, winrate, quality: ctx.stats.quality(winrate) };
+          const winrate = ctx.stats.rate(cell.wins, cell.games, cell);
+          return { cls: cell.cls, games: ctx.stats.count(cell), installs: ctx.stats.installs(cell), winrate, quality: ctx.stats.quality(winrate) };
         });
         body[key] = { ...totals, suppressed,
           rows: ctx.stats.rankFirst(rows, r => ctx.stats.rankable(r.winrate), (a, b) => b.games - a.games || (a.cls < b.cls ? -1 : 1)) };
@@ -135,12 +161,16 @@ export function winrateView(o = {}) {
   };
 }
 
-/** A view that lists what each window received: data {records: [[build, day], ...]} in (day, build) order. */
+/**
+ * A view that lists what each window received: data {records: [[build, day], ...]} in (day, build) order. A test
+ * view only: it publishes records one by one and declares no groups.
+ */
 export function traceView(o = {}) {
   return {
     key: 'test-trace', metric: 'test.trace', rules: 'test-trace-1', line: 'constructed', modes: ['ranked'], query: {},
     start: () => [],
     add: (acc, rec) => { acc.push([rec.build, rec.day]); },
+    groups: () => [],
     finish: acc => ({ records: acc.sort((a, b) => a[1] - b[1] || (a[0] ?? 0) - (b[0] ?? 0)) }),
     slice: body => body,
     ...o,

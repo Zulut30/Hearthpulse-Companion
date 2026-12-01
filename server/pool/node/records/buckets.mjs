@@ -8,6 +8,27 @@ export const COIN = Object.freeze(['any', 'first', 'coin']);
 
 const LEAGUES = new Set(['bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend']);
 
+const cover = (...parts) => Object.freeze(parts);
+
+/**
+ * How the buckets of each slice nest (the nesting check of stats.mjs): each bucket that others split, with every way
+ * they split it without overlap (a cover). `all` is the six leagues, and also bronze to platinum with `d4-legend`;
+ * `diamond` holds `d4-1`; `d4-legend` is `d4-1` and `legend` exactly; `any` holds `first` and `coin`; the MMR `all`
+ * holds the four ranges. What a bucket holds beyond the parts of a cover (a ranked record without a rank, diamond
+ * without the band, a record without `first` or `mmr`) is that cover's remainder. The second cover of `all` is the
+ * first one with diamond and legend traded for d4-legend: without it, all − gold − d4-legend would be silver whenever
+ * diamond has no records outside d4-1 (QA Q1, T3).
+ */
+export const COVERS = Object.freeze({
+  rank: Object.freeze({
+    all: cover(cover('bronze', 'silver', 'gold', 'platinum', 'diamond', 'legend'), cover('bronze', 'silver', 'gold', 'platinum', 'd4-legend')),
+    diamond: cover(cover('d4-1')),
+    'd4-legend': cover(cover('d4-1', 'legend')),
+  }),
+  coin: Object.freeze({ any: cover(cover('first', 'coin')) }),
+  mmr: Object.freeze({ all: cover(cover('0-3999', '4000-5999', '6000-7999', '8000+')) }),
+});
+
 /**
  * Rank buckets of a record. Leagues exist in Ranked only; "d4-1" is the band the server kept for diamond 4 to 1
  * (star level 47 to 50), and "d4-legend" joins it with legend: HSReplay's high bucket without a thinner sample.

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import * as producer from '../node/records/derive/deck.mjs';
-import { CLASS_HEROES, decodeDeck, deckKey, derive, encodeDeck } from '../node/records/derive/deck.mjs';
+import { CACHED_CODES, CLASS_HEROES, cachedCodes, decodeDeck, deckKey, derive, encodeDeck } from '../node/records/derive/deck.mjs';
 import { validateEvent } from '../src/events.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/deckcodes.json', import.meta.url), 'utf8'));
@@ -256,4 +256,72 @@ test('deckKey and encodeDeck take only a list of positive dbf ids and copies, a 
     ['PRIEST', null], ['PRIEST', 'unknown'], ['PRIEST', 3]]) {
     assert.equal(encodeDeck(cards, cls, fmt), null, `${cls} ${fmt}`);
   }
+});
+
+test('2^31 − 1 is the last value a code holds, as copies, as the sum of one card written twice and as a dbf id (QA B2, N1)', () => {
+  const MAX = 2 ** 31 - 1;
+  // Each code at the boundary reads into the key the client reads (qa-B2, «Клиент на границах», dotnet fsi); its twin
+  // one past the boundary is the client's negative number and broken here.
+  const cases = [
+    ['xN with 2^31 − 1 copies', 'AAECAf0EAAABBf////8HAA==', `5x${MAX}`, 'the same card twice with 2^31 − 1', 'AAECAf0EAAACBf////8HBf////8HAA=='],
+    ['x1 and xN 2^31 − 2 of one card: 2^31 − 1', 'AAECAf0EAQUAAQX+////BwA=', `5x${MAX}`, 'x1 and xN 2^31 − 1: 2^31', 'AAECAf0EAQUAAQX/////BwA='],
+    ['dbf 2^31 − 1', 'AAECAf0EAf////8HAAAA', `${MAX}x1`, 'dbf 2^31', 'AAECAf0EAYCAgIAIAAAA'],
+  ];
+  for (const [name, code, key, pastName, past] of cases) {
+    assert.equal(deckKey(decodeDeck(code)?.cards), key, name);
+    assert.deepEqual(derived(code, 'arena', null), { cards: listOf(key), deckKey: key }, `${name}: Arena has no deck rules`);
+    assert.deepEqual(derived(code, 'ranked', 'standard'), { cards: null, deckKey: null }, `${name}: outside the rules of Ranked Standard`);
+    assert.equal(decodeDeck(past), null, pastName);
+    assert.deepEqual(derived(past, 'arena', null), { cards: null, deckKey: null }, pastName);
+  }
+  assert.equal(encodeDeck(new Map([[5, MAX]]), 'MAGE', 'standard'), cases[0][1], 'the canonical code at the boundary is the code itself');
+  assert.equal(encodeDeck(new Map([[MAX, 1]]), 'MAGE', 'standard'), cases[2][1]);
+  assert.equal(encodeDeck(new Map([[5, MAX + 1]]), 'MAGE', 'standard'), null);
+});
+
+test('m2 (B2 review): read once a pass, a code gives every record what reading it alone gives, and a Map of its own', () => {
+  const ctx = Object.freeze({ today: 20418, now: 0 });
+  const modes = [['ranked', 'standard'], ['ranked', 'wild'], ['arena', null], ['casual', 'classic']];
+  for (let round = 0; round < 2; round++) {
+    for (const c of [...fixture.cases, ...fixture.stricter]) {
+      for (const [mode, fmt] of modes) {
+        const alone = derived(c.code, mode, fmt);
+        const rec = record({ mode, fmt, deck: c.code });
+        derive(rec, ctx);
+        assert.deepEqual(rec.d, alone, `${c.name} ${mode} ${fmt}, round ${round}`);
+      }
+    }
+  }
+  const code = byName('dh-standard').code;
+  const [a, b] = [record({ mode: 'ranked', fmt: 'standard', deck: code }), record({ mode: 'ranked', fmt: 'standard', deck: code })];
+  derive(a, ctx);
+  derive(b, ctx);
+  assert.notEqual(a.d.cards, b.d.cards);
+  a.d.cards.clear();
+  const c = record({ mode: 'ranked', fmt: 'standard', deck: code });
+  derive(c, ctx);
+  assert.deepEqual([...b.d.cards], [...listOf(byName('dh-standard').key)], 'a list a view changed reaches no other record');
+  assert.deepEqual([...c.d.cards], [...listOf(byName('dh-standard').key)]);
+});
+
+test('m2: past CACHED_CODES codes in one pass every answer stays right', () => {
+  assert.equal(CACHED_CODES, 10_000);
+  const ctx = Object.freeze({ today: 20418, now: 0 });
+  const codeOf = i => encodeDeck(new Map([[1000 + i, 1]]), 'MAGE', 'wild');
+  for (const i of [...Array(CACHED_CODES + 1).keys(), 0, CACHED_CODES, 1]) {
+    const rec = record({ mode: 'arena', deck: codeOf(i) });
+    derive(rec, ctx);
+    assert.equal(rec.d.deckKey, `${1000 + i}x1`, String(i));
+  }
+});
+
+test('QA Q6: the cache of a pass never holds more than CACHED_CODES codes: the next one starts it over', () => {
+  const ctx = Object.freeze({ today: 20418, now: 0 });
+  const codeOf = i => encodeDeck(new Map([[1000 + i, 1]]), 'MAGE', 'wild');
+  for (let i = 0; i < CACHED_CODES; i++) derive(record({ mode: 'arena', deck: codeOf(i) }), ctx);
+  assert.equal(cachedCodes(ctx), CACHED_CODES);
+  derive(record({ mode: 'arena', deck: codeOf(CACHED_CODES) }), ctx);
+  assert.ok(cachedCodes(ctx) <= CACHED_CODES, String(cachedCodes(ctx)));
+  assert.equal(cachedCodes(ctx), 1, 'the 10,001st code is the first of a new cache');
+  assert.equal(cachedCodes(Object.freeze({ today: 20418, now: 0 })), 0, 'another pass has a cache of its own');
 });

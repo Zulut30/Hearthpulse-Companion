@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 export const READ_DAYS = 90;
 export const UNKNOWN = 'unknown';
 export const WINDOWS = Object.freeze(['patch', '7d', '30d']);
+/** Windows of one patch that hold another: the whole patch holds its last 30 days, which hold its last 7. */
+export const WINDOW_PARTS = Object.freeze({ patch: Object.freeze(['30d']), '30d': Object.freeze(['7d']) });
 /** The game modes each line counts. */
 export const LINES = Object.freeze({
   constructed: Object.freeze(['ranked']),

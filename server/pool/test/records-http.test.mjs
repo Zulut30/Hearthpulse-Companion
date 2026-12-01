@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { publicationOf, publicationTime } from '../node/records/index.mjs';
 import { startPool } from '../node/server.mjs';
 import { DAY, ID, setup } from './capture-fixture.mjs';
 import { traceView, winrateView } from './records-kit.mjs';
@@ -15,6 +16,10 @@ const iid = n => (0xabcd00 + n).toString(16).padStart(32, '0');
 const game = (n, o = {}) => ({ id: (0x99000 + n).toString(16).padStart(32, '0'), day: DAY, mode: 'ranked', fmt: 'standard', rank: 'gold', cls: 'MAGE', res: n % 2 ? 'W' : 'L', ...o });
 const get = (pool, path) => fetch(`${pool.url}${path}`);
 const post = (pool, path, body) => fetch(`${pool.url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+// The passes run at noon UTC of the records' day, inside that day's publication whatever the hour of the run: before
+// 04:00 UTC the clock's own publication is the day before, whose windows end before the records (review m16), and an
+// hour after 03:00 is the next publication (QA Q17).
+const NOON = (DAY + 0.5) * 86_400_000;
 
 /** Twelve games of six installs, through the public intake. */
 async function seed(pool) {
@@ -61,13 +66,23 @@ test('AC7: before any pass a view answers 200 not_published; refusals are 400, 4
 test('AC7: after the pass the view is published, and the routes that were there before answer as before', async t => {
   const f = await setup(t, { records: RECORDS });
   await seed(f.pool);
-  assert.deepEqual((await f.pool.refreshRecords()).built, true);
+  assert.deepEqual((await f.pool.refreshRecords({ now: NOON })).built, true);
   const published = await (await get(f.pool, '/v2/analytics/records/test-winrate?rank=gold')).json();
   assert.equal(published.available, true);
   assert.deepEqual(published.period.patch, 'unknown');
-  assert.deepEqual(published.data.rows.map(r => [r.cls, r.games, r.installs, r.winrate.num, r.winrate.den]), [['MAGE', 12, 6, 6, 12]]);
+  // The service publishes with the pool's noise key: 12 MAGE games of 6 installations, 6 won, each count moved by at
+  // most 4, the games never under 10 (a value is shown), the installations never under 5 nor over the games, the wins
+  // never over the games.
+  const [row] = published.data.rows;
+  assert.deepEqual([published.data.rows.length, row.cls, row.games, row.winrate.den], [1, 'MAGE', row.winrate.den, row.games]);
+  assert.ok(row.games >= 10 && row.games <= 16 && row.installs >= 5 && row.installs <= Math.min(10, row.games), JSON.stringify(row));
+  assert.ok(row.winrate.num >= 2 && row.winrate.num <= Math.min(10, row.games), JSON.stringify(row));
   const text = JSON.stringify(published);
   for (let n = 0; n < 12; n += 2) assert.equal(text.includes(iid(n)), false, 'no install id');
+  // The key was made by this pass, kept in its own row and nowhere else.
+  const key = f.pool.store.sqlite.prepare("SELECT body FROM snap WHERE mode = 'records-key'").get().body;
+  assert.match(key, /^[0-9a-f]{64}$/);
+  assert.equal(text.includes(key.slice(0, 16)), false, 'no part of the noise key');
 
   const heroes = await get(f.pool, '/v2/analytics/bg/heroes?mode=solo');
   assert.equal(heroes.status, 200);
@@ -77,28 +92,42 @@ test('AC7: after the pass the view is published, and the routes that were there 
   assert.equal((await get(f.pool, '/v1/events/mulligan-pairs?fmt=standard&cls=MAGE')).status, 200);
 
   const health = await (await get(f.pool, '/healthz')).json();
-  assert.deepEqual({ ...health.records, built: typeof health.records.built }, { built: 'number', views: 2, published: 2, withdrawn: 0, failed: 0 });
+  assert.deepEqual({ ...health.records, built: typeof health.records.built, passMs: typeof health.records.passMs },
+    { built: 'number', next: publicationTime(publicationOf(health.records.built) + 1), views: 2, published: 2, withdrawn: 0, withdrawals: {}, failed: 0,
+      passMs: 'number', under0: 0 });
+  assert.ok(Number.isSafeInteger(health.records.passMs) && health.records.passMs >= 0, 'the last pass in whole milliseconds (m5)');
   assert.equal(JSON.stringify(health).includes(iid(0)), false);
 });
 
-test('AC6 on the service: the minute upkeep that deletes nothing keeps the views; a forget withdraws them until the next pass', async t => {
-  const f = await setup(t, { records: RECORDS });
+test('AC6 on the service: the minute upkeep that deletes nothing keeps the views; a forget withdraws its views until the next publication', async t => {
+  const recordLines = [];
+  const f = await setup(t, { records: { ...RECORDS, log: line => recordLines.push(JSON.parse(line)) } });
   await seed(f.pool);
-  await f.pool.refreshRecords();
+  const at = NOON;
+  await f.pool.refreshRecords({ now: at });
   const lines = [];
   await f.pool.maintenance(line => lines.push(line));
   assert.deepEqual(lines, []);
   assert.equal((await (await get(f.pool, '/v2/analytics/records/test-trace')).json()).available, true, 'nothing old was deleted');
-  assert.equal((await f.pool.refreshRecords()).built, false);
+  assert.equal((await f.pool.refreshRecords({ now: at })).built, false);
 
   assert.deepEqual(await (await post(f.pool, '/v1/events/forget', { iid: iid(0) })).json(), { ok: true, deleted: 2 });
-  for (const view of ['test-winrate', 'test-trace']) {
-    const a = await (await get(f.pool, `/v2/analytics/records/${view}`)).json();
-    assert.deepEqual([a.available, a.reason, a.data], [false, 'rebuilding', null], view);
+  // Both views took its records: each goes as a whole, also a slice its records are not in.
+  for (const path of ['test-winrate', 'test-winrate?rank=gold', 'test-winrate?rank=silver', 'test-trace']) {
+    const a = await (await get(f.pool, `/v2/analytics/records/${path}`)).json();
+    assert.deepEqual([a.available, a.reason, a.data], [false, 'rebuilding', null], path);
   }
-  assert.equal((await f.pool.refreshRecords()).built, true, 'a withdrawn view rebuilds on the next pass');
+  assert.deepEqual(recordLines, [{ ok: true, status: 'records_noise_key', change: 'made' },
+    { ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }],
+    'a line a view, after the forget committed');
+  assert.deepEqual((await (await get(f.pool, '/healthz')).json()).records.withdrawals, { 'test-trace': 1, 'test-winrate': 1 });
+  assert.equal((await f.pool.refreshRecords({ now: at + 3_600_000 })).built, false, 'nothing is rebuilt in the day');
+  assert.equal((await f.pool.refreshRecords({ now: publicationTime(publicationOf(at) + 1) })).built, true, 'the next publication');
   const rebuilt = await (await get(f.pool, '/v2/analytics/records/test-winrate')).json();
-  assert.deepEqual([rebuilt.data.rows[0].games, rebuilt.data.rows[0].installs], [10, 5]);
+  // 10 games of 5 installations left; with the noise the games are 10 to 14 (a value is shown, so never under 10) and
+  // the installations 5 to 9, never over the games.
+  const left = rebuilt.data.rows[0];
+  assert.ok(left.games >= 10 && left.games <= 14 && left.installs >= 5 && left.installs <= 9, JSON.stringify(left));
 });
 
 test('N5: a malformed balance-patches.json switches the views off with its own line; the service starts and takes records', async t => {
@@ -124,7 +153,8 @@ test('N5: a malformed balance-patches.json switches the views off with its own l
     const stored = await post(pool, '/v1/events', { v: 1, iid: iid(20), games: [game(20), game(21)] });
     assert.deepEqual([stored.status, await stored.json()], [200, { ok: true, stored: 2 }], 'the intake works');
     assert.equal((await (await get(pool, '/v1/events/summary')).json()).games, 14);
-    assert.deepEqual(await pool.refreshRecords(), { built: true, views: 0, failed: [], records: 0 }, 'the pass reads nothing');
+    const next = publicationTime(publicationOf(Date.now()) + 1);
+    assert.deepEqual(await pool.refreshRecords({ now: next }), { built: true, views: 0, failed: [], records: 0 }, 'the next publication reads nothing');
     // A passing outage, not an unknown view: the app shows "offline" and asks again (A5 review m5), every view alike.
     for (const view of ['test-winrate', 'test-trace', 'not-a-view']) {
       const off = await get(pool, `/v2/analytics/records/${view}`);
@@ -133,7 +163,8 @@ test('N5: a malformed balance-patches.json switches the views off with its own l
     assert.equal(pool.store.sqlite.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode LIKE 'records:%'").get().n, 0,
       'the rows published under the old file are gone');
     const health = await (await get(pool, '/healthz')).json();
-    assert.deepEqual({ ...health.records, built: typeof health.records.built }, { built: 'number', views: 0, published: 0, withdrawn: 0, failed: 0 });
+    assert.deepEqual({ ...health.records, built: typeof health.records.built, next: typeof health.records.next, passMs: typeof health.records.passMs },
+      { built: 'number', next: 'number', views: 0, published: 0, withdrawn: 0, withdrawals: {}, failed: 0, passMs: 'number', under0: 0 });
   } finally {
     await pool.close();
   }
