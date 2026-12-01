@@ -350,7 +350,7 @@ public sealed class MatchAnalysis
 
         // By the saved key first: the name the page shows can be the label of two archetypes.
         var theirs = opponentArchetype is { Length: > 0 } name
-            ? meta.ForClass(game.OpponentClass).FirstOrDefault(a => a.Key == game.OpponentArchetype)
+            ? meta.ForClass(game.OpponentClass).FirstOrDefault(a => string.Equals(a.Key, game.OpponentArchetype, StringComparison.OrdinalIgnoreCase))
               ?? meta.ForClass(game.OpponentClass).FirstOrDefault(a => a.Name == name)
             : null;
         if (theirs is not null)
