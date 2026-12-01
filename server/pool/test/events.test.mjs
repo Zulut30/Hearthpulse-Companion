@@ -499,19 +499,25 @@ function d1RowLimit(env) {
   return env;
 }
 
-test("the body stays under 1,000,000 bytes: past it every group keeps its first k rows, and the pair table goes out with it", async () => {
-  // One sender posing as five installs fills 44 Casual groups (4 formats x 11 classes) with ten games of 200 options of
-  // 64-character ids each: 2.2 MB of rows, more than D1 keeps in a row. Uncapped, the batch that publishes the summary
-  // with the pair table fails, and both routes answer 503.
+test("the body stays under 1,000,000 bytes: past it every group of both lists keeps its first k rows, and the pair table goes out with it", async () => {
+  // One sender posing as five installs fills 44 Casual groups (4 formats x 11 classes) with ten games of 200 options and
+  // one hand of six cards, ids of 64 characters; the first group has 204 cards more (34 hands of ten games). 2.3 MB of
+  // rows, more than D1 keeps in a row. Uncapped, the batch that publishes the summary with the pair table fails, and
+  // both routes answer 503. A ceiling that counts one list only, or gives each list a budget of its own, would let the
+  // body over it.
   const env = d1RowLimit(sqlite());
   const name = (letter, i) => `${letter}${"_".repeat(60)}${String(i).padStart(3, "0")}`;
   const choices = Array.from({ length: 25 }, (_, j) => [3, "discover", name("S", j), Array.from({ length: 8 }, (_, k) => name("O", 8 * j + k)), [name("O", 8 * j)]]);
+  const hand = (h) => mull(Array.from({ length: 6 }, (_, k) => name("M", 6 * h + k)), []);
   const groups = ["classic", "standard", "twist", "wild"].flatMap((fmt) => ["DEATHKNIGHT", "DEMONHUNTER", "DRUID", "HUNTER", "MAGE",
     "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR"].map((cls) => [fmt, cls]));
   let n = 0;
-  await deal(env, groups.flatMap(([fmt, cls]) => Array.from({ length: 10 }, () => casual({
-    id: recordId(0xb000 + n++), fmt, cls, mull: undefined, choices,
-  }))));
+  await deal(env, [
+    ...groups.flatMap(([fmt, cls]) => Array.from({ length: 10 }, () => casual({ id: recordId(0xb000 + n++), fmt, cls, mull: hand(0), choices }))),
+    ...Array.from({ length: 340 }, (_, i) => casual({
+      id: recordId(0xb000 + n++), fmt: groups[0][0], cls: groups[0][1], mull: hand(1 + Math.floor(i / 10)), choices: [],
+    })),
+  ]);
 
   const built = await rebuildEvents(env, true);
   assert.ok(built.length <= 1_000_000, `${built.length} bytes`);
@@ -519,12 +525,16 @@ test("the body stays under 1,000,000 bytes: past it every group keeps its first 
   const order = [...Array.from({ length: 25 }, (_, j) => [j, 0]), ...Array.from({ length: 175 }, (_, i) => [Math.floor(i / 7), 1 + (i % 7)])];
   const row = ([fmt, cls], [j, k]) => ({ mode: "casual", fmt, cls, kind: "discover", source: name("S", j), card: name("O", 8 * j + k),
     offered: 10, picked: k === 0 ? 10 : 0, rate: k === 0 ? 1 : 0 });
+  const card = ([fmt, cls], i) => ({ mode: "casual", fmt, cls, card: name("M", i), offered: 10, kept: 0, rate: 0 });
   const summary = JSON.parse(built);
   const k = summary.discover.length / groups.length;
   assert.ok(Number.isInteger(k) && k > 25 && k < 200, `${summary.discover.length} rows`);
   assert.deepEqual(summary.discover, groups.flatMap((group) => order.slice(0, k).map((o) => row(group, o))), "the first k of every group");
-  // The largest k that fits: one row more in every group would reach the ceiling.
-  assert.ok(built.length + groups.reduce((sum, group) => sum + JSON.stringify(row(group, order[k])).length + 1, 0) >= 1_000_000);
+  // The same k in the mulligan: the first group's 210 cards stop there, the other groups' six are whole.
+  assert.deepEqual(summary.mulligan, groups.flatMap((group, g) => Array.from({ length: g === 0 ? k : 6 }, (_, i) => card(group, i))));
+  // The largest k that fits: one row more in every group of both lists would reach the ceiling.
+  const next = groups.reduce((sum, group) => sum + JSON.stringify(row(group, order[k])).length + 1, 0) + JSON.stringify(card(groups[0], k)).length + 1;
+  assert.ok(built.length + next >= 1_000_000);
 
   const read = (path) => worker.fetch(new Request(`https://pool.test${path}`), env, { waitUntil() {} });
   assert.equal((await read("/v1/events/mulligan-pairs?fmt=standard&cls=MAGE")).status, 200, "the pair table was published with it");
