@@ -5,10 +5,11 @@
 // A record is one row of table `e` (WITHOUT ROWID: the row and the day index are the only writes), with the random id
 // of the install that sent it so the player can have all of their records deleted (POST /v1/events/forget).
 // Records are kept for KEEP_DAYS. The cron job (the Node service: the read that finds none) builds the summary
-// (/v1/events/summary) over the days from today - WINDOW_DAYS on, which is 31 days plus a record dated tomorrow: games
-// per day and, for each mode, format and class of the Casual, Arena and Brawl games, the most picked Discover options
-// and the mulligan keep rate per card, each from MIN_CELL games of MIN_PLAYERS installs or more. The same build makes
-// the opening-hand pair table (/v1/events/mulligan-pairs, metric mulligan.pair_winrate of docs/analytics-metrics.md).
+// (/v1/events/summary) over the days from today - WINDOW_DAYS on, which is 31 days plus a record dated tomorrow: the
+// games and, of the Casual, Arena and Brawl games, the games per day and for each mode, format and class the most
+// picked Discover options and the mulligan keep rate per card, each from MIN_CELL games of MIN_PLAYERS installs or
+// more. The same build makes the opening-hand pair table (/v1/events/mulligan-pairs, metric mulligan.pair_winrate of
+// docs/analytics-metrics.md).
 // Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a forget withdraws
 // both published views with the records (the clean-up: when it deletes one, or records came in since the build).
 // A finished Arena run is one record of its own (mode "arena_run", contract K1 of TASK-2026-11-26-pro-collection). The
@@ -346,9 +347,10 @@ export async function rebuildEvents(env, force) {
 
 // The summary's rules (docs/game-stats.md): no cell sums modes, formats or classes.
 const SUMMARY_RULES = "events-summary-2";
-// The modes of the mulligan and choice cells. Not Ranked: the record views constructed-mulligan and constructed-choices
-// publish its numbers by rank under the nesting check of docs/analytics-records.md, which a summary cell of the same
-// games would get around (A3 review m2). Battlegrounds and Arena runs hold neither a mulligan nor these choices.
+// The modes of the mulligan and choice cells and of the days. Not Ranked or Battlegrounds: the record views publish
+// their numbers (Ranked's keep rates and choices by rank, the games of both by rank or rating) under the nesting check
+// of docs/analytics-records.md, which a summary cell or day of the same games would get around (A3 review m2, m8).
+// A finished Arena run (arena_run) is no game and holds no mulligan or choice.
 const CELL_MODES = ["casual", "arena", "brawl"];
 // A list has at most 3 modes x 5 formats x 12 classes (GAME_CLASSES and none) = 180 groups. The body's ceiling in
 // bytes: half of the 2,000,000 D1 keeps in a row. The summary is written in one batch with the pair table, so a body
@@ -397,10 +399,9 @@ async function buildOnce(env, force) {
     if (snap && snap.last_row === last && Math.floor(snap.built / DAY) === Math.floor(Date.now() / DAY)) return null;
   }
 
-  // A finished Arena run (mode arena_run) sums up games that came as records of their own: it is not a game. It holds
-  // no mulligan and no choice either.
+  // A day is a cell too, of CELL_MODES only.
   const days = (await env.DB.prepare(
-    `SELECT day, mode, fmt, COUNT(*) AS games FROM e WHERE day >= ?1 AND mode <> 'arena_run' GROUP BY day, mode, fmt
+    `SELECT day, mode, fmt, COUNT(*) AS games FROM e WHERE day >= ?1 AND mode IN (${quoted(CELL_MODES)}) GROUP BY day, mode, fmt
      HAVING COUNT(DISTINCT iid) >= ?2 AND COUNT(*) >= ?3 ORDER BY day, mode, fmt`).bind(since, MIN_PLAYERS, MIN_CELL).all()).results;
   // An option offered by a Discover-style card, and whether it was the one taken, by the player's class: a neutral
   // source offers each class cards of its own. A format, class or source the record does not name is a cell of its own
@@ -434,9 +435,10 @@ async function buildOnce(env, force) {
      WHERE place <= ${TOP} ORDER BY mode, fmt, cls, place`)
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
 
-  // The games come from the day index alone; the install count stops at the floor, reading records only until it has
-  // found MIN_PLAYERS installs. It reads them by day too (INDEXED BY): by install, the planner's choice, it read every
-  // stored record when the window held fewer installs (A3 QA Q5).
+  // The games come from the day index alone, without finished Arena runs: a run sums up games that came as records of
+  // their own. The install count stops at the floor, reading records only until it has found MIN_PLAYERS installs. It
+  // reads them by day too (INDEXED BY): by install, the planner's choice, it read every stored record when the window
+  // held fewer installs (A3 QA Q5).
   const total = await env.DB.prepare(
     `SELECT (SELECT COUNT(*) FROM e WHERE day >= ?1 AND mode <> 'arena_run') AS games,
             (SELECT COUNT(*) FROM (SELECT DISTINCT iid FROM e INDEXED BY e_by_day WHERE day >= ?1 AND mode <> 'arena_run' LIMIT ?2)) AS installs`)

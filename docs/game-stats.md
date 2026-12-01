@@ -239,11 +239,12 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
     without a format, class or source is a cell of its own (`null`), never merged into a named one. So is a class the
     game does not have (a made-up one, or one newer than `GAME_CLASSES` in `events.js`): it counts in the cell
     without a class, and a sender opens no group of its own.
-  - **Modes.** The cells are Casual, Arena and Brawl games. Ranked games count only in `games` and `days`: their keep
-    rates and choices are the record views `constructed-mulligan` and `constructed-choices`
-    (`/v2/analytics/records/<view>`, by rank, [analytics-metrics.md](analytics-metrics.md)), which hide a group whose
-    difference from a published one falls under the floor ([analytics-records.md](analytics-records.md)). A summary
-    cell of the same games would stand outside that check.
+  - **Modes.** The cells and the days are Casual, Arena and Brawl games. Ranked and Battlegrounds games count only in
+    `games`: their numbers are record views (`/v2/analytics/records/<view>`,
+    [analytics-metrics.md](analytics-metrics.md)), Ranked's keep rates and choices by rank (`constructed-mulligan`,
+    `constructed-choices`) and the games of both by rank or rating, which hide a group whose difference from a
+    published one falls under the floor ([analytics-records.md](analytics-records.md)). A summary cell or day of the
+    same games would stand outside that check.
   - **Floors.** A cell is published from 10 games and 5 installs of its own, a day from 10 games and 5 installs of
     that day, mode and format. `games` counts every game of the window and is `null` under 5 installs, as in rule K3
     of the record views. `games` and `days` count games: a finished Arena run (`arena_run`) is not one.

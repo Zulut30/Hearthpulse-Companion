@@ -297,7 +297,7 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
       // Arena Mage, no format: two copies of CARD_A in every hand, both kept in 5 games, one in 5 (copies: 10 + 5 of
       // 20); the same SRC_1 offers X and Y, Y always taken.
       ...ten((i) => arena({ id: id(), mull: mull([A, A], i < 5 ? [A, A] : [A]), choices: [[3, "discover", "SRC_1", [X, Y], [Y]]] })),
-      // Ranked Standard Mage, CARD_A always kept and SRC_1's X always taken: games and a day, no cell (the record views
+      // Ranked Standard Mage, CARD_A always kept and SRC_1's X always taken: games, no day and no cell (the record views
       // publish Ranked), and nothing added to a Casual or Arena cell.
       ...ten(() => ranked({ id: id(), mull: mull([A], [A]), choices: [[3, "discover", "SRC_1", [X, Y], [X]]] })),
       // Ten finished Arena runs: they sum up games, they are not games.
@@ -310,8 +310,7 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
     // taken.
     assert.deepEqual({ ...JSON.parse(built), updated: 0 }, {
       rules: "events-summary-2", window: 30, updated: 0, games: 50,
-      days: [{ day: TODAY, mode: "arena", fmt: null, games: 10 }, { day: TODAY, mode: "casual", fmt: "standard", games: 30 },
-        { day: TODAY, mode: "ranked", fmt: "standard", games: 10 }],
+      days: [{ day: TODAY, mode: "arena", fmt: null, games: 10 }, { day: TODAY, mode: "casual", fmt: "standard", games: 30 }],
       discover: [
         { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 10, rate: 1 },
         { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 0, rate: 0 },
@@ -362,6 +361,20 @@ test("each cell needs 10 games and 5 installs of its own: other modes, formats, 
   // A day is a cell of a mode and format: the 18 Casual Standard games of two classes make one; the others stay under.
   assert.deepEqual(summary.days, [{ day: TODAY, mode: "casual", fmt: "standard", games: 18 }]);
   assert.equal(summary.games, 46);
+});
+
+test("a day is a Casual, Arena or Brawl day: Ranked and Battlegrounds days of 10 games from 5 installs are no row", async () => {
+  // Ten games each from five installs: Ranked Standard, Battlegrounds solo and duos, and Casual Standard. The record views
+  // publish the first three by rank or rating and hide a group a published one would give away; a day of the summary
+  // would stand outside that check (A3 review m8).
+  const env = sqlite();
+  let n = 0;
+  const ten = (make) => Array.from({ length: 10 }, () => make({ id: recordId(0xf000 + n++) }));
+  await deal(env, [...ten(ranked), ...ten(bg), ...ten((overrides) => bg({ mode: "duos", ...overrides })), ...ten(casual)]);
+
+  const summary = JSON.parse(await rebuildEvents(env, true));
+  assert.deepEqual(summary.days, [{ day: TODAY, mode: "casual", fmt: "standard", games: 10 }]);
+  assert.equal(summary.games, 40, "games still counts every game of the window");
 });
 
 test("each mode, format and class keeps its own 200 cards and its own 200 options", async () => {
