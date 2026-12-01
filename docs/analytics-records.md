@@ -3,8 +3,9 @@
 Hearthpulse's own Constructed, Battlegrounds and Arena numbers are computed by the pool's Node service from the game
 records of `/v1/events` ([game-stats.md](game-stats.md)), by HSReplay's rules: a balance patch and the last 7 and 30
 days inside it, rank buckets and MMR ranges, five installations behind every number and an interval with every
-value. This page is the framework (TASK-2026-11-26-pro-collection, package A0, contracts K0–K4): what a view or a
-deriver must provide, what the pass does, what the route answers, and how deletion withdraws the numbers. The metric
+value, published once a day at 04:00 UTC. This page is the framework (TASK-2026-11-26-pro-collection, package A0,
+contracts K0–K4): what a view or a deriver must provide, what the pass does, what the route answers, and how deletion
+withdraws the numbers. The metric
 definitions themselves live in the catalogue ([analytics-metrics.md](analytics-metrics.md), `analytics-metrics.json`);
 the source-capture snapshot (`/v2/analytics/bg/heroes`) is a different pipeline ([analytics-api.md](analytics-api.md)).
 
@@ -14,10 +15,10 @@ Only the Node service computes these views; the Cloudflare Worker serves none of
 
 ```
 server/pool/
-  src/events.js              intake of records (K1 fields), forget and clean-up: they withdraw the views
-  node/server.mjs            route GET /v2/analytics/records/<view>, the pass timer, /healthz `records`
+  src/events.js              intake of records (K1 fields), forget and clean-up: a forget withdraws its slices (env.RECORDS)
+  node/server.mjs            route GET /v2/analytics/records/<view>, the pass timer, the forget hook, /healthz `records`
   node/records/
-    index.mjs                refresh(db, opts) · answer(db, view, params, opts) · withdraw(db) · status(db)
+    index.mjs                refresh(db, opts) · answer(db, view, params, opts) · forget(db, iid, opts) · withdraw(db) · status(db)
     scan.mjs                 one pass over `e`: the last 90 days → Rec
     periods.mjs              balance patches, lines, windows patch / 7d / 30d
     buckets.mjs              rank buckets, MMR ranges, coin; query validators
@@ -31,37 +32,41 @@ server/pool/
 
 ## The pass
 
-`refresh()` runs in the service's queue (nothing else writes meanwhile), in one transaction, every 60 seconds when it
-is due, never in a request:
+`refresh()` runs in the service's queue (nothing else writes meanwhile), in one transaction, on a timer of 60 seconds,
+never in a request. **It publishes once a day** (owner, 2026-12-01: one snapshot a day at a fixed hour, so a reader gets
+one reading a day, not dozens):
 
-- due when nothing was built yet; a view row is missing (not the row of a view that failed in the last pass); the day
-  changed; the signature changed (a view's key, metric, rules, line, modes or nesting, a deriver's name, order or
-  version, the patches file, the thresholds, the noise's version); a view row was withdrawn by a deletion and the last
-  build is 10 minutes old or more (`REBUILD_AFTER_DELETION`: a forget a minute is not a pass a minute, and the app
-  asks a withdrawn view again after as long); or the number of records changed and the last build is 30 minutes old or
-  more;
+- due at the first pass of each publication day, which runs from 04:00 UTC to the next (`PUBLISH_HOUR` in
+  `index.mjs`: 07:00 in Moscow, before the evening's games of most of the pool's players, and after midnight UTC, so a
+  publication counts up to the day it is made). A pool whose service was down at the hour publishes at its first
+  pass; a pool that starts before 04:00 publishes the day before's at once and the day's at 04:00; a clock set back
+  publishes nothing again. Nothing else makes a pass due: records that came in, a deletion ("Deletion"), a new
+  version (of a view, a deriver, the patches file, the thresholds, the noise), a new or a failed view, all wait for
+  the next day's publication, so no new number is published outside it. A failed pass is tried again the next minute;
 - reads the records of the last 90 days up to today (`day` in [T − 89, T]; a record dated tomorrow waits), of the
   modes the loaded views count, once, in (day, mode, id) order;
 - runs every deriver on each record in `order`, then hands the record to every view of its line and mode, in every
   window it belongs to (`add`); then takes each view's `groups` of every window to the nesting check ("Nested
   groups"), and finally `finish`es each view in each window;
 - publishes every view in the same transaction: `snap` row `records:<view>` (`last_row` = records counted,
-  `built` = publication time, `body` = the snapshot) and the state row `records` (count, time, signature, failed
-  views, `passMs`). Rows of views that no longer load are deleted. The first pass also makes the pool's noise key,
-  `snap` row `records-key` ("Noise"), and says so in one line `{"ok":true,"status":"records_noise_key","change":"made"}`
-  (`"replaced"` when views were published before: the row was lost and every count takes a new shift).
+  `built` = publication time, `body` = the snapshot), its rows of slices ("Deletion") and the state row `records`
+  (count, time, publication day, failed views, `passMs`, groups hidden for a corner under 0). Rows of views that no
+  longer load are deleted, with their rows of slices. The first pass with a key makes the pool's noise key, `snap` row
+  `records-key` ("Noise"), and says so in one line `{"ok":true,"status":"records_noise_key","change":"made"}`
+  (`"replaced"` when a view row was there before: the key was lost and every count takes a new shift; passes that ran
+  with no view, as production's from deploy 1 on, published nothing, so their pool's first key is `made`, review m13).
 
 The whole service waits while a pass runs (`node:sqlite` is synchronous). `passMs` is how long the last pass that built
 took, from its first read to its last write, in `/healthz`; a pass over 5 seconds also logs one line
 `{"ok":true,"status":"records_pass_slow","passMs":…,"records":…,"views":…}` (counts only, not a failure).
 
 A view that throws in `start`, `add`, `groups` or `finish`, whose groups break their nesting (stage `groups`), or
-whose snapshot would hold an install id or a record id of the
-pass, is not published: one line `records_view_failed` with its key and the stage, its previous row stays (served with
-`stale: true` when records changed since), the other views publish. A failed view never makes a pass due by being
-missing: it is retried by the next pass due for another reason (new records 30 minutes after the last pass, a new day,
-a new version), so a broken view costs one pass in 30 minutes, not one a minute. A deriver that throws leaves its fields of that record unset and is reported once a pass
-(`records_derive_failed` with the count). A failure of the pass itself rolls everything back (`records_refresh_failed`).
+whose snapshot would hold an install id or a record id of the pass, is not published: one line `records_view_failed`
+with its key, the stage and, for a throw, `cause`: our code (`noise_name`, `nesting_outside`, `nesting_undeclared`,
+...) or `error`, never the error's text, which could quote a record (review n7). Its previous row stays, with its rows
+of slices, served with `stale: true`; the other views publish. It is tried again by the next day's publication. A
+deriver that throws leaves its fields of that record unset and is reported once a pass (`records_derive_failed` with
+the count). A failure of the pass itself rolls everything back (`records_refresh_failed`).
 
 ## A record as views see it (K2)
 
@@ -164,11 +169,12 @@ equals `THRESHOLDS` (`records-framework.test.mjs`).
   {num: 'top'})`; two means `{as: 'turns'}`), else it throws `noise_name` and is not published (stage `finish`), with
   a key or without, so its own tests meet it. A count whose value the group already published in the pass takes that
   count's name: one count asked twice (`count(offered, option)` and `rate(picked, offered, option).den`, the first
-  places as `dist[0]` and as a rate's `num`) is one number. So is one value of groups of the same records in one view
-  ("Twins"): the first of them to publish it lends its draw to the others, so a source's `offers` and the `offered` of
-  an option offered in every one of its choices are one number, whatever each calls them (round 6, review C4 m6). In
-  two views a count of things stays two counts ("Noise", the steady part). The group's own games (and a count equal to
-  them) and its installations need no name.
+  places as `dist[0]` and as a rate's `num`) is one number. So is one value of groups of the same records ("Twins"),
+  in one view or several: the first of them to publish it lends its draw to the others, so a source's `offers` and the
+  `offered` of an option offered in every one of its choices are one number, whatever each calls them (round 6, review
+  C4 m6), and the wins of a class with one archetype are one number in the classes and in the archetypes (round 7,
+  review m14). Other values under one name draw apart ("Noise", the steady part). The group's own games (and a count
+  equal to them) and its installations need no name.
 - `rows(cells, makeRow)` → `{rows, suppressed}`: cells under `minInstalls`, or hidden by the nesting check, are not
   rows, only counted.
 - `deckRows(cells, makeRow)`: as `rows`, and each cell also needs `cell.games` ≥ `minDeckGames`. A deck code is
@@ -320,9 +326,10 @@ choice is the view's: it goes into the view's handover, and a view that does not
 in its own document as a known limit.
 
 **Known limits.** The rules above stop the exact combinations of published groups they can see. The noise ("Noise")
-makes every combination of published counts inexact in one snapshot, and its steady part keeps it inexact however
-often the route is read, except for counts that sit on a bound and for records sent to move a group across a decision.
-The tests audit both: `records-audit.mjs` finds the combinations of published groups that are the records of fewer
+makes every combination of published counts inexact in one snapshot, and its steady part keeps its level inexact
+however many daily publications are read, except for counts that sit on a bound and for records sent to move a group
+across a decision. Its change between two periods of one patch is not kept inexact: the steady parts cancel in it, and
+enough publications read it exactly ("Polling, bounds and feeding", increments). The tests audit both: `records-audit.mjs` finds the combinations of published groups that are the records of fewer
 than 5 installations (exactly, without noise; for small fixtures only: `disclosures` refuses more than 22 atoms,
 `exactDisclosures` takes exponential time in its atoms and empty cells, and its domain of empty cells is built for
 Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` checks the noise.
@@ -364,25 +371,39 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   never exceed games). Two counts of one group with the same value publish one number, and groups of the same records
   publish the same numbers: a reader sees that they are equal.
 - **Polling, bounds and feeding** (review M4). Within a patch a count's steady shift never changes; its cell shift
-  changes whenever its group's records do, by others' games or by records sent for the purpose.
-  - Polling. Reading the route every pass and averaging takes the cell shifts away and leaves the truth plus the
-    steady shifts: the rounded mean of k counts is right by chance in 33, 23, 17 and 12 % of readings for k = 1, 2, 4
-    and 8, after 12 passes as after 300, the reader never knowing which (model of 20,000 trials; round 4: right in
-    96, 82, 63 and 46 % after 21 passes and 100 % after 48 to 336). Intersecting the windows of every reading pins the
+  changes whenever its group's records do, by others' games or by records sent for the purpose. The route has one new
+  snapshot a day ("The pass"; before round 7 a pass ran 30 minutes after new records and 10 after a deletion), so a
+  reading is a day.
+  - Polling. Reading every publication and averaging takes the cell shifts away and leaves the truth plus the steady
+    shifts: the rounded mean of k counts is right by chance in 33, 23, 17 and 12 % of readings for k = 1, 2, 4 and 8,
+    after 12 publications as after 300, the reader never knowing which (model of 20,000 trials; round 4: right in 96,
+    82, 63 and 46 % after 21 passes and 100 % after 48 to 336). Intersecting the windows of every reading pins the
     truth plus the steady shift, never the truth. The review's probe, two views of other bases with two shared games
     between passes: after 48 passes both the games and the wins of their difference were right in 12 trials of 200
     (round 4: 40 of 40), and the error stays the steady shifts' (σ 1.6).
+  - Increments (QA Q15). The steady shifts of a combination are the same in every publication of a patch, so the
+    difference of its means over two periods is the change of the hidden number between them, give or take only the
+    cell shifts, which more publications narrow without end. QA's probe, the review's two views of other bases in two
+    periods of one patch, installation 99 playing two more games with the Coin between them and winning both, shared
+    games coming in every day: the change of the games, and of the games and the wins together, is read exactly with
+    7 publications a period in 36 and 12 % of 200 trials, 14 in 57 and 31 %, 21 in 74 and 53 %, 30 in 82 and 62 %, 45
+    in 82 and 67 %, while the level stays at 19 to 22 and 3 to 6 %. One publication a day makes that two weeks for one
+    chance in three and six weeks for three in four, inside one balance patch (a new patch draws the steady shifts
+    again); with a pass every 30 minutes it was two days for 98 %. It reads a change of a number that holds still
+    inside each period while the groups around it change, not the number itself. Bounded by: one publication a day,
+    the length of a balance patch, and the level staying inexact.
   - Bounds. A count that sits on a bound in truth (0 wins, 10 games, 5 installations, a deck row's 50) and whose
     steady shift is −2 into it is published at the bound in every pass: polling reads it exactly, one such count in
     nine, and a published 0 so read says that no record of the group did it. One snapshot reads nothing exactly at a
     bound: the count may have come from the bound and up to four values past it.
-  - Feeding. Records sent for the purpose re-draw cell shifts faster (a pass 30 minutes after new records, 10 after a
-    deletion) and reach the same plateau, no further. What they do give: a group moved across a decision with
-    installations and records of one's own (5 installations and 10 games to be published, a value's side of 10, a
-    deck row's 50, the limits of the nesting check) shows its true count where the decision flips, exactly, as before
-    the noise. That takes installations and records of one's own in the group, which the thresholds never stopped
-    either. Bounded by: the pace of the passes, the intake quota, and the rules, which leave such a reader the counts
-    of published groups, from 5 installations each, to start from.
+  - Feeding. Records sent for the purpose re-draw cell shifts no faster than the publications, one a day, and reach
+    the same plateau, no further; deleting them re-draws nothing ("Deletion"). What they do give: a group moved across
+    a decision with installations and records of one's own (5 installations and 10 games to be published, a value's
+    side of 10, a deck row's 50, `rankable`, the limits of the nesting check) shows its true count where the decision
+    flips, exactly, as before the noise: a share of 50 % turning rankable says its denominator is about 385 in truth
+    (review n9). That takes installations and records of one's own in the group, which the thresholds never stopped
+    either. Bounded by: one publication a day, the intake quota, and the rules, which leave such a reader the counts of
+    published groups, from 5 installations each, to start from.
 - **Approximate disclosure through overlapping buckets.** The check stops exact differences, not near ones: when
   diamond holds one game outside `d4-1`, `d4-legend − diamond` is `legend` minus that game, and with the noise give or
   take two counts' shifts. A published value that is `null` says its denominator is under 10, and its `den` says how
@@ -390,7 +411,10 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
 - **Overlapping rows in the data.** Cards (`overlap`) make no line, and two card rows are never compared: when card B
   is only ever in decks with card A, row A − row B is the games of A without B, unchecked by the rules and moved by
   two counts' shifts. Bounded by: each card row passes against its slice and the wider ones; the difference of two
-  cards is no declared group.
+  cards is no declared group. Two cards of the same games (two groups of the same records) are one number where their
+  counts are equal and two shifts where they differ: each count of things draws its steady part by its group's own
+  place since round 7 (review m14; round 6 gave both one, and a difference that stayed read exactly: the options of a
+  Choose One source, `picked`, in 195 trials of 200 after 48 passes, now 46).
 - **A parameter in the coordinates.** A query parameter that only changes the kind of row (`by`) put into `coords`
   makes groups of an unknown coordinate, which are never compared. Bounded by: the rule above and the view's review;
   the foundation cannot tell.
@@ -406,17 +430,36 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   Bounded by: where one view holds the whole table (the classes of `constructed-classes`), ties give the other views'
   slices its rows' fate; the rest is a sum of published counts with their shifts.
 - **Differences in time.** Two snapshots of a view differ by the records that arrived or were deleted between their
-  passes. A group's steady shift is the same in both within a patch, so it cancels; its cell shift is drawn again when
-  its records changed, so the difference of its published counts is the true difference give or take two cell shifts
-  (σ 1.6, right by chance in 23 %); a group whose records did not change keeps its numbers. What bounds it besides: a
-  pass for new records runs at most every 30 minutes (a new day rebuilds at once), so the difference is every
-  installation's records of that time; the route serves the current snapshot only; the records carry no name or id. A
-  deletion lets the views rebuild 10 minutes after the last pass (review m4): whoever holds an installation id can
-  make a pass every 10 minutes, and deleting and sending records to move a group is "Feeding" above.
+  publications. A group's steady shift is the same in both within a patch, so it cancels; its cell shift is drawn again
+  when its records changed, so the difference of its published counts is the true difference give or take two cell
+  shifts (σ 1.6, right by chance in 23 %); a group whose records did not change keeps its numbers. Read over many
+  publications, it is the increment above. What bounds it besides: one publication a day, so the difference is a day of
+  every installation's records; the route serves the current snapshot only; the records carry no name or id. A
+  deletion makes no snapshot: its slices answer `rebuilding` until the next publication, which counts a day of other
+  records as well ("Deletion"), and deleting and sending records to move a group is "Feeding" above.
+- **One count as a count and as a mean's sum** (review m14 (c), E1). `arena-classes` publishes a class's wins as its
+  win rate's `num` (named `wins`) and inside its mean of wins (`wins.sum`): two steady parts, the sum's times the values'
+  root mean square, since a count and a sum live in other scales. Read together under feeding (a run of known wins
+  added before each publication), the review's probe on 300 keys and 96 publications: with runs of 0 to 12 wins the
+  error's RMS is 1.19 by `num` alone and 1.15 with the sum (exact under 104 keys, then 101); with runs of 0 to 3 wins,
+  1.16 and 0.84 (104, then 141). QA's probe (150 to 300 feedings): by `num` 60 of 200, by the sum 8 to 14, by both 58
+  to 61, by a regression on the changing root mean square 1. Bounded by: the sum moves by values' worth, so it adds
+  little where the values spread and more where they are narrow.
+- **The steady part drawn again with the same records** (review m15). Groups of the same records share the place that
+  sorts first, the patch window before its 30 and 7 days since round 7, so the start of a patch leaves the patch
+  window's numbers as they were (the review's probe: unchanged under 300 keys of 300, round 6 changed under 292). What
+  is left: the unknown build's 30 days draw a new steady part at every new patch (`unknown@<newest patch>`: under 299
+  keys of 300 in the probe), and a group whose twins change while its records do not (its 7 days, once the last older
+  record leaves its 30 days) takes another place. Its published counts then move by the difference of two steady parts,
+  exact in that pair of snapshots, and at |d| = 4 both parts are known. Bounded by: one draw a patch for the unknown
+  build, whose 30 days roll every day anyway (the difference of two days cancels its steady part already), and a change
+  of twins needs records to leave or come around the group.
+- **What a withdrawal tells.** Which slices a forget withdrew, and when, says which slices that installation's
+  published records were in ("Deletion").
 - A slice whose rest is a rare trait (a region, a legend place, a single player) is added only after hearthpulse-legal
   (LEGAL L-m1).
 
-## Noise (A6 rounds 4 and 5)
+## Noise (A6 rounds 4 to 7)
 
 The owner's decision of 2026-12-01 ("правило 2×2 + шум": a steady shift of a few games, so that exact subtraction is
 impossible while the shares of large slices barely move): besides the rules of "Nested groups", every count a view
@@ -425,13 +468,17 @@ records, and a reader polling the route averaged it away (review M4); the first 
 
 - **The steady part.** Drawn by where the group is published, its place, and by the count's name: the view, the line,
   the patch (the unknown build with its line's newest patch), the window and the coordinates (a missing bucket as its
-  first value), under the noise secret (SHA-256). The group's games and installations are drawn by their role, a count
-  of things by its view and name too ("Numbers", names), since two views may mean other things by one name. It holds
-  for a whole patch, whatever the records, and a new patch draws it again. Groups of the same records ("Twins") share
-  the place of the one whose place sorts first, so they publish the same numbers and a reader gets one steady draw of
-  their records, not one a window. In one view a count of things of one value takes the view and name of the first of
-  them to draw it (round 6, review C4 m6): a source and an option offered in all its choices publish one number for
-  their offers, though the view counts them under `count` and `den`.
+  first value), under the noise secret (SHA-256). It holds for a whole patch, whatever the records, and a new patch
+  draws it again. Groups of the same records ("Twins") share the place of the one whose place sorts first, the windows
+  in the order patch, 30 days, 7 days (round 7, review m15: the patch window outlives the other two when the next
+  patch starts), so their games and installations, drawn by their role, are one number, and a reader gets one steady
+  draw of their records, not one a window. A count of things is drawn by its group's own place and its name (round 7,
+  review m14, QA Q14): groups of the same records with other values under one name draw apart, where round 6 gave
+  them one steady part that their difference cancelled. One value of such groups, a count or a mean's sum or squared
+  deviations, takes the draw of the first of them to publish it, in any view (round 6 within a view, review C4 m6;
+  round 7 across views): a source and an option offered in all its choices publish one number for their offers though
+  the view counts them under `count` and `den`, and a class with one archetype one number for its wins in the classes
+  and in the archetypes. A group's place is worked out once a pass.
 - **The cell part** (round 4). Every installation id gets a secret word (SHA-256 of the noise secret and the id); a
   group's cell key is the sum, over its installations, of a mix of that word and the installation's number of records
   in the group, modulo 2^32; the part is picked by mixing the cell key, the count's value and the secret. The same
@@ -445,15 +492,20 @@ records, and a reader polling the route averaged it away (review M4); the first 
   differ (QA Q10).
 - **What one snapshot, polling and feeding give.** One snapshot: a count is the truth give or take σ 1.6, k counts
   √(8k/3); a third of the steady and a third of the cell parts are 0, a count is right by chance in 23 %, and the
-  reader never knows which. Polling: the cell parts average away in about a dozen passes, the steady parts stay, and
-  the mean of k counts is the truth give or take √(4k/3) for the whole patch ("Known limits", polling). Feeding:
-  records sent for the purpose reach the same plateau sooner, and moving a group across a decision with installations
-  of one's own reads its true count where the decision flips.
+  reader never knows which. Polling, one publication a day: the cell parts average away in about a dozen
+  publications, the steady parts stay, and the mean of k counts is the truth give or take √(4k/3) for the whole patch;
+  a change between two periods of a patch is read by the cell parts alone ("Known limits", polling and increments).
+  Feeding: records sent for the purpose reach the same plateau, no faster than the publications, and moving a group
+  across a decision with installations of one's own reads its true count where the decision flips.
 - **Accuracy** (round 5, 20,000 keys a size, 3 games an installation, 2 at 10 games): a win rate of 50 % moves by 12.9
   points on average at 10 games (99 % within 40, at most 42.9), 3.0 at 50 (9.2, 13), 0.7 at 200 (2.3, 3.1) and 0.15 at
   1,000 (0.5, 0.6); a row's share of 20 % by 0.67 points at 200 games (2.0, 2.4) and 0.13 at 1,000 (0.4, 0.5). Round 4,
   with the cell part alone: 9.1, 2.1, 0.5 and 0.1 points. A value of 10 games has a Wilson half-width of ±28 points and
-  is never rankable.
+  is never rankable. Means move more than shares on a screen (round 7, QA N5; 2,000 keys a size, QA's `meanrank6.mjs`):
+  the mean place of 10 games (places 1 to 8 alike) by 0.73 of a place on average and by 3.0 at most, of 30 games by
+  0.31 and 1.4, of 60 by 0.15 and 0.65, of 160 by 0.06 and 0.26; the mean wins of Arena runs (0 to 12) by 0.56 and
+  3.0 at 10 runs, 0.22 and 1.1 at 30, 0.04 and 0.21 at 160; about 40 % more than round 4's cell part alone. A mean of
+  10 is never rankable either, and no interval closes or leaves 1..max (QA Q10, Q11).
 - **What moves.** Everything the helpers publish: `totals(...).games` and `.installs`, `count(...)`, `installs(...)`,
   a RATE's `num` and `den` (its value and interval come from the moved counts), a MEAN's `n`, mean and interval, a
   PLACEMENT's `n`, mean, interval and each place of `dist`. A count equal to its group's games is that group's own
@@ -473,8 +525,8 @@ records, and a reader polling the route averaged it away (review M4); the first 
   a denominator, and a count of things under 5 that it is under its group's games.
 - **Read on the true counts.** The thresholds, the nesting check, the sides of the bounds and `rankable`.
 - **The secret.** The pool makes 32 random bytes the first time a pass needs them and keeps them in `snap` row
-  `records-key`, in the pass's transaction, with one line `records_noise_key` (`made`, or `replaced` when views were
-  published before); no route reads the row and no deletion withdraws it. The noise secret is HMAC(that key,
+  `records-key`, in the pass's transaction, with one line `records_noise_key` (`made`, or `replaced` when a view row
+  was there before; review m13); no route reads the row and no deletion withdraws it. The noise secret is HMAC(that key,
   "records-noise"). It is no host setting and never served, logged or sent; whoever can read it can read the records
   too. It goes with the database in a backup. A row that is not a key stops the pass (`records_refresh_failed`, cause
   `records_noise_key_invalid`) and is never overwritten (review m10): the operator puts the key back or deletes the
@@ -485,14 +537,19 @@ records, and a reader polling the route averaged it away (review M4); the first 
   pass uses the pool's key. Names are checked without a key too. `steadyNumbers(build, ask)` (`records-audit.mjs`) runs
   a view under 32 keys and lists the whole numbers no key moved: a view's test expects only `suppressed` and its
   coordinates there. A list sorted by its published counts keeps a count on a bound in its last place under every
-  key: compare such a list by its coordinates, not by its order.
+  key: compare such a list by its coordinates, not by its order. A group of 5 games of 5 installations sits on two
+  bounds at once (its installations not under 5 nor over its published games): its installations stay at 5 under a key
+  with a chance of 0.85, so under 32 keys one such count in 200 is taken for one written as it is (QA Q16; two records
+  an installation: 0.61, 10⁻⁷ under 32 keys). A fixture declares its installations through `installations(kit,
+  {installs, perInstall = 2, from}, make)` (`records-audit.mjs`), which gives each two records at least; a group of a
+  part of them (the games won, going first) needs two of each as well.
 
 ## A deriver (`derive/<name>.mjs`)
 
 ```js
 export const name = 'deck';        // [a-z][a-z0-9-]*, unique
 export const order = 10;           // derivers run in this order (deck 10, archetypes 20)
-export const version = 'deck-1';   // part of the signature and of every envelope's `derivers`
+export const version = 'deck-1';   // part of every envelope's `derivers`
 export function derive(rec, ctx) {} // fills rec.d.*; must not throw: unknown is null. ctx = {today, now}
 ```
 
@@ -557,9 +614,9 @@ from the published row, parsed once per build and kept in memory; `cache-control
 
 | Answer | When |
 |---|---|
-| `available: true` | published; `stale: true` when records arrived since the build or this view failed in the last pass |
+| `available: true` | published; `stale: true` when the numbers are older than the publication they should come from: this view failed in the last publication, or the day's publication is 15 minutes late or more (records that came in since are no reason: they wait for the next day by rule) |
 | `not_published` | the view was never published |
-| `rebuilding` | withdrawn after a deletion, or published under other rules (the next pass rebuilds it) |
+| `rebuilding` | the slice was withdrawn by a deletion, or the view was published under other rules; the next day's publication brings it back |
 | `no_window` | the requested window is not in the snapshot; `windows` lists those that are |
 | `unsupported_mode` | the view's `unsupported(params)` said so |
 | 400 `invalid_query` | an unknown or repeated parameter, a value a validator refuses, a malformed `window` or `patch` |
@@ -568,7 +625,8 @@ from the published row, parsed once per build and kept in memory; `cache-control
 | 404 `not_found` | any other path under `/v2` (nginx passes the whole `/stats/v2/analytics/` prefix) |
 | 405 | not GET (behind nginx: 403) |
 
-`published` is the build time (ms since 1970, UTC) of the snapshot an answer serves. An answer that serves none
+`published` is the time (ms since 1970, UTC) of the publication an answer serves: once a day, a minute or so after
+04:00 UTC, so every answer of a day carries the same one. An answer that serves none
 (`not_published`, `rebuilding`, `unsupported_mode`) has `published: null`, `data: null`, `period: null` and
 `windows: []`; `no_window` serves the snapshot's `published`, `stale` and `windows` with `data: null` and
 `period: null`. A reader (A5, K6) takes `published: null` as "not published": not an error, not a time 0.
@@ -579,13 +637,50 @@ game is the view's rule, not the pass's: deck rows come from `ctx.stats.deckRows
 
 ## Deletion
 
-`POST /v1/events/forget` and the clean-up of records older than 180 days withdraw every view (`body = ''`) in the
-batch that deletes the records, and only when the batch deletes one: the minute's clean-up that finds nothing old
-leaves them published. The condition is read in the same batch before the delete. A withdrawn view answers
-`rebuilding`; the next pass is due once the last one is 10 minutes old (within a minute when it already is) and counts
-without the deleted records. So deletions can make a pass every 10 minutes, a known limit ("Nested groups",
-differences in time). `withdraw(db)` does the same for a caller in the service. Neither touches the noise key
-(`records-key`): it belongs to no record.
+The owner's decision of 2026-12-01: a deletion takes away the numbers it is in at once, and publishes no new snapshot
+until the next day's publication. A new noisy snapshot after each deletion would be one more reading to average, and
+one rebuilt with the same noise would differ from the one before by the deleted records alone.
+
+- **A forget** (`POST /v1/events/forget`) withdraws the slices of every published view that installation's records
+  are in, in the forget's own transaction (`forget(db, iid)` of `index.mjs`, called by `src/events.js` through
+  `env.RECORDS` before the delete; a forget that fails withdraws nothing). Those slices answer `rebuilding` until the
+  next publication, which counts without the deleted records; every other slice keeps the numbers it had, and nothing
+  is rebuilt. Once the forget commits the service logs one line `{"ok":true,"status":"records_withdrawn","views":…,
+  "slices":…}` (counts, nothing of the installation); `/healthz` counts the slices withdrawn until the next publication
+  (`records.slices`).
+- **Which slices.** A publication writes, for each view, its slices (`snap` row `records-slices:<view>`: a window and
+  the values of the query's parameters) and, for each installation, the slices its records are in (`records-in:<view>:
+  <key>`, `key` 16 hex characters of SHA-256 of the install id: no install id is kept outside the records). A slice is
+  that of a group a number of the view stood on (a helper read it after the check, or it counted in a `suppressed`): its
+  window and its coordinates that the query names; a coordinate the group lacks stands for any value of that
+  parameter, so a class's own group withdraws the slices of every archetype of that class, and a view whose slice of
+  one value shows a wider group's numbers is withdrawn with it. A window where no number stood on a group (a view that
+  publishes records one by one) is one slice of any value. A forget withdraws the slices in its installation's rows
+  (`records-out:<view>`, with the snapshot's `built`) and deletes those rows; rows that cannot be read withdraw their
+  view as a whole (`records_slices_unreadable`). A view that failed in the last publication keeps its rows with its
+  snapshot, so a forget withdraws from what is served. The next publication replaces every row.
+- **The clean-up** deletes records older than 180 days, which no view of the last 91 days read (the pass reads 90),
+  so it withdraws nothing. Only a publication older than that, of a pool that published nothing for three months, is
+  withdrawn as a whole when the clean-up deletes a record it read. The minute's clean-up that finds nothing old
+  touches nothing.
+- **An installation the publication did not count withdraws nothing**: records sent after the publication and
+  forgotten before the next are in no published number.
+- **Misuse.** Fake installations could send records, wait for a publication and forget them, every day, to keep the
+  slices they are in withdrawn. What bounds it: a forget withdraws only what its installation's published records are
+  in, once (its rows go with it; one more needs another installation published another day); nothing it does outlasts
+  the next publication; it reads nothing (no snapshot is rebuilt, so no reading comes of it); while own numbers are
+  withdrawn the app shows the data API's, with their source (hearthpulse-analytics, "Availability"). What it costs: a
+  slice everyone's records are in (`all` ranks, `any` coin, the newest patch) is withdrawn by any forget of a record in
+  it, honest or not, so at a few opt-outs a day such slices are withdrawn for part of most days. The `records_withdrawn`
+  lines and `records.slices` show how often (LINUX-RUNBOOK, "Record views").
+- **What a withdrawal tells** (a known limit). Which slices go to `rebuilding`, and when, says which slices that
+  installation's published records were in: formats, rank buckets, coin, class and archetype where a view's query
+  names them, MMR range, Arena kind and window. It names no one: telling whose it was needs knowing who switched off
+  sharing at that minute. A coarser withdrawal (the whole view) would tell only that a deletion came and withdraw
+  everything for the rest of the day.
+
+`withdraw(db)` withdraws every view as a whole (`body = ''`), for an operator or a test: they answer `rebuilding` until
+the next publication. None of it touches the noise key (`records-key`): it belongs to no record.
 
 ## Fields the pool accepts for these views (K1)
 
@@ -612,22 +707,35 @@ refuses an `arena_run`, so the pool ships before an app that sends one).
 - nginx: one prefix `location ^~ /stats/v2/analytics/` (GET only, zone `hearthpulse_stats_read`) serves every view
   ([LINUX-RUNBOOK](../server/pool/deploy/LINUX-RUNBOOK.md), "Record views"). Until the first view is merged the route
   has no view: `GET /stats/v2/analytics/records/<anything>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
-- `/healthz` → `records: {built, views, published, withdrawn, failed, passMs}`.
+- `/healthz` → `records: {built, next, views, published, withdrawn, slices, failed, passMs, under0}`: the time of the
+  last publication and of the next (in the past when the day's is late), the view rows published and withdrawn as a
+  whole, the slices deletions withdrew since, the views that failed in it, how long it took, and the groups it hid for
+  a corner under 0 (review n7: a view whose groups stop nesting would show there). Checking the hour after a deploy:
+  LINUX-RUNBOOK, "Record views".
+- A deploy publishes nothing new by itself: the views of a new version answer `rebuilding` and new views
+  `not_published` until the next publication at 04:00 UTC. Only a pool with no publication in the current publication
+  day publishes at its first pass, as production does at its first deploy of the daily rule (the state row of its
+  earlier passes holds no publication day).
 
 ## Tests
 
 `server/pool/test/records-kit.mjs` gives a view test a pool in memory with the real schema, a frozen clock
-(2026-11-26 12:00 UTC), `add(install, ...records)` through `validateEvent`, `refresh()`, `answer(view, query)` (the K4
-envelope), `request()` (status and body), `forget(install)`, `prune(today)` and the views, derivers and patches the
-test gives (each checked against the loader's contract); its stopwatch stands still (`passMs` 0) unless a test gives
-its own `timer`. `records-periods.test.mjs` (windows, AC4), `records-framework.test.mjs` (thresholds AC5 and their
-floors, deletion AC6 and the pause after it, `passMs`, loader and catalogue AC8, failures), `records-nesting.test.mjs`
+(2026-11-26 12:00 UTC, after that day's publication hour), `add(install, ...records)` through `validateEvent`,
+`refresh()`, `answer(view, query)` (the K4 envelope), `request()` (status and body), `forget(install)` (in one
+transaction, as the service runs it), `prune(today)`, `advance(ms)` and `nextPublication()` (the clock to the next
+day's 04:00 UTC) and the views, derivers and patches the test gives (each checked against the loader's contract); its
+stopwatch stands still (`passMs` 0) unless a test gives its own `timer`. A view's test that publishes again in a day
+passes `force: true` or moves the clock to the next publication. `records-periods.test.mjs` (windows, AC4),
+`records-framework.test.mjs` (thresholds AC5 and their floors, deletion AC6, one publication a day, `passMs`, loader
+and catalogue AC8, failures), `records-deletion.test.mjs` (which slices a forget withdraws, the rows of slices, a
+view that failed, rows that cannot be read), `records-nesting.test.mjs`
 (nested groups, worked out by hand), `records-http.test.mjs` (route AC7, nginx include), `record-fields.test.mjs`
 (fields AC3), `derive-deck.test.mjs` (the deck deriver, its cache, the 2^31 − 1 boundary), `records-disclosure.test.mjs`
 (the witnesses of QA and review, the table rule with its walk past hidden neighbours, its rounds, a Battlegrounds
 table and a corner under 0, ties across views and the same records under other coordinates, through the pass and
 random small pools with windows, three classes and an unknown coin, each snapshot audited exactly by
 `records-audit.mjs`; one known seed is a `todo`), `records-noise.test.mjs` (the noise: its two parts, polling and the
-review's probe, places and patches, groups of the same records, names, bounds and the side of every count, a source's
-offers beside its option's, installations, `rankable`, intervals, the key and its lines, `steadyNumbers`). The kit
+review's probe, places and patches, the start of a patch, groups of the same records in one view and across views,
+names, bounds and the side of every count, a source's offers beside its option's, installations, `rankable`,
+intervals, the key and its lines, `steadyNumbers` and `installations`). The kit
 publishes without noise unless a test gives it a key (`NOISE_KEY`). Run with `node --test server/pool/test/*.test.mjs`.

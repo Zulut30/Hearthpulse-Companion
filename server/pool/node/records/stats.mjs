@@ -12,8 +12,8 @@
 // The noise ("Noise"): in a pass with a noise key the helpers publish every count with a shift of a few, made of two
 // parts: a steady one, picked by where the group is published (view, window, patch, coordinates) and the count's name,
 // which holds for a whole patch, and one picked by the group's records and the count's value, which changes with them.
-// Reading a route again and again averages the second away, never the first. Every decision (thresholds, the check,
-// the sides of a bound, `rankable`) reads the true counts.
+// Reading every daily publication averages the second away, never the first (save the increments of "Known limits").
+// Every decision (thresholds, the check, the sides of a bound, `rankable`) reads the true counts.
 import { createHmac, hash } from 'node:crypto';
 import { wilson } from '../analytics.mjs';
 import { COIN, COVERS, MMR, RANKS } from './buckets.mjs';
@@ -60,6 +60,8 @@ const OWNER = Symbol('owner');
 const RECORDS = Symbol('records');
 const CELL = Symbol('cell');
 const META = Symbol('meta');
+// Which pass's numbers stood on a group (a helper read it after the check): its records are in what its slice published.
+const USED = Symbol('used');
 
 /** The hash and the installation of the record the pass is handing to its views (stats.record), else null. */
 let current = null;
@@ -87,6 +89,7 @@ export class Group {
     this[RECORDS] = 0;
     this[CELL] = null;
     this[META] = null;
+    this[USED] = null;
     this.installs[OWNER] = this;
   }
 
@@ -166,6 +169,13 @@ export const BUCKET_DIMS = Object.freeze(Object.keys(COVERS));
 const FIRST = Object.freeze({ rank: RANKS[0], coin: COIN[0], mmr: MMR[0] });
 
 /**
+ * The windows in the order places sort them, the whole patch first: groups of the same records share the place that
+ * sorts first, and a patch's `patch` window outlives its 30 and 7 days (it is the previous patch's window after the
+ * next one starts), so the same records keep their place across the start of a patch (review m15).
+ */
+const WINDOW_ORDER = Object.freeze({ patch: '0', '30d': '1', '7d': '2' });
+
+/**
  * Where a group is published, as the steady part of the noise is keyed: the view and window the nesting check was
  * given it in (line, patch, window; the unknown build with the line's newest patch, so it too changes once a patch)
  * and its coordinates, a missing bucket as its first value. Empty parts for a group the check never met.
@@ -178,7 +188,7 @@ function placeOf(group, meta) {
   dims.sort();
   const patch = w === null ? '' : w.patch === UNKNOWN ? `${UNKNOWN}@${w.latest ?? ''}` : String(w.patch);
   const parts = dims.map(dim => `${dim}=${JSON.stringify(coords[dim] === undefined ? FIRST[dim] : coords[dim])}`);
-  return [meta.view ?? '', w?.line ?? '', patch, w?.window ?? '', ...parts].join('\u0000');
+  return [meta.view ?? '', w?.line ?? '', patch, WINDOW_ORDER[w?.window] ?? w?.window ?? '', ...parts].join('\u0000');
 }
 
 /**
@@ -214,6 +224,10 @@ const scalar = v => v === null || typeof v === 'string' || typeof v === 'boolean
 const UP = 0;
 const STOP = 1;
 const DONE = 2;
+// What the corner of a table says (`corner`): it passes, it does not, or its counts are under 0.
+const PASSES = 0;
+const FAILS = 1;
+const UNDER_0 = 2;
 
 /** The index of one coordinate's value in a key (0: the group has none). Both divisions are exact for a safe key. */
 const digit = (key, d) => ((key - (key % d.weight)) / d.weight) % d.base;
@@ -297,11 +311,18 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
   // or one it rebuilt for `groups`, would be published unchecked.
   let armed = false;
   const groupOf = installs => (installs instanceof Group ? installs : installs instanceof Installs ? installs[OWNER] ?? undefined : undefined);
-  /** A group's marks of this pass: where the check met it (view, window), its steady key, the names of its counts. */
+  /**
+   * A group's marks of this pass: where the check met it (view, window), its own place and that place's hash (once a
+   * pass, placeOf builds a string), its steady key, the names of its counts.
+   */
   const metaOf = group => {
     let meta = group[META];
-    if (meta === null || meta.pass !== pass) group[META] = meta = { pass, view: null, window: null, steady: null, names: null };
+    if (meta === null || meta.pass !== pass) group[META] = meta = { pass, view: null, window: null, place: null, placeHash: null, steady: null, names: null };
     return meta;
+  };
+  const ownPlace = group => {
+    const meta = metaOf(group);
+    return meta.place ??= placeOf(group, meta);
   };
   /**
    * Installations behind a number: a Group's own (none once hidden), or a Set, a Map or a count; a group's `installs`
@@ -309,7 +330,10 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
    */
   const behind = installs => {
     const group = groupOf(installs);
-    if (group !== undefined && (!armed || group[SEEN] === pass)) return group[HIDDEN] === pass ? 0 : group.installs;
+    if (group !== undefined && (!armed || group[SEEN] === pass)) {
+      if (armed) group[USED] = pass;
+      return group[HIDDEN] === pass ? 0 : group.installs;
+    }
     if (armed) throw broken('undeclared');
     return installs;
   };
@@ -320,6 +344,12 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     behind(group);
     return groupOf(group)?.[HIDDEN] !== pass;
   };
+
+  /**
+   * Whether a helper read the group after the check in this pass: a number of its slice stood on it, or it counted in
+   * a `suppressed` (index.mjs: the slices a forget withdraws).
+   */
+  const used = group => group[USED] === pass;
 
   // The noise ("Noise"): off without a key, so a count is published as it is.
   const salt = noise === null || noise === undefined ? null : saltOf(noise);
@@ -350,8 +380,8 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
   const steadyOf = group => {
     const meta = metaOf(group);
     let s = meta.steady;
-    if (s === null) meta.steady = s = { place: placeOf(group, meta), groups: null, a: -1, b: 0, lent: null };
-    if (s.place === null) for (const g of s.groups) { const place = placeOf(g, metaOf(g)); if (s.place === null || place < s.place) s.place = place; }
+    if (s === null) meta.steady = s = { place: ownPlace(group), groups: null, a: -1, b: 0, lent: null };
+    if (s.place === null) for (const g of s.groups) { const place = ownPlace(g); if (s.place === null || place < s.place) s.place = place; }
     if (s.a < 0) {
       const digest = hash('sha256', `${salt.text}\u0001${s.place}`, 'buffer');
       s.a = digest.readUInt32LE(0);
@@ -359,34 +389,49 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     }
     return s;
   };
+  const nameHashes = new Map();
+  /** A name's 32-bit hash, once a pass. */
+  const nameHash = name => {
+    let h = nameHashes.get(name);
+    if (h === undefined) nameHashes.set(name, h = textHash(name));
+    return h;
+  };
   /**
-   * 32 steady bits of the count `name` of `group`: the group's games and installations by their role, a count of things
-   * by its view and name too, since two views of the same records may mean other things by one name. A count of things
-   * of value `v` takes the name of the group of the same records in its view that drew that value first (review C4 m6):
-   * a source and its option offered in every choice publish one number for their offers, whatever each calls it.
+   * 32 steady bits of the count `name` of `group`. The group's games and installations are drawn by their role, so
+   * groups of the same records publish one number for them. A count of things is drawn by the group's own place and
+   * its name, so two groups of the same records with other values under one name draw apart (review m14, QA Q14), and
+   * one value of such groups (`lent`: the value, or `s<lane>:<sum>` of a mean) by the label of the group that drew it
+   * first, in any view: one count is one number wherever it is published, whatever each view calls it (review C4 m6).
    */
-  const steadyDraw = (group, name, own, v = undefined) => {
+  const steadyDraw = (group, name, own, lent = undefined) => {
     const s = steadyOf(group);
-    const view = metaOf(group).view ?? '';
-    let label = own ? name : `${view}\u0000${name}`;
-    if (v !== undefined) {
-      const lent = s.lent ??= new Map();
-      const at = `${view}\u0000${v}`;
-      const first = lent.get(at);
-      if (first === undefined) lent.set(at, label); else label = first;
+    let label;
+    if (own) label = nameHash(name);
+    else {
+      const meta = metaOf(group);
+      meta.placeHash ??= textHash(ownPlace(group));
+      label = mix32((meta.placeHash ^ nameHash(name)) >>> 0);
     }
-    return mix32((mix32((s.a ^ textHash(label)) >>> 0) ^ s.b ^ salt.words[6]) >>> 0);
+    if (lent !== undefined) {
+      const map = s.lent ??= new Map();
+      const first = map.get(lent);
+      if (first === undefined) map.set(lent, label); else label = first;
+    }
+    return mix32((mix32((s.a ^ label) >>> 0) ^ s.b ^ salt.words[6]) >>> 0);
   };
   /** The shift of the count `v` named `name` of `group`: its steady shift plus its cell shift. */
   const shiftOf = (group, v, name, own, lane = 0) => pick(NOISE.steady, steadyDraw(group, name, own, own ? undefined : v))
     + pick(NOISE.cell, draw(cellKey(group), v >>> 0, Math.floor(v / TWO32) >>> 0, lane));
-  /** A shift of the sum `x` of `group`, in values' worth: both parts, each with a fraction, so no sum moves by whole values. */
+  /**
+   * A shift of the sum `x` of `group`, in values' worth: both parts, each with a fraction, so no sum moves by whole
+   * values. One sum of groups of the same records is one draw, as a count is (lent by `s<lane>:<x>`).
+   */
   const jitterOf = (group, x, lane, name) => {
     bits.setFloat64(0, x);
     const lo = bits.getUint32(0);
     const hi = bits.getUint32(4);
     const h = draw(cellKey(group), lo, hi, lane);
-    const g = steadyDraw(group, name, false);
+    const g = steadyDraw(group, name, false, `s${lane}:${x}`);
     return pick(NOISE.steady, g) + mix32((g ^ salt.words[7]) >>> 0) / TWO32 + pick(NOISE.cell, h) + draw(h, lo, hi, lane) / TWO32 - 1;
   };
   /**
@@ -427,7 +472,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
    * v's side of minGames as every count, not under 0, and not under minInstalls when v is more than the group's games
    * (a thing every record has, a source's choices: such a count is at least 5 in truth, review C4 m6); the group's own
    * games when `v` is that many. A value the group already published in the pass keeps the name it had, and one a group
-   * of the same records published in the view keeps its draw (steadyDraw), so one count published twice is one number.
+   * of the same records published in any view keeps its draw (steadyDraw), so one count published twice is one number.
    * Outside a pass with a key, `v` itself; the name is claimed all the same, so a view's tests meet a name used for two
    * counts.
    */
@@ -758,26 +803,26 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
 
   /**
    * Whether q − pa − pb + g, the records of q in neither pa nor pb when g holds every record the two have in common, is
-   * empty or passes. A view that picks its rows cell by cell (the counted lists of C3) may leave some of those out of
-   * g: the four counts are then that corner less them, which passes only where the corner itself would, and under 0
-   * is no set of records but still a reading of the ones g left out, so g is hidden (round 6; analytics-records.md,
-   * "Tables").
+   * empty or passes: PASSES, FAILS, or UNDER_0. A view that picks its rows cell by cell (the counted lists of C3) may
+   * leave some of those out of g: the four counts are then that corner less them, which passes only where the corner
+   * itself would, and under 0 is no set of records but still a reading of the ones g left out, so g is hidden (round 6;
+   * analytics-records.md, "Tables").
    */
-  function cornerPasses(q, pa, pb, g) {
+  function corner(q, pa, pb, g) {
     const games = q.games - pa.games - pb.games + g.games;
-    if (games < 0) return false;
-    if (games === 0) return true;
-    if (games < minGames) return false;
+    if (games < 0) return UNDER_0;
+    if (games === 0) return PASSES;
+    if (games < minGames) return FAILS;
     const [all, a, b, both] = [q.installs, pa.installs, pb.installs, g.installs];
     // Installations of q in neither pa nor pb keep all their records of q in the corner.
-    if (all.size - a.size - b.size >= minInstalls) return true;
+    if (all.size - a.size - b.size >= minInstalls) return PASSES;
     let left = 0;
     if (all instanceof Map && a instanceof Map && b instanceof Map && both instanceof Map) {
-      for (const [iid, n] of all) if (n - (a.get(iid) ?? 0) - (b.get(iid) ?? 0) + (both.get(iid) ?? 0) > 0 && ++left >= minInstalls) return true;
-      return false;
+      for (const [iid, n] of all) if (n - (a.get(iid) ?? 0) - (b.get(iid) ?? 0) + (both.get(iid) ?? 0) > 0 && ++left >= minInstalls) return PASSES;
+      return FAILS;
     }
-    for (const iid of all.keys()) if (!a.has(iid) && !b.has(iid) && ++left >= minInstalls) return true;
-    return false;
+    for (const iid of all.keys()) if (!a.has(iid) && !b.has(iid) && ++left >= minInstalls) return PASSES;
+    return FAILS;
   }
 
   // One walk at a time: its stack and the keys it has met.
@@ -807,9 +852,9 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
    * The nesting check of a pass, over the groups of every view at once (rules: docs/analytics-records.md, "Nested
    * groups"). `views`: [{key, entries, nesting}], `entries` [{window, group}] with each Group the view may publish in a
    * window of the pass, `nesting` its row coordinates ('split' or 'overlap'). Groups of different views with the same
-   * window and coordinates are hidden together. Returns {hidden, failed}: how many groups it hid and, by view key, the
+   * window and coordinates are hidden together. Returns {hidden, failed, under0}: how many groups it hid, by view key the
    * NestingError of each view whose groups are malformed, repeated, share an installs map, or are not inside the group
-   * their coordinates say holds them (such a view must not be published).
+   * their coordinates say holds them (such a view must not be published), and how many it hid for a corner under 0.
    */
   function nestViews(views) {
     armed = true;
@@ -1079,6 +1124,8 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     // along another (pb), and q, wider along both. q − pa − pb + g is the records of q in neither pa nor pb: it is empty
     // or passes the thresholds, else g is hidden. A hidden group gives the groups under it wider neighbours, so the
     // tables are read again, the lines settled in between, until nothing changes.
+    // How many groups a corner under 0 hid: a view whose groups do not nest as it says would show here (review n7).
+    let under0 = 0;
     const wider = [];
     for (let changed = true; changed;) {
       changed = false;
@@ -1092,7 +1139,10 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
               for (let j = i + 2; j < wider.length && !g.out; j += 2) {
                 if (wider[i] === wider[j]) continue;
                 const q = view.byKey.get(wider[i + 1].key + wider[j + 1].key - g.key);
-                if (q === undefined || q.out || cornerPasses(q, wider[i + 1], wider[j + 1], g)) continue;
+                if (q === undefined || q.out) continue;
+                const verdict = corner(q, wider[i + 1], wider[j + 1], g);
+                if (verdict === PASSES) continue;
+                if (verdict === UNDER_0) under0++;
                 hide(g);
                 changed = true;
               }
@@ -1102,7 +1152,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
       }
       drain();
     }
-    return { hidden: count, failed };
+    return { hidden: count, failed, under0 };
   }
 
   /**
@@ -1115,6 +1165,6 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     return count;
   }
 
-  return Object.freeze({ minInstalls, minGames, minDeckGames, enough, shown, count, installs: installsOut, rate, mean, placement, totals, rankable,
-    quality, rows, deckRows, rankFirst, nest, nestViews, record, hashOf: recordHash, Moments, Group });
+  return Object.freeze({ minInstalls, minGames, minDeckGames, enough, shown, used, count, installs: installsOut, rate, mean, placement, totals,
+    rankable, quality, rows, deckRows, rankFirst, nest, nestViews, record, hashOf: recordHash, Moments, Group });
 }

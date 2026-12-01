@@ -36,7 +36,8 @@ Entertainment).
 - How to add one: append the entry to each line whose cards changed, keep every list in build order (the service
   refuses a later build with an earlier day, a repeated id or build, or an unknown line, and then runs with every view
   switched off: `records_patches_invalid` in the journal), run `node --test server/pool/test/records-periods.test.mjs`,
-  commit, deploy the pool. The views rebuild within a minute of the restart (the file is part of their signature).
+  commit, deploy the pool. The views take the new windows at their next publication, 04:00 UTC (a deploy publishes
+  nothing by itself; docs/analytics-records.md, "The pass").
 - Find the build in the client, never in HearthstoneJSON alone: the builds of the pool's own captures (read-only on
   the pool host: `SELECT build, MIN(day), MAX(day), COUNT(*) FROM source_fact_game GROUP BY build`), or
   `GameState.DebugPrintGame() - BuildNumber=` in a fresh `Power.log`. HearthstoneJSON

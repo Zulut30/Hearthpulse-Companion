@@ -181,15 +181,18 @@ The machine copy is `records` in the JSON (task contract K3).
   it (a wider bucket or window, the slice's totals, the class of an archetype) and their difference, or the rest of a
   published group after its published parts, would come from fewer than 5 installations or 10 games, or when that
   rest would be exactly one hidden group, or when the corner of a two-by-two table it makes with published groups
-  wider along two coordinates would or would be under 0; groups with the same records, and groups of different views
-  with the same window and coordinates, are hidden together. Every published count, the installations included, then
-  moves by a steady shift, drawn by where its group is published and its name and the same for a whole patch, plus a
-  shift drawn by its group's records and its value, each −2…+2 (weights 1, 2, 3, 2, 1). One snapshot gives no exact
-  count, and reading the route in every pass averages only the second shift away; shares and intervals come from the
+  wider along two coordinates would come from too few installations or games, or be under 0; groups with the same
+  records, and groups of different views with the same window and coordinates, are hidden together. Every published
+  count, the installations included, then moves by a steady shift, drawn by where its group is published and its name
+  and the same for a whole patch, plus a shift drawn by its group's records and its value, each −2…+2 (weights 1, 2,
+  3, 2, 1); one count of groups of the same records is one number in every view. The views publish once a day, at
+  04:00 UTC, and a deletion withdraws the slices its records are in until the next publication. One snapshot gives no
+  exact count, and reading every publication averages only the second shift away; shares and intervals come from the
   moved counts, every decision (the thresholds, the nesting check, `rankable`) reads the true counts, and no count
   crosses the threshold its true value is on. What the rules do not see, near differences, views with different
-  bases, counts that sit on a bound and records sent to move a group across a decision are known limits
-  ([analytics-records.md](analytics-records.md), "Nested groups" and "Noise").
+  bases, counts that sit on a bound, records sent to move a group across a decision and a hidden number's change
+  between two periods of a patch are known limits ([analytics-records.md](analytics-records.md), "Nested groups",
+  "Noise" and "Deletion").
 - **Uncertainty.** A share carries a Wilson interval (z = 1.96); a mean, mean ± 1.96·s/√n, `null` below n = 2; a
   place, also the count of each place (1–8, Duos 1–4).
 - **Order (`rankable`).** A share is rankable when the half-width of its interval is at most 5 points, a mean place at

@@ -78,7 +78,11 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
     archive = new CaptureArchive({ ...archiveOptions, sqlite: store.sqlite, root: path.join(dataDir, 'private'), queue });
     await archive.recover(); await archive.maintain();
   } catch (e) { store?.close(); unlock(); throw e; }
-  const env = { ...legacyEnv, DB: store.DB, CACHE: cache };
+  // RECORDS: a forget of game records withdraws the slices of the record views they are in, in the request's
+  // transaction; its line is logged once that commits (legacy requests run one at a time in the queue).
+  let withdrawal = null;
+  const env = { ...legacyEnv, DB: store.DB, CACHE: cache,
+    RECORDS: { forget: iid => { withdrawal = records.forget(store.sqlite, iid, { modules, log: recordLog }); } } };
   let inflight = 0;
   let stopping = false;
   const server = http.createServer(async (req, res) => {
@@ -141,13 +145,15 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
           const pending = [];
           // Quota reservation and inserts commit together; readers and capture operations share this queue.
           store.sqlite.exec('BEGIN IMMEDIATE');
+          withdrawal = null;
           try {
             const answer = await legacy.fetch(request, env, { waitUntil: p => pending.push(p) });
             await Promise.all(pending);
             if (answer.status >= 400) store.sqlite.exec('ROLLBACK'); else store.sqlite.exec('COMMIT');
+            if (answer.status < 400) records.logWithdrawal(withdrawal, recordLog);
             if (req.method === 'POST' && answer.status < 400) cache.clear();
             return answer;
-          } catch (e) { store.sqlite.exec('ROLLBACK'); cache.clear(); throw e; }
+          } catch (e) { store.sqlite.exec('ROLLBACK'); cache.clear(); throw e; } finally { withdrawal = null; }
         });
       }
     } catch (e) {
@@ -171,7 +177,8 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
   } catch (e) { store.close(); unlock(); throw e; }
   // The minute's upkeep; on the descriptor too, so a test runs the very pass the timer runs.
   const maintenance = log => maintenanceTick({ archive, queue, env, cache }, log);
-  // The record pass, in the queue (one transaction, nothing else writes meanwhile); it builds only when due.
+  // The record pass, in the queue (one transaction, nothing else writes meanwhile); it publishes once a day, at
+  // records.PUBLISH_HOUR UTC.
   const refreshRecords = (options = {}) => queue.run(() => records.refresh(store.sqlite, { modules, patches, log: recordLog, ...options }));
   const timers = [];
   if (schedule) {
@@ -256,7 +263,7 @@ export function configFromEnvironment() {
 /**
  * "Alive" is not "producing": what arrived today (the write counters the quotas keep), what is stored, and how old the
  * analytics snapshot is. Counts and times only; no id, generation or body. `records` is the record pass: its last
- * build, and how many views are published, withdrawn or failed in it.
+ * publication and the next, and how many views are published, withdrawn or failed in it and slices withdrawn since.
  */
 export function flow(db) {
   const day = Math.floor(Date.now() / 86_400_000);

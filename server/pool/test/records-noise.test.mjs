@@ -7,7 +7,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Group, Moments, NOISE, createStats } from '../node/records/stats.mjs';
 import { NOISE_ROW } from '../node/records/index.mjs';
-import { steadyNumbers } from './records-audit.mjs';
+import { checkView } from '../node/records/loader.mjs';
+import { checkPatches } from '../node/records/periods.mjs';
+import { installations, steadyNumbers } from './records-audit.mjs';
 import { NOISE_KEY, TODAY, ranked, recordsKit, winrateView } from './records-kit.mjs';
 
 /** A seeded generator (mulberry32): the same groups on every run. */
@@ -191,21 +193,162 @@ test('groups of the same records publish the same numbers: the 7 days, 30 days a
   kit.close();
 });
 
-test('a count of things is drawn by its view as well: one name in two views of the same records is two counts', () => {
-  // Groups of the same records share their place, so their games are one number; a count of things is drawn by its
-  // view and name too, since two views may mean other things by one name (the wins of every game, the wins going
-  // first): a shared steady shift would let their difference average out exactly.
+test('review m14 (b), C2: one count of groups of the same records is one number in every view; other values under one name draw apart', () => {
+  // A class with one archetype: its row in one view and the archetype's row in another are the same records. Round 5
+  // drew a count of things by its view and name, so their wins were two numbers whose difference was the two steady
+  // parts, the same in every pass (the review's xview.mjs: not 0 under 211 keys of 300). Now one value of such groups
+  // takes the draw of the first to publish it, in any view; another value draws by the group's own place.
   const window = { line: 'constructed', patch: 'p1', window: 'patch', latest: 'p1' };
-  let same = 0;
+  let apart = 0;
   for (const g of groups(12, 300, 3, 5)) {
     const s = createStats({ noise: NOISE_KEY });
-    const a = group(Object.fromEntries(g.installs), g.coords);
-    const b = group(Object.fromEntries(g.installs), { ...g.coords, arch: 'X' });
-    s.nestViews([{ key: 'view-a', entries: [{ window, group: a }] }, { key: 'view-b', entries: [{ window, group: b }] }]);
-    assert.equal(s.count(a), s.count(b));
-    if (s.count(7, a, { as: 'wins' }) === s.count(7, b, { as: 'wins' })) same++;
+    const klass = group(Object.fromEntries(g.installs), g.coords);
+    const arch = group(Object.fromEntries(g.installs), { ...g.coords, arch: 'X' });
+    s.nestViews([{ key: 'view-classes', entries: [{ window, group: klass }] }, { key: 'view-archetypes', entries: [{ window, group: arch }] }]);
+    assert.equal(s.count(klass), s.count(arch));
+    assert.equal(s.count(7, klass, { as: 'wins' }), s.count(7, arch, { as: 'wins' }), 'the same wins: one number');
+    assert.deepEqual(s.rate(7, klass.games, klass), s.rate(7, arch.games, arch), 'and one share');
+    // Other values under one name: the wins going first of each, 5 and 6. Their shifts agree by chance only.
+    if (s.count(5, klass, { as: 'first' }) - 5 === s.count(6, arch, { as: 'first' }) - 6) apart++;
   }
-  assert.ok(same / 300 > 0.15 && same / 300 < 0.33, `same ${same / 300}`);
+  assert.ok(apart / 300 > 0.15 && apart / 300 < 0.33, `shifts that agree: ${apart / 300}`);
+});
+
+test('review m14 (a), QA Q14: groups of the same records in one view with other values under one name do not share a steady part', () => {
+  // QA's smallest case: two groups of one view always given the same records (the options of a Choose One source, two
+  // cards of the same games) publish 15 + p and 17 + p under one name. Each pass both take one more record of one
+  // installation, so their cell parts are drawn again while the difference stays −2. Round 6 gave both one steady
+  // part, which the difference cancels: 48 passes read −2 under every key. Now each has its own.
+  const window = { line: 'constructed', patch: 'p1', window: 'patch', latest: 'p1' };
+  let right = 0;
+  for (let k = 1; k <= 100; k++) {
+    const per = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`t${i}`, 3]));
+    let sum = 0;
+    for (let p = 0; p < 48; p++) {
+      per[`t${p % 6}`]++;
+      const s = createStats({ noise: keyOf(k, '7') });
+      const a = group(per, { source: 'S', card: 'A' });
+      const b = group(per, { source: 'S', card: 'B' });
+      s.nestViews([{ key: 'test-choices', entries: [a, b].map(g => ({ window, group: g })), nesting: { card: 'overlap' } }]);
+      sum += s.count(15 + p, a, { as: 'picked' }) - s.count(17 + p, b, { as: 'picked' });
+    }
+    if (Math.round(sum / 48) === -2) right++;
+  }
+  // Right when the two steady parts happen to agree: (1 + 4 + 9 + 4 + 1) / 81 = 0.23, give or take.
+  assert.ok(right <= 33, `the difference read exactly under ${right} keys of 100`);
+});
+
+test('review m14, C4: a Choose One source polled for 24 publications: its options\' picks do not give their difference away', () => {
+  // The review's twins17.mjs as a test, through the pass: options A and B are offered in every choice of source S, so
+  // their groups are the same records; each publishes `picked` as its share's num. Between publications one choice
+  // picks A and one picks B: both groups change, picked(A) − picked(B) stays. Round 6: right in 195 trials of 200 after
+  // 48 passes; with an own steady part, about one in four.
+  const pickView = {
+    key: 'test-pick', metric: 'test.pick', rules: 'test-pick-1', line: 'constructed', modes: ['ranked'],
+    query: { rank: v => v ?? 'gold' }, nesting: { card: 'overlap' },
+    start: () => new Map(),
+    add(acc, rec) {
+      const pick = rec.body.first ? 'A' : 'B';
+      for (const rank of rec.ranks) {
+        let slice = acc.get(rank);
+        if (!slice) acc.set(rank, slice = Object.assign(new Group({ fmt: rec.fmt, rank, source: 'S' }), { options: new Map() }));
+        slice.add(rec.iid);
+        for (const card of ['A', 'B']) {
+          let o = slice.options.get(card);
+          if (!o) slice.options.set(card, o = Object.assign(new Group({ fmt: rec.fmt, rank, source: 'S', card }), { card, picked: 0 }));
+          o.add(rec.iid);
+          if (pick === card) o.picked++;
+        }
+      }
+    },
+    groups: acc => [...acc.values()].flatMap(s => [s, ...s.options.values()]),
+    finish(acc, ctx) {
+      const body = {};
+      for (const [rank, slice] of acc) {
+        if (ctx.stats.totals(slice).games === null) continue;
+        body[rank] = ctx.stats.rows(slice.options.values(), o => ({ card: o.card, picked: ctx.stats.rate(o.picked, o.games, o) })).rows;
+      }
+      return body;
+    },
+    slice: (body, p) => body[p.rank] ?? [],
+  };
+  const trials = 30;
+  let right = 0;
+  for (let t = 0; t < trials; t++) {
+    const next = random(5000 + t);
+    const kit = recordsKit({ views: [pickView], noise: keyOf(t + 1, 'a') });
+    let difference = 0;
+    for (let i = 1; i <= 12; i++) for (let g = 0; g < 3; g++) { const a = next() < 0.6; difference += a ? 1 : -1; kit.add(i, ranked({ first: a })); }
+    let sum = 0;
+    for (let p = 0; p < 24; p++) {
+      kit.refresh({ force: true });
+      const rows = kit.answer('test-pick').data;
+      sum += rows.find(r => r.card === 'A').picked.num - rows.find(r => r.card === 'B').picked.num;
+      kit.add(1 + Math.floor(next() * 12), ranked({ first: true }));
+      kit.add(1 + Math.floor(next() * 12), ranked({ first: false }));
+    }
+    kit.close();
+    if (Math.round(sum / 24) === difference) right++;
+  }
+  assert.ok(right <= trials / 2.5, `picked(A) − picked(B) read exactly in ${right} trials of ${trials}`);
+});
+
+test('review m14 (a), C1: cards of the same games publish one mean for one sum and draw apart for others, in one view or two', () => {
+  // The review's twinmean.mjs: two cards of the same games (two groups of the same records) publish the mean turn they
+  // are held. The same values: one number, in one view and across two (lent by the sum). Other values, sums 3 apart:
+  // each sum has its own steady part, so 100 draws of the cell parts leave the difference of the sums off by the two
+  // steady parts times a value's worth (round 6: one steady part, the error averaged to 0 under every key).
+  const window = { line: 'constructed', patch: 'p1', window: 'patch', latest: 'p1' };
+  const card = (name, coords = {}) => group(Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`i${i}`, 3])), { fmt: 'standard', rank: 'gold', card: name, ...coords });
+  const base = Array.from({ length: 18 }, (_, i) => 1 + (i % 7));
+  let near = 0;
+  for (let k = 1; k <= 100; k++) {
+    const key = keyOf(k, 'c');
+    for (const views of [['view'], ['view-a', 'view-b']]) {
+      const s = createStats({ noise: key });
+      const [a, b] = [card('A'), card('B')];
+      s.nestViews(views.length === 1 ? [{ key: 'view', entries: [a, b].map(g => ({ window, group: g })), nesting: { card: 'overlap' } }]
+        : [{ key: 'view-a', entries: [{ window, group: a }] }, { key: 'view-b', entries: [{ window, group: b }] }]);
+      assert.deepEqual(s.mean(base, a, null, { as: 'held' }), s.mean(base, b, null, { as: 'held' }), `key ${k}, ${views.join()}: one mean`);
+    }
+    let error = 0;
+    for (let t = 0; t < 100; t++) {
+      const s = createStats({ noise: key });
+      const [a, b] = [card('A'), card('B')];
+      s.nestViews([{ key: 'view', entries: [a, b].map(g => ({ window, group: g })), nesting: { card: 'overlap' } }]);
+      const pa = s.mean(base.map((x, i) => (i === 0 ? x + t : x)), a, null, { as: 'held' });
+      const pb = s.mean(base.map((x, i) => (i === 0 ? x + t + 3 : x)), b, null, { as: 'held' });
+      error += pb.mean * pb.n - pa.mean * pa.n - 3;
+    }
+    if (Math.abs(error / 100) < 0.5) near++;
+  }
+  assert.ok(near <= 40, `the difference of the sums read within 0.5 under ${near} keys of 100`);
+});
+
+test('review m15: the patch window keeps its place when the next patch starts: the same records publish the same numbers', () => {
+  // The review's boundary.mjs: the records of p1 are of its first week, so its patch, 30 days and 7 days are the same
+  // records and share the place that sorts first. When p2 starts, p1's patch window is the previous patch's and its 30
+  // and 7 days are no longer built. With 30 days first (round 6) the patch window then drew a new steady part under 292
+  // keys of 300; with the patch first it keeps its own.
+  const P1 = { v: 1, lines: { constructed: [{ id: 'p1', fromBuild: 100, fromDay: TODAY - 40 }] } };
+  const P2 = checkPatches({ v: 1, lines: { constructed: [{ id: 'p1', fromBuild: 100, fromDay: TODAY - 40 }, { id: 'p2', fromBuild: 200, fromDay: TODAY }] } });
+  const read = kit => {
+    const d = kit.answer('test-winrate', { patch: 'p1', window: 'patch', rank: 'gold' }).data;
+    const r = d.rows.find(x => x.cls === 'MAGE');
+    return [d.games, d.installs, r.games, r.installs, r.winrate.num, r.winrate.den];
+  };
+  for (let k = 1; k <= 60; k++) {
+    const kit = recordsKit({ views: [winrateView()], patches: P1, noise: keyOf(k, 'e') });
+    for (let i = 1; i <= 8; i++) for (let g = 0; g < 5; g++) kit.add(i, ranked({ build: 100, day: TODAY - 5, res: (i + g) % 3 === 0 ? 'W' : 'L' }));
+    kit.refresh();
+    const before = read(kit);
+    assert.deepEqual(kit.answer('test-winrate', { patch: 'p1', window: '30d', rank: 'gold' }).data.games, before[0], 'twins before the boundary');
+    kit.nextPublication();
+    kit.refresh({ patches: P2 });
+    assert.equal(kit.answer('test-winrate', { patch: 'p1', window: '30d' }).reason, 'no_window', 'p1 is the previous patch');
+    assert.deepEqual(read(kit), before, `key ${k}`);
+    kit.close();
+  }
 });
 
 test('another key gives other shifts: the key decides them, not the records alone', () => {
@@ -384,7 +527,8 @@ test('a name stands for one count of a group in a pass; one count published twic
     assert.equal(first.num, p.dist[0]);
     assert.equal(s.count(5, h, { as: 'firsts' }), p.dist[0]);
   }
-  // A view whose two rates share a name is not published, without noise too: its own tests meet it.
+  // A view whose two rates share a name is not published, without noise too: its own tests meet it. Its line names the
+  // cause (review n7), as a code: on the host it is told from other failures of `finish`.
   const twice = winrateView({ key: 'test-twice', finish(acc, ctx) {
     const body = {};
     for (const [key, slice] of acc) {
@@ -396,7 +540,8 @@ test('a name stands for one count of a group in a pass; one count published twic
   const kit = recordsKit({ views: [twice] });
   for (let i = 0; i < 12; i++) kit.add(1 + (i % 6), ranked({ res: i % 2 ? 'W' : 'L' }));
   kit.refresh();
-  assert.deepEqual(kit.logs.filter(l => l.error === 'records_view_failed').map(l => [l.view, l.stage]), [['test-twice', 'finish']]);
+  assert.deepEqual(kit.logs.filter(l => l.error === 'records_view_failed'), [{ ok: false, error: 'records_view_failed', view: 'test-twice',
+    stage: 'finish', cause: 'noise_name' }]);
   kit.close();
 });
 
@@ -539,7 +684,7 @@ test('a pass with a key publishes moved counts; a rebuild publishes the same, a 
   [exact, kit].forEach(k => k.close());
 });
 
-test('the pool makes its noise key once, in the pass, says so in one line, keeps it in its own row and never serves it', () => {
+test('the pool makes its noise key once, in the pass, says so in one line, keeps it in its own row and never serves it', async () => {
   const kit = recordsKit({ views: [winrateView()] });
   fill(kit);
   // The service's pass: no key given, so the pool's own.
@@ -553,12 +698,12 @@ test('the pool makes its noise key once, in the pass, says so in one line, keeps
   fill(same);
   same.refresh();
   assert.deepEqual(answers(same), own);
-  // The next pass keeps the key; a forget withdraws the views and leaves the key; no answer holds it.
+  // The next pass keeps the key; a forget withdraws its slices and leaves the key; no answer holds it.
   kit.refresh({ noise: undefined, force: true });
   assert.equal(kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body, key);
   assert.deepEqual(answers(kit), own);
   assert.equal(kit.logs.filter(l => l.status === 'records_noise_key').length, 1);
-  kit.forget(100);
+  await kit.forget(100);
   assert.equal(kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body, key);
   assert.equal(kit.status().views, 1, 'the key is no view');
   assert.equal(kit.request('records-key').status, 404);
@@ -586,6 +731,20 @@ test('review m10: a row that is not a key stops the pass and is never overwritte
   kit.close();
 });
 
+test('review m13, QA N4: the first key of a pool whose passes ran with no view (deploy 1) is made, not replaced', () => {
+  // Production ran record passes from deploy 1 on, with no view loaded and no key: the state row is there, no view row.
+  const kit = recordsKit({ views: [] });
+  fill(kit);
+  assert.equal(kit.refresh().built, true);
+  assert.equal(kit.status().views, 0);
+  // Deploy 2 brings the views and the pool's own key: nothing was ever published, so the key is made.
+  kit.modules.views.push(checkView(winrateView()).view);
+  kit.nextPublication();
+  assert.equal(kit.refresh({ noise: undefined }).built, true);
+  assert.deepEqual(kit.logs.filter(l => l.status === 'records_noise_key'), [{ ok: true, status: 'records_noise_key', change: 'made' }]);
+  kit.close();
+});
+
 test('steadyNumbers finds a count a view publishes as it is: the noise does not reach it', () => {
   const raw = winrateView({ key: 'test-raw', finish(acc, ctx) {
     const body = {};
@@ -610,42 +769,69 @@ test('steadyNumbers finds a count a view publishes as it is: the noise does not 
   assert.deepEqual(steadyNumbers(build(raw), ask('test-raw')), ['*.rows.*.games', '*.rows.*.installs', '*.suppressed']);
 });
 
+/** The classes of a fixture's 44 groups (4 ranks × 11 classes). */
+const CLASSES = ['MAGE', 'PRIEST', 'ROGUE', 'WARLOCK', 'HUNTER', 'DRUID', 'PALADIN', 'SHAMAN', 'WARRIOR', 'DEMONHUNTER', 'DEATHKNIGHT'];
+/** A view listing a group of each rank and class with its games, installations and wins, in a fixed order. */
+const boundView = {
+  key: 'test-bound', metric: 'test.bound', rules: 'test-bound-1', line: 'constructed', modes: ['ranked'], query: {},
+  start: () => new Map(),
+  add(acc, rec) {
+    const id = `${rec.body.rank}|${rec.body.cls}`;
+    let g = acc.get(id);
+    if (!g) acc.set(id, g = new Group({ rank: rec.body.rank, cls: rec.body.cls }));
+    g.add(rec.iid);
+  },
+  groups: acc => [...acc.values()],
+  finish: (acc, ctx) => ({ list: [...acc.keys()].sort().map(id => {
+    const g = acc.get(id);
+    return { id, games: ctx.stats.count(g), installs: ctx.stats.installs(g), wins: ctx.stats.count(0, g, { as: 'wins' }) };
+  }) }),
+  slice: body => body,
+};
+/** A kit of boundView with the noise key `key`, each group's 5 installations given their records by `fill(kit, rank, cls, from)`. */
+const boundKit = fill => key => {
+  const kit = recordsKit({ views: [boundView], noise: key });
+  let n = 200;
+  for (const rank of ['bronze', 'silver', 'gold', 'platinum']) {
+    for (const cls of CLASSES) {
+      fill(kit, rank, cls, n);
+      n += 5;
+    }
+  }
+  kit.refresh();
+  return kit;
+};
+const askBound = kit => kit.answer('test-bound').data;
+
 test('review m12: steadyNumbers does not take a count on a bound for one written as it is (32 keys)', () => {
   // 44 groups of 10 games of 5 installations, none won, listed in a fixed order: each group's games sit on the side of
   // minGames, its installations on 5 and its wins on 0, each a bound. A count stays on its bound under one key with a
   // chance of about 0.6, so under 8 keys some of these 132 counts do, under 32 none. (A list sorted by its published
   // counts is another matter: its last place tends to hold the bound under every key.)
-  const CLASSES = ['MAGE', 'PRIEST', 'ROGUE', 'WARLOCK', 'HUNTER', 'DRUID', 'PALADIN', 'SHAMAN', 'WARRIOR', 'DEMONHUNTER', 'DEATHKNIGHT'];
-  const bound = {
-    key: 'test-bound', metric: 'test.bound', rules: 'test-bound-1', line: 'constructed', modes: ['ranked'], query: {},
-    start: () => new Map(),
-    add(acc, rec) {
-      const id = `${rec.body.rank}|${rec.body.cls}`;
-      let g = acc.get(id);
-      if (!g) acc.set(id, g = new Group({ rank: rec.body.rank, cls: rec.body.cls }));
-      g.add(rec.iid);
-    },
-    groups: acc => [...acc.values()],
-    finish: (acc, ctx) => ({ list: [...acc.keys()].sort().map(id => {
-      const g = acc.get(id);
-      return { id, games: ctx.stats.count(g), installs: ctx.stats.installs(g), wins: ctx.stats.count(0, g, { as: 'wins' }) };
-    }) }),
-    slice: body => body,
-  };
-  const build = key => {
-    const kit = recordsKit({ views: [bound], noise: key });
-    let n = 200;
-    for (const rank of ['bronze', 'silver', 'gold', 'platinum']) {
-      for (const cls of CLASSES) {
-        for (let i = 0; i < 10; i++) kit.add(n + (i % 5), ranked({ rank, cls, res: 'L' }));
-        n += 5;
-      }
+  const build = boundKit((kit, rank, cls, from) => { for (let i = 0; i < 10; i++) kit.add(from + (i % 5), ranked({ rank, cls, res: 'L' })); });
+  assert.equal(askBound(build(NOISE_KEY)).list.length, 44);
+  assert.notDeepEqual(steadyNumbers(build, askBound, 8), []);
+  assert.deepEqual(steadyNumbers(build, askBound), []);
+});
+
+test('QA Q16: a fixture declares its installations through installations(): 5 games of 5 installations would pin them', () => {
+  // QA's case, m12 with 5 games a group, one record an installation: the installations sit on 5 from below and on the
+  // published games from above, 0.85 under a key, and under 32 keys some group's stay there in every key, taken for a
+  // count written as it is. Declared through `installations`, each installation has two records.
+  const one = boundKit((kit, rank, cls, from) => { for (let i = 0; i < 5; i++) kit.add(from + i, ranked({ rank, cls, res: 'L' })); });
+  const declared = boundKit((kit, rank, cls, from) => installations(kit, { installs: 5, from }, () => ranked({ rank, cls, res: 'L' })));
+  // How often a group's installations are published as 5, over 16 keys: about 0.85 with one record each, 0.62 with two.
+  const atFive = build => {
+    let five = 0;
+    for (let k = 1; k <= 16; k++) {
+      const kit = build(keyOf(k, '3'));
+      five += askBound(kit).list.filter(g => g.installs === 5).length;
+      kit.close();
     }
-    kit.refresh();
-    return kit;
+    return five / (16 * 44);
   };
-  const ask = kit => kit.answer('test-bound').data;
-  assert.equal(ask(build(NOISE_KEY)).list.length, 44);
-  assert.notDeepEqual(steadyNumbers(build, ask, 8), []);
-  assert.deepEqual(steadyNumbers(build, ask), []);
+  const [pinned, loose] = [atFive(one), atFive(declared)];
+  assert.ok(pinned > 0.78 && loose < 0.7, `installations published as 5: ${pinned} with one record, ${loose} with two`);
+  assert.deepEqual(steadyNumbers(declared, askBound), []);
+  assert.throws(() => installations(null, { installs: 5, perInstall: 1 }, () => ranked()), /two records an installation/);
 });

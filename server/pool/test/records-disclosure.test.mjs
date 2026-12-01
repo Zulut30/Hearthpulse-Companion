@@ -605,6 +605,8 @@ test('round 6, C3 r.4: a corner under 0 hides its group, not the view: a list co
   // Round 4 refused the view (nesting_outside); now (7d, counted) is hidden as for a corner that fails, and the rest is
   // published. Left published, it would give i6's games: (7d, all) − (7d, counted) − (30d, all) + (30d, counted).
   assert.deepEqual(kit.logs.filter(l => l.error === 'records_view_failed'), []);
+  // Hidden for a corner under 0: counted in /healthz, so a view whose groups stop nesting shows there (review n7).
+  assert.equal(kit.status().under0, 1);
   const data = window => kit.answer('test-counted', { window }).data;
   assert.deepEqual([data('7d').games, data('7d').installs, data('7d').counted], [31, 16, null]);
   for (const window of ['30d', 'patch']) {
