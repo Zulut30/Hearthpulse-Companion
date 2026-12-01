@@ -208,7 +208,8 @@ Accounting performance limit: both usage() and metadata() scan capture records. 
 The service computes Hearthpulse's own numbers from game records and serves them at `GET /v2/analytics/records/<view>`
 ([docs/analytics-records.md](../../../docs/analytics-records.md)). The pass runs in the service queue at most once a
 minute when due (new records wait 30 minutes after the last pass, views a deletion withdrew 10 minutes; a new day or a
-new version rebuild at once), in one transaction; no migration (`snap` rows `records` and `records:<view>`).
+new version rebuild at once), in one transaction; no migration (`snap` rows `records` and `records:<view>`). Deletions
+can so make a pass every 10 minutes: a known limit (analytics-records.md, "Nested groups"), not a fault.
 `/healthz` shows `records: {built, views, published, withdrawn, failed, passMs}`: `passMs` is how long the last pass
 took, and the whole service waits that long (a pass is synchronous). Until the first view is merged (wave 2) no view
 is loaded and every `/v2/analytics/records/<view>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
@@ -256,7 +257,7 @@ intake of records included. Fix the file and deploy again; the views rebuild wit
 | Code | Meaning | What waits |
 |---|---|---|
 | `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back | every view keeps its previous row; the next minute tries again |
-| `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice), declared groups that do not nest as it says (`stage: groups`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none); the others publish; retried by the next pass due anyway (new records 30 minutes after the last pass, a new day or version), so a broken view shows once in 30 minutes, not every minute |
+| `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none); the others publish; retried by the next pass due anyway (new records 30 minutes after the last pass, a new day or version), so a broken view shows once in 30 minutes, not every minute |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |
 | `records_module_rejected` | at start, a module under `node/records/derive` or `views` did not load or broke the contract (`module`, `reason`) | that module is left out until a fixed deploy |
 | `records_patches_invalid` | at start, `server/pool/data/balance-patches.json` is missing or malformed (`cause: invalid_balance_patches`) | every view is off until a deploy with a fixed file; the rest of the service runs |
