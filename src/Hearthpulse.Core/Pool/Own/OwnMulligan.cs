@@ -37,12 +37,13 @@ public static partial class OwnMulligan
 
     /// <summary>
     /// The published slice of an answer, with what was asked, the period and the snapshot's time; null for any other state,
-    /// another metric or other rules.
+    /// another metric or other rules, and for a slice the pool hides or that lists no card (review m6: the overlay shows
+    /// its numbers only where they exist).
     /// </summary>
     public static OwnMulliganSlice? SliceOf(OwnStatsAnswer<OwnMulliganSlice> answer, OwnMulliganQuery query)
     {
         ArgumentNullException.ThrowIfNull(answer);
-        return answer is { State: OwnStatsState.Ok, Metric: Metric, RulesVersion: Rules, Data: { } data }
+        return answer is { State: OwnStatsState.Ok, Metric: Metric, RulesVersion: Rules, Data: { Games: not null, Cards.Count: > 0 } data }
             ? data with { Query = query, Period = answer.Period, Published = answer.Published }
             : null;
     }
@@ -142,7 +143,8 @@ public sealed record OwnMulliganQuery(string Format, string Rank, string Class, 
 /// <summary>
 /// One slice of the guide, the view's <c>data</c> (contract K5): totals null under the pool's thresholds or for a slice
 /// nobody played; <see cref="Base"/> is the win rate the cards' deltas are measured against; cards with a rankable
-/// opening win rate first. <see cref="Query"/>, <see cref="Period"/> and <see cref="Published"/> are set by <see cref="OwnMulligan.SliceOf"/>.
+/// opening win rate first. <see cref="Query"/>, <see cref="Period"/> and <see cref="Published"/> are set by
+/// <see cref="OwnMulligan.SliceOf"/>; the guide in the game adds <see cref="Asked"/> and <see cref="ArchetypeName"/>.
 /// </summary>
 public sealed record OwnMulliganSlice(int? Games, int? Installs, string Quality, OwnRate? Base, int? Suppressed, IReadOnlyList<OwnMulliganCard> Cards)
 {
@@ -152,12 +154,26 @@ public sealed record OwnMulliganSlice(int? Games, int? Installs, string Quality,
 
     private IReadOnlyDictionary<string, OwnMulliganCard>? _byId;
 
+    /// <summary>The slice these numbers are: format, rank bucket, class, the pool's archetype key or null, coin, window.</summary>
     public OwnMulliganQuery? Query { get; init; }
+
+    /// <summary>
+    /// The guide in the game: the deck's own slice, which it asked first; <see cref="Query"/> is wider when that slice had
+    /// no value (any coin, then every rank, then the class). Null outside the game.
+    /// </summary>
+    public OwnMulliganQuery? Asked { get; init; }
+
+    /// <summary>The name of <see cref="Query"/>'s archetype in the interface language; null for a class's slice or outside the game.</summary>
+    public string? ArchetypeName { get; init; }
 
     public OwnPeriod? Period { get; init; }
 
     /// <summary>When the pool published these numbers (Unix milliseconds, UTC); null when it did not say.</summary>
     public long? Published { get; init; }
+
+    /// <summary>Whether some card has a number with a value: a slice listing only counts shows nothing in the overlay.</summary>
+    public bool HasValues => Cards.Any(c => c.Kept?.Value is not null || c.Opening?.Value is not null || c.Drawn?.Value is not null
+        || c.Played?.Value is not null || c.TurnsHeld?.Mean is not null || c.TurnPlayed?.Mean is not null);
 
     /// <summary>The card's row, or null when the slice has none for it.</summary>
     public OwnMulliganCard? Card(string cardId) =>

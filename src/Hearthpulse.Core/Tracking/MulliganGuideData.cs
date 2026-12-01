@@ -175,9 +175,9 @@ public sealed record GuideArchetype(int Id, string Name, string Class, IReadOnly
     public IReadOnlyList<DeckMulliganSlice> DeckSlices { get; init; } = [];
 
     /// <summary>
-    /// Hearthpulse's own numbers for the deck's slice (<see cref="OwnMulligan"/>; its query, period and time with it), null
-    /// until the stats pool publishes one. Beside the guide's numbers, never mixed in: the keep/replace call and the
-    /// estimate of the hand do not read it.
+    /// Hearthpulse's own numbers for the deck's slice, as <see cref="MulliganGuideSource.OwnFor"/> gives them (a deck
+    /// without a guide gets them there and on <see cref="MulliganView.Own"/>); null until the stats pool publishes a value.
+    /// Beside the guide's numbers, never mixed in: the keep/replace call and the estimate of the hand do not read it.
     /// </summary>
     public OwnMulliganSlice? Own { get; init; }
 }
