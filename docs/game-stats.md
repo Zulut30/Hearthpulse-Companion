@@ -258,7 +258,7 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
     that finds it missing (withdrawn, or built on an earlier day), inside its request queue: intake waits meanwhile.
     Never cached (`no-store`): a forget must not leave totals behind. The cost is a known limit (A3, QA Q2). Measured
     2026-12-01 on a shared Windows 11 machine, Node 24.19, the service's SQLite adapter: 46,500 synthetic records of
-    1.6 KB in the window, half of them Ranked, build 12.8-13.9 s (days 2.4-2.7 s, pair table 1.9-2.6 s, choices and
+    1.6 KB in the window, half of them Ranked, build 12.8-13.9 s (days 2.4-2.7 s, pair table 2.2-2.6 s, choices and
     mulligan 3.8-4.2 s each); one sender posing as five installs, 1,000 records of 120 choices of 8 options,
     4.3-5.2 s and a 27 KB body. The choice query grows with the options offered in the window, about 4-5 s a million.
 - `GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>` → `{v, metric, rules, fmt, cls, window, updated,
