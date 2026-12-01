@@ -223,22 +223,30 @@ with one record can blank the views of that record's line every day, from a forg
 publication (analytics-records.md, "Deletion"). Watch for it after the deploy:
 
 ```
-journalctl -u hearthpulse-pool --since "$(date -u +%F) 04:00" | grep records_withdrawn
+journalctl -u hearthpulse-pool --since "$(date -u +%F) 04:00 UTC" | grep records_withdrawn
+journalctl -u hearthpulse-pool --since "$(date -u -d '7 days ago' +%F) 04:00 UTC" -o short-iso | grep records_withdrawn
 curl -s http://127.0.0.1:3181/healthz
 ```
 
-(`records.withdrawals` in the second.) A view withdrawn on most days soon after 04:00, or several withdrawals of a
-view in a day, is misuse or more opt-outs than the pool can carry: tell the owner. Nothing on the host needs changing,
-and each withdrawal ends at the next publication.
+(The day's publication, the last seven, and `records.withdrawals` in the third. The time zone is written out:
+journalctl reads a time without one in the host's.) Tell the owner when a view has `records_withdrawn` lines on 3 or
+more of the last 7 publication days, or 3 or more in one publication day (`records.withdrawals` 3 or more before 04:00
+UTC). That is misuse or more opt-outs than the pool carries: by the model in analytics-records.md ("What withdrawals
+cost"), 3 days of 7 leave about a quarter of the evenings without the line's own numbers. Nothing on the host needs
+changing, and each withdrawal ends at the next publication; what to change is the owner's choice among the options
+listed there.
 
 **The publication hour after a deploy.** `curl -s http://127.0.0.1:3181/healthz` shows `records.built`, the time of
 the last publication, and `records.next`, the next one (ms since 1970, UTC; `date -ud @<ms/1000>` reads them). Right
-after the first deploy of the daily rule the pass publishes within a minute (`built` is now, `next` tomorrow 04:00
-UTC); after a later deploy `built` stays the morning's. After 04:01 UTC: `built` moved to between 04:00 and 04:01 of
-the day and `next` to the next day's 04:00, and `journalctl -u hearthpulse-pool --since "$(date -u +%F) 04:00" | grep
-records_` shows no `records_refresh_failed`. A `next` in the past means the day's publication is late (the answers say
-`stale: true` 15 minutes after the hour): look for `records_refresh_failed` lines, which repeat every minute until the
-pass goes through.
+after the first deploy of the daily rule the pass publishes within a minute: `built` is now and `next` the coming 04:00
+UTC, today's when the deploy was before 04:00 (that first publication is then the day before, and 04:00 publishes the
+day), tomorrow's otherwise. After a later deploy `built` stays the morning's. After 04:01 UTC: `built` moved to between
+04:00 and 04:01 of the day and `next` to the next day's 04:00, and `journalctl -u hearthpulse-pool --since "$(date -u
++%F) 04:00 UTC" | grep records_` shows no `records_refresh_failed`. A `next` in the past means the day's publication is
+late (the answers say `stale: true` 15 minutes after the hour): look for `records_refresh_failed` lines, which repeat
+every minute until the pass goes through. A `built` later than now means the clock was ahead when that pass ran: no
+publication comes until the clock reaches that day, and the answers say `stale: true` until it reaches `built`. Put the
+clock right (NTP) and tell the owner when it lasted past a 04:00.
 
 Published counts carry the pool's noise (analytics-records.md, "Noise"). Its key is the `snap` row `records-key`, 32
 random bytes the first pass made: no host setting, nothing to configure. Keep it with the database (a backup carries
@@ -261,6 +269,18 @@ sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "ATTACH '<the current pool.sqlite,
 
 Then start the service. A copy that already holds the same key needs nothing; when the current database is lost as
 well, the copy's key, or a new one, stands, and the counts move once.
+
+**Rolling back the code alone** to a release that keeps no index of the views (deploy 1's `8f8b9b1e` and older), the
+data left as it is. Such code leaves the rows `records-in:<view>` and `records-out:<view>` alone: its forget does not
+take the installation's key out of them, which a forget must. With the service stopped, before the old code starts, as
+the service account:
+
+```
+sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "DELETE FROM snap WHERE mode LIKE 'records-in:%' OR mode LIKE 'records-out:%'"
+```
+
+Leave `records-key`: the old code does not read it, and the next deploy of the views publishes with it again. A new
+key would give every count a second reading.
 
 `/healthz` shows `records: {built, next, views, published, withdrawn, withdrawals, failed, passMs, under0}`: `built`
 and `next` the last and the next publication, `withdrawn` the views withdrawn now, `withdrawals` the views forgets
@@ -306,7 +326,11 @@ of it (data/README.md, "Find the build"). A forgotten entry merges two
 patches in the numbers; it is part of the deploy checklist after every patch. A malformed file switches the views off
 and nothing else: one journal line `records_patches_invalid` at start, every `/v2/analytics/records/<view>` answers
 503 `records_off` (`retry-after: 60`), the next pass removes the published view rows, and the service runs on, the
-intake of records included. Fix the file and deploy again; the views rebuild within a minute of the restart.
+intake of records included. Fix the file and deploy again. If no pass ran under the broken file (`records.views` of
+`/healthz` is still the number of views), the views answer at once with the publication they had. A pass under it (the
+first 04:00 UTC after the broken deploy, or the deploy's first pass when the day's publication was due) removed their
+rows: they answer `not_published` until the next 04:00 UTC after the fix. A file broken on one day and fixed after
+04:00 the next leaves the views without numbers for about 42 hours.
 
 **Log codes** (one JSON line each, in the journal; codes, keys and counts only, never a record or an id):
 
@@ -314,7 +338,7 @@ intake of records included. Fix the file and deploy again; the views rebuild wit
 |---|---|---|
 | `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back. `cause: records_noise_key_invalid`: the `records-key` row is not a key ("Record views" above) | every view keeps its previous row; the next minute tries again, until the day's publication goes through |
 | `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice; `cause`: our code, as `noise_name` for one name on two counts of a group or `nesting_outside`, or `error` for any other throw), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`, `cause: nesting_undeclared`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none) and its index, said `stale`; the others publish; retried by the next day's publication, so a broken view shows once a day |
-| `records_index_unreadable` | a forget found a view's index unreadable (`view`) | that view is withdrawn until the next publication, which writes the index anew |
+| `records_index_unreadable` | a forget found a view's index unreadable (`view`); logged once the forget commits | that view is withdrawn until the next publication, which writes the index anew |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |
 | `records_module_rejected` | at start, a module under `node/records/derive` or `views` did not load or broke the contract (`module`, `reason`) | that module is left out until a fixed deploy |
 | `records_patches_invalid` | at start, `server/pool/data/balance-patches.json` is missing or malformed (`cause: invalid_balance_patches`) | every view is off until a deploy with a fixed file; the rest of the service runs |

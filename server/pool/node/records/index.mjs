@@ -255,7 +255,9 @@ function dropIndex(db, key) {
 export function refresh(db, { modules, patches, now = Date.now(), force = false, thresholds = recordThresholds(), log = console.error,
   timer = () => performance.now(), noise } = {}) {
   const started = timer();
-  const today = Math.floor(now / DAY);
+  // The publication day, not the UTC day: a pass before PUBLISH_HOUR publishes the day before, so the day's own windows
+  // are published once, at the hour (review m16).
+  const today = publicationOf(now);
   const m = memo(db);
   db.exec('SAVEPOINT records_refresh');
   try {
@@ -306,11 +308,12 @@ export function refresh(db, { modules, patches, now = Date.now(), force = false,
  * the installation played (format, rank, class, archetype); which views go tells only which views took its records, by
  * their line and modes (round 8). Nothing is rebuilt: no new snapshot to average, no difference of two snapshots that is
  * the deleted records alone. An installation the publication did not count (its records came after it) withdraws
- * nothing. An index that cannot be read withdraws its view (records_index_unreadable). Every index is read, also of a
- * view that no longer loads, so no key of the installation is left. Returns [{view, withdrawals}]: each view it
- * withdrew and how many forgets withdrew it since its publication; `logWithdrawal` says so once the forget commits.
+ * nothing. An index that cannot be read withdraws its view. Every index is read, also of a view that no longer loads,
+ * so no key of the installation is left. Returns [{view, withdrawals, unreadable}]: each view it withdrew, how many
+ * forgets withdrew it since its publication, and whether its index could not be read; `logWithdrawal` says so once the
+ * forget commits, and a forget that rolls back says nothing (review n11).
  */
-export function forget(db, iid, { log = console.error } = {}) {
+export function forget(db, iid) {
   const key = installKey(iid);
   const upsert = db.prepare(UPSERT);
   const head = db.prepare('SELECT last_row, built FROM snap WHERE mode = ?');
@@ -321,9 +324,9 @@ export function forget(db, iid, { log = console.error } = {}) {
     if (head.get(rowOf(view))?.built !== index.built) continue;
     let keys = null;
     try { keys = JSON.parse(index.body); } catch { /* unreadable: below */ }
-    if (!Array.isArray(keys)) {
+    const unreadable = !Array.isArray(keys);
+    if (unreadable) {
       db.prepare('DELETE FROM snap WHERE mode = ?').run(index.mode);
-      log(JSON.stringify({ ok: false, error: 'records_index_unreadable', view }));
     } else {
       // One occurrence: two installations of the same 64-bit key would each keep theirs.
       const at = keys.indexOf(key);
@@ -335,16 +338,17 @@ export function forget(db, iid, { log = console.error } = {}) {
     const before = head.get(OUT + view);
     const withdrawals = (before?.built === index.built ? before.last_row : 0) + 1;
     upsert.run(OUT + view, withdrawals, index.built, '');
-    withdrawn.push({ view, withdrawals });
+    withdrawn.push({ view, withdrawals, unreadable });
   }
   return withdrawn;
 }
 
 /**
- * The lines of a committed forget (`forget`'s result): one a view it withdrew, with how many forgets withdrew that view
- * since its publication; nothing of the installation.
+ * The lines of a committed forget (`forget`'s result): records_index_unreadable for each index it could not read, then
+ * one a view it withdrew, with how many forgets withdrew that view since its publication; nothing of the installation.
  */
 export function logWithdrawal(result, log = console.error) {
+  for (const { view, unreadable } of result ?? []) if (unreadable) log(JSON.stringify({ ok: false, error: 'records_index_unreadable', view }));
   for (const { view, withdrawals } of result ?? []) log(JSON.stringify({ ok: true, status: 'records_withdrawn', view, withdrawals }));
 }
 
@@ -391,7 +395,8 @@ function snapshot(db, key) {
  * GET /v2/analytics/records/<view> (K4): {status, body}. 404 unknown_view, 400 invalid_query, else 200 with the
  * envelope: available, or not_published / rebuilding / no_window / unsupported_mode with `data: null`. Reads only the
  * published rows; never builds. `stale` says the numbers are older than the publication they should come from: the
- * view failed in the last one, or the day's publication is late.
+ * view failed in the last one, the day's publication is late, or the last one was made by a clock that ran ahead and
+ * has come back, so none comes until the clock reaches its day (review n10).
  */
 export function answer(db, key, params, { modules, log = console.error, now = Date.now() } = {}) {
   const view = modules.views.find(v => v.key === key);
@@ -415,7 +420,7 @@ export function answer(db, key, params, { modules, log = console.error, now = Da
   const late = state !== null && !(state.publication >= day) && now - publicationTime(day) >= LATE;
   const known = {
     derivers: snap.value.derivers, published: snap.built, thresholds: snap.value.thresholds,
-    stale: state !== null && (snap.built !== state.built || late),
+    stale: state !== null && (snap.built !== state.built || late || state.built > now),
     windows: snap.value.windows.map(w => ({ patch: w.patch, window: w.window })),
   };
   const patch = query.patch ?? snap.value.latest ?? UNKNOWN;

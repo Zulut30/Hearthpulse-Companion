@@ -57,10 +57,18 @@ const WITHDRAW = "DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')";
 // published once a day from the records of the 90 days up to that day. A forget withdraws the views that took the
 // deleted records through env.RECORDS (the Node service's hook, in the forget's transaction; docs/analytics-records.md,
 // "Deletion"). The clean-up withdraws a view only when its publication read a record the clean-up deletes, which a
-// view published in the last 91 days never did: 180 days old is older than any view reads. Read before the delete.
+// view published in the last 91 days never did: 180 days old is older than any view reads. That publication's index
+// and count of withdrawals (`records-in:<view>`, `records-out:<view>`) go with it, so no key of an installation outlives
+// the records it read (review n12). The first day a publication read is 89 days before its publication day, which is
+// the day of `built`, or the day before for a pass before 04:00 UTC (review m16): 90 days before `built`'s day takes
+// both. Read before the delete.
 export const RECORD_VIEWS = "records:";
 const WITHDRAW_RECORDS = `UPDATE snap SET body = '' WHERE mode LIKE '${RECORD_VIEWS}%' AND octet_length(body) > 0
-  AND EXISTS (SELECT 1 FROM e WHERE e.day >= snap.built / ${DAY} - 89 AND `;
+  AND EXISTS (SELECT 1 FROM e WHERE e.day >= snap.built / ${DAY} - 90 AND `;
+// The same first day, for the index rows of each view (`v`).
+const DROP_RECORD_INDEXES = `DELETE FROM snap WHERE (mode LIKE 'records-in:%' OR mode LIKE 'records-out:%')
+  AND EXISTS (SELECT 1 FROM snap AS v WHERE v.mode = '${RECORD_VIEWS}' || substr(snap.mode, instr(snap.mode, ':') + 1)
+    AND EXISTS (SELECT 1 FROM e WHERE e.day >= v.built / ${DAY} - 90 AND e.day < ?1))`;
 // The deletion fence. D1 gives a build no transaction across its reads, so a forget can land between the moment a
 // build read the records and the moment it publishes. Row 'events-rev' of `snap` counts deletions (in last_row): every
 // batch that deletes records raises it, a build notes it before its first read, and PUBLISH writes only while it is
@@ -262,6 +270,7 @@ export async function forgetEvents(body, env, reply) {
 /** Deletes records older than KEEP_DAYS and the events' old daily counters. */
 export async function pruneEvents(env, today = Math.floor(Date.now() / DAY)) {
   await env.DB.batch([
+    env.DB.prepare(DROP_RECORD_INDEXES).bind(today - KEEP_DAYS),
     env.DB.prepare(WITHDRAW_RECORDS + "day < ?1)").bind(today - KEEP_DAYS),
     env.DB.prepare("DELETE FROM e WHERE day < ?1").bind(today - KEEP_DAYS),
     env.DB.prepare("DELETE FROM equota WHERE day < ?1").bind(today - 7),

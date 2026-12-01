@@ -202,12 +202,18 @@ test('round 7: a forget has done all its writes when the call returns, as the se
   return pending.then(a => assert.deepEqual(a.body, { ok: true, deleted: 2 }));
 });
 
-test('round 8: an index that cannot be read withdraws its view, with one line', async () => {
+test('round 8: an index that cannot be read withdraws its view, with one line once the forget commits (review n11)', async () => {
   const kit = recordsKit({ views: [winrateView(), traceView()] });
   for (let i = 0; i < 12; i++) kit.add(1 + (i % 6), ranked());
   kit.refresh();
   kit.db.prepare("UPDATE snap SET body = 'not json' WHERE mode = 'records-in:test-winrate'").run();
-  kit.forget(1);
+  // A forget that fails in its batch rolls back what its hook did: nothing happened, so nothing is said.
+  kit.db.exec("CREATE TRIGGER forget_fails BEFORE DELETE ON e BEGIN SELECT RAISE(ABORT, 'synthetic'); END");
+  await assert.rejects(kit.forget(1));
+  kit.db.exec('DROP TRIGGER forget_fails');
+  assert.deepEqual(kit.logs, []);
+  assert.equal(kit.answer('test-winrate').available, true);
+  await kit.forget(1);
   for (const q of [{}, { rank: 'silver' }, { fmt: 'wild' }]) assert.equal(kit.answer('test-winrate', q).reason, 'rebuilding', JSON.stringify(q));
   assert.equal(kit.answer('test-trace').reason, 'rebuilding');
   assert.deepEqual(kit.logs, [{ ok: false, error: 'records_index_unreadable', view: 'test-winrate' }, withdrawn('test-trace', 1), withdrawn('test-winrate', 1)]);

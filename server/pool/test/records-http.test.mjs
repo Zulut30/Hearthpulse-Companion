@@ -16,6 +16,10 @@ const iid = n => (0xabcd00 + n).toString(16).padStart(32, '0');
 const game = (n, o = {}) => ({ id: (0x99000 + n).toString(16).padStart(32, '0'), day: DAY, mode: 'ranked', fmt: 'standard', rank: 'gold', cls: 'MAGE', res: n % 2 ? 'W' : 'L', ...o });
 const get = (pool, path) => fetch(`${pool.url}${path}`);
 const post = (pool, path, body) => fetch(`${pool.url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+// The passes run at noon UTC of the records' day, inside that day's publication whatever the hour of the run: before
+// 04:00 UTC the clock's own publication is the day before, whose windows end before the records (review m16), and an
+// hour after 03:00 is the next publication (QA Q17).
+const NOON = (DAY + 0.5) * 86_400_000;
 
 /** Twelve games of six installs, through the public intake. */
 async function seed(pool) {
@@ -62,7 +66,7 @@ test('AC7: before any pass a view answers 200 not_published; refusals are 400, 4
 test('AC7: after the pass the view is published, and the routes that were there before answer as before', async t => {
   const f = await setup(t, { records: RECORDS });
   await seed(f.pool);
-  assert.deepEqual((await f.pool.refreshRecords()).built, true);
+  assert.deepEqual((await f.pool.refreshRecords({ now: NOON })).built, true);
   const published = await (await get(f.pool, '/v2/analytics/records/test-winrate?rank=gold')).json();
   assert.equal(published.available, true);
   assert.deepEqual(published.period.patch, 'unknown');
@@ -99,7 +103,7 @@ test('AC6 on the service: the minute upkeep that deletes nothing keeps the views
   const recordLines = [];
   const f = await setup(t, { records: { ...RECORDS, log: line => recordLines.push(JSON.parse(line)) } });
   await seed(f.pool);
-  const at = Date.now();
+  const at = NOON;
   await f.pool.refreshRecords({ now: at });
   const lines = [];
   await f.pool.maintenance(line => lines.push(line));

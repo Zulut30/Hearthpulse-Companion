@@ -82,7 +82,7 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
   // lines are logged once that commits (legacy requests run one at a time in the queue).
   let withdrawal = null;
   const env = { ...legacyEnv, DB: store.DB, CACHE: cache,
-    RECORDS: { forget: iid => { withdrawal = records.forget(store.sqlite, iid, { log: recordLog }); } } };
+    RECORDS: { forget: iid => { withdrawal = records.forget(store.sqlite, iid); } } };
   let inflight = 0;
   let stopping = false;
   const server = http.createServer(async (req, res) => {

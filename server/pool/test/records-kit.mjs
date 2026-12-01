@@ -53,7 +53,7 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
   const log = line => lines.push(JSON.parse(line));
   // As the service does: a forget withdraws the record views that took its records, said once it commits.
   let withdrawal = null;
-  const env = { DB: store.DB, RECORDS: { forget: iid => { withdrawal = forget(store.sqlite, iid, { log }); } } };
+  const env = { DB: store.DB, RECORDS: { forget: iid => { withdrawal = forget(store.sqlite, iid); } } };
   const reply = (body, code = 200) => ({ status: code, body });
   const insert = store.sqlite.prepare('INSERT INTO e (id, iid, day, mode, fmt, v, body) VALUES (?, ?, ?, ?, ?, 1, ?)');
   let clock = now;

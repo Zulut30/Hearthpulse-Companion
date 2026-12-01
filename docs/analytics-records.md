@@ -39,12 +39,15 @@ one reading a day, not dozens):
 - due at the first pass of each publication day, which runs from 04:00 UTC to the next (`PUBLISH_HOUR` in
   `index.mjs`: 07:00 in Moscow, before the evening's games of most of the pool's players, and after midnight UTC, so a
   publication counts up to the day it is made). A pool whose service was down at the hour publishes at its first
-  pass; a pool that starts before 04:00 publishes the day before's at once and the day's at 04:00; a clock set back
-  publishes nothing again. Nothing else makes a pass due: records that came in, a deletion ("Deletion"), a new
-  version (of a view, a deriver, the patches file, the thresholds, the noise), a new or a failed view, all wait for
-  the next day's publication, so no new number is published outside it. A failed pass is tried again the next minute;
-- reads the records of the last 90 days up to today (`day` in [T − 89, T]; a record dated tomorrow waits), of the
-  modes the loaded views count, once, in (day, mode, id) order;
+  pass; one that starts before 04:00 publishes the day before at once, with windows that end that day, and the day
+  at 04:00, so no day's windows are published twice (review m16); a clock set back publishes nothing again until it
+  reaches the day of the last publication, which answers `stale: true` meanwhile (review n10). Nothing else makes a
+  pass due: records that came in, a deletion ("Deletion"), a new version (of a view, a deriver, the patches file, the
+  thresholds, the noise), a new or a failed view, all wait for the next day's publication, so no new number is
+  published outside it. A failed pass is tried again the next minute;
+- reads the records of the last 90 days up to its publication day T (`day` in [T − 89, T]; the records of the next
+  day, which a pass before 04:00 finds, and a record dated tomorrow wait), of the modes the loaded views count, once,
+  in (day, mode, id) order;
 - runs every deriver on each record in `order`, then hands the record to every view of its line and mode, in every
   window it belongs to (`add`); then takes each view's `groups` of every window to the nesting check ("Nested
   groups"), and finally `finish`es each view in each window;
@@ -437,7 +440,11 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   every installation's records; the route serves the current snapshot only; the records carry no name or id. A
   deletion makes no snapshot: the views that took its records answer `rebuilding` until the next publication, which
   counts a day of other records as well ("Deletion"), and deleting and sending records to move a group is "Feeding"
-  above.
+  above. A forget still marks the border of two periods to the minute (the views went to `rebuilding` then), so the
+  difference of the two periods' averages is the deleted records as an increment (QA N6, `forgetdiff.mjs`, 200 trials:
+  an installation of 3 games with the coin, all won, forgets beside one that keeps 2). Its games read exactly in 18 %
+  of trials from the pair around the forget, 40 % from 7 publications a side, 58 % from 14; its games and wins in 4,
+  16 and 36 %. The group's own count in the first period alone reads exactly in 18, 23.5 and 24.5 %.
 - **One count as a count and as a mean's sum** (review m14 (c), E1). `arena-classes` publishes a class's wins as its
   win rate's `num` (named `wins`) and inside its mean of wins (`wins.sum`): two steady parts, the sum's times the values'
   root mean square, since a count and a sum live in other scales. Read together under feeding (a run of known wins
@@ -450,11 +457,18 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   sorts first, the patch window before its 30 and 7 days since round 7, so the start of a patch leaves the patch
   window's numbers as they were (the review's probe: unchanged under 300 keys of 300, round 6 changed under 292). What
   is left: the unknown build's 30 days draw a new steady part at every new patch (`unknown@<newest patch>`: under 299
-  keys of 300 in the probe), and a group whose twins change while its records do not (its 7 days, once the last older
-  record leaves its 30 days) takes another place. Its published counts then move by the difference of two steady parts,
-  exact in that pair of snapshots, and at |d| = 4 both parts are known. Bounded by: one draw a patch for the unknown
-  build, whose 30 days roll every day anyway (the difference of two days cancels its steady part already), and a change
-  of twins needs records to leave or come around the group.
+  keys of 300 in the probe), and a group whose twins change while its records do not takes another place. That
+  happens to its 7 days, once the last older record leaves its 30 days. It happens across views too (review n13):
+  when a twin in another view with another base gains or loses a record (the class of `constructed-classes` and the
+  same class of `constructed-mulligan` are twins while every game of the class has a mulligan record, and one game
+  without it parts them); when a deploy adds or removes a view whose groups are tied to existing ones; and on the day
+  a view that sorts first fails. QA Q20: a copy of a view under a key that sorts first moved the other view's numbers
+  under 97 keys of 100, under a key that sorts last under none; a view that sorts first failing for a day moved the
+  other's numbers under 98 keys of 100 that day, back under 100 of 100 the next. Its published counts then move by the
+  difference of two steady parts, exact in that pair of snapshots, and at |d| = 4 both parts are known. Bounded by:
+  one draw a patch for the unknown build, whose 30 days roll every day anyway (the difference of two days cancels its
+  steady part already); a change of twins needs records to leave or come around the group, a deploy or a failure; the
+  views of wave 2 go out in one deploy, so their first publication has nothing before it.
 - **What a withdrawal tells.** Which views a forget withdrew, and when, says which views took that installation's
   records: their line and modes, not what it played in them ("Deletion").
 - A slice whose rest is a rare trait (a region, a legend place, a single player) is added only after hearthpulse-legal
@@ -659,13 +673,17 @@ the installation played.
   installation's class or archetype were published. A forget withdraws each view whose index holds its key
   (`body = ''`), takes the key out, and counts the withdrawal (`records-out:<view>`, with the snapshot's `built`); a
   view it finds withdrawn already counts it all the same. Every index is read, also that of a view that no longer
-  loads, so no key of the installation is left. An index that cannot be read withdraws its view
-  (`records_index_unreadable`). A view that failed in the last publication keeps its index with its snapshot, so a
-  forget withdraws what is served. The next publication replaces every index and drops the counts.
+  loads, so no key of the installation is left. An index that cannot be read withdraws its view, with one line
+  `records_index_unreadable` once the forget commits, as `records_withdrawn` (a forget that rolls back says nothing,
+  review n11). A view that failed in the last publication keeps its index with its snapshot, so a forget withdraws
+  what is served. The next publication replaces every index and drops the counts.
 - **The clean-up** deletes records older than 180 days, which no view of the last 91 days read (the pass reads 90),
   so it withdraws nothing. Only a publication older than that, of a pool that published nothing for three months, is
-  withdrawn as a whole when the clean-up deletes a record it read. The minute's clean-up that finds nothing old
-  touches nothing.
+  withdrawn as a whole when the clean-up deletes a record it read, and its index and count of withdrawals go with it,
+  served or withdrawn by a forget before, so no key of an installation outlives the records the publication read
+  (review n12). A publication read from 89 days before its publication day, which for a pass before 04:00 is the day
+  before `built`'s, so the clean-up looks from 90 days before `built`'s day (review m16). The minute's clean-up that
+  finds nothing old touches nothing.
 - **An installation the publication did not count withdraws nothing**: records sent after the publication and
   forgotten before the next are in no published number.
 - **Why the whole view.** Withdrawing only the slices a deleting installation's records were in (round 7) told, by
@@ -677,15 +695,50 @@ the installation played.
   modes are fewer than its line's (Duos alone beside solo) tells that mode too, so a new view takes its line's modes
   unless its numbers need fewer. Withdrawing every view at every forget would tell nothing more and blank the lines the
   installation never played.
+- **The index is a view's, the ties are a line's** (review n14). The nesting check ties groups across the views of a
+  line (a window there is its line, patch and window), while a forget goes by each view's index. A view with fewer
+  modes than another view of its line (Duos alone, a view of Arena games beside E1's runs) shares the fate of its
+  groups with views whose records it does not take: a forget that withdraws those leaves it served, with a set of
+  hidden groups decided with the deleted records. Nothing needs it now: every view of wave 2 takes all the modes of
+  its line, but E1 (`arena_run`), which is alone in its line. Before such a view is added, either it takes its line's
+  modes, or a view's index holds every installation its line's views took.
 - **Misuse** (a known limit). One fake installation with one record can keep the views of that record's line
   withdrawn every day: send the record before 04:00 UTC, let the publication count it, forget it after; each view of
-  the line that takes the record's mode is off from that minute to the next publication. What bounds it: a forget
-  withdraws only the views that took its installation's records, once (its key goes with it; one more needs a record
-  counted by another publication); nothing it does outlasts the next publication; it reads nothing (no snapshot is
-  rebuilt, so no reading comes of it); while own numbers are withdrawn the app shows the data API's, with their source
-  (hearthpulse-analytics, "Availability"). What it costs, honest or not: at one opt-out a day of a line, that line's
-  own numbers are off from it to the next morning. The `records_withdrawn` lines and `records.withdrawals` show it: a
-  view withdrawn every day soon after 04:00 UTC, or many withdrawals a day (LINUX-RUNBOOK, "Record views").
+  the line that takes the record's mode is off from that minute to the next publication. One record for each line,
+  three records and two requests a day, keeps all three lines off, and the same install id serves every day: the
+  forget takes its key out, the next day's record puts it back (QA's probe `abuse.mjs`: each line it sent a record in
+  had numbers 1 minute of 1,440 a day; the views of a mode it sent nothing in had them all day). What bounds it: a
+  forget withdraws only the views that took its installation's records, once (its key goes with it; one more needs a
+  record counted by another publication); nothing it does outlasts the next publication; it reads nothing (no snapshot
+  is rebuilt, so no reading comes of it); while own numbers are withdrawn the app shows the data API's, with their
+  source (hearthpulse-analytics, "Availability"). The `records_withdrawn` lines and `records.withdrawals` show it
+  (LINUX-RUNBOOK, "Record views", says when to tell the owner).
+- **What withdrawals cost** (review m19, QA N6; a model, not a measurement). The app sends a forget whenever an
+  installation that has sent records switches sending off (`GameStatsQueue.Withdraw`), a switch off and on again in
+  Settings included, and each one keeps its line off from that minute to the next 04:00 UTC. Take the forgets of the
+  installations a line's publication counted as a Poisson stream of λ a day at random times: λ = installations × the
+  share of them that switch off in a month / 30, the shares being assumptions. The line is then off at t hours after
+  04:00 UTC with probability 1 − e^(−λt/24), and off for 1 − (1 − e^(−λ))/λ of the day:
+
+  | λ a day | for example | off at 20:00 Moscow | at 23:00 Moscow | share of the day |
+  |---|---|---|---|---|
+  | 0.1 | 300 installations, 1 % a month | 5 % | 6 % | 5 % |
+  | 0.3 | 300 and 3 %, or 1,000 and 1 % | 15 % | 18 % | 14 % |
+  | 1 | 1,000 and 3 %, or 3,000 and 1 % | 42 % | 49 % | 37 % |
+  | 3 | 3,000 and 3 % | 80 % | 86 % | 68 % |
+
+  So one opt-out a day leaves 42 % of the evenings without the line's own numbers, and 3,000 installations that each
+  switch off once in three years (λ ≈ 2.7) leave it off about two thirds of the time. A fake installation needs no
+  model: one a day, timed after 04:00, keeps its line off the whole day. Production had one pilot installation on
+  2026-12-01 (review), so none of this shows yet. What can change when it grows, for the owner to choose later (none
+  is chosen here):
+  1. A deletion takes effect at the next publication instead of at once: the numbers stay through the day. This
+     changes the owner's rule of 2026-12-01; whether a day still counts as without undue delay is for
+     hearthpulse-legal.
+  2. A short-lived log of forgets with the client address, to find a fake installation. The pool keeps no access log,
+     and this one would be personal data of its own.
+  3. A bucket of the deleted records' count in `records_withdrawn` (1, 2–9, 10+). It tells an installation of one
+     record from a player, and tells the operator more about the one who deleted.
 
 `withdraw(db)` withdraws every view as a whole (`body = ''`), for an operator or a test: they answer `rebuilding` until
 the next publication. None of it touches the noise key (`records-key`): it belongs to no record.
@@ -723,7 +776,8 @@ refuses an `arena_run`, so the pool ships before an app that sends one).
 - A deploy publishes nothing new by itself: the views of a new version answer `rebuilding` and new views
   `not_published` until the next publication at 04:00 UTC. Only a pool with no publication in the current publication
   day publishes at its first pass, as production does at its first deploy of the daily rule (the state row of its
-  earlier passes holds no publication day).
+  earlier passes holds no publication day, QA Q18); before 04:00 UTC that first publication is the day before, and
+  04:00 publishes the day (review m16).
 
 ## Tests
 
@@ -736,10 +790,12 @@ stopwatch stands still (`passMs` 0) unless a test gives its own `timer`. A view'
 passes `force: true` or moves the clock to the next publication. A view's test of a forget forgets an installation
 the publication counted, and asks a slice without its records as well: it answers `rebuilding` like the others; after
 `nextPublication()` and `refresh()` the numbers come back without it. `records-periods.test.mjs` (windows, AC4),
-`records-framework.test.mjs` (thresholds AC5 and their floors, deletion AC6, one publication a day, `passMs`, loader
-and catalogue AC8, failures), `records-deletion.test.mjs` (which views a forget withdraws and which it leaves, the
+`records-framework.test.mjs` (thresholds AC5 and their floors, deletion AC6 and the clean-up's first day and indexes,
+one publication a day, a pass before 04:00, deploy 1's state row, a clock set back, `passMs`, loader and catalogue
+AC8, failures), `records-deletion.test.mjs` (which views a forget withdraws and which it leaves, the
 index, the count of withdrawals, a view that failed, an index that cannot be read), `records-nesting.test.mjs`
-(nested groups, worked out by hand), `records-http.test.mjs` (route AC7, nginx include), `record-fields.test.mjs`
+(nested groups, worked out by hand), `records-http.test.mjs` (route AC7, nginx include; its passes run at noon UTC
+of the records' day, so the hour of the run does not matter), `record-fields.test.mjs`
 (fields AC3), `derive-deck.test.mjs` (the deck deriver, its cache, the 2^31 − 1 boundary), `records-disclosure.test.mjs`
 (the witnesses of QA and review, the table rule with its walk past hidden neighbours, its rounds, a Battlegrounds
 table and a corner under 0, ties across views and the same records under other coordinates, through the pass and

@@ -1,7 +1,9 @@
 // The record pass and its views (TASK-2026-11-26-pro-collection A0): thresholds and ranking (AC5), withdrawal on
 // deletion (AC6), the loader against the contract and the catalogue (AC8), and what a broken view or deriver does.
 // A6: the duration of the pass (m5), the floors of the thresholds (L-m2), the catalogue's thresholds; round 7: one
-// publication a day; round 8: a forget that withdraws the views that took its records until the next one.
+// publication a day; round 8: a forget that withdraws the views that took its records until the next one; round 9: a
+// pass before 04:00 publishes the day before (m16), deploy 1's state row (Q18), a clock set back (n10), the clean-up's
+// first day and the indexes it drops (m16, n12).
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -196,6 +198,46 @@ test('Q4: a record exactly 180 days old is kept, and the clean-up that keeps it 
   assert.equal(kit.refresh().built, false, 'and no pass is due');
 });
 
+/** One balance patch in Constructed from build 1, so its window holds every record the pass reads. */
+const ONE_PATCH = { v: 1, lines: { constructed: [{ id: 'b1', fromBuild: 1, fromDay: 0 }] } };
+
+test('review m16: a publication made before 04:00 read from 90 days before its day, and the clean-up that deletes that day withdraws it', async () => {
+  const kit = recordsKit({ views: [traceView()], patches: ONE_PATCH, now: Date.UTC(2026, 10, 26, 2, 38) });
+  kit.add(1, ranked({ day: TODAY - 90, build: 5 }));
+  kit.refresh();
+  assert.deepEqual(kit.answer('test-trace').data.records, [[5, TODAY - 90]], 'the publication of the day before reads from TODAY − 90');
+  await kit.prune(TODAY + 90);
+  assert.equal(kit.answer('test-trace').available, true, 'that day is kept');
+  await kit.prune(TODAY + 91);
+  assert.equal(kit.db.prepare('SELECT COUNT(*) AS n FROM e').get().n, 0);
+  assert.equal(kit.answer('test-trace').reason, 'rebuilding', 'the record it read is gone');
+  assert.equal(kit.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode = 'records-in:test-trace'").get().n, 0, 'and its index (review n12)');
+  kit.close();
+});
+
+test('review n12: the clean-up that deletes records a publication read drops its index and its count, served or withdrawn by a forget', async () => {
+  for (const forgotten of [false, true]) {
+    const kit = recordsKit({ views: [traceView()], patches: ONE_PATCH });
+    kit.add(1, ranked({ day: TODAY - 80, build: 5 }));
+    kit.add(2, ranked({ build: 5 }));
+    kit.add(3, ranked({ build: 5 }));
+    kit.refresh();
+    const rows = () => kit.db.prepare("SELECT mode, body FROM snap WHERE mode LIKE 'records-in:%' OR mode LIKE 'records-out:%' ORDER BY mode").all();
+    assert.equal(rows()[0].body.includes(installKey(install(1))), true, 'install 1 is in the index');
+    if (forgotten) await kit.forget(2);
+    assert.deepEqual(rows().map(r => r.mode), forgotten ? ['records-in:test-trace', 'records-out:test-trace'] : ['records-in:test-trace']);
+    // 101 days on, with no publication in between, the clean-up deletes install 1's record, which the publication read.
+    await kit.prune(TODAY + 101);
+    assert.equal(kit.answer('test-trace').reason, 'rebuilding');
+    assert.deepEqual(rows(), [], `no key of install 1 is left, nor a count (forgotten: ${forgotten})`);
+    assert.deepEqual(kit.status().withdrawals, {});
+    kit.logs.length = 0;
+    await kit.forget(3);
+    assert.deepEqual(kit.logs, [], 'a forget of that publication finds no index: nothing to withdraw or count');
+    kit.close();
+  }
+});
+
 test('round 7: the views publish once a day at 04:00 UTC; every poll of a day reads one snapshot, and new records wait for the next', () => {
   assert.equal(PUBLISH_HOUR, 4);
   const kit = recordsKit({ views: [winrateView()] });
@@ -230,15 +272,72 @@ test('round 7: the views publish once a day at 04:00 UTC; every poll of a day re
   // A clock set back a day publishes nothing again.
   kit.advance(-2 * DAY);
   assert.equal(kit.refresh().built, false);
+});
 
-  // A pool that starts before 04:00 publishes at once (the publication of the day before), and again at 04:00.
-  const early = recordsKit({ views: [winrateView()], now: Date.UTC(2026, 10, 26, 3) });
-  spread(early, { cls: 'MAGE', games: 10, installs: 5 });
-  assert.equal(early.refresh().built, true);
-  early.advance(59 * 60_000);
-  assert.equal(early.refresh().built, false, '03:59');
-  early.advance(60_000);
-  assert.equal(early.refresh().built, true, '04:00');
+test('review m16: a pool that starts before 04:00 UTC, as deploy 1 did at 02:38, publishes the day before at once and the day at 04:00: no day\'s windows twice', () => {
+  const kit = recordsKit({ views: [traceView()], now: Date.UTC(2026, 10, 26, 2, 38) });
+  kit.add(1, ranked({ day: TODAY - 1 }), ranked({ day: TODAY }));
+  assert.equal(kit.refresh().built, true, 'nothing published yet: at once');
+  const early = kit.answer('test-trace');
+  assert.deepEqual([early.period.toDay, early.data.records], [TODAY - 1, [[null, TODAY - 1]]],
+    'the publication of the day before: its windows end that day, the record of the day waits');
+  assert.equal(kit.status().next, Date.UTC(2026, 10, 26, 4), 'the next is today at 04:00');
+  kit.advance(Date.UTC(2026, 10, 26, 4) - 1 - kit.now);
+  assert.equal(kit.refresh().built, false, '03:59:59.999');
+  kit.advance(1);
+  assert.equal(kit.refresh().built, true, '04:00');
+  const day = kit.answer('test-trace');
+  assert.deepEqual([day.period.toDay, day.data.records], [TODAY, [[null, TODAY - 1], [null, TODAY]]]);
+  assert.equal(kit.status().next, Date.UTC(2026, 10, 27, 4));
+
+  // Down from before 04:00 the next morning to 02:00 the morning after: the first pass publishes the day it missed,
+  // 04:00 the day's own.
+  kit.advance(Date.UTC(2026, 10, 28, 2) - kit.now);
+  kit.add(2, ranked({ day: TODAY + 2 }));
+  assert.equal(kit.refresh().built, true);
+  assert.equal(kit.answer('test-trace').period.toDay, TODAY + 1, 'the missed day');
+  kit.advance(2 * 3_600_000);
+  assert.equal(kit.refresh().built, true);
+  const own = kit.answer('test-trace');
+  assert.deepEqual([own.period.toDay, own.data.records.at(-1)], [TODAY + 2, [null, TODAY + 2]], 'the day\'s own, at 04:00');
+  kit.close();
+});
+
+test('QA Q18: deploy 2 on the state row of deploy 1, which holds no publication day, publishes at once, makes the key and names the coming 04:00 next', () => {
+  // Deploy 1 (8f8b9b1e) ran its passes with no view; its state row is {v, sig, day, failed}, written an hour before.
+  for (const [at, next] of [[Date.UTC(2026, 10, 26, 12), Date.UTC(2026, 10, 27, 4)], [Date.UTC(2026, 10, 26, 2, 38), Date.UTC(2026, 10, 26, 4)]]) {
+    const kit = recordsKit({ views: [traceView()], now: at });
+    kit.add(1, ranked({ day: TODAY - 1 }));
+    kit.db.prepare("INSERT INTO snap (mode, last_row, built, body) VALUES ('records', 1, ?, ?)")
+      .run(at - 3_600_000, JSON.stringify({ v: 1, sig: '0123456789abcdef', day: Math.floor(at / DAY), failed: [] }));
+    const label = new Date(at).toISOString();
+    assert.equal(kit.refresh({ noise: undefined }).built, true, label);
+    assert.deepEqual([kit.answer('test-trace').available, kit.status().next], [true, next], label);
+    assert.deepEqual(kit.logs.filter(l => l.status === 'records_noise_key'), [{ ok: true, status: 'records_noise_key', change: 'made' }], label);
+    kit.close();
+  }
+});
+
+test('review n10: a publication made by a clock that ran ahead answers stale once the clock is set back, until it reaches the publication', () => {
+  const kit = recordsKit({ views: [traceView()] });
+  kit.add(1, ranked());
+  kit.refresh();
+  // The clock runs three days ahead and the publication of that day goes out; then NTP sets the clock back.
+  kit.advance(3 * DAY);
+  assert.equal(kit.refresh().built, true);
+  const built = kit.now;
+  assert.equal(kit.answer('test-trace').stale, false);
+  kit.advance(-3 * DAY);
+  assert.equal(kit.refresh().built, false, 'no publication until the clock reaches that day');
+  assert.equal(kit.answer('test-trace').stale, true, 'a publication from the future');
+  kit.advance(built - 1 - kit.now);
+  assert.equal(kit.answer('test-trace').stale, true);
+  kit.advance(1);
+  assert.equal(kit.answer('test-trace').stale, false, 'the clock has reached it');
+  kit.nextPublication();
+  assert.equal(kit.refresh().built, true);
+  assert.equal(kit.answer('test-trace').stale, false);
+  kit.close();
 });
 
 test('round 7: a new version, view or patches file waits for the next publication; a snapshot of other rules answers rebuilding until then', () => {
