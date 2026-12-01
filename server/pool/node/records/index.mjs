@@ -152,15 +152,19 @@ function build(db, { modules, patches, today, now, thresholds, log }) {
   // Derivers must not throw (unknown is null); one that does is a bug, reported once a pass with its count.
   for (const [deriver, records] of deriveFailures) log(JSON.stringify({ ok: false, error: 'records_derive_failed', deriver, records }));
 
-  // The nesting check sees every window of a view before any of them finishes: 7 days are inside 30.
+  // The nesting check sees every group of every view before any view finishes: 7 days are inside 30, and a group of
+  // one view is hidden with the groups of the others that have its window and coordinates.
+  const declared = [];
   for (const run of runs) {
     if (run.failed) continue;
     try {
       const entries = [];
       for (const x of run.windows) for (const group of run.view.groups(x.acc, x.ctx)) entries.push({ window: x.window, group });
-      stats.nest(entries, run.view.nesting);
+      declared.push({ key: run.view.key, entries, nesting: run.view.nesting, run });
     } catch { fail(run, 'groups'); }
   }
+  const { failed } = stats.nestViews(declared);
+  for (const d of declared) if (failed.has(d.key)) fail(d.run, 'groups');
 
   const published = [];
   for (const run of runs) {

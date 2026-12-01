@@ -114,14 +114,17 @@ equals `THRESHOLDS` (`records-framework.test.mjs`).
 - `Group` (`ctx.stats.Group`, or imported from `stats.mjs`): `new Group(coords, floor = 0)`, `add(iid)` once per
   record; `games` and `installs` (records per installation, a Map). A view keeps every slice and row it may publish as
   one, with fields of its own beside them; the helpers below take a Group wherever they take `installs`, and treat one
-  the nesting check hid as under the thresholds. `shown(group)` says whether it is still published.
+  the nesting check hid as under the thresholds. `shown(group)` says whether it is still published. Once the check
+  has run (in `finish`), a number stands only on a group the view handed to it, or on that group's own `installs`:
+  anything else throws `nesting_undeclared` ("Nested groups").
 - `rate(num, den, installs)` → `RATE {num, den, value, low, high, rankable}`: Wilson interval, z = 1.96.
 - `mean(values | Moments, installs, kind)` → `MEAN {n, mean, low, high, rankable}`: mean ± 1.96·s/√n; `kind`
   `'place'` or `'wins'` sets the ranking limit; a mean without a kind (turns, seconds) is never rankable.
 - `placement(places, installs, max = 8)` → `PLACEMENT {n, mean, low, high, dist, rankable}`; places outside 1..max
   are not counted (a duos record placed 5 or worse is not a duos place).
-- Each returns `null` under `minInstalls` distinct installations among its own observations (`installs` is a Group,
-  a Set or Map of `rec.iid`, or a count) or for a Group the nesting check hid; with the installations but a
+- Each returns `null` under `minInstalls` distinct installations among its own observations (`installs` is a Group;
+  a Set or Map of `rec.iid`, or a count, only outside a pass, as unit tests use them) or for a Group the nesting
+  check hid; with the installations but a
   denominator under `minGames` it keeps its counts and the value, interval and distribution are `null`. Values are
   rounded to 3 decimals.
 - `totals(group)` or `totals(games, installs)` → `{games, installs, quality}`: the totals of a slice are numbers too.
@@ -139,15 +142,15 @@ equals `THRESHOLDS` (`records-framework.test.mjs`).
 
 ## Nested groups (A6)
 
-Each published group passes the thresholds by itself, but groups nest, and two published groups, one inside the
-other, give the numbers of the records in one and not in the other by subtraction. Without a check, `d4-legend` minus
-`d4-1` is `legend`: with five installations at diamond 4–1 and one at legend, that one installation's 3 games and
-3 wins (review m6, LEGAL L-m1). So the pass hands every group of a view, in every window, to `stats.nest` before the
-view finishes:
+Each published group passes the thresholds by itself, but groups nest, and a combination of published groups gives
+the numbers of the records in one and not in the others. Without a check, `d4-legend` minus `d4-1` is `legend`: with
+five installations at diamond 4–1 and one at legend, that one installation's 3 games and 3 wins (review m6, LEGAL
+L-m1). So the pass hands every group of every view, in every window, to one check (`stats.nestViews`) before any view
+finishes; what it hides is hidden for every view.
 
 | Coordinate | How groups nest |
 |---|---|
-| `rank` | `all` holds every bucket and splits into the six leagues and the records without a rank; `diamond` holds `d4-1`; `d4-legend` is `d4-1` and `legend` |
+| `rank` | `all` holds every bucket and splits two ways: into the six leagues, and into bronze to platinum with `d4-legend`; `diamond` holds `d4-1`; `d4-legend` is `d4-1` and `legend`. What a split leaves (records without a rank, diamond without the band) is its remainder |
 | `coin` | `any` splits into `first`, `coin` and the records without the field |
 | `mmr` | `all` splits into the four ranges and the records without a rating |
 | window | of one patch: `patch` holds `30d`, which holds `7d` |
@@ -155,54 +158,100 @@ view finishes:
 | a row coordinate declared `overlap` | the group without it holds each group with it, a record in several (cards) |
 | any other coordinate (`fmt`, `mode`, `kind`, ...) | none: groups with other values are never compared |
 
-A group takes part when it is published by itself (`minInstalls` installations, and its `floor` of games: a deck row's
-`minDeckGames`). Then:
+A group without `rank`, `coin` or `mmr` is in the first bucket of each (`all`, `any`, `all`): that coordinate does not
+limit it (review M2). So a class row `{fmt, rank, cls}` holds the same row going first, `{fmt, rank, cls, coin:
+'first'}`; and a group with `coin: 'any'` beside the same group without `coin` is one group declared twice
+(`nesting_repeated`).
 
+A group takes part when it is published by itself (`minInstalls` installations, and its `floor` of games: a deck row's
+`minDeckGames`). The check runs until nothing changes:
+
+- **Twins.** A group inside another with the same records (`7d` and `30d` in a patch's first week, a `diamond` that is
+  all `d4-1`, a class with one archetype) shares its fate: hiding one hides the other, which would give it back under
+  its own name.
 - **Pairs.** For every published group inside another published group, in any number of coordinates at once (`7d` of
   `d4-1` inside `patch` of `all`), the difference must be empty or come from at least `minInstalls` installations and
-  `minGames` games; else the inner group, the smaller, is hidden. The widest groups go first, so a holder's fate is
-  settled before the groups inside it.
-- **Rests.** For every published group and every way it splits (its bucket's parts, its values of a `split`
-  coordinate), the rest after its published parts must be empty or pass the same thresholds; else its smallest
-  published part (fewest games, then installations) is hidden too, and the rest is checked again, until it passes.
-  This is the pair rule for the parts together: a slice minus its published class rows is the hidden rows' sum.
-  Hiding a part reopens every split it is a part of.
+  `minGames` games; else the inner group is hidden. The nearest holder along each coordinate answers for the wider
+  ones, whose differences contain its own (review m2): the check goes past a holder only when that holder is hidden.
+- **Lines.** Every way a published group splits into two or more published parts (a cover of its bucket, its values
+  of a `split` coordinate) is a line: whole = parts + remainder (a group with a single part is a pair). The rest of a
+  line is the whole without its published parts: its hidden parts and its remainder.
+  - A published whole: the rest is empty or passes the same thresholds, else its smallest published part (fewest
+    games, then installations) is hidden too, and again until it passes. And the rest is never exactly one hidden
+    part: then one more part goes, the smallest published one, or the whole when none is left. A line keeps either
+    nothing hidden or two unknowns at least (QA Q1, review M1).
+  - A hidden whole: its published parts never make all of it, which would give the whole back: else its smallest
+    published part goes.
+  - Hiding a group reopens every line it is a part or the whole of.
+- **Across views.** Groups of different views with the same window and coordinates are hidden together, whatever
+  records each counts (QA Q3): the `MAGE` row of a class table and the `MAGE` slice of another view share one fate.
+  Coordinates are compared by name and value, so views use the same names: `fmt`, `rank`, `coin`, `cls`, `arch`,
+  `mode`, `mmr`, `kind`, and for rows the record's own (`card`, `hero`, ...). Two views that use one name and value for
+  different records are tied all the same: that costs rows, not a leak.
 
 A hidden group is under the thresholds for the helpers: its row is not listed and counts in `suppressed`, its totals
 are `null`, so its slice answers as a slice nobody played. The installations of a difference are exact when a group
 keeps records per installation (a `Group`'s Map); with a Set the check counts only the installations missing from the
-inner groups, so it may hide more, never less. A group that has more games or installations than the group its
-coordinates say holds it, or an installation with more records in the parts than in the whole, is a broken
-declaration: the view is not published (`records_view_failed`, stage `groups`).
+inner groups, so it may hide more, never less. A view whose groups break their declaration (anything but a `Group`, a
+group with more games or installations than the group its coordinates say holds it, an installation with more
+records in the parts than in the whole, two groups of one window and coordinates) is not published
+(`records_view_failed`, stage `groups`); the other views are.
 
 **What a view declares.** `groups(acc, ctx)` returns every group the window may publish: each slice whose totals it
-shows and each row, as the Groups (or `{coords, games, installs, floor}`) it later gives to `totals`, `rows`,
-`deckRows` and `rate`. `coords` are the slice's query values and the row's own values: `{fmt, rank}` for a slice,
-`{fmt, rank, cls}` for its class row. `rank`, `coin` and `mmr` are always those buckets. `export const nesting = {cls:
-'split'}` declares the row coordinates. An archetype row carries its class (`{fmt, rank, cls, arch}`, `arch: 'split'`),
-so the class holds it; rests are checked along one coordinate at a time, so a row made of two values that split
-together (a matchup of two archetypes) is one coordinate (`{cls, ocls, pair: 'A|B'}`, `pair: 'split'`). `games`
-counts records, each once in a group. A subset of a row that the view publishes as its own number (the win rate going
-first) is checked only when the view declares it as a group too (`{..., coin: 'first'}`).
+shows and each row, as the `Group`s it later gives to `totals`, `rows`, `deckRows`, `rate`, `mean` and `placement`
+(a cell whose `installs` are a group's own stands for that group). Once the check has run, a number on anything else
+(a group left out of `groups`, a Group rebuilt for it, a Set or a count) throws `nesting_undeclared` and the view is
+not published (stage `finish`, review m1). `coords` are the slice's query values that select records and the row's
+own values: `{fmt, rank}` for a slice, `{fmt, rank, cls}` for its class row. A query parameter that changes which
+rows are shown, not which records (`by` of `constructed-matchups`), is no coordinate: the view gives each kind of row
+the coordinates of its records, `{cls, ocls}` for a class pair and `{cls, ocls, pair: 'A|B'}` (`pair: 'split'`) for
+an archetype pair, and the archetype pairs split the class pair. `rank`, `coin` and `mmr` are always those buckets.
+`export const nesting = {cls: 'split'}` declares the row coordinates. An archetype row carries its class (`{fmt, rank,
+cls, arch}`, `arch: 'split'`), so the class holds it; a row made of two values that split together (a matchup of two
+archetypes) is one coordinate. `games` counts records, each once in a group. A subset of a row that the view publishes
+as its own number (the win rate going first) is a group too (`{..., coin: 'first'}`).
 
-**Known limits.**
+**Known limits.** What the check does not see, each with its simplest case and what bounds it. The tests audit every
+published number exactly (`records-audit.mjs`: is some combination of published totals the count of fewer than 5
+installations?). In 300 random pools of 6 to 14 installations per pair of coordinates, the check before round 2 left
+such a combination in 14 to 30 of them; now none in rank × class or rank × coin, and one in 300 where the window is a
+coordinate too (the first limit).
 
+- **Combinations across several coordinates.** Lines are checked one coordinate at a time, so four or more groups over
+  two coordinates can still combine into a cell under the thresholds. Simplest case: `7d` and `30d` of `all` and of
+  `diamond` all published (20, 42, 10 and 20 games of 10, 19, 5 and 10 installations), every pair and line leaving 10
+  games of 5 installations or more; the older games without a rank are `(30d, all) − (7d, all) − (30d, diamond) +
+  (7d, diamond)`, 12 games of 4 installations (the `todo` test of `records-disclosure.test.mjs`). Bounded by: every
+  term passes by itself and against each neighbour, so the cell is where two coordinates cross, each of its margins
+  from 5 installations or more. Not closed: it needs an exact audit of each family of slices (the tests' linear
+  algebra) or noise.
+- **Approximate disclosure through overlapping buckets.** The check stops exact differences, not near ones: when
+  diamond holds one game outside `d4-1`, `d4-legend − diamond` is `legend` minus that game. A published value that is
+  `null` likewise says its denominator is under 10. Bounded by: the slack is the remainder the other bucket keeps.
+  Not closed: no interval audit.
+- **Overlapping rows in the data.** Cards (`overlap`) make no line, and two card rows are never compared: when card B
+  is only ever in decks with card A, row A − row B is the games of A without B, unchecked. Bounded by: each card row
+  passes against its slice and the wider ones; the difference of two cards is no declared group.
+- **A parameter in the coordinates.** A query parameter that only changes the kind of row (`by`) put into `coords`
+  makes groups of an unknown coordinate, which are never compared. Bounded by: the rule above and the view's review;
+  the foundation cannot tell.
+- **Different bases across views.** Views that count different records under the same coordinates are tied, but their
+  difference is not checked: `constructed-mulligan` counts the games with a mulligan record and `constructed-classes`
+  every game, so classes `MAGE` minus mulligan `MAGE` is the `MAGE` games without a mulligan record, perhaps one old
+  client's. Bounded by: each group passes; the difference is the records that lack one field. Not closed: it needs
+  each view's base as a group of the other.
+- **A line across views.** A view that publishes a slice's totals without its rows, beside one that publishes the rows
+  as slices of their own, makes a line no view holds; its rest is not checked. Bounded by: where one view holds the
+  whole table (the classes of `constructed-classes`), ties give the other views' slices its rows' fate.
 - **Differences in time.** Two snapshots of a view differ by the records that arrived or were deleted between their
   passes: someone who reads a view before and after a pass gets the numbers of those records, often few
-  installations'. What bounds it: a pass for new records runs at most every 30 minutes (10 after a deletion; a new
-  day rebuilds at once), so the difference is every installation's records of that time, not a game anyone chooses;
-  the route serves the current snapshot only, with no history to compare later; the records carry no name or id;
-  each snapshot passes the thresholds by itself. Not closed (coordinator, 2026-11-30): that needs noise or numbers
-  published in fixed steps.
-- **More than a pair or one split.** The check covers a group minus one group inside it and a group minus all its
-  published parts along one coordinate. A combination of three or more groups across coordinates (a slice minus a class
-  row minus a rank bucket of another class...) is not checked: this is the usual line-by-line complementary
-  suppression of statistical tables, not an audit of every combination.
-- **Overlapping rows have no rest.** A record is in several card rows, so the rows do not add up to the slice: only
-  each card row against its slice (and against the wider buckets and windows) is checked.
-- **Across views.** Groups of different views are not compared. A view whose data names the denominator another view
-  splits (`shareClass` of `constructed-archetypes` is the class's games) declares that denominator as a group of its
-  own, so its archetype rows are checked against it.
+  installations'. What bounds it: a pass for new records runs at most every 30 minutes (a new day rebuilds at once),
+  so the difference is every installation's records of that time, not a game anyone chooses; the route serves the
+  current snapshot only, with no history to compare later; the records carry no name or id; each snapshot passes the
+  thresholds by itself. A deletion lets the views rebuild 10 minutes after the last pass (review m4; the coordinator
+  kept 10): whoever holds an installation id can delete its records and so make a pass every 10 minutes, and the
+  differences then come in steps of 10 minutes that this person chooses. Not closed (coordinator, 2026-11-30): that
+  needs noise or numbers published in fixed steps.
 - A slice whose rest is a rare trait (a region, a legend place, a single player) is added only after hearthpulse-legal
   (LEGAL L-m1).
 
@@ -302,7 +351,8 @@ game is the view's rule, not the pass's: deck rows come from `ctx.stats.deckRows
 batch that deletes the records, and only when the batch deletes one: the minute's clean-up that finds nothing old
 leaves them published. The condition is read in the same batch before the delete. A withdrawn view answers
 `rebuilding`; the next pass is due once the last one is 10 minutes old (within a minute when it already is) and counts
-without the deleted records. `withdraw(db)` does the same for a caller in the service.
+without the deleted records. So deletions can make a pass every 10 minutes, a known limit ("Nested groups",
+differences in time). `withdraw(db)` does the same for a caller in the service.
 
 ## Fields the pool accepts for these views (K1)
 
@@ -340,5 +390,7 @@ test gives (each checked against the loader's contract); its stopwatch stands st
 its own `timer`. `records-periods.test.mjs` (windows, AC4), `records-framework.test.mjs` (thresholds AC5 and their
 floors, deletion AC6 and the pause after it, `passMs`, loader and catalogue AC8, failures), `records-nesting.test.mjs`
 (nested groups, worked out by hand), `records-http.test.mjs` (route AC7, nginx include), `record-fields.test.mjs`
-(fields AC3), `derive-deck.test.mjs` (the deck deriver, its cache, the 2^31 − 1 boundary). Run with
+(fields AC3), `derive-deck.test.mjs` (the deck deriver, its cache, the 2^31 − 1 boundary), `records-disclosure.test.mjs`
+(the witnesses of QA and review through the pass and random small pools, each snapshot audited exactly by
+`records-audit.mjs`; one `todo` test is a known limit). Run with
 `node --test server/pool/test/*.test.mjs`.
