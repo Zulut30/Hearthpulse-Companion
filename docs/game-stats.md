@@ -284,7 +284,11 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
   writes both views in one batch, each on the condition that the row has not moved; if it has, nothing is written
   and the build counts again (three times, then the read answers `503` with `Retry-After`). A forget between a
   build's reads and its write is therefore never published by that build; D1 has no transaction across the reads,
-  the Node service's request queue alone would not cover the Worker.
+  the Node service's request queue alone would not cover the Worker. An operator's deletion by SQL past `forget`
+  withdraws the pair table at the next clean-up, not at once (one the intake made up for in number: after the next
+  record, or the next day); `DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')` withdraws both at once. The
+  triggers of `migrations/0008_captures.sql` (the Node service always applies it) withdraw the summary, not the pair
+  table, on every write to `e`.
 - The app keeps a pair answer 6 hours on disk and keeps no older copy for the time the pool is down: a withdrawn
   pair is not shown from an old file.
 - Table `e` (`WITHOUT ROWID`, indexes by day and install), migration `migrations/0007_events.sql`; kept 180 days.
