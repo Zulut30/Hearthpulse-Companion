@@ -146,10 +146,11 @@ equals `THRESHOLDS` (`records-framework.test.mjs`).
   hidden publishes no other number either (`suppressed: null`, no rows): the view leaves it out of the snapshot and its
   `slice` answers it as a slice nobody played, so the two cannot be told apart (`winrateView` in the kit is the
   pattern).
-- `count(group)` or `count(n, group, {as, sided})` → a count a view publishes by itself: a row's `games`, a hero's
+- `count(group)` or `count(n, group, {as})` → a count a view publishes by itself: a row's `games`, a hero's
   `offered`, a list's `offers` (the group's records, or n things of them); `null` as `totals` would be. `as` names a
-  count of things (`'count'`); `sided: true` keeps it on its true value's side of `minGames`, as a RATE's `den` is: a
-  count that is also a denominator (`offered` beside `rate(picked, offered, option)`, review m8).
+  count of things (`'count'`). Like every count it stays on its true value's side of `minGames` ("Noise", bounds), so
+  `count(offered, option)` beside `rate(picked, offered, option)` is that RATE's `den` (reviews m8 and C4 m6). Round
+  5's option `sided` is gone; a view that still passes it changes nothing.
 - `installs(group)` → the installations of a group to publish, `null` as `count` would be; with noise they move as a
   count does, never under `minInstalls` nor over the group's published games (QA Q13). A view writes no count and no
   installations as they are (`games: row.games`, `installs: row.installs.size`): the noise reaches only what the
@@ -162,9 +163,12 @@ equals `THRESHOLDS` (`records-framework.test.mjs`).
   two values of one group in a pass: a view that publishes two rates of a group names them (`rate(r.top, r.games, r,
   {num: 'top'})`; two means `{as: 'turns'}`), else it throws `noise_name` and is not published (stage `finish`), with
   a key or without, so its own tests meet it. A count whose value the group already published in the pass takes that
-  count's name: one count asked twice (`count(offered, option, {sided: true})` and `rate(picked, offered,
-  option).den`, the first places as `dist[0]` and as a rate's `num`) is one number. The group's own games (and a
-  count equal to them) and its installations need no name.
+  count's name: one count asked twice (`count(offered, option)` and `rate(picked, offered, option).den`, the first
+  places as `dist[0]` and as a rate's `num`) is one number. So is one value of groups of the same records in one view
+  ("Twins"): the first of them to publish it lends its draw to the others, so a source's `offers` and the `offered` of
+  an option offered in every one of its choices are one number, whatever each calls them (round 6, review C4 m6). In
+  two views a count of things stays two counts ("Noise", the steady part). The group's own games (and a count equal to
+  them) and its installations need no name.
 - `rows(cells, makeRow)` → `{rows, suppressed}`: cells under `minInstalls`, or hidden by the nesting check, are not
   rows, only counted.
 - `deckRows(cells, makeRow)`: as `rows`, and each cell also needs `cell.games` ≥ `minDeckGames`. A deck code is
@@ -239,6 +243,19 @@ A group takes part when it is published by itself (`minInstalls` installations, 
   (7d, diamond)` is the older games without a rank; `all − (all, ROGUE) − diamond + (diamond, ROGUE)` the games
   outside diamond and outside ROGUE. A hidden group gives the groups under it wider neighbours, so the tables are read
   again, the lines settled in between, until nothing changes.
+  - A corner under 0 (round 6, C3). The four counts are the records of q outside pa and pb only when g holds every
+    record that pa and pb have in common. A view that picks its rows cell by cell can leave some of them out: C3's
+    cards count a list in a window only where the list passes the thresholds, so a list counted in 30 days with a few
+    games in the last 7 is in (30d, lists) and in (7d, class), not in (7d, lists). The four counts are then X − Y: X
+    the records of q outside pa and pb, Y those that pa and pb have in common and g leaves out (that list's games of
+    the last 7 days). Under 0 they are no set of records, yet with g published they would still read Y wherever X is
+    empty: in the test's scene Y is 3 games of one installation (`records-disclosure.test.mjs`, "a corner under 0";
+    C3's scene: 77 − 77 − 62 + 12 = −50). So g is hidden as for a corner that fails, and the view publishes the rest;
+    round 4 refused the whole view (`nesting_outside`), and on the reviewer's bench C3's cards failed in every pass.
+    Hiding g leaks nothing: the four counts need g, and without it q − pa − pb leaves the records pa and pb have in
+    common, which no view publishes as a group; the groups left are checked like any others, again after the hiding.
+    A corner of 0 or more is read the same way: it passes only when X − Y, and so X, has 10 games of 5
+    installations, so a corner that g = pa ∩ pb would fail never passes.
 - **Across views.** Groups of different views with the same window and coordinates are hidden together, whatever
   records each counts (QA Q3): the `MAGE` row of a class table and the `MAGE` slice of another view share one fate.
   Coordinates are compared by name and value, so views use the same names: `fmt`, `rank`, `coin`, `cls`, `arch`,
@@ -412,7 +429,9 @@ records, and a reader polling the route averaged it away (review M4); the first 
   of things by its view and name too ("Numbers", names), since two views may mean other things by one name. It holds
   for a whole patch, whatever the records, and a new patch draws it again. Groups of the same records ("Twins") share
   the place of the one whose place sorts first, so they publish the same numbers and a reader gets one steady draw of
-  their records, not one a window.
+  their records, not one a window. In one view a count of things of one value takes the view and name of the first of
+  them to draw it (round 6, review C4 m6): a source and an option offered in all its choices publish one number for
+  their offers, though the view counts them under `count` and `den`.
 - **The cell part** (round 4). Every installation id gets a secret word (SHA-256 of the noise secret and the id); a
   group's cell key is the sum, over its installations, of a mix of that word and the installation's number of records
   in the group, modulo 2^32; the part is picked by mixing the cell key, the count's value and the secret. The same
@@ -442,11 +461,16 @@ records, and a reader polling the route averaged it away (review M4); the first 
   `rate(row, slice, slice)`, since with `rate(row.games, slice.games, slice)` the `num` is a count of the slice under
   its name `num` (and several rows' shares on one slice throw `noise_name`).
 - **Bounds.** No count goes under 0, `num` never over `den`, a group's games and installations never under
-  `minInstalls` and its installations never over its published games, and every count stays on its true value's side
-  of `minGames` (games, a RATE's `den`, a MEAN's `n`, a `sided` count) and, for a deck row, of `minDeckGames`; a
-  placement's mean and interval stay within 1..max (QA Q11). So no published count contradicts what the true counts
-  decided. A count published at a bound may have come from the bound and up to four values past it, fewer where
-  another bound is near (review m12).
+  `minInstalls` and its installations never over its published games. A count of things more than its group's games
+  (a thing every record has: a source's choices, an option's offers) is at least `minInstalls` in truth and is never
+  published under it either; one under the games (wins) has no such floor (round 6, review C4 m6). Every count stays on
+  its true value's side of `minGames`: games, a RATE's `num` and `den`, a MEAN's `n`, each place of a PLACEMENT, a
+  `count` (round 6: in round 5 `num`, the places and a `count` kept no side, so one count published as a `count` and as
+  a `den` read as two numbers near 10). A deck row also stays on its side of `minDeckGames`, and a placement's mean
+  and interval within 1..max (QA Q11). So no published count contradicts what the true counts decided. A count
+  published at a bound may have come from the bound and up to four values past it, fewer where another bound is near
+  (review m12): the side tells on which side of 10 a count of wins or places lies, as the shown value already told for
+  a denominator, and a count of things under 5 that it is under its group's games.
 - **Read on the true counts.** The thresholds, the nesting check, the sides of the bounds and `rankable`.
 - **The secret.** The pool makes 32 random bytes the first time a pass needs them and keeps them in `snap` row
   `records-key`, in the pass's transaction, with one line `records_noise_key` (`made`, or `replaced` when views were
@@ -600,10 +624,10 @@ its own `timer`. `records-periods.test.mjs` (windows, AC4), `records-framework.t
 floors, deletion AC6 and the pause after it, `passMs`, loader and catalogue AC8, failures), `records-nesting.test.mjs`
 (nested groups, worked out by hand), `records-http.test.mjs` (route AC7, nginx include), `record-fields.test.mjs`
 (fields AC3), `derive-deck.test.mjs` (the deck deriver, its cache, the 2^31 − 1 boundary), `records-disclosure.test.mjs`
-(the witnesses of QA and review, the table rule with its walk past hidden neighbours, its rounds and a Battlegrounds
-table, ties across views and the same records under other coordinates, through the pass and random small pools with
-windows, three classes and an unknown coin, each snapshot audited exactly by `records-audit.mjs`; one known seed is a
-`todo`), `records-noise.test.mjs` (the noise: its two parts, polling and the review's probe, places and patches, groups
-of the same records, names, bounds, `sided`, installations, `rankable`, intervals, the key and its lines,
-`steadyNumbers`). The kit publishes without noise unless a test gives it a key (`NOISE_KEY`). Run with `node --test
-server/pool/test/*.test.mjs`.
+(the witnesses of QA and review, the table rule with its walk past hidden neighbours, its rounds, a Battlegrounds
+table and a corner under 0, ties across views and the same records under other coordinates, through the pass and
+random small pools with windows, three classes and an unknown coin, each snapshot audited exactly by
+`records-audit.mjs`; one known seed is a `todo`), `records-noise.test.mjs` (the noise: its two parts, polling and the
+review's probe, places and patches, groups of the same records, names, bounds and the side of every count, a source's
+offers beside its option's, installations, `rankable`, intervals, the key and its lines, `steadyNumbers`). The kit
+publishes without noise unless a test gives it a key (`NOISE_KEY`). Run with `node --test server/pool/test/*.test.mjs`.

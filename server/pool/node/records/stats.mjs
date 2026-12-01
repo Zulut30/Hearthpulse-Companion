@@ -350,7 +350,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
   const steadyOf = group => {
     const meta = metaOf(group);
     let s = meta.steady;
-    if (s === null) meta.steady = s = { place: placeOf(group, meta), groups: null, a: -1, b: 0 };
+    if (s === null) meta.steady = s = { place: placeOf(group, meta), groups: null, a: -1, b: 0, lent: null };
     if (s.place === null) for (const g of s.groups) { const place = placeOf(g, metaOf(g)); if (s.place === null || place < s.place) s.place = place; }
     if (s.a < 0) {
       const digest = hash('sha256', `${salt.text}\u0001${s.place}`, 'buffer');
@@ -361,14 +361,24 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
   };
   /**
    * 32 steady bits of the count `name` of `group`: the group's games and installations by their role, a count of things
-   * by its view and name too, since two views of the same records may mean other things by one name.
+   * by its view and name too, since two views of the same records may mean other things by one name. A count of things
+   * of value `v` takes the name of the group of the same records in its view that drew that value first (review C4 m6):
+   * a source and its option offered in every choice publish one number for their offers, whatever each calls it.
    */
-  const steadyDraw = (group, name, own) => {
+  const steadyDraw = (group, name, own, v = undefined) => {
     const s = steadyOf(group);
-    return mix32((mix32((s.a ^ textHash(own ? name : `${metaOf(group).view ?? ''}\u0000${name}`)) >>> 0) ^ s.b ^ salt.words[6]) >>> 0);
+    const view = metaOf(group).view ?? '';
+    let label = own ? name : `${view}\u0000${name}`;
+    if (v !== undefined) {
+      const lent = s.lent ??= new Map();
+      const at = `${view}\u0000${v}`;
+      const first = lent.get(at);
+      if (first === undefined) lent.set(at, label); else label = first;
+    }
+    return mix32((mix32((s.a ^ textHash(label)) >>> 0) ^ s.b ^ salt.words[6]) >>> 0);
   };
   /** The shift of the count `v` named `name` of `group`: its steady shift plus its cell shift. */
-  const shiftOf = (group, v, name, own, lane = 0) => pick(NOISE.steady, steadyDraw(group, name, own))
+  const shiftOf = (group, v, name, own, lane = 0) => pick(NOISE.steady, steadyDraw(group, name, own, own ? undefined : v))
     + pick(NOISE.cell, draw(cellKey(group), v >>> 0, Math.floor(v / TWO32) >>> 0, lane));
   /** A shift of the sum `x` of `group`, in values' worth: both parts, each with a fraction, so no sum moves by whole values. */
   const jitterOf = (group, x, lane, name) => {
@@ -413,12 +423,15 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     reg.byName.set(name, v);
   };
   /**
-   * The published count `v` of things of `group` (wins, choices, copies, a place) named `name`: `v` and its shift, not
-   * under 0, and on v's side of minGames when `side`; the group's own games when `v` is that many. A value the group
-   * already published in the pass keeps the name it had, so one count published twice is one number. Outside a pass
-   * with a key, `v` itself; the name is claimed all the same, so a view's tests meet a name used for two counts.
+   * The published count `v` of things of `group` (wins, choices, copies, a place) named `name`: `v` and its shift, on
+   * v's side of minGames as every count, not under 0, and not under minInstalls when v is more than the group's games
+   * (a thing every record has, a source's choices: such a count is at least 5 in truth, review C4 m6); the group's own
+   * games when `v` is that many. A value the group already published in the pass keeps the name it had, and one a group
+   * of the same records published in the view keeps its draw (steadyDraw), so one count published twice is one number.
+   * Outside a pass with a key, `v` itself; the name is claimed all the same, so a view's tests meet a name used for two
+   * counts.
    */
-  const countIn = (v, group, name, side = false) => {
+  const countIn = (v, group, name) => {
     if (group === undefined) return v;
     if (v === group.games) return published(group);
     const reg = namesOf(group);
@@ -428,19 +441,19 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
       reg.byValue.set(v, own = name);
     }
     if (salt === null) return v;
-    const x = Math.max(0, v + shiftOf(group, v, own, false));
-    return side ? sided(x, v) : x;
+    return sided(v + shiftOf(group, v, own, false), v, 0, v > group.games ? Math.min(v, minInstalls) : 0);
   };
 
   /**
    * A count to publish by itself, as `rows` and `totals` would: `count(group)`, a group's records, or `count(n, group,
-   * {as, sided})`, n things of its records (choices, copies, wins) under the name `as` ('count'), on n's side of
-   * minGames with `sided` (as a RATE's `den`: a count that is also a denominator, review m8). Null under minInstalls
-   * installations or for a group the nesting check hid. In a pass with a noise key the count moves by its shift.
+   * {as})`, n things of its records (choices, copies, wins) under the name `as` ('count'). Null under minInstalls
+   * installations or for a group the nesting check hid. In a pass with a noise key the count moves by its shift and,
+   * as every count, stays on its side of minGames: beside `rate(picked, offered, option)`, `count(offered, option)` is
+   * its `den` (reviews m8 and C4 m6).
    */
-  function count(n, installs, { as = 'count', sided: side = false } = {}) {
+  function count(n, installs, { as = 'count' } = {}) {
     if (n instanceof Group) return enough(n) ? published(n) : null;
-    return enough(installs) ? countIn(n, groupOf(installs), as, side) : null;
+    return enough(installs) ? countIn(n, groupOf(installs), as) : null;
   }
 
   /**
@@ -466,7 +479,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     const group = groupOf(installs);
     const trueNum = num instanceof Group ? num.games : num;
     const trueDen = den instanceof Group ? den.games : den;
-    const d = den instanceof Group ? published(den) : countIn(den, group, denName, true);
+    const d = den instanceof Group ? published(den) : countIn(den, group, denName);
     let n = num instanceof Group ? published(num) : countIn(num, group, numName);
     if (salt !== null) n = Math.min(n, d);
     if (!(trueDen >= minGames) || trueDen <= 0) return { num: n, den: d, value: null, low: null, high: null, rankable: false };
@@ -488,7 +501,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     if (!enough(installs)) return null;
     const group = groupOf(installs);
     const m = values instanceof Moments ? values : values.reduce((acc, x) => acc.add(x), new Moments());
-    const n = countIn(m.n, group, `${as}.n`, true);
+    const n = countIn(m.n, group, `${as}.n`);
     if (m.n < minGames || m.n === 0) return { n, mean: null, low: null, high: null, rankable: false };
     const clamp = x => (within === null ? x : Math.min(Math.max(x, within[0]), within[1]));
     const variance = m.n > 1 ? Math.max(0, m.m2 / (m.n - 1)) : 0;
@@ -523,7 +536,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     const group = groupOf(installs);
     const valid = places.filter(p => Number.isSafeInteger(p) && p >= 1 && p <= max);
     if (valid.length < minGames || valid.length === 0) {
-      return { n: countIn(valid.length, group, 'place.n', true), mean: null, low: null, high: null, dist: null, rankable: false };
+      return { n: countIn(valid.length, group, 'place.n'), mean: null, low: null, high: null, dist: null, rankable: false };
     }
     const dist = Array.from({ length: max }, () => 0);
     for (const p of valid) dist[p - 1]++;
@@ -539,7 +552,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
   function totals(games, installs) {
     if (games instanceof Group) return totals(games.games, games);
     if (!enough(installs)) return { games: null, installs: null, quality: 'small_sample' };
-    return { games: countIn(games, groupOf(installs), 'totals', true), installs: installsOut(installs), quality: games >= minGames ? 'ok' : 'small_sample' };
+    return { games: countIn(games, groupOf(installs), 'totals'), installs: installsOut(installs), quality: games >= minGames ? 'ok' : 'small_sample' };
   }
 
   /** The pass hands `rec` to its views now (null: no record): Group.add counts it by its id, to tell groups apart. */
@@ -743,10 +756,16 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     }
   }
 
-  /** Whether q − pa − pb + g, the records of q in neither pa nor pb (whose common records are g's), is empty or passes. */
+  /**
+   * Whether q − pa − pb + g, the records of q in neither pa nor pb when g holds every record the two have in common, is
+   * empty or passes. A view that picks its rows cell by cell (the counted lists of C3) may leave some of those out of
+   * g: the four counts are then that corner less them, which passes only where the corner itself would, and under 0
+   * is no set of records but still a reading of the ones g left out, so g is hidden (round 6; analytics-records.md,
+   * "Tables").
+   */
   function cornerPasses(q, pa, pb, g) {
     const games = q.games - pa.games - pb.games + g.games;
-    if (games < 0) throw broken('outside');
+    if (games < 0) return false;
     if (games === 0) return true;
     if (games < minGames) return false;
     const [all, a, b, both] = [q.installs, pa.installs, pb.installs, g.installs];
@@ -897,7 +916,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
       for (const item of twins) {
         const head = top(item);
         let s = shared.get(head);
-        if (!s) shared.set(head, s = { place: null, groups: [], a: -1, b: 0 });
+        if (!s) shared.set(head, s = { place: null, groups: [], a: -1, b: 0, lent: null });
         const meta = metaOf(item.group);
         if (meta.steady !== s) { s.groups.push(item.group); meta.steady = s; }
       }

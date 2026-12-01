@@ -544,6 +544,84 @@ test('review m11, W3: a table read again after a hiding: (7d, diamond) meets (pa
   assert.deepEqual(audit(pool, published(kit, 'test-winrate', STANDARD)), []);
 });
 
+/**
+ * Lists counted window by window, as C3's constructed-cards counts its lists: per format the games of every list,
+ * {fmt}, and the games of the lists (the record's class stands for its list) that pass the thresholds in that window by
+ * themselves, {fmt, lists: 'k3'}, filled after the scan with their records' hash (review m9). A list counted in 30
+ * days need not be counted in the last 7, where it has games. data: {games, installs, counted: {games, installs,
+ * lists} | null}.
+ */
+const countedView = () => ({
+  key: 'test-counted', metric: 'test.counted', rules: 'test-counted-1', line: 'constructed', modes: ['ranked'],
+  query: { fmt: oneOf(['standard', 'wild'], 'standard') }, nesting: { lists: 'overlap' },
+  start: () => new Map(),
+  add(acc, rec, ctx) {
+    let slice = acc.get(rec.fmt);
+    if (!slice) acc.set(rec.fmt, slice = Object.assign(new Group({ fmt: rec.fmt }), { lists: new Map(), counted: null }));
+    slice.add(rec.iid);
+    const list = slice.lists.get(rec.body.cls) ?? slice.lists.set(rec.body.cls, new Map()).get(rec.body.cls);
+    const own = list.get(rec.iid) ?? { n: 0, hash: 0 };
+    list.set(rec.iid, { n: own.n + 1, hash: (own.hash + ctx.stats.hashOf(rec)) >>> 0 });
+  },
+  groups(acc, ctx) {
+    return [...acc.values()].flatMap(slice => {
+      slice.counted = Object.assign(new Group({ fmt: slice.coords.fmt, lists: 'k3' }), { names: [] });
+      for (const [name, list] of slice.lists) {
+        const games = [...list.values()].reduce((t, x) => t + x.n, 0);
+        if (list.size < ctx.stats.minInstalls || games < ctx.stats.minGames) continue;
+        slice.counted.names.push(name);
+        for (const [iid, { n, hash }] of list) slice.counted.add(iid, n, hash);
+      }
+      return [slice, slice.counted];
+    });
+  },
+  finish(acc, ctx) {
+    const body = {};
+    for (const [fmt, slice] of acc) {
+      const totals = ctx.stats.totals(slice);
+      if (totals.games === null) continue;
+      const counted = ctx.stats.totals(slice.counted);
+      body[fmt] = { ...totals, counted: counted.games === null ? null : { ...counted, lists: slice.counted.names.sort() } };
+    }
+    return body;
+  },
+  slice: (body, p) => body[p.fmt] ?? { games: null, installs: null, quality: 'small_sample', counted: null },
+});
+
+test('round 6, C3 r.4: a corner under 0 hides its group, not the view: a list counted in 30 days and not in the last 7, where it has 3 games', () => {
+  const kit = recordsKit({ views: [countedView()], patches: P1 });
+  const pool = auditPool(kit);
+  pool.spread(ranked, { cls: 'MAGE', build: 100, day: TODAY - 10, games: 10, installs: 5, wins: 5, from: 1 });
+  pool.spread(ranked, { cls: 'MAGE', build: 100, games: 3, installs: 1, wins: 1, from: 6 });
+  pool.spread(ranked, { cls: 'PRIEST', build: 100, games: 10, installs: 5, wins: 5, from: 7 });
+  pool.spread(ranked, { cls: 'WARRIOR', build: 100, games: 9, installs: 5, wins: 4, from: 12 });
+  pool.spread(ranked, { cls: 'ROGUE', build: 100, games: 9, installs: 5, wins: 4, from: 17 });
+  kit.refresh();
+  // By hand: 7 days, every list: 31 games of 16 installations; counted PRIEST alone, 10 of 5 (MAGE has i6's 3 games
+  // there). 30 days (= patch): 41 of 21; counted MAGE (13 of 6) and PRIEST, 23 of 11; WARRIOR and ROGUE, 9 games each,
+  // never. Every pair passes: 10 games of i1-i5 between the windows of every list, MAGE's 13 between the counted ones,
+  // 21 and 18 beside them. The table of (7d, counted) with (30d, counted), (7d, all) and (30d, all) is 41 − 23 − 31 +
+  // 10 = −3: the older games of the lists never counted (none) less i6's 3 games, of a list counted in 30 days only.
+  // Round 4 refused the view (nesting_outside); now (7d, counted) is hidden as for a corner that fails, and the rest is
+  // published. Left published, it would give i6's games: (7d, all) − (7d, counted) − (30d, all) + (30d, counted).
+  assert.deepEqual(kit.logs.filter(l => l.error === 'records_view_failed'), []);
+  const data = window => kit.answer('test-counted', { window }).data;
+  assert.deepEqual([data('7d').games, data('7d').installs, data('7d').counted], [31, 16, null]);
+  for (const window of ['30d', 'patch']) {
+    const d = data(window);
+    assert.deepEqual([d.games, d.installs, d.counted.games, d.counted.installs, d.counted.lists], [41, 21, 23, 11, ['MAGE', 'PRIEST']], window);
+  }
+  const groups = kit.answer('test-counted').windows.flatMap(w => {
+    const inWindow = windowOf(kit, w);
+    const d = kit.answer('test-counted', { patch: w.patch, window: w.window }).data;
+    if (d.games === null) return [];
+    const all = { name: `${w.window} all`, has: inWindow };
+    return d.counted ? [all, { name: `${w.window} counted`, has: r => inWindow(r) && d.counted.lists.includes(r.cls) }] : [all];
+  });
+  assert.equal(groups.length, 5);
+  assert.deepEqual(audit(pool, groups), []);
+});
+
 /** Battlegrounds slices per MMR range with hero rows (the shape of bg-heroes, D1), each a Group. */
 const heroView = () => ({
   key: 'test-heroes', metric: 'test.heroes', rules: 'test-heroes-1', line: 'battlegrounds', modes: ['bg'], query: { mmr: param.mmr },

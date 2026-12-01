@@ -297,19 +297,73 @@ test('QA Q13: the installations move too, never under 5 nor over the published g
   }
 });
 
-test('review m8: a count of things with `sided` is its RATE\'s denominator, on the same side of 10', () => {
+test('review m8: a count of things is its RATE\'s denominator, on the same side of 10', () => {
   for (let k = 0; k < 400; k++) {
     const s = createStats({ noise: keyOf(k, '5') });
     const g = group({ a: 3, b: 3, c: 2, d: 2, e: 2 }, { hero: `H${k}` });
     for (let offered = 8; offered <= 11; offered++) {
       const option = group({ a: 2, b: 2, c: 2, d: 2, e: 2 }, { hero: `H${k}`, option: offered });
-      const own = s.count(offered, option, { sided: true });
+      const own = s.count(offered, option);
       const picked = s.rate(Math.floor(offered / 2), offered, option);
       assert.equal(own, picked.den, `${offered}: ${own} vs ${JSON.stringify(picked)}`);
       assert.ok(offered >= 10 ? own >= 10 : own <= 9);
     }
-    // Without `sided` a count is a count of things like any other: only not under 0.
-    assert.ok(s.count(9, g, { as: 'copies' }) >= 0);
+    // Every count keeps its side (round 6: `sided` is gone), copies of a group of 12 games too.
+    assert.ok(s.count(9, g, { as: 'copies' }) <= 9);
+  }
+});
+
+test('round 6: every count stays on its side of 10, a RATE\'s num and each place of a placement too: 9 never shows 10, 10 never 9', () => {
+  const places = [...Array(9).fill(1), ...Array(10).fill(2), 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, 8];
+  for (let k = 0; k < 400; k++) {
+    const s = createStats({ noise: keyOf(k, '6') });
+    const g = group({ a: 6, b: 6, c: 6, d: 6, e: 6 }, { hero: `S${k}` });
+    for (const wins of [9, 10]) {
+      const r = s.rate(wins, g.games, g, { num: `wins${wins}` });
+      assert.ok(wins >= 10 ? r.num >= 10 : r.num <= 9, `key ${k}: ${wins} → ${JSON.stringify(r)}`);
+    }
+    // 30 places: 9 firsts and 10 seconds.
+    const p = s.placement(places, group({ a: 6, b: 6, c: 6, d: 6, e: 6 }, { hero: `P${k}` }));
+    assert.ok(p.dist[0] <= 9 && p.dist[1] >= 10, `key ${k}: ${JSON.stringify(p.dist)}`);
+  }
+});
+
+test('round 6, review C4 m6: a count of a thing every record has never shows under 5, as its group\'s games do; one under the games may', () => {
+  let under = 0;
+  for (let k = 0; k < 400; k++) {
+    const s = createStats({ noise: keyOf(k, '7') });
+    // One record of each of five installations, a source chosen from once or twice in each: 6 or 7 choices of 5 games,
+    // 5 at least in truth.
+    const source = group({ a: 1, b: 1, c: 1, d: 1, e: 1 }, { source: `F${k}` });
+    const offers = s.count(6, source, { as: 'offers' });
+    const picked = s.rate(3, 7, source, { num: 'picked', den: 'offered' });
+    assert.ok(offers >= 5 && picked.den >= 5, `key ${k}: ${offers}, ${JSON.stringify(picked)}`);
+    // Wins, fewer than the games, may be under 5 in truth: no floor, and 5 wins show under 5 in about 4 keys of 10.
+    if (s.count(5, group({ a: 2, b: 2, c: 2, d: 2, e: 2 }, { source: `G${k}` }), { as: 'wins' }) < 5) under++;
+  }
+  assert.ok(under > 100, `wins under 5: ${under} of 400`);
+});
+
+test('review C4 m6: a source and its options offered in every choice publish one number for offers and offered, whatever each calls it', () => {
+  // A Choose One source: both options in every choice, so the source and each option are the same records (twins), 8
+  // records of 5 installations, some with two choices: 8 to 12 choices, on both sides of 10. C4 publishes each option's
+  // share of the choices with `offered` as its den, then the source's offers as a count; the other order too.
+  const window = { line: 'constructed', patch: 'p1', window: 'patch', latest: 'p1' };
+  const per = { a: 2, b: 2, c: 2, d: 1, e: 1 };
+  for (let k = 0; k < 300; k++) {
+    const s = createStats({ noise: keyOf(k, 'd') });
+    const coords = { fmt: 'standard', rank: 'all', source: `CHOOSE${k}` };
+    const source = group(per, coords);
+    const options = ['A', 'B'].map(card => group(per, { ...coords, card }));
+    s.nestViews([{ key: 'test-choices', entries: [source, ...options].map(g => ({ window, group: g })), nesting: { source: 'split', card: 'overlap' } }]);
+    const offers = 8 + (k % 5);
+    const shares = () => options.map((option, i) => s.rate(i === 0 ? Math.floor(offers / 2) : Math.ceil(offers / 2), offers, option).den);
+    let offered;
+    let total;
+    if (k % 2 === 0) { offered = shares(); total = s.count(offers, source); } else { total = s.count(offers, source); offered = shares(); }
+    assert.deepEqual(offered, [total, total], `key ${k}, ${offers} choices`);
+    assert.equal(s.count(offers, options[1]), total);
+    assert.ok(offers >= 10 ? total >= 10 : total <= 9, `key ${k}: ${offers} → ${total}`);
   }
 });
 
