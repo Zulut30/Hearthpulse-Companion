@@ -194,10 +194,61 @@ test('a group outside the group that should hold it, a repeated group or a malfo
   // the count reaches i9 (it stops at 5).
   assert.throws(() => s.nest([at('patch', group({ rank: 'all' }, each(6, 4))), at('patch', group({ rank: 'gold' }, { i9: 2, ...each(4, 2) }))]), /nesting_outside/);
   assert.throws(() => s.nest([at('patch', group({ rank: 'gold' }, each(5, 2))), at('patch', group({ rank: 'gold' }, each(5, 2)))]), /nesting_repeated/);
-  for (const bad of [null, {}, { coords: [], games: 1, installs: new Map() }, { coords: {}, games: -1, installs: new Map() },
-    { coords: {}, games: 1, installs: [] }, { coords: { cls: {} }, games: 1, installs: new Map() }]) {
+  // A row without a coin coordinate is coin any (review M2): the same group as one that says so.
+  assert.throws(() => s.nest([at('patch', group({ cls: 'MAGE' }, each(5, 2))), at('patch', group({ cls: 'MAGE', coin: 'any' }, each(5, 2)))]), /nesting_repeated/);
+  for (const bad of [null, {}, Object.assign(new Group(), { coords: [] }), Object.assign(new Group(), { games: -1 }),
+    Object.assign(new Group(), { installs: [] }), new Group({ cls: {} }), Object.assign(new Group(), { floor: '50' })]) {
     assert.throws(() => s.nest([at('patch', bad)]), /nesting_group/, JSON.stringify(bad));
   }
+});
+
+test('QA 16, review m1: only a Group is a group; a plain object of the same shape is refused (nesting_group)', () => {
+  // Before round 2 such an object was hidden for rows() but not for totals() or rate() of its parts.
+  const plain = { coords: { rank: 'gold' }, games: 10, installs: group({}, each(5, 2)).installs, floor: 0 };
+  assert.throws(() => createStats().nest([at('patch', group({ rank: 'all' }, each(6, 2))), at('patch', plain)]), /nesting_group/);
+});
+
+test('QA 15, review M2: a row without a coin coordinate is coin any, so it holds its games going first', () => {
+  const s = createStats();
+  const row = group({ cls: 'MAGE' }, { ...each(5, 2), i6: 2 });
+  const first = group({ cls: 'MAGE', coin: 'first' }, each(5, 2));
+  // The row: 12 records of 6 installations; going first: 10 of 5; the difference is i6's 2 records: first goes.
+  assert.equal(s.nest([at('patch', row), at('patch', first)], { cls: 'split' }), 1);
+  assert.deepEqual([row, first].map(s.shown), [true, false]);
+});
+
+test('review m1: once the check has run, a number stands only on a group it was given', () => {
+  const s = createStats();
+  const all = group({ rank: 'all' }, { ...each(5, 2), i6: 3 });
+  const gold = group({ rank: 'gold' }, each(5, 2));
+  const five = new Set(['a', 'b', 'c', 'd', 'e']);
+  // Before the check the helpers take a Set, a Map or a count, as their unit tests do.
+  assert.equal(s.rate(1, 10, five).den, 10);
+  assert.equal(s.nest([at('patch', all), at('patch', gold)]), 1);
+  // A cell that wraps a group's installs is that group: gold is hidden through it too.
+  assert.deepEqual(s.rows([{ installs: gold.installs, games: gold.games }, { installs: all.installs, games: all.games }], c => c.games), { rows: [13], suppressed: 1 });
+  assert.deepEqual(s.totals(gold.games, gold.installs), { games: null, installs: null, quality: 'small_sample' });
+  // Anything else is a group the view did not declare.
+  for (const installs of [five, new Map([['a', 1]]), 5, group({ rank: 'gold' }, each(5, 2))]) {
+    assert.throws(() => s.rate(1, 10, installs), /nesting_undeclared/);
+  }
+  assert.throws(() => s.totals(group({ rank: 'silver' }, each(5, 2))), /nesting_undeclared/);
+  assert.throws(() => s.rows([{ installs: five, games: 10 }], c => c), /nesting_undeclared/);
+  assert.throws(() => s.shown(group({}, each(5, 1))), /nesting_undeclared/);
+});
+
+test('review m1: a view that publishes a group it did not hand to the check is not published, with one line', () => {
+  // Classes left out of `groups`, or rebuilt for it: either way the rows are not the groups the check saw.
+  const forgot = winrateView({ key: 'test-forgot', groups: acc => [...acc.values()] });
+  const rebuilt = winrateView({ key: 'test-rebuilt', groups: acc => [...acc.values()].flatMap(slice => [slice,
+    ...[...slice.classes.values()].map(cell => Object.assign(new Group(cell.coords), { games: cell.games, installs: cell.installs }))]) });
+  const kit = recordsKit({ views: [winrateView(), forgot, rebuilt] });
+  spread(kit, { games: 10, installs: 5 });
+  assert.deepEqual(kit.refresh().failed, ['test-forgot', 'test-rebuilt']);
+  assert.deepEqual(kit.logs, [{ ok: false, error: 'records_view_failed', view: 'test-forgot', stage: 'finish' },
+    { ok: false, error: 'records_view_failed', view: 'test-rebuilt', stage: 'finish' }]);
+  assert.equal(kit.answer('test-winrate').available, true);
+  assert.equal(kit.answer('test-forgot').reason, 'not_published');
 });
 
 test('the helpers read the check: a hidden group gives no totals, no number, and counts in suppressed', () => {

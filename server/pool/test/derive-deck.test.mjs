@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import * as producer from '../node/records/derive/deck.mjs';
-import { CACHED_CODES, CLASS_HEROES, decodeDeck, deckKey, derive, encodeDeck } from '../node/records/derive/deck.mjs';
+import { CACHED_CODES, CLASS_HEROES, cachedCodes, decodeDeck, deckKey, derive, encodeDeck } from '../node/records/derive/deck.mjs';
 import { validateEvent } from '../src/events.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/deckcodes.json', import.meta.url), 'utf8'));
@@ -304,7 +304,7 @@ test('m2 (B2 review): read once a pass, a code gives every record what reading i
   assert.deepEqual([...c.d.cards], [...listOf(byName('dh-standard').key)]);
 });
 
-test('m2: past CACHED_CODES codes in one pass the first read goes first, and every answer stays right', () => {
+test('m2: past CACHED_CODES codes in one pass every answer stays right', () => {
   assert.equal(CACHED_CODES, 10_000);
   const ctx = Object.freeze({ today: 20418, now: 0 });
   const codeOf = i => encodeDeck(new Map([[1000 + i, 1]]), 'MAGE', 'wild');
@@ -313,4 +313,15 @@ test('m2: past CACHED_CODES codes in one pass the first read goes first, and eve
     derive(rec, ctx);
     assert.equal(rec.d.deckKey, `${1000 + i}x1`, String(i));
   }
+});
+
+test('QA Q6: the cache of a pass never holds more than CACHED_CODES codes: the next one starts it over', () => {
+  const ctx = Object.freeze({ today: 20418, now: 0 });
+  const codeOf = i => encodeDeck(new Map([[1000 + i, 1]]), 'MAGE', 'wild');
+  for (let i = 0; i < CACHED_CODES; i++) derive(record({ mode: 'arena', deck: codeOf(i) }), ctx);
+  assert.equal(cachedCodes(ctx), CACHED_CODES);
+  derive(record({ mode: 'arena', deck: codeOf(CACHED_CODES) }), ctx);
+  assert.ok(cachedCodes(ctx) <= CACHED_CODES, String(cachedCodes(ctx)));
+  assert.equal(cachedCodes(ctx), 1, 'the 10,001st code is the first of a new cache');
+  assert.equal(cachedCodes(Object.freeze({ today: 20418, now: 0 })), 0, 'another pass has a cache of its own');
 });
