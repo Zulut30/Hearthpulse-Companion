@@ -179,8 +179,12 @@ The machine copy is `records` in the JSON (task contract K3).
   (`minDeckGames`). A row with a `null` value is `small_sample`, otherwise `ok`. Nothing is padded or borrowed from
   another slice, window or patch. A slice or row that passes all this is hidden as well when a published group holds
   it (a wider bucket or window, the slice's totals, the class of an archetype) and their difference, or the rest of a
-  published group after its published parts, would come from fewer than 5 installations or 10 games: subtraction must
-  not give what the thresholds hide ([analytics-records.md](analytics-records.md), "Nested groups").
+  published group after its published parts, would come from fewer than 5 installations or 10 games, or when that
+  rest would be exactly one hidden group; groups with the same records, and groups of different views with the same
+  window and coordinates, are hidden together. So one subtraction of nested groups, or of a line's parts from its
+  whole, does not give what the thresholds hide; combinations across several coordinates, near (not exact)
+  differences and views with different bases are known limits ([analytics-records.md](analytics-records.md), "Nested
+  groups").
 - **Uncertainty.** A share carries a Wilson interval (z = 1.96); a mean, mean ± 1.96·s/√n, `null` below n = 2; a
   place, also the count of each place (1–8, Duos 1–4).
 - **Order (`rankable`).** A share is rankable when the half-width of its interval is at most 5 points, a mean place at
