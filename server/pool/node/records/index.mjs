@@ -7,12 +7,12 @@
 // Storage: `snap` rows "records:<view>" (last_row = records counted, built = publication time, body = the snapshot or
 // '' once withdrawn) and one state row "records" (the last pass: its count, time, signature and failed views). No
 // migration: the rows appear with the first pass.
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { RECORD_VIEWS } from '../../src/events.js';
 import { thresholds as analyticsThresholds } from '../analytics.mjs';
 import { PATCH_ID, UNKNOWN, WINDOWS, latestPatch, windowsOf } from './periods.mjs';
 import { scan } from './scan.mjs';
-import { THRESHOLDS, createStats } from './stats.mjs';
+import { NOISE, THRESHOLDS, createStats } from './stats.mjs';
 
 const DAY = 86_400_000;
 /** After a build, new records wait this long for the next one; a new day or a new version do not wait. */
@@ -25,6 +25,8 @@ export const REBUILD_AFTER_DELETION = 10 * 60_000;
 /** A pass longer than this logs records_pass_slow: the whole service waits for it. */
 export const SLOW_PASS_MS = 5000;
 const STATE = 'records';
+/** The `snap` row of the pool's noise key: no route reads it, no deletion withdraws it. */
+export const NOISE_ROW = 'records-key';
 const rowOf = key => RECORD_VIEWS + key;
 const LIKE = RECORD_VIEWS + '%';
 // 32 lowercase hex characters or more: where an install id or a record id would show if a view published one.
@@ -49,12 +51,29 @@ export function recordThresholds() {
 
 const versions = derivers => Object.fromEntries(derivers.map(d => [d.name, d.version]));
 
-/** Changes with any view or deriver version, the patches file or the thresholds: a new signature rebuilds at once. */
-function signature(modules, patches, thresholds) {
+/**
+ * The pool's noise key (docs/analytics-records.md, "Noise"): 32 random bytes the first pass that needs one makes and
+ * keeps in `snap` row records-key, in the pass's transaction. Not a host setting and never served, logged or sent: whoever
+ * reads it can read the records themselves. A new key gives every count a new shift, so it is never replaced.
+ */
+function noiseKey(db, now) {
+  const row = db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW);
+  if (row && /^[0-9a-f]{64}$/.test(row.body)) return row.body;
+  const key = randomBytes(32).toString('hex');
+  db.prepare(`INSERT INTO snap (mode, last_row, built, body) VALUES (?, 0, ?, ?)
+    ON CONFLICT(mode) DO UPDATE SET last_row = excluded.last_row, built = excluded.built, body = excluded.body`).run(NOISE_ROW, now, key);
+  return key;
+}
+
+/**
+ * Changes with any view or deriver version, the patches file, the thresholds or the noise (its version, or off): a new
+ * signature rebuilds at once.
+ */
+function signature(modules, patches, thresholds, noise) {
   const text = JSON.stringify({
     views: modules.views.map(v => [v.key, v.metric, v.rules, v.line, v.modes, v.nesting]),
     derivers: modules.derivers.map(d => [d.name, d.order, d.version]),
-    patches, thresholds,
+    patches, thresholds, noise: noise === null ? null : NOISE.version,
   });
   return createHash('sha256').update(text).digest('hex').slice(0, 16);
 }
@@ -104,8 +123,8 @@ function leak(text, iids, recordIds) {
 }
 
 /** Runs every view over the records of the pass; returns the snapshots to publish and the views that failed. */
-function build(db, { modules, patches, today, now, thresholds, log }) {
-  const stats = createStats(thresholds);
+function build(db, { modules, patches, today, now, thresholds, noise, log }) {
+  const stats = createStats({ ...thresholds, noise });
   const derivers = versions(modules.derivers);
   const fail = (run, stage) => {
     if (run.failed) return;
@@ -128,39 +147,48 @@ function build(db, { modules, patches, today, now, thresholds, log }) {
   const recordIds = new Set();
   const deriveFailures = new Map();
   const deriveCtx = Object.freeze({ today, now });
-  for (const rec of scan(db, { today, patches, modes, counts })) {
-    const takers = runs.filter(r => !r.failed && r.view.line === rec.line && r.modes.has(rec.mode));
-    if (takers.length === 0) continue;
-    iids.add(rec.iid);
-    recordIds.add(rec.body.id);
-    for (const d of modules.derivers) {
-      try { d.derive(rec, deriveCtx); } catch { deriveFailures.set(d.name, (deriveFailures.get(d.name) ?? 0) + 1); }
-    }
-    for (const run of takers) {
-      try {
-        for (const x of run.windows) {
-          if (!x.w.has(rec)) continue;
-          run.view.add(x.acc, rec, x.ctx);
-          if (rec.build !== null) {
-            x.low = x.low === null ? rec.build : Math.min(x.low, rec.build);
-            x.high = x.high === null ? rec.build : Math.max(x.high, rec.build);
+  // Group.add counts each record by its id while the views take it (stats.record), never outside.
+  try {
+    for (const rec of scan(db, { today, patches, modes, counts })) {
+      const takers = runs.filter(r => !r.failed && r.view.line === rec.line && r.modes.has(rec.mode));
+      if (takers.length === 0) continue;
+      iids.add(rec.iid);
+      recordIds.add(rec.body.id);
+      for (const d of modules.derivers) {
+        try { d.derive(rec, deriveCtx); } catch { deriveFailures.set(d.name, (deriveFailures.get(d.name) ?? 0) + 1); }
+      }
+      stats.record(rec);
+      for (const run of takers) {
+        try {
+          for (const x of run.windows) {
+            if (!x.w.has(rec)) continue;
+            run.view.add(x.acc, rec, x.ctx);
+            if (rec.build !== null) {
+              x.low = x.low === null ? rec.build : Math.min(x.low, rec.build);
+              x.high = x.high === null ? rec.build : Math.max(x.high, rec.build);
+            }
           }
-        }
-      } catch { fail(run, 'add'); }
+        } catch { fail(run, 'add'); }
+      }
+      stats.record(null);
     }
-  }
+  } finally { stats.record(null); }
   // Derivers must not throw (unknown is null); one that does is a bug, reported once a pass with its count.
   for (const [deriver, records] of deriveFailures) log(JSON.stringify({ ok: false, error: 'records_derive_failed', deriver, records }));
 
-  // The nesting check sees every window of a view before any of them finishes: 7 days are inside 30.
+  // The nesting check sees every group of every view before any view finishes: 7 days are inside 30, and a group of
+  // one view is hidden with the groups of the others that have its window and coordinates.
+  const declared = [];
   for (const run of runs) {
     if (run.failed) continue;
     try {
       const entries = [];
       for (const x of run.windows) for (const group of run.view.groups(x.acc, x.ctx)) entries.push({ window: x.window, group });
-      stats.nest(entries, run.view.nesting);
+      declared.push({ key: run.view.key, entries, nesting: run.view.nesting, run });
     } catch { fail(run, 'groups'); }
   }
+  const { failed } = stats.nestViews(declared);
+  for (const d of declared) if (failed.has(d.key)) fail(d.run, 'groups');
 
   const published = [];
   for (const run of runs) {
@@ -186,14 +214,15 @@ function build(db, { modules, patches, today, now, thresholds, log }) {
  * as it was and throws (the timer reports records_refresh_failed). A view that throws, or whose snapshot would hold an
  * install id or a record id, logs records_view_failed with its key and keeps its previous row; the others publish.
  * How long the pass took (`timer`, a stopwatch in milliseconds) goes to the state row (`passMs` of /healthz), and one
- * line records_pass_slow when it is over SLOW_PASS_MS. Returns {built: false} when nothing was due, else {built: true,
+ * line records_pass_slow when it is over SLOW_PASS_MS. `noise`: the key of the noise on published counts; by default
+ * the pool's own (`noiseKey`), `null` for none (tests). Returns {built: false} when nothing was due, else {built: true,
  * views, failed, records}.
  */
 export function refresh(db, { modules, patches, now = Date.now(), force = false, thresholds = recordThresholds(), log = console.error,
-  timer = () => performance.now() } = {}) {
+  timer = () => performance.now(), noise } = {}) {
   const started = timer();
   const today = Math.floor(now / DAY);
-  const sig = signature(modules, patches, thresholds);
+  const sig = signature(modules, patches, thresholds, noise);
   const m = memo(db);
   db.exec('SAVEPOINT records_refresh');
   try {
@@ -203,7 +232,8 @@ export function refresh(db, { modules, patches, now = Date.now(), force = false,
       db.exec('RELEASE records_refresh');
       return { built: false };
     }
-    const result = build(db, { modules, patches, today, now, thresholds, log });
+    const key = noise === undefined ? noiseKey(db, now) : noise;
+    const result = build(db, { modules, patches, today, now, thresholds, noise: key, log });
     const upsert = db.prepare(`INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)
       ON CONFLICT(mode) DO UPDATE SET last_row = excluded.last_row, built = excluded.built, body = excluded.body`);
     for (const p of result.published) upsert.run(rowOf(p.key), count, now, p.text);
