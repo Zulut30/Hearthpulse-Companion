@@ -591,6 +591,21 @@ test("a pair needs 200 games with both kept and 5 installs: 199 games or 4 insta
     [{ a: "CARD_A", b: "CARD_B", installs: 5, both: [200, 100], onlyA: null, onlyB: null, none: null }]);
 });
 
+test("a class the game does not have opens no pair group: its games are left out of the table", async () => {
+  // One sender posing as five installs: 200 Ranked Standard games with both cards kept under a made-up class (any word
+  // of four to fourteen capitals passes the record's check) and 200 under NEUTRAL, a card's class and no player's,
+  // beside 200 Mage games. As groups of their own, each would publish its pair: a group for every word sent.
+  const env = sqlite();
+  const both = hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]);
+  for (const cls of ["ZZZZ", "NEUTRAL", "MAGE"]) await spread(env, [1, 2, 3, 4, 5], 40, 20, { cls, mull: both });
+
+  assert.deepEqual((await (await pairs(env)).json()).pairs,
+    [{ a: "CARD_A", b: "CARD_B", installs: 5, both: [200, 100], onlyA: null, onlyB: null, none: null }]);
+  for (const cls of ["ZZZZ", "NEUTRAL"]) assert.deepEqual((await (await pairs(env, `fmt=standard&cls=${cls}`)).json()).pairs, [], cls);
+  const table = JSON.parse(env.db.prepare("SELECT body FROM snap WHERE mode = 'mull-pairs'").get().body);
+  assert.deepEqual(Object.keys(table.groups), ["standard|MAGE"]);
+});
+
 test("forget withdraws the pair table with the summary, and the rebuilt table has lost the games of that install", async () => {
   const env = sqlite();
   await spread(env, [1, 2, 3, 4, 5], 40, 24, { mull: hand(["CARD_A", "CARD_B"], ["CARD_A", "CARD_B"]) });

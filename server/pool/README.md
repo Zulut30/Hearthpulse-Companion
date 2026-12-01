@@ -165,10 +165,11 @@ npx wrangler d1 execute hearthpulse-pool --remote --file=migrations/0004_meta.sq
 - `GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>` (metric `mulligan.pair_winrate`, rules
   `mull-pairs-1`, [docs/analytics-metrics.md](../../docs/analytics-metrics.md)): pairs of different cards offered
   together in the opening hand of Ranked games of that format and class over the last 30 days, each as
-  `{a, b, installs, both, onlyA, onlyB, none}` with `[games, wins]` per keep cell. A pair needs 200 games with both
-  kept, of 5 installs or more; a comparison cell under 5 installs or 10 games is `null`; at most 200 pairs. No
-  install id, record id or deck in the answer. The window ends today (a record dated tomorrow waits a day). Built
-  in the same rebuild as the summary into `snap` row `mull-pairs` (no migration), deleted with it by
+  `{a, b, installs, both, onlyA, onlyB, none}` with `[games, wins]` per keep cell. Only the game's classes have a
+  group (`GAME_CLASSES`): a record naming any other word is left out. A pair needs 200 games with both kept, of 5
+  installs or more; a comparison cell under 5 installs or 10 games is `null`; at most 200 pairs. No install id,
+  record id or deck in the answer. The window ends today (a record dated tomorrow waits a day). Built in the same
+  rebuild as the summary into `snap` row `mull-pairs` (no migration), deleted with it by
   `/v1/events/forget`, and by the clean-up when it deletes a record or records came in since the build, in one batch,
   answered `Cache-Control: no-store`; `400` for a missing or
   malformed parameter, `503` with `Retry-After` when deletions kept overtaking the build. The numbers are an

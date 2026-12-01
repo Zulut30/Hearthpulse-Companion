@@ -75,9 +75,10 @@ Opening-hand card pairs (plan 2.4.2). Unlike the metrics above it is computed fr
 (`/v1/events`, table `e`, [game-stats.md](game-stats.md)), not from source captures, so its fields are the
 `record.*` rows of the field matrix and it needs no eligibility.
 
-Unit: one game record of one installation. Sample: Ranked, Standard or Wild, with a class, a result `W` or `L` and a
-mulligan; `day` in [today − 30, today], both ends included (a record dated tomorrow by a clock that runs ahead is
-stored and waits a day). Group: format × class.
+Unit: one game record of one installation. Sample: Ranked, Standard or Wild, with one of the game's classes
+(`GAME_CLASSES` in `server/pool/src/events.js`; a record naming any other word is left out), a result `W` or `L`
+and a mulligan; `day` in [today − 30, today], both ends included (a record dated tomorrow by a clock that runs ahead
+is stored and waits a day). Group: format × class.
 
 **What it is.** An observed association: how the games went in which players kept both cards, against the games in
 which they kept one or neither. It is not a causal effect of keeping them and not a proven gain, and the texts say

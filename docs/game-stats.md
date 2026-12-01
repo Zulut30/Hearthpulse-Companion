@@ -266,10 +266,13 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
   Ranked games over the last 30 days (metric `mulligan.pair_winrate`, [analytics-metrics.md](analytics-metrics.md)).
   The window is `day` in [today − 30, today]: a record dated tomorrow (a clock running ahead) waits a day.
   A pair needs 200 games with both cards kept, of 5 installs or more; a comparison cell under 5 installs or 10 games
-  is `null`. Built with the summary, withdrawn with it by a forget or a clean-up, answered `no-store`; a missing or
-  malformed `fmt` / `cls` is a `400`. It reads the fields a record already holds: nothing new is sent, and the
-  notice does not change. The app reads it in `Core/Pool/MulliganPairs.cs` for the mulligan panel's pair lines
-  (an observed association, shown with an approximate interval; the advice does not count it).
+  is `null`. A group is a format and one of the game's classes: a record naming any other word (a made-up one,
+  `NEUTRAL`, a class newer than `GAME_CLASSES`) is left out. So the table holds at most 2 × 11 × 200 pairs, 1.21 MB
+  with 64-character ids and eight-digit counts, under the 2,000,000 bytes D1 keeps in a row: unlike the summary, it
+  needs no ceiling of its own. Built with the summary, withdrawn with it by a forget or a clean-up, answered
+  `no-store`; a missing or malformed `fmt` / `cls` is a `400`. It reads the fields a record already holds: nothing new
+  is sent, and the notice does not change. The app reads it in `Core/Pool/MulliganPairs.cs` for the mulligan panel's
+  pair lines (an observed association, shown with an approximate interval; the advice does not count it).
 - **Deletion fence.** A forget deletes the records and both published views (`snap` rows `events` and `mull-pairs`)
   and raises row `events-rev` of `snap`, in one batch. The clean-up (each minute on the Node service, every 6 hours on
   the Worker) does the same in its batch, but withdraws the views only when it deletes a record or records came in

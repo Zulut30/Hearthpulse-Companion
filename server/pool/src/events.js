@@ -48,11 +48,19 @@ const MIN_PLAYERS = 5;
 const MAX_MMR = 10_000;
 const TOP = 200;
 // The opening-hand pair table (rules mull-pairs-1): a pair is published from this many games with both cards kept,
-// of MIN_PLAYERS installs or more; at most MAX_PAIRS pairs a format and class, most played first.
+// of MIN_PLAYERS installs or more; at most MAX_PAIRS pairs a format and class, most played first. With only the game's
+// classes, that is at most 2 x 11 x 200 pairs, 1.21 MB with 64-character ids and eight-digit counts: under the
+// 2,000,000 bytes D1 keeps in a row, so the table needs no ceiling of its own.
 const PAIR_RULES = "mull-pairs-1";
 const MIN_PAIR_GAMES = 200;
 const MAX_PAIRS = 200;
 const PAIR_FORMATS = new Set(["standard", "wild"]);
+// The game's classes: a summary cell or a pair group names one of them. A record may name any word of CLASS; any other
+// (a made-up one, NEUTRAL, or a class newer than this list) counts in the summary's cell without a class and is left
+// out of the pair table, so a sender cannot open groups of its own.
+const GAME_CLASSES = ["DEATHKNIGHT", "DEMONHUNTER", "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN",
+  "WARLOCK", "WARRIOR"];
+const quoted = (list) => list.map((x) => `'${x}'`).join(", ");
 // Every published view built from the records: withdrawn together whenever records are deleted.
 const WITHDRAW = "DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')";
 // The views of the Node service's record pass are `snap` rows with this prefix (node/records/index.mjs; none in D1).
@@ -276,18 +284,19 @@ export async function pruneEvents(env, today = Math.floor(Date.now() / DAY)) {
 const round = (x) => Math.round(x * 1000) / 1000;
 
 // Opening-hand pairs. The sample: Ranked Standard/Wild records of the last WINDOW_DAYS up to today (a record may be
-// dated tomorrow by a clock that runs ahead, validateEvent allows one day: it waits until that day comes) with a class, a win or a loss and a mulligan. Every
-// pair of different cards offered together in one opening hand falls into one of four cells by what was kept (both,
-// only a, only b, neither). The cells are disjoint and every game of a pair comes from a deck holding both cards, so
-// the comparison cells are the pair's own base numbers, not the class's: two cards of one strong archetype do not
-// look like a synergy (or its opposite) merely because their deck wins more than the class does.
+// dated tomorrow by a clock that runs ahead, validateEvent allows one day: it waits until that day comes) with one of
+// the game's classes, a win or a loss and a mulligan. Every pair of different cards offered together in one opening
+// hand falls into one of four cells by what was kept (both, only a, only b, neither). The cells are disjoint and every
+// game of a pair comes from a deck holding both cards, so the comparison cells are the pair's own base numbers, not the
+// class's: two cards of one strong archetype do not look like a synergy (or its opposite) merely because their deck
+// wins more than the class does.
 const PAIR_CELLS = [["both", 3], ["onlyA", 2], ["onlyB", 1], ["none", 0]];
 const PAIRS_SQL = `
   WITH r AS (
     SELECT id, iid, fmt, json_extract(body, '$.cls') AS cls, json_extract(body, '$.res') = 'W' AS won, body
     FROM e
     WHERE day >= ?1 AND day <= ?4 AND mode = 'ranked' AND fmt IN ('standard', 'wild')
-      AND json_extract(body, '$.res') IN ('W', 'L') AND json_extract(body, '$.cls') IS NOT NULL
+      AND json_extract(body, '$.res') IN ('W', 'L') AND json_extract(body, '$.cls') IN (${quoted(GAME_CLASSES)})
   ), o AS (
     SELECT DISTINCT r.id, r.iid, r.fmt, r.cls, r.won, x.value AS card,
            EXISTS (SELECT 1 FROM json_each(r.body, '$.mull.k') k WHERE k.value = x.value) AS kept
@@ -341,15 +350,10 @@ const SUMMARY_RULES = "events-summary-2";
 // publish its numbers by rank under the nesting check of docs/analytics-records.md, which a summary cell of the same
 // games would get around (A3 review m2). Battlegrounds and Arena runs hold neither a mulligan nor these choices.
 const CELL_MODES = ["casual", "arena", "brawl"];
-// A cell's class is one of the game's. A record may name any word of CLASS; any other (one this list does not know yet,
-// or a made-up one) counts in the cell without a class, so a sender cannot open groups of its own: a list has at most
-// 3 modes x 5 formats x 12 classes (both counting none) = 180 groups.
-const GAME_CLASSES = ["DEATHKNIGHT", "DEMONHUNTER", "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN",
-  "WARLOCK", "WARRIOR"];
-// The body's ceiling in bytes: half of the 2,000,000 D1 keeps in a row. The summary is written in one batch with the
-// pair table, so a body D1 refused would take the pairs down with it.
+// A list has at most 3 modes x 5 formats x 12 classes (GAME_CLASSES and none) = 180 groups. The body's ceiling in
+// bytes: half of the 2,000,000 D1 keeps in a row. The summary is written in one batch with the pair table, so a body
+// D1 refused would take the pairs down with it.
 const BODY_MAX = 1_000_000;
-const quoted = (list) => list.map((x) => `'${x}'`).join(", ");
 
 // The window's records of CELL_MODES, each read once (MATERIALIZED): its class and the one list a query counts. Read
 // inside the join, json_extract(e.body, ...) parsed the whole record again for every option or copy it offered.
