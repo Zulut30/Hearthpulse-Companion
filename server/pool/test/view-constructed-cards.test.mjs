@@ -8,7 +8,6 @@ import test from 'node:test';
 import * as deckProducer from '../node/records/derive/deck.mjs';
 import { decodeDeck, deckKey, encodeDeck } from '../node/records/derive/deck.mjs';
 import { cardIdOf } from '../node/records/derive/archetypes.mjs';
-import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView } from '../node/records/loader.mjs';
 import * as view from '../node/records/views/constructed-cards.mjs';
 import * as decksView from '../node/records/views/constructed-decks.mjs';
@@ -186,22 +185,53 @@ test('a deck held from an earlier game gives its class no cards; another class o
   assert.deepEqual(kit.answer('constructed-cards', { ...QUERY, rank: 'all' }).data, kit.answer('constructed-cards', QUERY).data);
 });
 
-test('a forget withdraws the view; the pass 10 minutes on counts without the installation', async () => {
-  const kit = kitOf();
+test('a forget withdraws both views of C3 as a whole, a slice without the installation too; the next publication counts without it', () => {
+  const kit = recordsKit({ views: [decksView, view], derivers: [deckProducer], patches: PATCHES });
   scene(kit);
   // Ten games without a list of installations 12-16: the class keeps games outside the counted lists after the forget.
   for (let i = 12; i <= 16; i++) for (let k = 0; k < 2; k++) kit.add(i, game({ res: 'L' }));
+  // Warrior, a slice none of installation 7's records is in: one list, two games of each of installations 21-25, won
+  // and lost. It counts by itself (10 games of 5 installations, all won or lost) and is under the 50 games of a deck row.
+  const warriorList = caseOf('warrior-wild-etc-zilliax');
+  for (let i = 21; i <= 25; i++) for (const res of ['W', 'L']) kit.add(i, game({ cls: 'WARRIOR', deck: warriorList.code, res }));
   kit.refresh();
+  const WARRIOR = { ...QUERY, cls: 'WARRIOR' };
+  const warriorCards = kit.answer('constructed-cards', WARRIOR).data;
+  assert.deepEqual([warriorCards.games, warriorCards.installs, warriorCards.rows.length], [10, 5, listOf(warriorList.key).size]);
+  for (const r of warriorCards.rows) assert.deepEqual([r.decks, r.deckWinrate], [rateByHand(10, 10), rateByHand(5, 10)], `card ${r.dbf}`);
+  const warriorDecks = kit.answer('constructed-decks', WARRIOR).data;
+  assert.deepEqual(warriorDecks, { minGames: 50, suppressed: 1, rows: [] });
   assert.equal(kit.answer('constructed-cards', QUERY).data.games, 50);
-  await kit.forget(7);
-  assert.equal(kit.answer('constructed-cards', QUERY).reason, 'rebuilding');
-  kit.advance(REBUILD_AFTER_DELETION);
+  // L1 30 games of 6 installations, L2 20 of 5: both under the 50 games of a deck row.
+  assert.deepEqual(kit.answer('constructed-decks', QUERY).data, { minGames: 50, suppressed: 2, rows: [] });
+
+  kit.forget(7);
+  // Installation 7 played L2 at gold: every slice of both views goes, Warrior and a format nobody played as well.
+  const asks = [QUERY, { ...QUERY, rank: 'all' }, WARRIOR, { ...QUERY, fmt: 'standard' }];
+  for (const key of ['constructed-cards', 'constructed-decks']) {
+    for (const q of asks) {
+      const a = kit.answer(key, q);
+      assert.deepEqual([a.available, a.reason, a.published, a.data], [false, 'rebuilding', null, null], `${key} ${JSON.stringify(q)}`);
+    }
+  }
+  const withdrawn = view => ({ ok: true, status: 'records_withdrawn', view, withdrawals: 1 });
+  assert.deepEqual(kit.logs, [withdrawn('constructed-cards'), withdrawn('constructed-decks')], 'one line a view, in order of key');
+  assert.deepEqual(kit.status().withdrawals, { 'constructed-cards': 1, 'constructed-decks': 1 });
+  assert.equal(kit.refresh().built, false, 'nothing is published again in the day');
+
+  kit.nextPublication();
   assert.equal(kit.refresh().built, true);
   const after = kit.answer('constructed-cards', QUERY).data;
-  // L2 is now 16 games of four installations: no longer counted, so B, in L2 alone, is gone, and X is L1's 30 games.
+  // L2 is now 16 games of four installations: no longer counted, so B, in L2 alone, is gone, and X is L1's 30 games, 18
+  // of them won (3 by each of 1-6; L1 has no tie).
   assert.deepEqual([after.games, after.installs], [30, 6]);
   assert.equal(after.rows.some(r => r.dbf === B), false);
-  assert.deepEqual(after.rows.find(r => r.dbf === X).decks, rateByHand(30, 30));
+  const x = after.rows.find(r => r.dbf === X);
+  assert.deepEqual([x.decks, x.deckWinrate], [rateByHand(30, 30), rateByHand(18, 30)]);
+  // L1 and L2 are still under 50 games; Warrior is as it was.
+  assert.deepEqual(kit.answer('constructed-decks', QUERY).data, { minGames: 50, suppressed: 2, rows: [] });
+  assert.deepEqual(kit.answer('constructed-cards', WARRIOR).data, warriorCards);
+  assert.deepEqual(kit.answer('constructed-decks', WARRIOR).data, warriorDecks);
 });
 
 test('no install id or record id reaches the snapshot', () => {
@@ -642,17 +672,22 @@ test('M2, the rest, R: card rows of the patch minus the slice of 7 days', {
   assert.deepEqual(auditAll(sceneR, countedR), []);
 });
 
-test('A6 round 4: the cards view alone publishes scene R, where a list counted in 30 days is not counted in 7 days', {
-  todo: 'A6 round 4: a table whose corner is negative fails the whole view (nesting_outside); handover-C3, "На A6 р.4"',
-}, () => {
+test('A6 round 6: the cards view alone publishes scene R, where a list counted in 30 days is not counted in 7 days; the corner under 0 hides 7 days', () => {
   // L1 counts in 30 days (53 games) and not in 7 days, where it has 50 games: its 30 days beyond them are installation
   // 6's 3. The table of the counted lists of 7 days (L2p, 12), of 30 days (77), and the class's games of 7 days (62) and
   // 30 days (77) has the corner 77 − 77 − 62 + 12 = −50: the tables read q − pa − pb + g as the records of q in neither
-  // pa nor pb, which holds only when g is pa ∩ pb. The counted lists of a cell are chosen in it, so g is less, and the
-  // check refuses the view: nothing is published (on A6 round 3: 7 days listed L2p's 12 games).
+  // pa nor pb, which holds only when g is pa ∩ pb. The counted lists of a cell are chosen in it, so g is less. On A6
+  // round 4 the check refused the whole view for it (nesting_outside); since round 6 a corner under 0 hides g, the
+  // counted lists of 7 days, and the class lists no card there. 30 days and the patch are L1, L4 and L2p.
   const kit = archKit([view]);
-  sceneR(auditPool(kit));
+  const pool = auditPool(kit);
+  sceneR(pool);
   assert.deepEqual(kit.refresh().failed, []);
+  assert.deepEqual(kit.logs, []);
+  const at = window => kit.answer('constructed-cards', { ...DH[0], window }).data;
+  assert.deepEqual(at('7d'), HIDDEN_CLASS);
+  for (const window of ['30d', 'patch']) assert.deepEqual([at(window).games, at(window).installs], [77, 16], window);
+  assert.deepEqual(disclosures(pool.records, checkCounts(pool.records, publishedC3(kit, DH, countedR)), { label }), []);
 });
 
 // A6 round 4 (handover-A6, section 14): a share stands on the groups of its num and den, and the noise on published counts.

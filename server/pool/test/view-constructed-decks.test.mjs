@@ -8,8 +8,8 @@ import test from 'node:test';
 import * as deckProducer from '../node/records/derive/deck.mjs';
 import { decodeDeck, deckKey, encodeDeck } from '../node/records/derive/deck.mjs';
 import { deckFits } from '../node/records/derive/archetypes.mjs';
-import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView } from '../node/records/loader.mjs';
+import * as cardsView from '../node/records/views/constructed-cards.mjs';
 import * as view from '../node/records/views/constructed-decks.mjs';
 import { CLASSES, canonicalCode, sideboardOf } from '../node/records/views/constructed-decks.mjs';
 import { archetypeRows, archetypesView, publishedArchetypes, publishedC3 } from './constructed-lists-audit.mjs';
@@ -329,17 +329,42 @@ test('rankable lists come first, by win rate; the rest below them, by games', ()
   assert.deepEqual(rows.map(r => [r.key, r.winrate.value, r.winrate.rankable]), [[L1, 0.5, true], [L3.key, 0.1, false], [L2.key, 0.8, false]]);
 });
 
-test('a forget withdraws the view; the pass 10 minutes on counts without the installation, and its list drops under 50 games', async () => {
-  const kit = kitOf();
+test('a forget withdraws both views of C3 as a whole, Warrior without the installation too; the next publication counts without it, and its list drops under 50 games', () => {
+  const kit = recordsKit({ views: [view, cardsView], derivers: [deckProducer, archetypes], patches: PATCHES });
   scene(kit);
   kit.refresh();
-  assert.equal(kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows.length, 1);
-  await kit.forget(1);
-  assert.equal(kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).reason, 'rebuilding');
-  kit.advance(REBUILD_AFTER_DELETION);
+  const DH = { fmt: 'wild', cls: 'DEMONHUNTER' };
+  const WARRIOR_GOLD = { fmt: 'wild', rank: 'gold', cls: 'WARRIOR' };
+  assert.equal(kit.answer('constructed-decks', DH).data.rows.length, 1);
+  // The cards count L1 alone: L2 passes by itself, but its archetype (none) is L3 besides, 60 games of 4 installations.
+  const cards = kit.answer('constructed-cards', DH).data;
+  assert.deepEqual([cards.games, cards.installs], [50, 5]);
+  const warrior = { decks: kit.answer('constructed-decks', WARRIOR_GOLD).data, cards: kit.answer('constructed-cards', WARRIOR_GOLD).data };
+  assert.deepEqual(warrior.decks.rows.map(r => [r.key, r.games, r.installs]), [[WARRIOR.key, 58, 7]]);
+  assert.deepEqual([warrior.cards.games, warrior.cards.installs], [58, 7]);
+
+  kit.forget(1);
+  // Installation 1 played L1, a Demon Hunter list, at gold: every slice of both views goes, Warrior and a Standard class
+  // nobody played too.
+  for (const key of ['constructed-decks', 'constructed-cards']) {
+    for (const q of [DH, { ...DH, rank: 'gold' }, WARRIOR_GOLD, { cls: 'MAGE' }]) {
+      const a = kit.answer(key, q);
+      assert.deepEqual([a.available, a.reason, a.published, a.data], [false, 'rebuilding', null, null], `${key} ${JSON.stringify(q)}`);
+    }
+  }
+  const withdrawn = view => ({ ok: true, status: 'records_withdrawn', view, withdrawals: 1 });
+  assert.deepEqual(kit.logs, [withdrawn('constructed-cards'), withdrawn('constructed-decks')], 'one line a view, in order of key');
+  assert.deepEqual(kit.status().withdrawals, { 'constructed-cards': 1, 'constructed-decks': 1 });
+  assert.equal(kit.refresh().built, false, 'nothing is published again in the day');
+
+  kit.nextPublication();
   assert.equal(kit.refresh().built, true);
-  const after = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data;
+  const after = kit.answer('constructed-decks', DH).data;
   assert.deepEqual([after.rows.length, after.suppressed], [0, 3], 'L1 has 40 games of 4 installations');
+  // No Demon Hunter list counts for the cards now: L1 is of 4 installations, L2's archetype still has L3 besides.
+  assert.deepEqual(kit.answer('constructed-cards', DH).data, { games: null, installs: null, quality: 'small_sample', rows: [] });
+  assert.deepEqual({ decks: kit.answer('constructed-decks', WARRIOR_GOLD).data, cards: kit.answer('constructed-cards', WARRIOR_GOLD).data }, warrior,
+    'Warrior as it was');
 });
 
 test('no code a player sent with a hero skin, no install id and no record id reaches the snapshot', () => {
