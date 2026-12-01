@@ -54,8 +54,7 @@ GAME STATISTICS
   the parser improves. Game records also hold the game's build number, the
   "Diamond 4-1" mark for Ranked games at Diamond 4 to 1 and the main tribe
   of the final Battlegrounds board; when an Arena run ends, its result is
-  sent too: class, wins, losses, Arena kind (normal or Underground) and
-  final deck.
+  sent too: class, wins, losses and Arena kind (normal or Underground).
 - After a Battlegrounds game the journal also holds each of its fights as the
   combat simulator saw it at the first attack: both boards (cards, stats,
   keywords, enchantments and their values, Blood Gem buffs, the card that

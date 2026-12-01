@@ -634,6 +634,7 @@
     {
       "id": "arena.class.runs",
       "version": 1,
+      "rulesVersion": "arena-run-1",
       "area": "arena",
       "title": "Arena classes by finished runs: share of runs, mean wins, runs with 7 or more wins, win rate of their games",
       "view": "arena-classes",
@@ -650,8 +651,9 @@
       "statistics": "share and seven: Wilson interval over runs, z = 1.96; winrate: Wilson interval over games, nominal and too narrow (the games of one run are not independent); wins: mean +/- 1.96 s / sqrt(n), null when n < 2",
       "rankable": "classes are ordered by wins among the classes whose wins is rankable (half-width at most 0.3 wins); the rest are listed below them by runs",
       "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "api": "GET /stats/v2/analytics/records/arena-classes?kind=arena|underground&window=patch|7d|30d&patch=<id>|unknown",
       "display": "U4: My Stats, Arena, a Hearthpulse statistics block beside the external class numbers",
-      "status": "defined"
+      "status": "implemented"
     }
   ],
   "fieldMatrix": [
@@ -737,7 +739,6 @@
     { "field": "record.run.cls", "status": "have", "source": "arena_run record run.cls: the run's class" },
     { "field": "record.run.wins", "status": "have", "source": "arena_run record run.wins: 0-12" },
     { "field": "record.run.losses", "status": "have", "source": "arena_run record run.losses: 0-3 in Arena, 0-5 in Underground; a run is sent only when finished (12 wins or the loss limit)" },
-    { "field": "record.run.deck", "status": "have", "source": "arena_run record run.deck: the final deck code, optional" },
     { "field": "derived.patch", "status": "derived", "source": "the server's balance patch of record.build in its line (server/pool/data/balance-patches.json, ADR 0014); null, the unknown group, without a build or below the first entry" },
     { "field": "derived.ranks", "status": "derived", "source": "the rank buckets of a Ranked record from record.rank and record.band: all, its league, d4-1 with the band, d4-legend for d4-1 or legend; all only without a rank" },
     { "field": "derived.mmr", "status": "derived", "source": "the MMR ranges of a Battlegrounds record from record.bg.mmr: all, 0-3999, 4000-5999, 6000-7999, 8000+ (the value is a multiple of 500, so it never straddles a bound); all only without mmr" },

@@ -148,9 +148,10 @@ function common(g, out) {
 }
 
 /**
- * A finished Arena run (contract K1): {id, day, mode: "arena_run", app?, build?, run: {kind, cls, wins, losses, deck?}},
- * no result of its own. A run that is not over (fewer than 12 wins and fewer losses than its limit), or that claims
- * both ends at once, is not a run summary: null. Stored with no format.
+ * A finished Arena run (contract K1): {id, day, mode: "arena_run", app?, build?, run: {kind, cls, wins, losses}}, no
+ * result of its own. A run that is not over (fewer than 12 wins and fewer losses than its limit), or that claims both
+ * ends at once, is not a run summary: null. Stored with no format. A deck is not kept: no metric reads one (LEGAL L-m3
+ * of TASK-2026-11-26-pro-collection), so a run.deck an app sends is dropped like any unknown field.
  */
 function arenaRun(g, day) {
   const r = g.run;
@@ -161,7 +162,6 @@ function arenaRun(g, day) {
   const out = { id: g.id, day, mode: "arena_run" };
   common(g, out);
   out.run = { kind: r.kind, cls: r.cls, wins: r.wins, losses: r.losses };
-  if (typeof r.deck === "string" && DECK.test(r.deck)) out.run.deck = r.deck;
   return { id: g.id, day, mode: "arena_run", fmt: null, body: JSON.stringify(out) };
 }
 

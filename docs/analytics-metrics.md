@@ -351,7 +351,8 @@ Battlegrounds page.
 
 ### `arena.class.runs`: Arena classes by finished runs
 
-Status: defined.
+Status: implemented, rules `arena-run-1`, `GET /stats/v2/analytics/records/arena-classes?kind=arena|underground`
+(`server/pool/node/records/views/arena-classes.mjs`; the app reads it with `OwnArena.LoadClassesAsync`).
 
 Finished Arena runs (`arena_run` records); slices: Arena kind. `share`: runs of the class / runs of the kind; `seven`:
 its runs with 7 wins or more / its runs; `winrate`: wins / wins and losses of its runs (the games of one run are not

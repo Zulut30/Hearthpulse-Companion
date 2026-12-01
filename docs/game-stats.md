@@ -51,6 +51,39 @@ shown (a secret that did not trigger, a card left in hand) has no name in the re
 account id, deck name, legend number or exact rating. `GameStatsRealLogTests` checks this on the kept logs; the
 server rebuilds every record from known fields only, so anything else is dropped.
 
+## Arena run summary
+
+The game that ends an Arena run (12 wins or the loss limit: 3 losses in Arena, 5 in Underground) queues one more
+record right after its own: the run's summary, `mode: "arena_run"` (contract K1 of TASK-2026-11-26-pro-collection,
+`GameStats/ArenaRunRecord.cs`, one call in `GameStatsUploader.Enqueue`). The pool counts Arena classes by finished runs
+from it (metric `arena.class.runs`, view `arena-classes`, [analytics-metrics.md](analytics-metrics.md)).
+
+| Key | What | Source |
+|---|---|---|
+| `id` | keyed hash of `arena_run\|` and the run id the profile upload gives the run (its first game's start in UTC, `arena-20261120T100000Z`): the same run is stored once | `GameStatsClient.RecordId` |
+| `day` | the day of the run's last game (days since 1970, UTC) | history row |
+| `mode` | `arena_run` | |
+| `build` | the build of the run's last game: it places the run in a balance patch; left out when the log gave none | history row |
+| `run` | `{kind, cls, wins, losses}`: `arena` or `underground`, your class, 0–12 wins, 0 to the loss limit | the run's games |
+| `app` | app version | |
+
+Nothing else: no `res`, format, deck or game of the run. The run's final deck is not sent (LEGAL L-m3 of the task): no
+metric reads it, and each Arena game's own record already carries the deck code that game saved. The pool drops a
+`run.deck` an app sends.
+
+A run is sent only:
+
+- when its last game ends: a game inside a run sends no summary, and runs that ended before are never sent;
+- when one of its games has a deck id: Decks.log named the run's deck. A game without one (played after a reconnect)
+  still joins its run, but a run with no deck id at all is a guess from classes and is not sent;
+- when none of its games came from another tracker (HDT, Firestone): those stay on this PC;
+- with a score the pool takes: a class, 0–12 wins and 0 to the loss limit, over at exactly one of the two.
+
+Runs are split as My Stats splits them (`ArenaStats.Runs`), over the newest 200 Arena games of the history. Known
+bias, named in the catalog: an app installed in the middle of a run has only its later games, so that run's wins are
+understated, and a run retired before its end is never sent. The summary waits in the same queue as the game records,
+behind the same switch, and goes with them when sharing is turned off or the records are deleted.
+
 ## On by default, one opt-out switch
 
 - **On by default** (the owner's decision, 2026-11-06: no consent prompt). The legal minimum kept for pseudonymous

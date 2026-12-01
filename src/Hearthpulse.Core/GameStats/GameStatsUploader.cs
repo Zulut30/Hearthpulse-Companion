@@ -142,6 +142,12 @@ public sealed class GameStatsUploader : IDisposable
     {
         if (Prepare() && Build(outcome) is { } record && _queues.Add(destination, record, generation))
         {
+            // A game that ended an Arena run: the run's summary follows it (docs/game-stats.md, "Arena run summary").
+            if (ArenaRunRecord.For(outcome, _history, _settings, _version) is { } run)
+            {
+                _queues.Add(destination, run, generation);
+            }
+
             Kick();
         }
     }

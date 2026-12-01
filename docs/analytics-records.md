@@ -311,7 +311,7 @@ without the deleted records. `withdraw(db)` does the same for a caller in the se
 | `build` | every record, also `arena_run` | integer 1 … 99,999,999, else the field is dropped and the record kept |
 | `band` | `mode: ranked` with `rank: diamond` | only `"d4-1"`; anything else, or another rank, drops the field |
 | `bg.comp` | `bg`, `duos` | a tribe (`[A-Z0-9_]{2,24}`) or `MIXED`, else dropped |
-| `arena_run` | a record of its own | `{id, day, mode: "arena_run", app?, build?, run: {kind, cls, wins, losses, deck?}}`: `kind` `arena` (loss limit 3) or `underground` (5); `cls` a class; `wins` 0–12; the run is over (12 wins or the loss limit, not both), else the record is refused; `deck` optional; no `res`, stored with `fmt = null` |
+| `arena_run` | a record of its own | `{id, day, mode: "arena_run", app?, build?, run: {kind, cls, wins, losses}}`: `kind` `arena` (loss limit 3) or `underground` (5); `cls` a class; `wins` 0–12; the run is over (12 wins or the loss limit, not both), else the record is refused; no deck (no metric reads one: a `run.deck` is dropped); no `res`, stored with `fmt = null` |
 
 The batch envelope stays `{v: 1, iid, games}`; old apps keep working, an old pool drops the unknown fields (and
 refuses an `arena_run`, so the pool ships before an app that sends one).

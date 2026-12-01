@@ -72,9 +72,10 @@ test('AC3: a finished Arena run is stored as K1 says, without a result or a form
   const answer = await p.post('/v1/events', { v: 1, iid: IID, games });
   assert.deepEqual(await answer.json(), { ok: true, stored: 4 });
   const first = p.stored(games[0].id);
+  // A deck code is not kept, valid or not (LEGAL L-m3, E1: no metric reads one).
   assert.deepEqual(first, {
     mode: 'arena_run', fmt: null,
-    body: { id: games[0].id, day: TODAY, mode: 'arena_run', app: '0.31.0', build: 231577, run: { kind: 'arena', cls: 'PRIEST', wins: 7, losses: 3, deck } },
+    body: { id: games[0].id, day: TODAY, mode: 'arena_run', app: '0.31.0', build: 231577, run: { kind: 'arena', cls: 'PRIEST', wins: 7, losses: 3 } },
   });
   assert.deepEqual(p.stored(games[3].id).body.run, { kind: 'underground', cls: 'PRIEST', wins: 12, losses: 4 }, 'a bad deck code is dropped');
 });

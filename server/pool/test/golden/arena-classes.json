@@ -1,0 +1,347 @@
+{
+  "v": 1,
+  "view": "arena-classes",
+  "rules": "arena-run-1",
+  "answers": {
+    "arena": {
+      "v": 2,
+      "source": "game_records",
+      "view": "arena-classes",
+      "metric": "arena.class.runs",
+      "rulesVersion": "arena-run-1",
+      "derivers": {},
+      "available": true,
+      "reason": null,
+      "published": 1795694400000,
+      "stale": false,
+      "thresholds": {
+        "minInstalls": 5,
+        "minGames": 10
+      },
+      "period": {
+        "line": "arena",
+        "patch": "b255790",
+        "builds": [
+          255790,
+          255790
+        ],
+        "window": "patch",
+        "fromDay": 20773,
+        "toDay": 20783
+      },
+      "windows": [
+        {
+          "patch": "b255790",
+          "window": "patch"
+        },
+        {
+          "patch": "b255790",
+          "window": "7d"
+        },
+        {
+          "patch": "b255790",
+          "window": "30d"
+        },
+        {
+          "patch": "unknown",
+          "window": "30d"
+        }
+      ],
+      "data": {
+        "runs": 50,
+        "installs": 29,
+        "quality": "ok",
+        "suppressed": 2,
+        "rows": [
+          {
+            "cls": "PRIEST",
+            "runs": 10,
+            "installs": 5,
+            "share": {
+              "num": 10,
+              "den": 50,
+              "value": 0.2,
+              "low": 0.112,
+              "high": 0.33,
+              "rankable": false
+            },
+            "seven": {
+              "num": 10,
+              "den": 10,
+              "value": 1,
+              "low": 0.722,
+              "high": 1,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 70,
+              "den": 100,
+              "value": 0.7,
+              "low": 0.604,
+              "high": 0.781,
+              "rankable": false
+            },
+            "wins": {
+              "n": 10,
+              "mean": 7,
+              "low": 7,
+              "high": 7,
+              "rankable": true
+            },
+            "quality": "ok"
+          },
+          {
+            "cls": "WARRIOR",
+            "runs": 10,
+            "installs": 5,
+            "share": {
+              "num": 10,
+              "den": 50,
+              "value": 0.2,
+              "low": 0.112,
+              "high": 0.33,
+              "rankable": false
+            },
+            "seven": {
+              "num": 0,
+              "den": 10,
+              "value": 0,
+              "low": 0,
+              "high": 0.278,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 30,
+              "den": 60,
+              "value": 0.5,
+              "low": 0.377,
+              "high": 0.623,
+              "rankable": false
+            },
+            "wins": {
+              "n": 10,
+              "mean": 3,
+              "low": 3,
+              "high": 3,
+              "rankable": true
+            },
+            "quality": "ok"
+          },
+          {
+            "cls": "MAGE",
+            "runs": 12,
+            "installs": 6,
+            "share": {
+              "num": 12,
+              "den": 50,
+              "value": 0.24,
+              "low": 0.143,
+              "high": 0.374,
+              "rankable": false
+            },
+            "seven": {
+              "num": 6,
+              "den": 12,
+              "value": 0.5,
+              "low": 0.254,
+              "high": 0.746,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 75,
+              "den": 108,
+              "value": 0.694,
+              "low": 0.602,
+              "high": 0.773,
+              "rankable": false
+            },
+            "wins": {
+              "n": 12,
+              "mean": 6.25,
+              "low": 4.145,
+              "high": 8.355,
+              "rankable": false
+            },
+            "quality": "ok"
+          },
+          {
+            "cls": "HUNTER",
+            "runs": 6,
+            "installs": 5,
+            "share": {
+              "num": 6,
+              "den": 50,
+              "value": 0.12,
+              "low": 0.056,
+              "high": 0.238,
+              "rankable": false
+            },
+            "seven": {
+              "num": 2,
+              "den": 6,
+              "value": null,
+              "low": null,
+              "high": null,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 36,
+              "den": 51,
+              "value": 0.706,
+              "low": 0.57,
+              "high": 0.813,
+              "rankable": false
+            },
+            "wins": {
+              "n": 6,
+              "mean": null,
+              "low": null,
+              "high": null,
+              "rankable": false
+            },
+            "quality": "small_sample"
+          }
+        ]
+      }
+    },
+    "underground": {
+      "v": 2,
+      "source": "game_records",
+      "view": "arena-classes",
+      "metric": "arena.class.runs",
+      "rulesVersion": "arena-run-1",
+      "derivers": {},
+      "available": true,
+      "reason": null,
+      "published": 1795694400000,
+      "stale": false,
+      "thresholds": {
+        "minInstalls": 5,
+        "minGames": 10
+      },
+      "period": {
+        "line": "arena",
+        "patch": "b255790",
+        "builds": [
+          255790,
+          255790
+        ],
+        "window": "patch",
+        "fromDay": 20773,
+        "toDay": 20783
+      },
+      "windows": [
+        {
+          "patch": "b255790",
+          "window": "patch"
+        },
+        {
+          "patch": "b255790",
+          "window": "7d"
+        },
+        {
+          "patch": "b255790",
+          "window": "30d"
+        },
+        {
+          "patch": "unknown",
+          "window": "30d"
+        }
+      ],
+      "data": {
+        "runs": 10,
+        "installs": 5,
+        "quality": "ok",
+        "suppressed": 0,
+        "rows": [
+          {
+            "cls": "DEMONHUNTER",
+            "runs": 10,
+            "installs": 5,
+            "share": {
+              "num": 10,
+              "den": 10,
+              "value": 1,
+              "low": 0.722,
+              "high": 1,
+              "rankable": false
+            },
+            "seven": {
+              "num": 5,
+              "den": 10,
+              "value": 0.5,
+              "low": 0.237,
+              "high": 0.763,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 65,
+              "den": 109,
+              "value": 0.596,
+              "low": 0.502,
+              "high": 0.684,
+              "rankable": false
+            },
+            "wins": {
+              "n": 10,
+              "mean": 6.5,
+              "low": 3.834,
+              "high": 9.166,
+              "rankable": false
+            },
+            "quality": "ok"
+          }
+        ]
+      }
+    },
+    "unknown": {
+      "v": 2,
+      "source": "game_records",
+      "view": "arena-classes",
+      "metric": "arena.class.runs",
+      "rulesVersion": "arena-run-1",
+      "derivers": {},
+      "available": true,
+      "reason": null,
+      "published": 1795694400000,
+      "stale": false,
+      "thresholds": {
+        "minInstalls": 5,
+        "minGames": 10
+      },
+      "period": {
+        "line": "arena",
+        "patch": "unknown",
+        "builds": null,
+        "window": "30d",
+        "fromDay": 20754,
+        "toDay": 20783
+      },
+      "windows": [
+        {
+          "patch": "b255790",
+          "window": "patch"
+        },
+        {
+          "patch": "b255790",
+          "window": "7d"
+        },
+        {
+          "patch": "b255790",
+          "window": "30d"
+        },
+        {
+          "patch": "unknown",
+          "window": "30d"
+        }
+      ],
+      "data": {
+        "runs": null,
+        "installs": null,
+        "quality": "small_sample",
+        "suppressed": null,
+        "rows": []
+      }
+    }
+  }
+}
