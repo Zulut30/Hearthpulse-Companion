@@ -12,7 +12,7 @@ import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView } from '../node/records/loader.mjs';
 import * as view from '../node/records/views/constructed-decks.mjs';
 import { CLASSES, canonicalCode, sideboardOf } from '../node/records/views/constructed-decks.mjs';
-import { archetypeRows, archetypesView, publishedArchetypes, publishedC3 } from './constructed-audit.mjs';
+import { archetypeRows, archetypesView, publishedArchetypes, publishedC3 } from './constructed-lists-audit.mjs';
 import { auditPool, disclosures } from './records-audit.mjs';
 import { NOW, TODAY, install, ranked, recordsKit } from './records-kit.mjs';
 

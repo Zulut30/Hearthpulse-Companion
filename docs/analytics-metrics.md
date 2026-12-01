@@ -305,9 +305,14 @@ Ranked game records with a class and a readable deck code (without the list a pl
 created one; a code with a hero of another class is left out, as for `constructed.deck`); slices: format, rank
 bucket, class (`cls` required: a neutral card is asked for class by class). Only the lists that pass the thresholds by
 themselves in the slice and window count: 5 installations and 10 games, and as many won or lost (the coordinator's
-decision on M1 of the C3 review), and only while the other games of their archetype (the server's, as
-`constructed.archetype` counts them) are none or pass the same thresholds. The numbers describe the lists 5
-installations played, not every list: a rare list, or one installation's variant of a popular one, is in no card.
+decision on M1 of the C3 review). The lists are chosen down the rank buckets and the windows of a patch (review M2 of
+C3 round 2): a list counts only when it counts in each bucket and window right around the slice's (`all` around the
+leagues and `d4-legend`, `d4-legend` around `legend`, `diamond` and `d4-legend` around `d4-1`; the patch around its 30
+days, those around its 7) and its games there beyond the slice's are none or pass the same thresholds, so a list a
+wider bucket or window leaves out is in no narrower one. And a list counts only while the other games of its
+archetype (the server's, as `constructed.archetype` counts them) are none or pass the same thresholds. The numbers
+describe the lists 5 installations played, not every list: a rare list, or one installation's variant of a popular
+one, is in no card.
 `decks`: games of the counted lists whose list holds the card / the class's games of the counted lists (the slice's
 `games` and `installs`); `deckWinrate`: those games won / those with W or L; `played`: games in which a deck copy was
 played / games whose list holds the card and whose record lists its plays (a game without a replay counts in `decks`
@@ -319,8 +324,10 @@ game of the class holds the counted lists, so a class hidden in `constructed.cla
 fewer than 5 installations or 10 games, lists no card; the games in which the card was played are a group inside the
 card's, so `played` and `playedWinrate` are hidden when the rest would come from fewer than 5 installations or 10
 games. Each card row is whole counted lists: two cards, a card and a published list of `constructed.deck`, or a card
-and an archetype of `constructed.archetype`, differ by whole lists or games of 5 installations; the games in which two
-cards were played may still nest (a combo played together), and that difference is not compared. Order: `decks`.
+and an archetype of `constructed.archetype`, of any rank bucket and window, differ by whole lists or games of 5
+installations; combinations of more groups across several coordinates are a known limit of the nesting check
+([rules for every record view](#rules-for-every-record-view)). The games in which two cards were played may still nest
+(a combo played together), and that difference is not compared. Order: `decks`.
 Display: U5, the card page, captioned as the lists 5 installations or more played.
 
 ### `constructed.choice`: choices from a source card

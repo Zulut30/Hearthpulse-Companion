@@ -28,21 +28,24 @@ const inSlice = (inWindow, q) => rec => inWindow(rec) && rec.fmt === q.fmt && re
  * Every published group of the C3 views for `queries` ({fmt, rank, cls}) in every window of the snapshot: a list's
  * games, its won or lost games, its games with a length and its cells; the cards' counted lists, and of each card its
  * games, won or lost games, games that list their plays, games a deck copy was played in and their won or lost ones.
- * `counted`: the keys of the lists the card rows count, by hand.
+ * `counted`: the keys of the lists the card rows count, by hand, or a function of the window ({patch, window}) and the
+ * query giving them. A group whose size the answer states carries it as `count` (checkCounts).
  */
 export function publishedC3(kit, queries, counted) {
+  const countedIn = typeof counted === 'function' ? counted : () => counted;
   const out = [];
   const has = key => kit.modules.views.some(v => v.key === key);
   const views = ['constructed-decks', 'constructed-cards'].filter(has);
   for (const w of kit.answer(views[0], queries[0]).windows) {
     const inWindow = windowOf(kit, w);
     for (const q of queries) {
+      const keys = countedIn(w, q);
       const at = { ...q, patch: w.patch, window: w.window };
       const base = inSlice(inWindow, q);
       const name = `${w.window} ${q.rank} ${q.cls}`;
       for (const row of has('constructed-decks') ? kit.answer('constructed-decks', at).data.rows : []) {
         const list = rec => base(rec) && keyOf(rec) === row.key;
-        out.push({ name: `decks ${name} list`, has: list });
+        out.push({ name: `decks ${name} list`, has: list, count: row.games });
         if (row.winrate) out.push({ name: `decks ${name} list won or lost`, has: rec => list(rec) && decided(rec) });
         if (row.secs) out.push({ name: `decks ${name} secs`, has: rec => list(rec) && Number.isInteger(rec.secs) });
         if (row.turns) out.push({ name: `decks ${name} turns`, has: rec => list(rec) && Number.isInteger(rec.turns) });
@@ -52,12 +55,12 @@ export function publishedC3(kit, queries, counted) {
       }
       const cards = has('constructed-cards') ? kit.answer('constructed-cards', at).data : null;
       if (cards === null || cards.games === null) continue;
-      const lists = rec => base(rec) && counted.has(keyOf(rec));
-      out.push({ name: `cards ${name} counted lists`, has: lists });
+      const lists = rec => base(rec) && keys.has(keyOf(rec));
+      out.push({ name: `cards ${name} counted lists`, has: lists, count: cards.games });
       for (const row of cards.rows) {
         const holds = rec => lists(rec) && cardsOf(rec).has(row.dbf);
         const played = rec => holds(rec) && Array.isArray(rec.plays) && rec.plays.some(p => p[1] === row.card && p[3] === 0);
-        out.push({ name: `cards ${name} ${row.dbf}`, has: holds });
+        out.push({ name: `cards ${name} ${row.dbf}`, has: holds, count: row.decks.num });
         if (row.deckWinrate) out.push({ name: `cards ${name} ${row.dbf} won or lost`, has: rec => holds(rec) && decided(rec) });
         if (row.played) {
           out.push({ name: `cards ${name} ${row.dbf} plays listed`, has: rec => holds(rec) && Array.isArray(rec.plays) });
@@ -68,6 +71,16 @@ export function publishedC3(kit, queries, counted) {
     }
   }
   return out;
+}
+
+/** The groups, once each one carrying a `count` holds that many of `records`: the hand calculation agrees with the answer. */
+export function checkCounts(records, groups) {
+  for (const g of groups) {
+    if (g.count === undefined) continue;
+    const n = records.filter(g.has).length;
+    if (n !== g.count) throw new Error(`audit: ${g.name} is ${n} records by hand, ${g.count} in the answer`);
+  }
+  return groups;
 }
 
 /** Every published group of winrateView (the stand-in for constructed-classes) for `queries` ({fmt, rank}). */
@@ -137,9 +150,9 @@ export const archetypeRows = (kit, query) => kit.answer('test-archetypes', query
 
 /**
  * Every published group of the archetypes stand-in for `queries` ({fmt, rank}); `archOf(rec)`: the archetype of an audit
- * record, by hand.
+ * record, by hand. `classes: false` leaves out the slices and the class rows: the archetype rows alone.
  */
-export function publishedArchetypes(kit, queries, archOf) {
+export function publishedArchetypes(kit, queries, archOf, { classes = true } = {}) {
   const out = [];
   for (const w of kit.answer('test-archetypes', queries[0]).windows) {
     const inWindow = windowOf(kit, w);
@@ -147,8 +160,9 @@ export function publishedArchetypes(kit, queries, archOf) {
       const data = kit.answer('test-archetypes', { ...q, patch: w.patch, window: w.window }).data;
       if (data.games === null) continue;
       const base = inSlice(inWindow, q);
-      out.push({ name: `archetypes ${w.window} ${q.rank}`, has: base });
+      if (classes) out.push({ name: `archetypes ${w.window} ${q.rank}`, has: base });
       for (const row of data.rows) {
+        if (!classes && !Object.hasOwn(row, 'arch')) continue;
         const own = Object.hasOwn(row, 'arch') ? rec => rec.cls === row.cls && archOf(rec) === row.arch : rec => rec.cls === row.cls;
         out.push({ name: `archetypes ${w.window} ${q.rank} ${row.cls}/${row.arch}`, has: rec => base(rec) && own(rec) });
       }

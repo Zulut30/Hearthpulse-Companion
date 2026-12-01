@@ -2,20 +2,24 @@
 // and Wild, metric constructed.card; the rules are written out in docs/analytics-metrics.md. The records are those
 // constructed-decks counts as a list (deckOf).
 //
-// A card row counts only the lists that pass the thresholds of K3 by themselves in their slice and window: games of 5
-// installations or more, at least 10, and as many won or lost (the coordinator's decision on M1 of the C3 review). Any
-// sum or difference of card rows, or of a card row and a published list of constructed-decks, is then whole such
-// lists, never a few games of one installation. The same holds against an archetype of constructed-archetypes: a list
-// counts only while its archetype's other games are none or pass the thresholds too. The counted lists' games are a
-// group {..., lists: 'k3'} inside the class's games {fmt, rank, cls}, every game of the class as constructed-classes
+// A card row counts only the lists that pass the thresholds of K3 by themselves: games of 5 installations or more, at
+// least 10, and as many won or lost (the coordinator's decision on M1 of the C3 review). The lists are chosen down both
+// ladders, the rank buckets (COVERS) and the windows of a patch (WINDOW_PARTS): a list counts in a bucket and window
+// only when it counts in each one right around it and its games there beyond these are none or pass the thresholds
+// too (review M2 of round 2). So the counted lists and the card rows nest as the nesting check expects, and two card
+// rows, or a card row and a published list of constructed-decks, of any bucket and window differ by whole such lists
+// or games, never a few games of one installation. The same holds against an archetype of constructed-archetypes: a
+// list counts only while its archetype's other games are none or pass the thresholds too. The counted lists' games are
+// a group {..., lists: 'k3'} inside the class's games {fmt, rank, cls}, every game of the class as constructed-classes
 // counts them, and the classes split the slice {fmt, rank}: what one view hides, the others hide too
 // (docs/analytics-records.md, "Nested groups").
 //
 // Every number stands on a group: a card's games {..., card}, those in which a deck copy was played {..., card, in:
 // 'played'}, and of each, the games won or lost and the games that list their plays ({..., n: 'wl'}, {..., n:
 // 'known'}; `n` is no nesting coordinate, so a tie or a missing replay is no difference).
-import { oneOf, param } from '../buckets.mjs';
+import { COVERS, oneOf, param } from '../buckets.mjs';
 import { cardIdOf } from '../derive/archetypes.mjs';
+import { WINDOW_PARTS } from '../periods.mjs';
 import { Group, createStats } from '../stats.mjs';
 import { CLASSES, FORMATS, archOf, deckOf, installOf } from './constructed-decks.mjs';
 
@@ -75,8 +79,30 @@ function playedOf(rec, deck, stats) {
   return out;
 }
 
-export function start() {
-  return { slices: new Map(), classes: new Map() };
+/** The rank buckets right around each one, by COVERS (d4-1: diamond and d4-legend). */
+const WIDER_RANKS = new Map();
+for (const [whole, covers] of Object.entries(COVERS.rank)) {
+  for (const part of covers.flat()) {
+    const wider = WIDER_RANKS.get(part) ?? WIDER_RANKS.set(part, []).get(part);
+    if (!wider.includes(whole)) wider.push(whole);
+  }
+}
+/** The window right around each window of a patch, by WINDOW_PARTS (7d: 30d, 30d: the patch). */
+const WIDER_WINDOW = new Map(Object.entries(WINDOW_PARTS).flatMap(([whole, parts]) => parts.map(part => [part, whole])));
+
+// A window chooses its lists from those of the window around it: the windows of one patch find each other through
+// ctx.stats, one per pass (as installOf's numbers).
+const windowsByPass = new WeakMap();
+
+export function start(ctx) {
+  const { line, patch, window } = ctx.window;
+  let patches = windowsByPass.get(ctx.stats);
+  if (!patches) windowsByPass.set(ctx.stats, patches = new Map());
+  const at = `${line}|${patch}`;
+  if (!patches.has(at)) patches.set(at, new Map());
+  const acc = { slices: new Map(), classes: new Map(), window, siblings: patches.get(at) };
+  acc.siblings.set(window, acc);
+  return acc;
 }
 
 /** Counts a record of result `res` in `counts` from `at`: games, wins, ties. */
@@ -108,7 +134,7 @@ export function add(acc, rec, ctx) {
     let entry = acc.classes.get(name);
     if (!entry) {
       const coords = { fmt: rec.fmt, rank, cls };
-      acc.classes.set(name, entry = { all: new Group(coords), wl: new Group({ ...coords, n: 'wl' }), arches: new Map(), lists: new Map(), counted: null });
+      acc.classes.set(name, entry = { all: new Group(coords), wl: new Group({ ...coords, n: 'wl' }), arches: new Map(), lists: new Map(), keys: null, counted: null });
     }
     entry.all.add(install);
     if (decided) entry.wl.add(install);
@@ -121,7 +147,7 @@ export function add(acc, rec, ctx) {
     if (decided) games[1]++;
     if (!deck) continue;
     let list = entry.lists.get(deck.key);
-    if (!list) entry.lists.set(deck.key, list = { dbfs: [...deck.cards.keys()], arch, installs: new Map() });
+    if (!list) entry.lists.set(deck.key, list = { key: deck.key, dbfs: [...deck.cards.keys()], arch, installs: new Map() });
     let counts = list.installs.get(install);
     // games, wins, ties, games without plays; then games, wins and ties with a deck copy played, three a card.
     if (!counts) list.installs.set(install, counts = new Uint32Array(4 + 3 * list.dbfs.length));
@@ -145,16 +171,36 @@ function passes(list, stats) {
   return games >= stats.minGames && decided >= stats.minGames && deciders >= stats.minInstalls;
 }
 
+/** Whether games may stand apart: none, or minGames games of minInstalls installations (K3). */
+const apart = (games, installs, stats) => games === 0 || (games >= stats.minGames && installs >= stats.minInstalls);
+
+/** Whether a list's games in a wider bucket or window beyond its games here stand apart, and their won or lost games too. */
+function beyondPasses(wide, here, stats) {
+  let games = 0;
+  let installs = 0;
+  let decided = 0;
+  let deciders = 0;
+  for (const [install, counts] of wide.installs) {
+    const own = here.installs.get(install);
+    const more = counts[0] - (own ? own[0] : 0);
+    const moreDecided = counts[0] - counts[2] - (own ? own[0] - own[2] : 0);
+    games += more;
+    decided += moreDecided;
+    if (more > 0) installs++;
+    if (moreDecided > 0) deciders++;
+  }
+  return apart(games, installs, stats) && apart(decided, deciders, stats);
+}
+
 /**
- * The archetypes whose passing lists the card rows count: those whose games outside the passing lists are none, or
- * minGames games of minInstalls installations, and as many won or lost. constructed-archetypes publishes each
- * archetype's games and win rate, so an archetype minus a card would otherwise be its other lists, perhaps one
- * installation's variant of the counted one.
+ * The archetypes whose chosen lists the card rows count: those whose games outside the chosen lists stand apart, and
+ * their won or lost games too. constructed-archetypes publishes each archetype's games and win rate, so an archetype
+ * minus a card would otherwise be its other lists, perhaps one installation's variant of the counted one.
  */
-function keptArchetypes(entry, passing, stats) {
+function keptArchetypes(entry, chosen, stats) {
   const rest = new Map();
   for (const [arch, installs] of entry.arches) rest.set(arch, new Map([...installs].map(([install, games]) => [install, [games[0], games[1]]])));
-  for (const list of passing) {
+  for (const list of chosen) {
     const left = rest.get(list.arch);
     for (const [install, counts] of list.installs) {
       const games = left.get(install);
@@ -162,7 +208,6 @@ function keptArchetypes(entry, passing, stats) {
       games[1] -= counts[0] - counts[2];
     }
   }
-  const fine = (n, installs) => n === 0 || (n >= stats.minGames && installs >= stats.minInstalls);
   const kept = new Set();
   for (const [arch, left] of rest) {
     let games = 0;
@@ -175,9 +220,22 @@ function keptArchetypes(entry, passing, stats) {
       if (n > 0) installs++;
       if (d > 0) deciders++;
     }
-    if (fine(games, installs) && fine(decided, deciders)) kept.add(arch);
+    if (apart(games, installs, stats) && apart(decided, deciders, stats)) kept.add(arch);
   }
   return kept;
+}
+
+/** The keys of the lists a class counts in its bucket and window (the rule at the head of the file), once a pass. */
+function countedKeys(acc, entry, stats) {
+  if (entry.keys) return entry.keys;
+  const { fmt, rank, cls } = entry.all.coords;
+  const around = (WIDER_RANKS.get(rank) ?? []).map(up => [acc, acc.classes.get(`${fmt}|${up}|${cls}`)]);
+  const outer = acc.siblings.get(WIDER_WINDOW.get(acc.window));
+  if (outer) around.push([outer, outer.classes.get(`${fmt}|${rank}|${cls}`)]);
+  const chosen = [...entry.lists.values()].filter(list => passes(list, stats)
+    && around.every(([at, wide]) => countedKeys(at, wide, stats).has(list.key) && beyondPasses(wide.lists.get(list.key), list, stats)));
+  const kept = keptArchetypes(entry, chosen, stats);
+  return (entry.keys = new Set(chosen.filter(list => kept.has(list.arch)).map(list => list.key)));
 }
 
 /** A card row {..., card} with the groups of its numbers. */
@@ -191,19 +249,18 @@ function cardRow(coords, dbf) {
 }
 
 /**
- * The lists of a class that pass K3, of the archetypes kept, spread over their cards once a window: {lists, cards}.
- * `lists` is the group of their games {..., lists: 'k3'} (the slice's totals and the denominator of `decks`), with its
- * won or lost games; `cards` the card rows by dbf id.
+ * The lists a class counts (countedKeys) spread over their cards once a window: {lists, cards}. `lists` is the group of
+ * their games {..., lists: 'k3'} (the slice's totals and the denominator of `decks`), with its won or lost games;
+ * `cards` the card rows by dbf id.
  */
-function counted(entry, stats) {
+function counted(acc, entry, stats) {
   if (entry.counted) return entry.counted;
   const coords = { ...entry.all.coords, lists: 'k3' };
   const lists = Object.assign(new Group(coords), { wl: new Group({ ...coords, n: 'wl' }) });
   const cards = new Map();
-  const passing = [...entry.lists.values()].filter(list => passes(list, stats));
-  const kept = keptArchetypes(entry, passing, stats);
-  for (const list of passing) {
-    if (!kept.has(list.arch)) continue;
+  const keys = countedKeys(acc, entry, stats);
+  for (const list of entry.lists.values()) {
+    if (!keys.has(list.key)) continue;
     for (const [install, counts] of list.installs) {
       lists.add(install, counts[0]);
       if (counts[0] > counts[2]) lists.wl.add(install, counts[0] - counts[2]);
@@ -228,9 +285,12 @@ function counted(entry, stats) {
 }
 
 export function groups(acc, { stats }) {
+  // Every window has started by now and keeps its siblings; installOf keeps the pass's stats past the pass, and the
+  // accumulators must not stay with it (measured: 50 MiB held between passes on 100,000 synthetic records).
+  windowsByPass.delete(stats);
   const out = [...acc.slices.values()];
   for (const entry of acc.classes.values()) {
-    const { lists, cards } = counted(entry, stats);
+    const { lists, cards } = counted(acc, entry, stats);
     out.push(entry.all, entry.wl, lists, lists.wl);
     for (const row of cards.values()) out.push(row, row.wl, row.known, row.played, row.played.wl);
   }

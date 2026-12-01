@@ -12,7 +12,7 @@ import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView } from '../node/records/loader.mjs';
 import * as view from '../node/records/views/constructed-cards.mjs';
 import * as decksView from '../node/records/views/constructed-decks.mjs';
-import { archetypeRows, archetypesView, classesShown, publishedArchetypes, publishedC3, publishedClasses } from './constructed-audit.mjs';
+import { archetypeRows, archetypesView, checkCounts, classesShown, publishedArchetypes, publishedC3, publishedClasses } from './constructed-lists-audit.mjs';
 import { auditPool, disclosures } from './records-audit.mjs';
 import { NOW, TODAY, install, ranked, recordsKit, winrateView } from './records-kit.mjs';
 
@@ -232,7 +232,7 @@ const label = r => `i${r.iid} ${r.tag ?? 'no list'} ${r.cls} ${r.rank ?? '-'} ${
 /** The audit of a pass: the C3 views (`counted`: the lists the card rows count, by hand) and the classes stand-in, if any. */
 function audit(kit, pool, counted, queries = DH) {
   const classes = kit.modules.views.some(v => v.key === 'test-winrate') ? publishedClasses(kit, queries.map(({ fmt, rank }) => ({ fmt, rank }))) : [];
-  return disclosures(pool.records, [...publishedC3(kit, queries, counted), ...classes], { label });
+  return disclosures(pool.records, checkCounts(pool.records, [...publishedC3(kit, queries, counted), ...classes]), { label });
 }
 const HIDDEN_CLASS = { games: null, installs: null, quality: 'small_sample', rows: [] };
 const keyOfCode = code => deckKey(decodeDeck(code).cards);
@@ -421,15 +421,17 @@ test('archetypes: an archetype whose games outside the counted lists are one ins
 });
 
 test('m1: a class constructed-archetypes hides with an archetype of its own goes in the cards view too: its class group is theirs', () => {
-  // Demon Hunter at gold: L1 (the archetype), 50 games of installations 1-5; at silver: L2 (the archetype) 3 games of
-  // installation 6, and 20 games without a list of 7-11. The stand-in hides the archetype at gold (at all it is 3 games
-  // of installation 6 more) and Demon Hunter at gold with it, the same records. The cards view alone keeps Demon Hunter
-  // at gold (all minus gold is 23 games of 6 installations; at gold the archetype has no other games); its class group
-  // {fmt, rank, cls} is the stand-in's, one fate, so it lists no card at gold, where A would be L1's 50 games.
+  // Demon Hunter at gold: L1 (the archetype), 50 games of installations 1-5, and L2 (the archetype), 20 games of 7-11; at
+  // silver: L2, 3 games of installation 6, and 20 games without a list of 12-16. The stand-in hides the archetype at gold
+  // (at all it is installation 6's 3 games more) and Demon Hunter at gold with it, the same records. The cards view
+  // alone keeps Demon Hunter at gold (all minus gold is 23 games of 6 installations): there it counts L1, as at all, and
+  // not L2, whose games at all beyond gold are installation 6's 3 (review M2; round 2 counted L2 at gold and pinned it
+  // here). With the stand-in its class group {fmt, rank, cls} is the stand-in's, one fate: no card at gold.
   const scene = pool => {
     pool.spread(game, { deck: L1.code, tag: 'L1', games: 50, installs: 5, wins: 25, from: 1 });
+    pool.spread(game, { deck: L2.code, tag: 'L2', games: 20, installs: 5, wins: 10, from: 7 });
     pool.spread(game, { deck: L2.code, tag: 'L2', rank: 'silver', games: 3, installs: 1, wins: 3, from: 6 });
-    pool.spread(game, { rank: 'silver', games: 20, installs: 5, wins: 10, from: 7 });
+    pool.spread(game, { rank: 'silver', games: 20, installs: 5, wins: 10, from: 12 });
   };
   const kit = archKit([view, archetypesView()]);
   const pool = auditPool(kit);
@@ -437,14 +439,19 @@ test('m1: a class constructed-archetypes hides with an archetype of its own goes
   kit.refresh();
   assert.equal(archetypeRows(kit, WILD[0]).includes('DEMONHUNTER'), false);
   assert.deepEqual(kit.answer('constructed-cards', DH[0]).data, HIDDEN_CLASS);
+  // Cards are listed at all alone, of L1 and L2.
   const queries = ['all', 'gold', 'silver'].map(rank => ({ fmt: 'wild', rank }));
-  assert.deepEqual(disclosures(pool.records, [...publishedC3(kit, queries.map(q => ({ ...q, cls: 'DEMONHUNTER' })), new Set([L1.key])),
-    ...publishedArchetypes(kit, queries, archOfTag)], { label }), []);
+  assert.deepEqual(disclosures(pool.records, checkCounts(pool.records, [...publishedC3(kit, queries.map(q => ({ ...q, cls: 'DEMONHUNTER' })), new Set([L1.key, L2.key])),
+    ...publishedArchetypes(kit, queries, archOfTag)]), { label }), []);
 
   const alone = archKit([view]);
   scene(auditPool(alone));
   alone.refresh();
-  assert.equal(alone.answer('constructed-cards', DH[0]).data.games, 50, 'without the archetypes view, L1 counts at gold');
+  const gold = alone.answer('constructed-cards', DH[0]).data;
+  assert.deepEqual([gold.games, gold.installs], [50, 5], 'without the archetypes view: L1 at gold');
+  assert.deepEqual(gold.rows.find(r => r.dbf === X).decks, rateByHand(50, 50));
+  assert.equal(gold.rows.some(r => r.dbf === B), false, 'B is in L2 alone');
+  assert.equal(alone.answer('constructed-cards', DH[1]).data.games, 73, 'at all: L1 and L2');
 });
 
 test('m1, S6: in each rank bucket the C3 views list a class only where constructed-classes does', () => {
@@ -484,4 +491,138 @@ test('m5: the snapshot keeps each number as [num, den]; the route makes the same
   const answer = kit.answer('constructed-cards', QUERY).data.rows.find(r => r.dbf === X);
   assert.deepEqual(answer, { card: 'CORE_YOP_001', dbf: X, decks: rateByHand(50, 50), deckWinrate: rateByHand(23, 49), played: rateByHand(29, 49),
     playedWinrate: rateByHand(17, 28), quality: 'ok' });
+});
+
+// Round 3: the lists are chosen down the rank buckets and the windows of a patch (review M2 of round 2, its probes P1,
+// P2 and R), with the archetypes of the stand-in for constructed-classes and constructed-archetypes, as above.
+const keysOf = (...codes) => new Set(codes.map(keyOfCode));
+
+test('M2, P1: a list all leaves out counts at gold neither: the counted lists of gold are inside those of all, and the view is published', () => {
+  // Gold: L1 (the archetype), 20 games of installations 1-5, 10 won. Silver: L2 (the archetype), 3 games of installation
+  // 6, won; L3 (none), 15 games of 7-11, 8 won; 10 games without a list of 12-16. At all the archetype's games outside L1
+  // are L2's 3: L1 counts in no card there, so at gold neither, though the archetype has no other games at gold. Round 2
+  // counted L1 at gold and L3 at all: the counted lists of gold were not inside those of all, and the nesting check
+  // failed the whole view, alone and beside the decks view and the stand-in.
+  for (const views of [[view], [decksView, view, archetypesView()]]) {
+    const name = views.map(v => v.key).join(', ');
+    const kit = archKit(views);
+    const pool = auditPool(kit);
+    pool.spread(game, { deck: L1.code, tag: 'L1', games: 20, installs: 5, wins: 10, from: 1 });
+    pool.spread(game, { deck: L2.code, tag: 'L2', rank: 'silver', games: 3, installs: 1, wins: 3, from: 6 });
+    pool.spread(game, { deck: L3, tag: 'L3', rank: 'silver', games: 15, installs: 5, wins: 8, from: 7 });
+    pool.spread(game, { rank: 'silver', games: 10, installs: 5, from: 12 });
+    assert.deepEqual(kit.refresh().failed, [], name);
+    assert.deepEqual(kit.logs, [], name);
+    assert.deepEqual(kit.answer('constructed-cards', DH[0]).data, HIDDEN_CLASS, name);
+    // At all, L3 alone: 15 games of 7-11, 8 won. X is in it, A is not, and 118411 is in L3 alone.
+    const all = kit.answer('constructed-cards', DH[1]).data;
+    const row = dbf => all.rows.find(r => r.dbf === dbf);
+    assert.deepEqual([all.games, all.installs], [15, 5], name);
+    assert.deepEqual([row(X).decks, row(X).deckWinrate], [rateByHand(15, 15), rateByHand(8, 15)], name);
+    assert.deepEqual([row(A), row(118411).decks.num], [undefined, 15], name);
+    const queries = ['all', 'gold', 'silver'].map(rank => ({ fmt: 'wild', rank }));
+    const groups = [...publishedC3(kit, queries.map(q => ({ ...q, cls: 'DEMONHUNTER' })), keysOf(L3)),
+      ...(views.length > 1 ? publishedArchetypes(kit, queries, archOfTag) : [])];
+    assert.deepEqual(disclosures(pool.records, checkCounts(pool.records, groups), { label }), [], name);
+  }
+});
+
+/**
+ * P2 of the review: today L1 (the archetype) of installations 1-5 and L3 (none) of 7-11, 20 games each, half won; 9
+ * days ago L2 (the archetype), 3 games of installation 6, won, and L3, 20 games of 12-16, half won.
+ */
+const sceneP2 = pool => {
+  pool.spread(game, { deck: L1.code, tag: 'L1', games: 20, installs: 5, wins: 10, from: 1 });
+  pool.spread(game, { deck: L3, tag: 'L3', games: 20, installs: 5, wins: 10, from: 7 });
+  pool.spread(game, { deck: L2.code, tag: 'L2', day: TODAY - 9, games: 3, installs: 1, wins: 3, from: 6 });
+  pool.spread(game, { deck: L3, tag: 'L3', day: TODAY - 9, games: 20, installs: 5, wins: 10, from: 12 });
+};
+
+test('M2, P2: a list 30 days leave out counts in 7 days neither: no card of 7 days is an archetype constructed-archetypes hides', () => {
+  // In 30 days (and the patch) the archetype's games outside L1 are L2's 3: L1 counts in no window. Round 2 counted it in
+  // 7 days, where the archetype has no other games: A of 7 days was L1's 20 games, the archetype's of 7 days, which the
+  // stand-in hides, and its 23 games of 30 days minus A were installation 6's 3 games and 3 wins.
+  const kit = archKit();
+  const pool = auditPool(kit);
+  sceneP2(pool);
+  assert.deepEqual(kit.refresh().failed, []);
+  // By hand: 7 days, L3's 20 games of today (7-11), 10 won; 30 days and the patch, L3's 40 (7-16), 20 won. A is L1's alone.
+  for (const [window, games, installs, wins] of [['7d', 20, 5, 10], ['30d', 40, 10, 20], ['patch', 40, 10, 20]]) {
+    const data = kit.answer('constructed-cards', { ...DH[0], window }).data;
+    const row = dbf => data.rows.find(r => r.dbf === dbf);
+    assert.deepEqual([data.games, data.installs], [games, installs], window);
+    assert.deepEqual([row(X).decks, row(X).deckWinrate], [rateByHand(games, games), rateByHand(wins, games)], window);
+    assert.equal(row(A), undefined, window);
+  }
+  // The review's pair, an archetype row minus a card row: with every C3 group and the archetype rows, nothing is given.
+  const groups = [...publishedC3(kit, DH, keysOf(L3)), ...publishedArchetypes(kit, WILD, archOfTag, { classes: false })];
+  assert.deepEqual(disclosures(pool.records, checkCounts(pool.records, groups), { label }), []);
+});
+
+// R of the review: Y, a card of L1 besides X and A; L4, L1 with Y swapped (X and A, not Y); L2p, L1 with A swapped for B
+// and Y for another card (X, neither A nor Y). Only L1 is of the archetype.
+const Y = SHARED.find(dbf => dbf !== X);
+const swapped = pairs => {
+  const list = listOf(L1.key);
+  for (const [out, into] of pairs) {
+    list.set(into, list.get(out));
+    list.delete(out);
+  }
+  return encodeDeck(list, 'DEMONHUNTER', 'wild');
+};
+const L4 = swapped([[Y, 117544]]);
+const L2p = swapped([[A, B], [Y, 117317]]);
+/** R: L1 today, 50 games of installations 1-5, and 9 days ago, 3 of installation 6, won; L4 9 days ago, 12 games of 7-11; L2p today, 12 of 12-16. */
+const sceneR = pool => {
+  pool.spread(game, { deck: L1.code, tag: 'L1', games: 50, installs: 5, wins: 25, from: 1 });
+  pool.spread(game, { deck: L1.code, tag: 'L1', day: TODAY - 9, games: 3, installs: 1, wins: 3, from: 6 });
+  pool.spread(game, { deck: L4, tag: 'L4', day: TODAY - 9, games: 12, installs: 5, wins: 6, from: 7 });
+  pool.spread(game, { deck: L2p, tag: 'L2p', games: 12, installs: 5, wins: 6, from: 12 });
+};
+/** The lists the card rows of R count, by hand: L2p in 7 days, all three in 30 days and the patch. */
+const countedR = w => (w.window === '7d' ? keysOf(L2p) : new Set([L1.key, keyOfCode(L4), keyOfCode(L2p)]));
+
+test('M2, R: a list counts in 7 days only while its games of 30 days beyond them stand apart: no card of 7 days is one list\'s games', () => {
+  // L1 passes in every window, and its archetype has no other games; but its 30 days beyond its 7 are installation 6's 3
+  // games. Round 2 counted it in 7 days: A of 7 days was L1's 50 games, and L1's list of 30 days (constructed-decks) or
+  // its archetype of 30 days (the stand-in) minus A were installation 6's 3 games and 3 wins. The cards view's own pair
+  // passed: A of 30 days holds L4 too.
+  const kit = archKit();
+  const pool = auditPool(kit);
+  sceneR(pool);
+  assert.deepEqual(kit.refresh().failed, []);
+  const at = window => kit.answer('constructed-cards', { ...DH[0], window }).data;
+  const row = (data, dbf) => data.rows.find(r => r.dbf === dbf);
+  // 7 days: L2p alone, 12 games of 12-16, 6 won; A and Y are not in it.
+  const week = at('7d');
+  assert.deepEqual([week.games, week.installs], [12, 5]);
+  assert.deepEqual([row(week, X).decks, row(week, X).deckWinrate], [rateByHand(12, 12), rateByHand(6, 12)]);
+  assert.deepEqual([row(week, A), row(week, Y)], [undefined, undefined]);
+  // 30 days: L1 (53 games, 28 won), L4 (12, 6 won) and L2p (12, 6 won); A is L1 and L4, Y is L1.
+  const month = at('30d');
+  assert.deepEqual([month.games, month.installs], [77, 16]);
+  assert.deepEqual([row(month, A).decks, row(month, A).deckWinrate], [rateByHand(65, 77), rateByHand(34, 65)]);
+  assert.deepEqual([row(month, Y).decks, row(month, Y).deckWinrate], [rateByHand(53, 77), rateByHand(28, 53)]);
+  // constructed-decks lists L1 in 30 days and hides it in 7 (its 30 days beyond its 7 are installation 6's).
+  assert.deepEqual(kit.answer('constructed-decks', { ...DH[0], window: '30d' }).data.rows.map(r => [r.key, r.games]), [[L1.key, 53]]);
+  assert.deepEqual(kit.answer('constructed-decks', { ...DH[0], window: '7d' }).data.rows, []);
+  const groups = [...publishedC3(kit, DH, countedR), ...publishedArchetypes(kit, WILD, archOfTag, { classes: false })];
+  assert.deepEqual(disclosures(pool.records, checkCounts(pool.records, groups), { label }), []);
+});
+
+test('M2, the rest: the archetype of 30 days minus the class of 7 days plus the counted lists of 7 days', {
+  todo: 'A6 round 4: groups with the same records share their fate (C3 review round 2, M2: the rest)',
+}, () => {
+  // In P2 the counted lists of 7 days are L3's games of today, in R L2p's: each time the stand-in's archetype "none" of
+  // 7 days, which it hides with the archetype. Its class of 7 days is published, and so the three groups give
+  // installation 6's 3 games.
+  const found = [[sceneP2, keysOf(L3)], [sceneR, countedR]].map(([scene, counted]) => {
+    const kit = archKit();
+    const pool = auditPool(kit);
+    scene(pool);
+    kit.refresh();
+    const groups = [...publishedC3(kit, DH, counted), ...publishedArchetypes(kit, WILD, archOfTag)];
+    return disclosures(pool.records, checkCounts(pool.records, groups), { label });
+  });
+  assert.deepEqual(found, [[], []]);
 });
