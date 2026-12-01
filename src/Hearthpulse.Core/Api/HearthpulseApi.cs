@@ -7,7 +7,10 @@ namespace Hearthpulse.Core.Api;
 
 /// <summary>An error the Hearthpulse API reported, or a transport failure turned into the same shape.</summary>
 /// <param name="Status">The HTTP status, or 0 when the server could not be reached.</param>
-/// <param name="Code">The API's error code (for example INVALID_TOKEN), or a local one: OFFLINE, NOT_AVAILABLE, BAD_RESPONSE.</param>
+/// <param name="Code">
+/// The API's error code (for example INVALID_TOKEN), or a local one: OFFLINE, NOT_AVAILABLE, BAD_RESPONSE, CUT_SHORT (a list
+/// read in pages that did not come back whole, <see cref="HearthpulseData"/>).
+/// </param>
 public sealed record ApiError(int Status, string Code, string Message)
 {
     public static ApiError Offline(string message) => new(0, "OFFLINE", message);

@@ -143,6 +143,25 @@ class ServerDictionaryTests(unittest.TestCase):
                 self.assertIn(f"standard: {said}", str(stop.exception))
                 self.assertFalse((Path(folder) / "out").exists())
 
+    def test_pages_of_two_collections_or_an_archetype_listed_twice_write_nothing(self):
+        # Review A8 m1: between two requests an archetype moved across the page's edge, so it comes twice and another
+        # not at all, while the count and offsets agree.
+        data = self.fixture["catalogs"]["standard"]["data"]
+        first = {"data": data[:7], "meta": {"count": 13, "limit": 7, "offset": 0, "fetched_at": "2026-11-26T11:00:01+00:00"}}
+        later = {**first["meta"], "offset": 7, "fetched_at": "2026-11-26T23:00:01+00:00"}
+        for pages, said in (([first, {"data": data[7:], "meta": later}],
+                             "the pages come from different snapshots (2026-11-26T11:00:01+00:00, then 2026-11-26T23:00:01+00:00)"),
+                            ([first, {"data": data[6:7] + data[8:], "meta": {**first["meta"], "offset": 7}}],
+                             'archetype "Nothing Here Rogue" is listed twice')):
+            with self.subTest(said), tempfile.TemporaryDirectory() as folder, \
+                    mock.patch.multiple(self.script, LIMIT=7, MIN_ARCHETYPES=1, MIN_CARDS=1):
+                with self.assertRaises(SystemExit) as stop:
+                    self.script.main(self.saved(folder, standard=pages))
+                self.assertIn(f"standard: {said}", str(stop.exception))
+                self.assertFalse((Path(folder) / "out").exists())
+        # "Spell Mage" and "spell mage" are two rows of the fixture's catalogue: parse_catalog keeps the first, as the app does.
+        self.assertIsNone(self.script.cut_short("standard", [self.fixture["catalogs"]["standard"]]))
+
     def test_the_pages_of_a_catalogue_make_one_dictionary(self):
         data = self.fixture["catalogs"]["standard"]["data"]
         pages = [{"data": data[:7], "meta": {"count": 13}}, {"data": data[7:], "meta": {"count": 13}}]

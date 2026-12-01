@@ -30,8 +30,9 @@ The second line makes the agreement cases and their answers for the new dictiona
 app's classifier gives the same answers. Commit server/pool/data and the two test files together and deploy the pool.
 One answer holds at most LIMIT archetypes, so the catalogue is read page by page (&offset=). Nothing is written when an
 answer looks wrong (too few archetypes or cards) or the catalogue comes back cut short (fewer archetypes than the
-answer counts, or a last page full to the limit without a count); --standard and --wild (an answer or its pages, in
-order) and --cards build from saved answers instead of the network.
+answer counts, a last page full to the limit without a count, pages of two collections by their meta.fetched_at, or
+an archetype listed twice); --standard and --wild (an answer or its pages, in order) and --cards build from saved
+answers instead of the network.
 """
 
 import argparse
@@ -52,7 +53,7 @@ OUT = ROOT / "server" / "pool" / "data"
 API = "https://api.kolodahearthstone.com/"
 CARDS = "https://api.hearthstonejson.com/v1/latest/enUS/cards.json"
 FORMATS = ("standard", "wild")
-# The archetypes one catalogue answer holds at most: the app reads the first page, the dictionary every page.
+# The archetypes one catalogue answer holds at most; the app (HearthpulseData.Pages.cs) and the dictionary read every page.
 LIMIT = 500
 SOURCE = "HSGuru via api.kolodahearthstone.com"
 CARDS_SOURCE = "HearthstoneJSON v1/latest/enUS/cards.json"
@@ -120,14 +121,41 @@ def offset_of(page):
     return offset if isinstance(offset, int) and not isinstance(offset, bool) else None
 
 
+def fetched_at_of(page):
+    """The answer's meta.fetched_at (when the API collected the catalogue it pages), or None."""
+    meta = page.get("meta") if isinstance(page, dict) else None
+    fetched = meta.get("fetched_at") if isinstance(meta, dict) else None
+    return fetched if isinstance(fetched, str) else None
+
+
+def repeated(pages):
+    """The first archetype name the pages give twice, or None. Names are compared as written: an archetype moved across
+    a page's edge comes back with the very same name, while two spellings are two rows (parse_catalog keeps the first)."""
+    seen = set()
+    for page in pages:
+        for item in data_of(page):
+            name = text(item.get("archetype")) if isinstance(item, dict) else None
+            if name in seen:
+                return name
+            if name:
+                seen.add(name)
+    return None
+
+
 def cut_short(fmt, pages):
     """Why the pages are not the whole catalogue, or None."""
     held = 0
+    snapshot = fetched_at_of(pages[0]) if pages else None
     for page in pages:
         # A saved page given twice, or one left out, starts where the pages before it do not end.
         offset = offset_of(page)
         if offset is not None and offset != held:
             return f"{fmt}: a page starts at offset {offset}, the pages before it hold {held}"
+        # Pages of two collections do not join up even where the count and offsets agree: an archetype that moved
+        # across a page's edge comes twice, another not at all.
+        fetched = fetched_at_of(page)
+        if fetched is not None and snapshot is not None and fetched != snapshot:
+            return f"{fmt}: the pages come from different snapshots ({snapshot}, then {fetched})"
         held += len(data_of(page))
     count = count_of(pages[0]) if pages else None
     if count is not None and held < count:
@@ -136,7 +164,9 @@ def cut_short(fmt, pages):
         return f"{fmt}: {held} archetypes for a count of {count} (a page given twice)"
     if count is None and pages and len(data_of(pages[-1])) >= LIMIT:
         return f"{fmt}: {held} archetypes and no count, the last page full at the limit of {LIMIT}"
-    return None
+    # Last: the count tells a page given twice better than the first name it repeats.
+    name = repeated(pages)
+    return f'{fmt}: archetype "{name}" is listed twice' if name else None
 
 
 def read_json(path):

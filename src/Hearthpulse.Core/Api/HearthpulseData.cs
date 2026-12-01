@@ -146,10 +146,20 @@ public sealed partial class HearthpulseData(HearthpulseApi api, string? cacheDir
         return doc is null ? null : Read<HsguruMetaSlice?>(() => ParseHsguruMeta(doc.RootElement), "HSGuru meta", null);
     }
 
-    /// <summary>Every HSGuru archetype of a format (current expansion, all ranks) with its most played decklists.</summary>
+    /// <summary>The archetypes one page of the HSGuru catalogue holds (the API's largest list page; Wild had 688 on 2026-11-26).</summary>
+    internal const int ArchetypesPageSize = 500;
+
+    /// <summary>The catalogue's pages: an archetype is named once in the whole catalogue, by its <c>archetype</c> field.</summary>
+    private static readonly ListPages ArchetypePages = new(ArchetypesPageSize, "archetype");
+
+    /// <summary>
+    /// Every HSGuru archetype of a format (current expansion, all ranks) with its most played decklists, read page by page.
+    /// A catalogue that comes back cut short is not cached: the older copy, when there is one, stays in use.
+    /// </summary>
     public async Task<IReadOnlyList<HsguruArchetype>> LoadHsguruArchetypesAsync(string format, CancellationToken cancellationToken = default)
     {
-        using var doc = await FetchAsync($"v1/hsguru/archetypes?format={format}&min_games=50&limit=500", $"hsguru-archetypes-{format}.json", cancellationToken).ConfigureAwait(false);
+        using var doc = await FetchAsync($"v1/hsguru/archetypes?format={format}&min_games=50", $"hsguru-archetypes-{format}.json", cancellationToken,
+            pages: ArchetypePages).ConfigureAwait(false);
         return doc is null ? [] : Read(() => ParseHsguruArchetypes(Data(doc)), "HSGuru archetypes", new List<HsguruArchetype>());
     }
 
@@ -243,14 +253,20 @@ public sealed partial class HearthpulseData(HearthpulseApi api, string? cacheDir
     /// Says whether a 200 answer is a usable one. An answer it refuses (a blocked or cut-short collection) is a failed
     /// load: nothing is written, and the older copy, when there is one, is served with its own date.
     /// </param>
+    /// <param name="pages">
+    /// Set for a list the API serves in pages: every page is read (<see cref="GetPagesAsync"/>), and a list that is not
+    /// whole is a failed load like a refused answer.
+    /// </param>
     private async Task<JsonDocument?> FetchAsync(string path, string cacheName, CancellationToken cancellationToken, Func<JsonElement, object>? shrink = null,
-        bool retry = false, Func<JsonElement, bool>? accept = null)
+        bool retry = false, Func<JsonElement, bool>? accept = null, ListPages? pages = null)
     {
         var file = Path.Combine(_cacheDirectory, cacheName);
         var info = new FileInfo(file);
         if (!info.Exists || DateTime.UtcNow - info.LastWriteTimeUtc > MaxAge)
         {
-            var result = await api.GetAsync(path, cancellationToken: cancellationToken).ConfigureAwait(false);
+            var result = pages is not null
+                ? await GetPagesAsync(path, pages, cancellationToken).ConfigureAwait(false)
+                : await api.GetAsync(path, cancellationToken: cancellationToken).ConfigureAwait(false);
             if (result.Ok && accept is not null && !accept(result.Data))
             {
                 // The file keeps its age, so the next load asks again.
@@ -271,7 +287,9 @@ public sealed partial class HearthpulseData(HearthpulseApi api, string? cacheDir
 
             if (result.Error is not null)
             {
-                Diag.Info($"Hearthpulse API {path}: {result.Error.Code} {result.Error.Message}");
+                // A list cut short is not cached: say what its readers get instead.
+                var older = result.Error.Code != CutShortCode ? "" : HoldsData(file) ? " The older copy stays in use." : " There is no older copy.";
+                Diag.Info($"Hearthpulse API {path}: {result.Error.Code} {result.Error.Message}{older}");
             }
 
             if (result.Error?.Code is "NOT_AVAILABLE" or "HTTP_422")
@@ -309,7 +327,7 @@ public sealed partial class HearthpulseData(HearthpulseApi api, string? cacheDir
             if (ex is JsonException && !retry && TryDelete(file))
             {
                 // A young file that cannot be read (zeros after a power cut) kept the API from being asked for six hours.
-                return await FetchAsync(path, cacheName, cancellationToken, shrink, retry: true, accept).ConfigureAwait(false);
+                return await FetchAsync(path, cacheName, cancellationToken, shrink, retry: true, accept, pages).ConfigureAwait(false);
             }
 
             return null;
