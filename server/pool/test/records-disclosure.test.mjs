@@ -4,10 +4,10 @@
 // combination of the published numbers is the count of fewer than 5 installations, whatever the combination.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { COIN, RANKS, oneOf, param } from '../node/records/buckets.mjs';
+import { COIN, MMR, RANKS, mmrOf, oneOf, param } from '../node/records/buckets.mjs';
 import { Group } from '../node/records/stats.mjs';
 import { auditPool, disclosures, exactDisclosures, rankedCells, windowOf } from './records-audit.mjs';
-import { TODAY, ranked, recordsKit, winrateView } from './records-kit.mjs';
+import { TODAY, battlegrounds, ranked, recordsKit, winrateView } from './records-kit.mjs';
 
 const STANDARD = RANKS.map(rank => ({ fmt: 'standard', rank }));
 /** Patch p1 since day TODAY − 40, so its windows are patch, 30d and 7d; records of build 100 are in it. */
@@ -374,35 +374,54 @@ function random(seed) {
 }
 const LEAGUES = [{ rank: 'silver' }, { rank: 'gold' }, { rank: 'diamond' }, { rank: 'diamond', band: 'd4-1' }, { rank: 'legend' }];
 
-test('random small pools, rank × class and rank × coin: no combination of the published numbers is fewer than 5 installations', () => {
-  // The review's check: pools of 6 to 14 installations, two or more leagues (diamond with and without the band), two
-  // classes or the coin, each installation one or two runs of 1 to 4 games. The audit is exact: a reader is not told
-  // which cells are empty. (Before round 2, 16 and 17 pools of 300 gave a set of fewer than 5 installations.)
-  const shapes = [
-    { view: winrateView, key: 'test-winrate', queries: STANDARD, rowDims: ['cls'], classes: ['MAGE', 'PRIEST'], coin: false },
-    { view: coinView, key: 'test-coin', queries: COIN_QUERIES, rowDims: [], classes: ['MAGE'], coin: true },
-  ];
-  for (const shape of shapes) {
-    const cells = rankedCells({ days: [TODAY], classes: shape.classes });
-    for (let seed = 1; seed <= 100; seed++) {
-      const next = random(seed);
-      const pick = list => list[Math.floor(next() * list.length)];
-      const kit = recordsKit({ views: [shape.view()] });
-      const pool = auditPool(kit);
-      const leagues = LEAGUES.filter(() => next() < 0.6);
-      if (leagues.length < 2) leagues.push(LEAGUES[1], LEAGUES[4]);
-      const installs = 6 + Math.floor(next() * 9);
-      for (let n = 1; n <= installs; n++) {
-        for (let run = 1 + Math.floor(next() * 2); run > 0; run--) {
-          const game = { ...pick(leagues), cls: pick(shape.classes), first: shape.coin ? next() < 0.5 : true };
-          for (let g = 1 + Math.floor(next() * 4); g > 0; g--) pool.add(n, ranked({ ...game, res: next() < 0.5 ? 'W' : 'L' }));
-        }
-      }
-      kit.refresh();
-      const groups = published(kit, shape.key, shape.queries, shape.rowDims);
-      assert.deepEqual(exactDisclosures(pool.records, cells, groups, { label }), [], `${shape.key}, seed ${seed}`);
+/** Patch-relative days of a run in the random pools: the last 7 days, the last 30 and the rest of patch p1 differ. */
+const DAYS = [0, 3, 10, 20, 35];
+const POOL_SHAPES = [
+  { view: winrateView, key: 'test-winrate', queries: STANDARD, rowDims: ['cls'], classes: ['MAGE', 'PRIEST', 'ROGUE'] },
+  { view: coinView, key: 'test-coin', queries: COIN_QUERIES, rowDims: [], classes: ['MAGE'] },
+];
+/**
+ * The sets of fewer than 5 installations an exact audit finds in random pool `seed` of a shape (QA Q9): 6 to 14
+ * installations over patch p1, two leagues or more (diamond with and without the band), each installation one or two
+ * runs of 1 to 4 games, each run on one of five days, of one class, going first, second or not said. The reader is
+ * not told which cells are empty.
+ */
+function poolLeaks(shape, seed) {
+  const next = random(seed);
+  const pick = list => list[Math.floor(next() * list.length)];
+  const kit = recordsKit({ views: [shape.view()], patches: P1 });
+  const pool = auditPool(kit);
+  const leagues = LEAGUES.filter(() => next() < 0.6);
+  if (leagues.length < 2) leagues.push(LEAGUES[1], LEAGUES[4]);
+  const installs = 6 + Math.floor(next() * 9);
+  for (let n = 1; n <= installs; n++) {
+    for (let run = 1 + Math.floor(next() * 2); run > 0; run--) {
+      const game = { ...pick(leagues), cls: pick(shape.classes), build: 100, day: TODAY - pick(DAYS), first: [true, false, undefined][Math.floor(next() * 3)] };
+      for (let g = 1 + Math.floor(next() * 4); g > 0; g--) pool.add(n, ranked({ ...game, res: next() < 0.5 ? 'W' : 'L' }));
     }
   }
+  kit.refresh();
+  const cells = rankedCells({ days: DAYS.map(d => TODAY - d), patch: 'p1', classes: shape.classes });
+  const found = exactDisclosures(pool.records, cells, published(kit, shape.key, shape.queries, shape.rowDims), { label });
+  kit.close();
+  return found;
+}
+/** Seeds whose pools leak past the rules: combinations past one table, a known limit read only with the noise. */
+const KNOWN_LEAKS = new Set([22]);
+
+test('random small pools with windows, three classes and an unknown coin: no combination of the published numbers is fewer than 5 installations', () => {
+  // QA Q9: the generator of rounds 2 to 4 (two classes, one day, a coin on every record) made no shape that the rules
+  // let through, so it guarded nothing. This one leaks in 1 pool of 300 a shape (seed 22, below); every other pool of
+  // 150 a shape is clean, so a rule that stops seeing tables, windows or the coin turns it red.
+  for (const shape of POOL_SHAPES) {
+    for (let seed = 1; seed <= 150; seed++) {
+      if (!KNOWN_LEAKS.has(seed)) assert.deepEqual(poolLeaks(shape, seed), [], `${shape.key}, seed ${seed}`);
+    }
+  }
+});
+
+test('random small pools, seed 22: a combination past one table (rank × class × window, rank × coin × window)', { todo: 'a known limit, docs/analytics-records.md "Known limits": read only with the noise' }, () => {
+  for (const shape of POOL_SHAPES) assert.deepEqual(poolLeaks(shape, 22), [], shape.key);
 });
 
 test('the table rule, rank × window: (30d, all) − (7d, all) − (30d, diamond) + (7d, diamond) would be 12 games of 4 installations', () => {
@@ -481,6 +500,107 @@ test('the table rule, coin × window (the review\'s seed 94): (patch, any) − (
   const shown = window => COIN.filter(coin => kit.answer('test-coin', { rank: 'all', coin, window }).data.games !== null);
   assert.deepEqual([shown('7d'), shown('30d'), shown('patch')], [['any'], ['any'], ['any', 'first']]);
   assert.deepEqual(audit(pool, published(kit, 'test-coin', COIN_QUERIES)), []);
+});
+
+test('review m11, W1: the table walks past a hidden neighbour; (patch, all) − (patch, diamond) − (7d, all) + (7d, diamond) would be 2 games of one installation', () => {
+  const kit = recordsKit({ views: [winrateView()], patches: P1 });
+  const pool = auditPool(kit);
+  pool.spread(ranked, { rank: 'diamond', build: 100, games: 10, installs: 5, wins: 5, from: 1 });
+  pool.spread(ranked, { rank: 'diamond', build: 100, day: TODAY - 10, games: 10, installs: 5, wins: 5, from: 6 });
+  pool.spread(ranked, { rank: 'diamond', build: 100, day: TODAY - 35, games: 2, installs: 1, wins: 1, from: 11 });
+  pool.spread(ranked, { rank: undefined, build: 100, games: 10, installs: 5, wins: 5, from: 12 });
+  pool.spread(ranked, { rank: undefined, build: 100, day: TODAY - 10, games: 2, installs: 1, wins: 1, from: 17 });
+  kit.refresh();
+  // By hand: (30d, all) and (30d, diamond) go by their pairs with the patch: i11's 2 games older than 30 days. (7d,
+  // diamond) passes its pairs: 10 games of 5 installations to (30d, diamond), hidden, and to (7d, all). Its nearest
+  // wider window, (30d, diamond), is hidden, so the table takes the next one, (patch, diamond): the corner with (7d,
+  // all) and (patch, all) is the older games without a rank, i17's 2 games, and (7d, diamond) goes. A walk that
+  // stopped at the hidden neighbour would leave it: (7d, all) − (7d, diamond), then (patch, all) − (patch, diamond)
+  // minus that, gives i17's games.
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: '7d' }), ['all']);
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: '30d' }), []);
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: 'patch' }), ['all', 'diamond']);
+  assert.deepEqual(audit(pool, published(kit, 'test-winrate', STANDARD)), []);
+});
+
+test('review m11, W3: a table read again after a hiding: (7d, diamond) meets (patch, diamond) only once (30d, diamond) is gone', () => {
+  const kit = recordsKit({ views: [winrateView()], patches: P1 });
+  const pool = auditPool(kit);
+  pool.spread(ranked, { rank: 'diamond', build: 100, games: 10, installs: 5, wins: 5, from: 1 });
+  pool.spread(ranked, { rank: 'diamond', build: 100, day: TODAY - 10, games: 10, installs: 5, wins: 5, from: 6 });
+  pool.spread(ranked, { rank: 'diamond', build: 100, day: TODAY - 35, games: 10, installs: 5, wins: 5, from: 11 });
+  pool.spread(ranked, { rank: undefined, build: 100, games: 10, installs: 5, wins: 5, from: 16 });
+  pool.spread(ranked, { rank: undefined, build: 100, day: TODAY - 35, games: 2, installs: 1, wins: 1, from: 21 });
+  kit.refresh();
+  // By hand: every pair passes. The first round reads (7d, diamond) before (30d, diamond): its corner with (30d,
+  // diamond), (7d, all) and (30d, all) is empty (no game without a rank in days 8 to 30), so it stays. (30d,
+  // diamond)'s corner with (patch, diamond), (30d, all) and (patch, all) is i21's 2 games: it goes. The second round
+  // reads (7d, diamond) again: its window neighbour is now (patch, diamond), and that corner is i21's games too, so
+  // it goes. Read once, (7d, diamond) would stay, and (7d, all) − (7d, diamond) with (patch, all) − (patch, diamond)
+  // would give i21's games.
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: '7d' }), ['all']);
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: '30d' }), ['all']);
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: 'patch' }), ['all', 'diamond']);
+  assert.deepEqual(audit(pool, published(kit, 'test-winrate', STANDARD)), []);
+});
+
+/** Battlegrounds slices per MMR range with hero rows (the shape of bg-heroes, D1), each a Group. */
+const heroView = () => ({
+  key: 'test-heroes', metric: 'test.heroes', rules: 'test-heroes-1', line: 'battlegrounds', modes: ['bg'], query: { mmr: param.mmr },
+  nesting: { hero: 'split' },
+  start: () => new Map(),
+  add(acc, rec) {
+    for (const mmr of rec.mmr) {
+      let slice = acc.get(mmr);
+      if (!slice) acc.set(mmr, slice = Object.assign(new Group({ mode: rec.mode, mmr }), { rows: new Map() }));
+      slice.add(rec.iid);
+      const hero = rec.body.bg.picked ?? null;
+      let row = slice.rows.get(hero);
+      if (!row) slice.rows.set(hero, row = Object.assign(new Group({ mode: rec.mode, mmr, hero }), { hero }));
+      row.add(rec.iid);
+    }
+  },
+  groups: acc => [...acc.values()].flatMap(slice => [slice, ...slice.rows.values()]),
+  finish(acc, ctx) {
+    const body = {};
+    for (const [mmr, slice] of acc) {
+      const totals = ctx.stats.totals(slice);
+      if (totals.games === null) continue;
+      const { rows, suppressed } = ctx.stats.rows(slice.rows.values(), row => ({ hero: row.hero, games: ctx.stats.count(row) }));
+      body[mmr] = { ...totals, suppressed, rows };
+    }
+    return body;
+  },
+  slice: (body, p) => body[p.mmr] ?? { games: null, installs: null, quality: 'small_sample', suppressed: null, rows: [] },
+});
+/** The groups the hero view published, as the audit reads them. */
+const publishedHeroes = kit => MMR.flatMap(mmr => {
+  const data = kit.answer('test-heroes', { mmr }).data;
+  if (data.games === null) return [];
+  const inRange = r => mmrOf('bg', r).includes(mmr);
+  return [{ name: mmr, has: inRange }, ...data.rows.map(row => ({ name: `${mmr}/${row.hero}`, has: r => inRange(r) && (r.bg.picked ?? null) === row.hero }))];
+});
+
+test('QA N3: the table rule in Battlegrounds, MMR × hero: all − (all, A) − 6000-7999 + (6000-7999, A) would be hero B at 4000-5999', () => {
+  const kit = recordsKit({ views: [heroView()] });
+  const pool = auditPool(kit);
+  const bg = (picked, mmr) => o => battlegrounds(mmr === undefined ? { picked } : { picked, mmr }, o);
+  pool.spread(bg('BG_HERO_A', 6500), { games: 10, installs: 5, from: 1 });
+  pool.spread(bg('BG_HERO_B', 6500), { games: 10, installs: 5, from: 6 });
+  pool.spread(bg('BG_HERO_C', 6500), { games: 2, installs: 1, from: 11 });
+  pool.spread(bg('BG_HERO_A', 4500), { games: 10, installs: 5, from: 12 });
+  pool.spread(bg('BG_HERO_A', undefined), { games: 2, installs: 1, from: 17 });
+  pool.spread(bg('BG_HERO_B', 4500), { games: 3, installs: 1, from: 18 });
+  kit.refresh();
+  // By hand, the rank × class case above with MMR ranges for leagues and heroes for classes: all 37 games of 18
+  // installations, 6000-7999 22 of 11, (all, A) 22 of 11 and (6000-7999, A) 10 of 5 pass the pairs and lines;
+  // 4000-5999 (13 of 6), its hero A, (all, B) and (6000-7999, B) go by them. The table's corner, outside 6000-7999
+  // and outside hero A, is hero B at 4000-5999: 37 − 22 − 22 + 10 = 3 games of one installation, so (6000-7999, A)
+  // goes, and 6000-7999 is left with no row.
+  const rows = mmr => kit.answer('test-heroes', { mmr }).data.rows.map(r => r.hero);
+  assert.deepEqual(MMR.filter(mmr => kit.answer('test-heroes', { mmr }).data.games !== null), ['all', '6000-7999']);
+  assert.deepEqual([rows('all'), rows('6000-7999')], [['BG_HERO_A'], []]);
+  assert.deepEqual(disclosures(pool.records, publishedHeroes(kit), { label: r => `i${r.iid} ${r.bg.picked} ${r.bg.mmr ?? '-'}` }), []);
 });
 
 /** The winrate view counted on another base: only the games going first (as a mulligan view counts its own records). */

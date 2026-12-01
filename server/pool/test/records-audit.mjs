@@ -1,6 +1,14 @@
 // What published record views give away, worked out apart from the code under test (A6 round 2: QA Q1, review M1): a
 // set of records is given exactly when its indicator is in the span of the published groups' indicators (exact
 // rational kernel), and every such set must hold records of 5 installations or none.
+//
+// Limits (QA Q8): for small fixtures only. `disclosures` refuses more than 22 atoms (sets of records in the same
+// published groups) and walks all 2^atoms unions; `exactDisclosures` takes the empty cells too and its walk is
+// exponential in the atoms with records and in the empty cells, so a few hundred cells already run for minutes; the
+// domain of empty cells is built for Ranked Standard only (`rankedCells`: rank buckets, classes, the coin, days).
+// A view of cards, archetypes, heroes or Battlegrounds needs a domain of its own and fixtures of a few dozen records.
+// Both read the groups as the published coordinates say, without noise: they find what the rules let through, not
+// what the noise hides. `steadyNumbers` (below) checks the noise reaches every count.
 import { coinOf, ranksOf } from '../node/records/buckets.mjs';
 import { patchOf, windowsOf } from '../node/records/periods.mjs';
 
@@ -186,11 +194,13 @@ export function auditPool(kit) {
 /**
  * The whole numbers of a view's answers that the noise does not move (A6 round 4): `build(key)` makes a kit with that
  * noise key and the same records and runs the pass; `ask(kit)` gives the answers' data to compare. A count published
- * through a helper (`totals`, `count`, `rate`, `mean`, `placement`) moves under some of the keys; one that never moves
- * was published as it is, unless it is no count (installations, a coordinate, a threshold). Returns the paths of the
- * steady numbers with every index as `*` ('rows.*.installs'), sorted.
+ * through a helper (`totals`, `count`, `installs`, `rate`, `mean`, `placement`) moves under some of the keys; one that
+ * never moves was published as it is, unless it is no count (`suppressed`, a coordinate, a threshold). A count on a
+ * bound (0 wins, 10 games on the side of minGames, 5 installations) stays there under a key with a chance of about
+ * 0.6, so 8 keys took some for steady (review m12); under 32 the chance is 2·10^-7 a count. Returns the paths of the
+ * steady numbers with every index as `*` ('rows.*.games'), sorted.
  */
-export function steadyNumbers(build, ask, keys = 8) {
+export function steadyNumbers(build, ask, keys = 32) {
   const runs = Array.from({ length: keys }, (_, k) => {
     const kit = build(`${(k + 1).toString(16)}`.repeat(64).slice(0, 64));
     try { return leaves(ask(kit)); } finally { kit.close(); }
