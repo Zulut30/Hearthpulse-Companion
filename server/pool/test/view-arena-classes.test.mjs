@@ -10,6 +10,7 @@ import test from 'node:test';
 import * as arenaClasses from '../node/records/views/arena-classes.mjs';
 import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView, loadModules } from '../node/records/loader.mjs';
+import { steadyNumbers } from './records-audit.mjs';
 import { TODAY, arenaRun, install, recordsKit } from './records-kit.mjs';
 
 const VIEW = 'arena-classes';
@@ -43,9 +44,12 @@ const RUNS = [
   [34, 'underground', 'DEMONHUNTER', 0, 5],
 ];
 
-/** A kit with the fixture's runs, two runs without a build and ten Arena games (mode arena), which the view never reads. */
-function fixture() {
-  const kit = recordsKit({ views: [arenaClasses], patches: PATCHES });
+/**
+ * A kit with the fixture's runs, two runs without a build and ten Arena games (mode arena), which the view never reads;
+ * with `noise`, the key of the noise on published counts (none by default: the hand calculation is exact).
+ */
+function fixture(noise = null) {
+  const kit = recordsKit({ views: [arenaClasses], patches: PATCHES, noise });
   for (const [n, kind, cls, wins, losses] of RUNS) kit.add(n, arenaRun({ kind, cls, wins, losses }, { build: BUILD }));
   kit.add(35, arenaRun({ cls: 'MAGE', wins: 7, losses: 3 }));
   kit.add(36, arenaRun({ cls: 'MAGE', wins: 2, losses: 3 }));
@@ -192,6 +196,37 @@ test('the pool loads the view with the catalog: arena.class.runs is implemented 
   const modules = await loadModules({ log: line => lines.push(line) });
   assert.ok(modules.views.some(v => v.key === VIEW && v.metric === 'arena.class.runs' && v.rules === 'arena-run-1'), JSON.stringify(modules.rejected));
   assert.equal(modules.rejected.filter(r => r.module === 'views/arena-classes.mjs').length, 0);
+});
+
+// A6 round 4 (handover-A6 §14; docs/analytics-records.md, "Noise"): the noise reaches every count the view publishes.
+const byClass = (a, b) => (a.cls < b.cls ? -1 : a.cls > b.cls ? 1 : 0);
+/** Eight noise keys, as steadyNumbers makes them. */
+const KEYS = Array.from({ length: 8 }, (_, k) => `${(k + 1).toString(16)}`.repeat(64).slice(0, 64));
+
+test('A6 r.4: under the noise only the installations and suppressed stay put: every count goes through a helper', () => {
+  // Rows by class: the noise may reorder rows of close runs, and a path names a row by its place. Only the counts: a
+  // value, an interval or a mean is no count, and here some are whole under every key (PRIEST, ten runs of 7 wins: 7+ in
+  // 10 of 10, a share of 1).
+  const notCounts = new Set(['value', 'low', 'high', 'mean']);
+  const ask = kit => ['arena', 'underground'].map(kind => {
+    const data = kit.answer(VIEW, { kind }).data;
+    return JSON.parse(JSON.stringify({ ...data, rows: [...data.rows].sort(byClass) }, (k, v) => (notCounts.has(k) ? undefined : v)));
+  });
+  assert.deepEqual(steadyNumbers(fixture, ask), ['*.installs', '*.rows.*.installs', '*.suppressed']);
+});
+
+test("A6 r.4: a class's share of its kind is its own published runs of the kind's, and the rows follow them", () => {
+  for (const noise of KEYS) {
+    const kit = fixture(noise);
+    for (const kind of ['arena', 'underground']) {
+      const d = kit.answer(VIEW, { kind }).data;
+      for (const r of d.rows) assert.deepEqual([r.share.num, r.share.den], [Math.min(r.runs, d.runs), d.runs], `${kind} ${r.cls}`);
+      // The rows whose mean wins cannot be ranked come by their published runs.
+      const rest = d.rows.filter(r => !r.wins?.rankable);
+      for (let i = 1; i < rest.length; i++) assert.ok(rest[i - 1].runs > rest[i].runs || (rest[i - 1].runs === rest[i].runs && rest[i - 1].cls < rest[i].cls));
+    }
+    kit.close();
+  }
 });
 
 test('no installation id reaches an answer', () => {
