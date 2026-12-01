@@ -229,20 +229,38 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
   after validation; 8,000 records a day in all (`EVENTS_DAILY`, then `503`), plus the Worker's rate limiter.
 - `POST /v1/events/forget` `{"iid":"…"}` → `{"ok":true,"deleted":n}`.
 - `GET /v1/events/summary` → `{rules, window, updated, games, days:[{day, mode, fmt, games}], discover:[{mode, fmt,
-  cls, kind, source, card, offered, picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}` over the
-  last 30 days, rules `events-summary-2`. Nothing is summed across modes, formats or classes: a mulligan cell is one
-  mode, format, class and card; a choice cell (kinds discover, adapt, chooseone, dredge of the records outside
-  Battlegrounds) is one mode, format, class, kind, source card and option, since a neutral source offers each class
-  cards of its own. A record without a format, class or source is a cell of its own (`null`), never merged into a
-  named one. Each cell is published from 10 games and 5 installs of its own; at most 200 cards (most offered first)
-  and 200 options (most picked first) a mode, format and class.
-  `games` and `days` count games: a finished Arena run (`arena_run`) is not one. A body without `rules` is the
-  earlier summary, which summed every mode, format and class into one cell a card.
-  A mulligan row's `offered` and `kept` count copies: two copies in one opening hand are two offers,
-  and a game counts at most as many kept copies as it was offered (min of the two), so a longer kept list adds
-  nothing; the floor counts games, not copies;
-  rebuilt by the 6-hourly cron job when new records came in (the Node service builds it on a read), never cached
-  (`no-store`): a forget must not leave totals behind.
+  cls, kind, source, card, offered, picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}`, rules
+  `events-summary-2`. The window is `day ≥ today − 30` with no upper end: 31 days, and a record dated tomorrow (a
+  clock running ahead, which the intake accepts) counts at once. A body without `rules` is the earlier summary, which
+  summed every mode, format and class into one cell a card.
+  - **Cells.** Nothing is summed across modes, formats or classes: a mulligan cell is one mode, format, class and
+    card; a choice cell (kinds discover, adapt, chooseone, dredge of the records outside Battlegrounds) is one mode,
+    format, class, kind, source card and option, since a neutral source offers each class cards of its own. A record
+    without a format, class or source is a cell of its own (`null`), never merged into a named one. So is a class the
+    game does not have (a made-up one, or one newer than `GAME_CLASSES` in `events.js`): it counts in the cell
+    without a class, and a sender opens no group of its own.
+  - **Modes.** The cells are Casual, Arena and Brawl games. Ranked games count only in `games` and `days`: their keep
+    rates and choices are the record views `constructed-mulligan` and `constructed-choices`
+    (`/v2/analytics/records/<view>`, by rank, [analytics-metrics.md](analytics-metrics.md)), which hide a group whose
+    difference from a published one falls under the floor ([analytics-records.md](analytics-records.md)). A summary
+    cell of the same games would stand outside that check.
+  - **Floors.** A cell is published from 10 games and 5 installs of its own, a day from 10 games and 5 installs of
+    that day, mode and format. `games` counts every game of the window and is `null` under 5 installs, as in rule K3
+    of the record views. `games` and `days` count games: a finished Arena run (`arena_run`) is not one.
+  - **Size.** At most 200 cards (most offered first) and 200 options (most picked first) a mode, format and class; 3
+    modes × 5 formats × 12 classes (both counting none) make at most 180 groups a list. The body stays under 1,000,000
+    bytes, half of the 2,000,000 D1 keeps in a row: past it every group keeps its first k rows, the largest k that
+    fits. The summary is written in one batch with the pair table, and a body D1 refused would take the pairs down.
+  - **Copies.** A mulligan row's `offered` and `kept` count copies: two copies in one opening hand are two offers,
+    and a game counts at most as many kept copies as it was offered (min of the two), so a longer kept list adds
+    nothing; the floor counts games, not copies.
+  - **Build.** Rebuilt by the 6-hourly cron job when new records came in. The Node service builds it in the read
+    that finds it missing (withdrawn, or built on an earlier day), inside its request queue: intake waits meanwhile.
+    Never cached (`no-store`): a forget must not leave totals behind. The cost is a known limit (A3, QA Q2). Measured
+    2026-12-01 on a shared Windows 11 machine, Node 24.19, the service's SQLite adapter: 46,500 synthetic records of
+    1.6 KB in the window, half of them Ranked, build 12.8-13.9 s (days 2.4-2.7 s, pair table 1.9-2.6 s, choices and
+    mulligan 3.8-4.2 s each); one sender posing as five installs, 1,000 records of 120 choices of 8 options,
+    4.3-5.2 s and a 27 KB body. The choice query grows with the options offered in the window, about 4-5 s a million.
 - `GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>` → `{v, metric, rules, fmt, cls, window, updated,
   minGames, minInstalls, pairs:[{a, b, installs, both:[games, wins], onlyA, onlyB, none}]}`: opening-hand pairs of
   Ranked games over the last 30 days (metric `mulligan.pair_winrate`, [analytics-metrics.md](analytics-metrics.md)).
@@ -268,4 +286,6 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
 1. A copy of the data folder (`HEARTHPULSE_DATA`), `"PoolEndpoint": "https://<pool>"` in its `settings.json`
    (game records are on by default).
 2. Play or finish a game; the log has `Game stats: sent 1 game(s)`.
-3. `GET <pool>/v1/events/summary` (after the next cron run, or `npx wrangler dev --test-scheduled`) counts it.
+3. The Node service's `GET <pool>/healthz` counts it at once (`intake.records`, `stored.records`). `GET
+   <pool>/v1/events/summary` (after the next cron run, or `npx wrangler dev --test-scheduled`) counts it in `games` once
+   5 installs have sent records in the window; before that `games` is `null`.

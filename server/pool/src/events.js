@@ -4,11 +4,13 @@
 //
 // A record is one row of table `e` (WITHOUT ROWID: the row and the day index are the only writes), with the random id
 // of the install that sent it so the player can have all of their records deleted (POST /v1/events/forget).
-// Records are kept for KEEP_DAYS; the cron job builds the only published view (/v1/events/summary): games per day,
-// the most picked Discover options and the mulligan keep rate per card, each from MIN_CELL games of MIN_PLAYERS
-// installs or more. The same build makes the opening-hand pair table (/v1/events/mulligan-pairs, metric
-// mulligan.pair_winrate of docs/analytics-metrics.md). Records are pseudonymous personal data (ADR 0011): one install's
-// records are never published, and a forget or a clean-up withdraws both published views with the records.
+// Records are kept for KEEP_DAYS. The cron job (the Node service: the read that finds none) builds the summary
+// (/v1/events/summary) over the days from today - WINDOW_DAYS on, which is 31 days plus a record dated tomorrow: games
+// per day and, for each mode, format and class of the Casual, Arena and Brawl games, the most picked Discover options
+// and the mulligan keep rate per card, each from MIN_CELL games of MIN_PLAYERS installs or more. The same build makes
+// the opening-hand pair table (/v1/events/mulligan-pairs, metric mulligan.pair_winrate of docs/analytics-metrics.md).
+// Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a forget or a
+// clean-up withdraws both published views with the records.
 // A finished Arena run is one record of its own (mode "arena_run", contract K1 of TASK-2026-11-26-pro-collection). The
 // Node service also builds the views of node/records from the records (docs/analytics-records.md): a deletion
 // withdraws them in its batch too, but only when it deletes a record.
@@ -330,21 +332,50 @@ export async function rebuildEvents(env, force) {
 
 // The summary's rules (docs/game-stats.md): no cell sums modes, formats or classes.
 const SUMMARY_RULES = "events-summary-2";
+// The modes of the mulligan and choice cells. Not Ranked: the record views constructed-mulligan and constructed-choices
+// publish its numbers by rank and hide a group whose difference from another one falls under the floor
+// (docs/analytics-records.md); a summary cell of the same games, which that check does not see, could give away what
+// they hide. Battlegrounds and Arena runs hold neither a mulligan nor these choices.
+const CELL_MODES = ["casual", "arena", "brawl"];
+// A cell's class is one of the game's. A record may name any word of CLASS; any other (one this list does not know yet,
+// or a made-up one) counts in the cell without a class, so a sender cannot open groups of its own: a list has at most
+// 3 modes x 5 formats x 12 classes (both counting none) = 180 groups.
+const GAME_CLASSES = ["DEATHKNIGHT", "DEMONHUNTER", "DRUID", "HUNTER", "MAGE", "PALADIN", "PRIEST", "ROGUE", "SHAMAN",
+  "WARLOCK", "WARRIOR"];
+// The body's ceiling in bytes: half of the 2,000,000 D1 keeps in a row. The summary is written in one batch with the
+// pair table, so a body D1 refused would take the pairs down with it.
+const BODY_MAX = 1_000_000;
+const quoted = (list) => list.map((x) => `'${x}'`).join(", ");
 
-// The window's records, each read once (MATERIALIZED): its class and the one list a query counts. Read inside the join,
-// json_extract(e.body, ...) parsed the whole record again for every option or copy it offered.
+// The window's records of CELL_MODES, each read once (MATERIALIZED): its class and the one list a query counts. Read
+// inside the join, json_extract(e.body, ...) parsed the whole record again for every option or copy it offered.
 const windowRecords = (list) => `WITH r AS MATERIALIZED (
-  SELECT id, iid, mode, fmt, json_extract(body, '$.cls') AS cls, json_extract(body, '${list}') AS list FROM e WHERE day >= ?1)`;
+  SELECT id, iid, mode, fmt, json_extract(body, '${list}') AS list,
+         CASE WHEN json_extract(body, '$.cls') IN (${quoted(GAME_CLASSES)}) THEN json_extract(body, '$.cls') END AS cls
+  FROM e WHERE day >= ?1 AND mode IN (${quoted(CELL_MODES)}))`;
 
-/** The rows in order, at most TOP of each group `key` names: a big mode or class does not crowd out a small one. */
-function topOfEach(rows, key) {
-  const taken = new Map();
-  return rows.filter((r) => {
-    const group = JSON.stringify(key(r));
-    const n = (taken.get(group) ?? 0) + 1;
-    taken.set(group, n);
-    return n <= TOP;
+/**
+ * The rows of each list in order, at most TOP of each group its `key` names (a big mode or class does not crowd out a
+ * small one), and `budget` bytes of JSON in all: past it every group of either list keeps its first k rows, the largest
+ * k that fits, so the ceiling cuts every group alike. Every string of a row is ASCII (the patterns of validateEvent),
+ * so its length is its size in bytes.
+ */
+function capRows(lists, budget) {
+  const placed = lists.map(({ rows, key }) => {
+    const taken = new Map();
+    return rows.map((row) => {
+      const group = JSON.stringify(key(row));
+      const place = taken.get(group) ?? 0;
+      taken.set(group, place + 1);
+      return { row, place };
+    });
   });
+  // The bytes the rows of each place in their group take in all, a comma each.
+  const size = new Array(TOP).fill(0);
+  for (const list of placed) for (const { row, place } of list) if (place < TOP) size[place] += JSON.stringify(row).length + 1;
+  let k = 0;
+  for (let used = 0; k < TOP && used + size[k] <= budget; k++) used += size[k];
+  return placed.map((list) => list.filter(({ place }) => place < k).map(({ row }) => row));
 }
 
 /** One build: the summary's body, null when nothing needed building, undefined when a deletion overtook it. */
@@ -390,20 +421,31 @@ async function buildOnce(env, force) {
      ORDER BY r.mode, r.fmt, r.cls, offered DESC, card`)
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
 
-  const body = JSON.stringify({
+  // The games come from the day index alone; the install count stops at the floor, reading records only until it has
+  // found MIN_PLAYERS installs.
+  const total = await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM e WHERE day >= ?1 AND mode <> 'arena_run') AS games,
+            (SELECT COUNT(*) FROM (SELECT DISTINCT iid FROM e WHERE day >= ?1 AND mode <> 'arena_run' LIMIT ?2)) AS installs`)
+    .bind(since, MIN_PLAYERS).first();
+  const head = {
     rules: SUMMARY_RULES,
     window: WINDOW_DAYS,
     updated: Date.now(),
-    games: (await env.DB.prepare("SELECT COUNT(*) AS n FROM e WHERE day >= ?1 AND mode <> 'arena_run'").bind(since).first())?.n ?? 0,
+    // Like every other number, from MIN_PLAYERS installs (rule K3 of the record views): a pilot's games are not shown.
+    games: (total?.installs ?? 0) >= MIN_PLAYERS ? total.games : null,
     days: days.map((r) => ({ day: r.day, mode: r.mode, fmt: r.fmt ?? null, games: r.games })),
-    discover: topOfEach(discover, (r) => [r.mode, r.fmt, r.cls]).map((r) => ({
+  };
+  const group = (r) => [r.mode, r.fmt, r.cls];
+  const [discoverRows, mulliganRows] = capRows([
+    { key: group, rows: discover.map((r) => ({
       mode: r.mode, fmt: r.fmt ?? null, cls: r.cls ?? null, kind: r.kind, source: r.source ?? null, card: r.card,
       offered: r.offered, picked: r.picked, rate: round(r.picked / r.offered),
-    })),
-    mulligan: topOfEach(mulligan, (r) => [r.mode, r.fmt, r.cls]).map((r) => ({
+    })) },
+    { key: group, rows: mulligan.map((r) => ({
       mode: r.mode, fmt: r.fmt ?? null, cls: r.cls ?? null, card: r.card, offered: r.offered, kept: r.kept, rate: round(r.kept / r.offered),
-    })),
-  });
+    })) },
+  ], BODY_MAX - JSON.stringify({ ...head, discover: [], mulligan: [] }).length);
+  const body = JSON.stringify({ ...head, discover: discoverRows, mulligan: mulliganRows });
   const pairs = JSON.stringify(await buildPairs(env, since, today));
   const built = Date.now();
   // One batch: both views are written, or (a deletion since `revision`) neither.
