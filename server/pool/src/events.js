@@ -331,6 +331,11 @@ export async function rebuildEvents(env, force) {
 // The summary's rules (docs/game-stats.md): no cell sums modes, formats or classes.
 const SUMMARY_RULES = "events-summary-2";
 
+// The window's records, each read once (MATERIALIZED): its class and the one list a query counts. Read inside the join,
+// json_extract(e.body, ...) parsed the whole record again for every option or copy it offered.
+const windowRecords = (list) => `WITH r AS MATERIALIZED (
+  SELECT id, iid, mode, fmt, json_extract(body, '$.cls') AS cls, json_extract(body, '${list}') AS list FROM e WHERE day >= ?1)`;
+
 /** The rows in order, at most TOP of each group `key` names: a big mode or class does not crowd out a small one. */
 function topOfEach(rows, key) {
   const taken = new Map();
@@ -363,24 +368,26 @@ async function buildOnce(env, force) {
   // source offers each class cards of its own. A format, class or source the record does not name is a cell of its own
   // (null), here and in the mulligan below, never merged into a named one.
   const discover = (await env.DB.prepare(
-    `SELECT e.mode AS mode, e.fmt AS fmt, json_extract(e.body, '$.cls') AS cls, json_extract(c.value, '$[1]') AS kind,
+    `${windowRecords("$.choices")}
+     SELECT r.mode AS mode, r.fmt AS fmt, r.cls AS cls, json_extract(c.value, '$[1]') AS kind,
             json_extract(c.value, '$[2]') AS source, o.value AS card, COUNT(*) AS offered,
             SUM(EXISTS (SELECT 1 FROM json_each(c.value, '$[4]') p WHERE p.value = o.value)) AS picked
-     FROM e, json_each(e.body, '$.choices') c, json_each(c.value, '$[3]') o
-     WHERE e.day >= ?1 AND json_extract(c.value, '$[1]') IN ('discover', 'adapt', 'chooseone', 'dredge')
-     GROUP BY e.mode, e.fmt, cls, kind, source, card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?3
-     ORDER BY e.mode, e.fmt, cls, picked DESC, offered DESC, kind, source, card`)
+     FROM r, json_each(r.list) c, json_each(c.value, '$[3]') o
+     WHERE json_extract(c.value, '$[1]') IN ('discover', 'adapt', 'chooseone', 'dredge')
+     GROUP BY r.mode, r.fmt, r.cls, kind, source, card HAVING COUNT(DISTINCT r.id) >= ?2 AND COUNT(DISTINCT r.iid) >= ?3
+     ORDER BY r.mode, r.fmt, r.cls, picked DESC, offered DESC, kind, source, card`)
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
   // Copies count one by one (the app sends one entry per copy, validateEvent keeps duplicates): the i-th offered copy
   // of a card is kept when the hand kept at least i copies of it. A game so keeps min(offered, kept) copies, and a
   // kept list longer than the offer adds nothing. The floor still counts games and installs, not copies.
   const mulligan = (await env.DB.prepare(
-    `SELECT e.mode AS mode, e.fmt AS fmt, json_extract(e.body, '$.cls') AS cls, o.value AS card, COUNT(*) AS offered,
-            SUM((SELECT COUNT(*) FROM json_each(e.body, '$.mull.o') p WHERE p.value = o.value AND p.key <= o.key)
-             <= (SELECT COUNT(*) FROM json_each(e.body, '$.mull.k') k WHERE k.value = o.value)) AS kept
-     FROM e, json_each(e.body, '$.mull.o') o
-     WHERE e.day >= ?1 GROUP BY e.mode, e.fmt, cls, card HAVING COUNT(DISTINCT e.id) >= ?2 AND COUNT(DISTINCT e.iid) >= ?3
-     ORDER BY e.mode, e.fmt, cls, offered DESC, card`)
+    `${windowRecords("$.mull")}
+     SELECT r.mode AS mode, r.fmt AS fmt, r.cls AS cls, o.value AS card, COUNT(*) AS offered,
+            SUM((SELECT COUNT(*) FROM json_each(r.list, '$.o') p WHERE p.value = o.value AND p.key <= o.key)
+             <= (SELECT COUNT(*) FROM json_each(r.list, '$.k') k WHERE k.value = o.value)) AS kept
+     FROM r, json_each(r.list, '$.o') o
+     GROUP BY r.mode, r.fmt, r.cls, card HAVING COUNT(DISTINCT r.id) >= ?2 AND COUNT(DISTINCT r.iid) >= ?3
+     ORDER BY r.mode, r.fmt, r.cls, offered DESC, card`)
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
 
   const body = JSON.stringify({
