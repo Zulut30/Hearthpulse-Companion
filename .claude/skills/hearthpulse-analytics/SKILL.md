@@ -21,7 +21,7 @@ right now?** Answer it before touching code or wording.
 |---|---|---|---|
 | **External data** (HSReplay, HSGuru through the Hearthpulse data API) | derived by the source; we hold no raw games | `Core/Api/HearthpulseData*.cs`, [hearthpulse-data-sources](../hearthpulse-data-sources/SKILL.md) | the source's own; we show its sample size and date, under the name "Hearthpulse data" |
 | **Shared BG and Constructed games** (`/v1/games`, `/v1/constructed`, totals `/v1/stats`, `/v1/choices`) | raw rows 60 days, totals over the last 30 | `server/pool/src/index.js`, `Core/Pool/PoolClient*.cs` | a published cell holds 10 games or more; details in `server/pool/README.md` |
-| **Game records** (`/v1/events`, `/v1/events/summary`, `/v1/events/mulligan-pairs`, `/v2/analytics/records/<view>`), the main path ([ADR 0014](../../../docs/adr/0014-record-analytics-and-balance-patches.md)) | raw compact records 180 days; summary, pair table and record views derived (the views read 90 days and are rebuilt off the request path) | `server/pool/src/events.js`, `server/pool/node/records/`, `Core/GameStats/`, `Core/Pool/MulliganPairs.cs`, `Core/Pool/Own/`, `docs/game-stats.md`, `docs/analytics-records.md` | each summary cell from 10 games and 5 installations; a pair (`mulligan.pair_winrate`) from 200 games with both kept and 5 installations; a record view's row from 5 installations, each value from 10 in its denominator, a deck list from 50 games |
+| **Game records** (`/v1/events`, `/v1/events/summary`, `/v1/events/mulligan-pairs`, `/v2/analytics/records/<view>`), the main path ([ADR 0014](../../../docs/adr/0014-record-analytics-and-balance-patches.md)) | raw compact records 180 days; summary, pair table and record views derived (the views read 90 days and publish once a day, 04:00 UTC, off the request path) | `server/pool/src/events.js`, `server/pool/node/records/`, `Core/GameStats/`, `Core/Pool/MulliganPairs.cs`, `Core/Pool/Own/`, `docs/game-stats.md`, `docs/analytics-records.md` | each summary cell from 10 games and 5 installations; a pair (`mulligan.pair_winrate`) from 200 games with both kept and 5 installations; a record view's row from 5 installations, each value from 10 in its denominator, a deck list from 50 games |
 | **Source capture → facts → snapshot** (`/v1/captures/*`, `/stats/v2/analytics/bg/heroes`) | raw typed source; facts and snapshot derived, replaceable by reprocessing | `server/pool/node/` (`analytics.mjs`, `archive.mjs`), `tools/Hearthpulse.SourceWorker`, `Core/SourceCapture/`, `Core/Pool/AnalyticsClient.cs` | 5 installations behind every number, value hidden under 10 in its denominator |
 
 The pool has two entrypoints over one schema: the Cloudflare Worker (`server/pool/src`, D1) and the Node 24 service
@@ -68,14 +68,17 @@ field needs a client update and has no history.
    (`groups`, `nesting`), which hides what one subtraction or one table of published groups would reveal, and
    publishes every count and installation count through a helper (`totals`, `count`, `installs`, `rate`, `mean`,
    `placement`), which adds the pool's noise: a steady shift by the group's place and the count's name, the same for a
-   patch, plus a shift by its records, each −2…+2. One snapshot gives no exact count; polling the route averages only
-   the second shift away. Every decision (thresholds, the check, `rankable`) reads the true counts. Rules, noise,
+   patch, plus a shift by its records, each −2…+2. One snapshot gives no exact count; reading every daily publication
+   averages only the second shift away (a hidden number's change within a patch excepted: known limits). Every
+   decision (thresholds, the check, `rankable`) reads the true counts. Rules, noise,
    names and known limits: [analytics-records.md](../../../docs/analytics-records.md), "Numbers", "Nested groups" and
    "Noise".
 7. Uncertainty travels with the value: Wilson interval (z = 1.96) for a share, mean ± 1.96·s/√n for a mean, `null`
    below n = 2. A shrunk estimate states its prior, as the lobby-tribe effect does (`delta · n / (n + 150)`, used
    from 100 games).
-8. Deletion is part of the computation: replaced or forgotten facts withdraw the snapshot in the same transaction.
+8. Deletion is part of the computation: replaced or forgotten facts withdraw the snapshot in the same transaction; a
+   forget of game records withdraws, as a whole, every record view that took its records until the next publication,
+   and rebuilds nothing ([analytics-records.md](../../../docs/analytics-records.md), "Deletion").
    A metric that cannot be withdrawn is not finished.
 9. Tests: an independent hand calculation for the server (`server/pool/test/analytics.test.mjs` is the model), the
    client parser with hidden fields as `null`, the catalogue test. Run with `node --test server/pool/test/*.test.mjs`
@@ -88,7 +91,7 @@ Before comparing two numbers, ranking rows or writing a claim about them, read
 
 | Answer | Meaning | Screen |
 |---|---|---|
-| snapshot with `available: true` | published; `stale: true` means newer facts wait for the next build | numbers, with sample and interval |
+| snapshot with `available: true` | published; `stale: true` means newer facts wait for the next build (a record view: the day's publication is late, or the view failed in it) | numbers, with sample and interval |
 | `not_published` | nothing was ever published, or no facts yet | empty state for own data |
 | `rebuilding` | withdrawn after a deletion or replacement | empty state, no old numbers |
 | `unsupported_mode` | the metric does not exist for this mode | section hidden |
