@@ -23,6 +23,9 @@ worker `source-v2.1`, before an app that writes v4 is released; an app meeting a
 until it restarts. Rolled back after it took v4, the pool gets each journal as v3 after one refused v4 chunk, and none
 is lost. Tests:
 `npm test` here (the same `node --test server/pool/test/*.test.mjs` as CI).
+Run `node --test` itself from the repository root, as `npm test` does: tests that start a child process (`node-http`,
+the worker stand-in of `capture-fixture.mjs`) resolve `server/pool/…` from the working directory and, started in this
+folder, hang until their timeouts.
 
 The Node service also computes Hearthpulse's own numbers from the game records by HSReplay's rules (balance patch
 and the last 7 and 30 days, rank buckets, MMR ranges, 5 installations behind every number, an interval with every

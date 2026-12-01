@@ -86,7 +86,6 @@ public sealed class PoolSharingHostTests : IDisposable
             Key = "20261026120000|Player#1234|GT_RANKED",
             GameType = "GT_RANKED",
             Format = "FT_STANDARD",
-            ConstructedPicks = [new ConstructedPick(4, "CORE_YOP_001", ["CARD_A", "CARD_B", "CARD_C"], ["CARD_B"])],
         };
 
     [Theory]
@@ -131,18 +130,38 @@ public sealed class PoolSharingHostTests : IDisposable
     }
 
     [Fact]
-    public async Task A_constructed_game_with_picks_is_one_post_of_its_picks()
+    public async Task A_constructed_game_is_not_queued_its_choices_go_with_its_game_record()
     {
-        var host = Host(Noticed());
+        // AC15 (C4): POST /v1/constructed is out of use; the choices are in the game record (docs/game-stats.md).
+        var settings = Noticed();
+        var saves = 0;
+        var host = Host(settings);
+        host.SettingsChanged += () => saves++;
 
         await Share(host, Constructed());
 
-        var request = Assert.Single(_pool.Requests);
-        Assert.Equal((HttpMethod.Post, Endpoint + "/v1/constructed"), (request.Method, request.Url));
-        using var json = JsonDocument.Parse(request.Body);
-        var game = Assert.Single(json.RootElement.GetProperty("games").EnumerateArray());
-        Assert.Equal(["id", "day", "format", "won", "src", "picks"], game.EnumerateObject().Select(p => p.Name));
-        Assert.Equal("""[[4,"CORE_YOP_001",["CARD_A","CARD_B","CARD_C"],["CARD_B"]]]""", game.GetProperty("picks").GetRawText());
+        Assert.Empty(_pool.Requests);
+        Assert.Equal(0, host.Outbox.Pending);
+        Assert.False(Directory.Exists(Path.Combine(_dir, "pool-outbox", PoolOutbox.RetiredConstructed)));
+        Assert.Equal(0, saves);
+    }
+
+    [Fact]
+    public async Task The_queue_of_constructed_picks_an_earlier_version_left_is_deleted_unsent_when_the_host_starts()
+    {
+        var waiting = Path.Combine(_dir, "pool-outbox", PoolOutbox.RetiredConstructed, "0123456789abcdef");
+        Directory.CreateDirectory(waiting);
+        File.WriteAllText(Path.Combine(waiting, "destination"), Endpoint);
+        File.WriteAllText(Path.Combine(waiting, "20261126-game.json"), """{"id":"x","day":20783,"format":"standard","won":true,"src":"live","picks":[]}""");
+        var host = Host(Noticed(), start: false);
+        Assert.True(Directory.Exists(waiting), "nothing is deleted before the host starts");
+
+        host.Start();
+        await host.Outbox.PassAsync(CancellationToken.None);
+
+        Assert.False(Directory.Exists(Path.Combine(_dir, "pool-outbox", PoolOutbox.RetiredConstructed)));
+        Assert.Empty(_pool.Requests);
+        Assert.Contains("Pool outbox: deleted the queue of Constructed picks an earlier version left", TestDataFolder.ReadLog(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -235,7 +254,7 @@ public sealed class PoolSharingHostTests : IDisposable
 
         Assert.Empty(_pool.Requests);
         Assert.False(settings.PoolHistoryShared);
-        Assert.Equal(2, host.Outbox.Pending);
+        Assert.Equal(1, host.Outbox.Pending);
     }
 
     [Fact]

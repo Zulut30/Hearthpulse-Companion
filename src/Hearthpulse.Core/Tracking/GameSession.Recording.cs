@@ -199,7 +199,6 @@ public sealed partial class GameSession
             StartedAt = record.StartedAt,
             GameType = record.GameType,
             Format = record.Format,
-            ConstructedPicks = record.IsBattlegrounds ? [] : _picks.Picks,
             Recovered = recovered,
         };
     }

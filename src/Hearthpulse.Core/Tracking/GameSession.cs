@@ -39,7 +39,6 @@ public sealed partial class GameSession : ILogConsumer, IPowerListener
     private readonly TurnClock _turnClock;
     private readonly BattlegroundsTracker _battlegrounds = new();
     private readonly GameFactsTracker _facts = new();
-    private readonly ConstructedPicksTracker _picks = new();
     private readonly ReplayRecorder _replay = new();
     private readonly Lock _statsGate = new();
 

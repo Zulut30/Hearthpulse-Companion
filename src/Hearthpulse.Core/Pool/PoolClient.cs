@@ -55,9 +55,6 @@ public static partial class PoolClient
     /// <summary>The body version of <c>POST /v1/games</c>: <c>{"v":3,"games":[...]}</c>.</summary>
     internal const int GamesVersion = 3;
 
-    /// <summary>The body version of <c>POST /v1/constructed</c>: <c>{"v":1,"games":[...]}</c>.</summary>
-    internal const int ConstructedVersion = 1;
-
     public static string Endpoint(AppSettings settings) =>
         (settings.PoolEndpoint is { Length: > 0 } custom ? custom : Isolation.On ? string.Empty : DefaultEndpoint).TrimEnd('/');
 
@@ -66,8 +63,8 @@ public static partial class PoolClient
     /// <summary>
     /// Games are shared (on by default): the player has not refused in Settings → Data
     /// (<see cref="AppSettings.PoolConsent"/>) and a pool is set up. Then the Battlegrounds game goes with its details,
-    /// picks and plays, the earlier games once, and the Discover-style picks of Ranked and Casual games. Game records
-    /// of every mode (docs/game-stats.md) are another purpose with their own switch (<see cref="AppSettings.GameStatsOff"/>).
+    /// picks and plays, and the earlier games once. Game records of every mode (docs/game-stats.md) are another purpose
+    /// with their own switch (<see cref="AppSettings.GameStatsOff"/>).
     /// </summary>
     public static bool Sharing(AppSettings settings) => settings.PoolConsent != false && Available(settings);
 
@@ -93,9 +90,6 @@ public static partial class PoolClient
     /// batch has the body a direct send of the same games has.
     /// </summary>
     internal static JsonObject RowNode(PoolGame game) => Node(Row(game));
-
-    /// <summary>A Constructed game's picks as the queue of shared games keeps them (<see cref="RowNode"/>).</summary>
-    internal static JsonObject ConstructedRowNode(ConstructedPoolGame game) => Node(ConstructedRow(game));
 
     /// <summary>A row as <c>PostAsJsonAsync</c> writes it (<see cref="JsonSerializerOptions.Web"/>).</summary>
     private static JsonObject Node(object row) => JsonSerializer.SerializeToNode(row, row.GetType(), JsonSerializerOptions.Web)!.AsObject();
@@ -158,46 +152,6 @@ public static partial class PoolClient
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             Diag.Error("Sharing games failed", ex);
-            return false;
-        }
-    }
-
-    internal static object ConstructedBody(IEnumerable<ConstructedPoolGame> games) => new
-    {
-        v = ConstructedVersion,
-        games = games.Select(ConstructedRow).ToList(),
-    };
-
-    /// <summary>One Constructed game as the pool's <c>POST /v1/constructed</c> takes it.</summary>
-    private static object ConstructedRow(ConstructedPoolGame game) => new
-    {
-        id = game.GameId,
-        day = game.Day,
-        format = game.Format,
-        won = game.Won,
-        src = "live",
-        picks = game.Picks.Select(p => new object[] { p.Turn, p.Source, p.Offered, p.Picked }),
-    };
-
-    /// <summary>Sends finished Constructed games' picks (<see cref="Sharing"/>); false when the pool did not take them.</summary>
-    public static async Task<bool> SubmitConstructedAsync(HttpClient http, string endpoint, IReadOnlyList<ConstructedPoolGame> games, CancellationToken cancellationToken = default)
-    {
-        if (games.Count is 0 or > MaxBatch)
-        {
-            return games.Count == 0;
-        }
-
-        try
-        {
-            using var response = await http.PostAsJsonAsync(endpoint + "/v1/constructed", ConstructedBody(games), cancellationToken).ConfigureAwait(false);
-            Diag.Info(response.IsSuccessStatusCode
-                ? $"Shared the picks of {games.Count} Constructed game(s) with the stats pool"
-                : $"Pool refused the Constructed picks: {(int)response.StatusCode}");
-            return response.IsSuccessStatusCode;
-        }
-        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
-        {
-            Diag.Error("Sharing Constructed picks failed", ex);
             return false;
         }
     }

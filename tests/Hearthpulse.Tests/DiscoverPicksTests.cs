@@ -5,15 +5,14 @@ using Hearthpulse.Core;
 using Hearthpulse.Core.Api;
 using Hearthpulse.Core.CardPool;
 using Hearthpulse.Core.Cards;
-using Hearthpulse.Core.Pool;
 using Hearthpulse.Core.Power;
 using Hearthpulse.Core.Tracking;
 
 namespace Hearthpulse.Tests;
 
 /// <summary>
-/// The Discover pick hint: what is recorded from the player's own choices, what a shared Constructed game holds, and
-/// how the Hearthpulse API's card choices turn into the numbers on the card pool panel.
+/// The Discover pick hint: which choice it is about (only the player's own), and how the Hearthpulse API's card choices
+/// turn into the numbers on the card pool panel (Hearthpulse's own rows: <see cref="OwnStats.OwnChoicesTests"/>).
 /// </summary>
 public sealed class DiscoverPicksTests
 {
@@ -21,13 +20,13 @@ public sealed class DiscoverPicksTests
     private const int Opponent = 2;
 
     [Fact]
-    public void Only_the_players_own_choice_is_recorded_with_what_was_taken()
+    public void Only_the_players_own_choice_is_open_for_the_hint_until_a_card_is_taken()
     {
         var parser = new PowerParser(new DateOnly(2026, 10, 26));
-        var picks = new ConstructedPicksTracker();
         var pool = new CardPoolTracker();
-        parser.AddListener(picks);
+        var handed = new HandedChoices();
         parser.AddListener(pool);
+        parser.AddListener(handed);
         Feed(parser,
         [
             .. Game(),
@@ -40,11 +39,18 @@ public sealed class DiscoverPicksTests
             .. Entity(60, "OPP_SOURCE", "PLAY", Opponent),
             .. Entity(61, "OPP_A", "SETASIDE", Opponent),
             .. Entity(62, "OPP_B", "SETASIDE", Opponent),
-            // The opponent's Discover: the parser never hands it to listeners.
             "DebugPrintEntityChoices() - id=6 Player=Opp#5678 TaskList=11 ChoiceType=GENERAL CountMin=1 CountMax=1",
             $"DebugPrintEntityChoices() -   Source={Ref(60, "OPP_SOURCE", "PLAY", Opponent)}",
             $"DebugPrintEntityChoices() -   Entities[0]={Ref(61, "OPP_A", "SETASIDE", Opponent)}",
             $"DebugPrintEntityChoices() -   Entities[1]={Ref(62, "OPP_B", "SETASIDE", Opponent)}",
+        ]);
+
+        // The opponent's Discover: the parser never hands it to listeners.
+        Assert.Empty(handed.Sources);
+        Assert.Null(pool.OpenChoice);
+
+        Feed(parser,
+        [
             "DebugPrintEntityChoices() - id=7 Player=Me#1234 TaskList=12 ChoiceType=GENERAL CountMin=1 CountMax=1",
             $"DebugPrintEntityChoices() -   Source={Ref(30, "CORE_YOP_001", "PLAY", Me)}",
             $"DebugPrintEntityChoices() -   Entities[0]={Ref(40, "CARD_A", "SETASIDE", Me)}",
@@ -53,11 +59,11 @@ public sealed class DiscoverPicksTests
         ]);
 
         // While the choice is open the pool panel knows its options, in offer order.
+        Assert.Equal(["CORE_YOP_001"], handed.Sources);
         Assert.NotNull(pool.OpenChoice);
         var open = pool.OpenChoice!.Value;
         Assert.Equal("CORE_YOP_001", open.Source);
         Assert.Equal(["CARD_A", "CARD_B", "CARD_C"], open.Offered);
-        Assert.Empty(picks.Picks);
 
         Feed(parser,
         [
@@ -65,48 +71,7 @@ public sealed class DiscoverPicksTests
             $"DebugPrintEntitiesChosen() -   Entities[0]={Ref(41, "CARD_B", "SETASIDE", Me)}",
         ]);
 
-        var pick = Assert.Single(picks.Picks);
-        Assert.Equal(5, pick.Turn);
-        Assert.Equal("CORE_YOP_001", pick.Source);
-        Assert.Equal(["CARD_A", "CARD_B", "CARD_C"], pick.Offered);
-        Assert.Equal(["CARD_B"], pick.Picked);
         Assert.Null(pool.OpenChoice);
-    }
-
-    [Theory]
-    [InlineData("GT_RANKED", "FT_STANDARD", "Win", "standard")]
-    [InlineData("GT_CASUAL", "FT_WILD", "Loss", "wild")]
-    [InlineData("GT_ARENA", "FT_WILD", "Win", null)]
-    [InlineData("GT_VS_FRIEND", "FT_STANDARD", "Win", null)]
-    [InlineData("GT_RANKED", "FT_TWIST", "Win", null)]
-    [InlineData("GT_RANKED", "FT_STANDARD", "Tie", null)]
-    public void Only_ranked_and_casual_standard_or_wild_games_with_a_result_are_shared(string gameType, string format, string result, string? expected)
-    {
-        var game = ConstructedPoolGame.From(Outcome(gameType, format, result), new string('a', 64));
-
-        Assert.Equal(expected, game?.Format);
-        if (game is not null)
-        {
-            Assert.Equal(result == "Win", game.Won);
-            Assert.Matches("^[0-9a-f]{32}$", game.GameId);
-        }
-    }
-
-    [Fact]
-    public void A_shared_game_holds_its_picks_and_nothing_that_names_the_player_or_the_deck()
-    {
-        var outcome = Outcome("GT_RANKED", "FT_STANDARD", "Win");
-        var game = ConstructedPoolGame.From(outcome, new string('a', 64))!;
-        // The same game always gets the same id, and not the id its key would get as a Battlegrounds game.
-        Assert.Equal(game.GameId, ConstructedPoolGame.From(outcome, new string('a', 64))!.GameId);
-        Assert.NotEqual(PoolGame.Id(outcome.Key, new string('a', 64)), game.GameId);
-        Assert.Null(ConstructedPoolGame.From(outcome with { ConstructedPicks = [] }, new string('a', 64)));
-
-        using var json = JsonDocument.Parse(JsonSerializer.Serialize(PoolClient.ConstructedBody([game])));
-        Assert.Equal(1, json.RootElement.GetProperty("v").GetInt32());
-        var sent = json.RootElement.GetProperty("games")[0];
-        Assert.Equal(["id", "day", "format", "won", "src", "picks"], sent.EnumerateObject().Select(p => p.Name));
-        Assert.Equal("""[[4,"CORE_YOP_001",["CARD_A","CARD_B","CARD_C"],["CARD_B"]]]""", sent.GetProperty("picks").GetRawText());
     }
 
     [Fact]
@@ -255,15 +220,6 @@ public sealed class DiscoverPicksTests
         Assert.Equal(["https://api.test/v1/hsreplay/card-choices/cards", "https://api.test/v1/hsreplay/card-choices?card=BE_555&format=standard&rank=legend"], server.Urls);
     }
 
-    private static GameOutcome Outcome(string gameType, string format, string result) =>
-        new("Ranked", result, 0, null, null, "HERO_08")
-        {
-            Key = "20261026120000|Me#1234|" + gameType,
-            GameType = gameType,
-            Format = format,
-            ConstructedPicks = [new ConstructedPick(4, "CORE_YOP_001", ["CARD_A", "CARD_B", "CARD_C"], ["CARD_B"])],
-        };
-
     private static string[] Game() =>
     [
         "DebugPrintPower() - CREATE_GAME",
@@ -302,6 +258,14 @@ public sealed class DiscoverPicksTests
 
     private static string Ref(int id, string cardId, string zone, int player) =>
         $"[entityName=X id={id} zone={zone} zonePos=0 cardId={cardId} player={player}]";
+
+    /// <summary>The source of every choice the parser hands to its listeners.</summary>
+    private sealed class HandedChoices : IPowerListener
+    {
+        public List<string?> Sources { get; } = [];
+
+        public void OnChoices(GameState game, string choiceType, Entity? source, IReadOnlyList<Entity> options) => Sources.Add(source?.CardId);
+    }
 
     /// <summary>A source over <paramref name="server"/> whose loads start as in the app (Task.Run) and are kept for <see cref="Arrived"/>.</summary>
     private static (DiscoverChoiceSource Source, List<Task> Loads) Source(HttpMessageHandler server, string cache)

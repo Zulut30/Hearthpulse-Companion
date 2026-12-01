@@ -1,0 +1,155 @@
+{
+  "v": 2,
+  "source": "game_records",
+  "view": "constructed-choices",
+  "metric": "constructed.choice",
+  "rulesVersion": "choice-1",
+  "derivers": {},
+  "available": true,
+  "reason": null,
+  "published": 1795694400000,
+  "stale": false,
+  "thresholds": {
+    "minInstalls": 5,
+    "minGames": 10
+  },
+  "period": {
+    "line": "constructed",
+    "patch": "unknown",
+    "builds": null,
+    "window": "30d",
+    "fromDay": 20754,
+    "toDay": 20783
+  },
+  "windows": [
+    {
+      "patch": "unknown",
+      "window": "30d"
+    }
+  ],
+  "data": {
+    "sources": [
+      {
+        "source": "SRC_1",
+        "kind": "discover",
+        "offers": 31,
+        "installs": 11,
+        "options": [
+          {
+            "card": "OPT_A",
+            "offered": 31,
+            "picked": {
+              "num": 20,
+              "den": 31,
+              "value": 0.645,
+              "low": 0.469,
+              "high": 0.789,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 10,
+              "den": 20,
+              "value": 0.5,
+              "low": 0.299,
+              "high": 0.701,
+              "rankable": false
+            },
+            "quality": "ok"
+          },
+          {
+            "card": "OPT_B",
+            "offered": 21,
+            "picked": {
+              "num": 10,
+              "den": 21,
+              "value": 0.476,
+              "low": 0.283,
+              "high": 0.676,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 0,
+              "den": 10,
+              "value": 0,
+              "low": 0,
+              "high": 0.278,
+              "rankable": false
+            },
+            "quality": "ok"
+          },
+          {
+            "card": "OPT_C",
+            "offered": 21,
+            "picked": {
+              "num": 1,
+              "den": 21,
+              "value": 0.048,
+              "low": 0.008,
+              "high": 0.227,
+              "rankable": false
+            },
+            "winrate": null,
+            "quality": "small_sample"
+          },
+          {
+            "card": "OPT_D",
+            "offered": 20,
+            "picked": {
+              "num": 0,
+              "den": 20,
+              "value": 0,
+              "low": 0,
+              "high": 0.161,
+              "rankable": false
+            },
+            "winrate": null,
+            "quality": "small_sample"
+          }
+        ]
+      },
+      {
+        "source": "SRC_2",
+        "kind": "choice",
+        "offers": 10,
+        "installs": 10,
+        "options": [
+          {
+            "card": "OPT_E",
+            "offered": 10,
+            "picked": {
+              "num": 10,
+              "den": 10,
+              "value": 1,
+              "low": 0.722,
+              "high": 1,
+              "rankable": false
+            },
+            "winrate": {
+              "num": 0,
+              "den": 10,
+              "value": 0,
+              "low": 0,
+              "high": 0.278,
+              "rankable": false
+            },
+            "quality": "ok"
+          },
+          {
+            "card": "OPT_F",
+            "offered": 10,
+            "picked": {
+              "num": 0,
+              "den": 10,
+              "value": 0,
+              "low": 0,
+              "high": 0.278,
+              "rankable": false
+            },
+            "winrate": null,
+            "quality": "small_sample"
+          }
+        ]
+      }
+    ]
+  }
+}

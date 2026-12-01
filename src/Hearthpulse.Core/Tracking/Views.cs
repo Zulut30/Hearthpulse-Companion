@@ -470,9 +470,6 @@ public sealed record GameOutcome(string Mode, string Result, int Placement, int?
 
     public string Format { get; init; } = string.Empty;
 
-    /// <summary>The local player's Discover-style picks of a Constructed game watched live; empty otherwise.</summary>
-    public IReadOnlyList<ConstructedPick> ConstructedPicks { get; init; } = [];
-
     /// <summary>
     /// The game ended before the app started and was found while catching up with the log; raised once, when it is first
     /// saved. It has none of the parts seen live (<see cref="Details"/>, <see cref="OfferedHeroes"/>), does not count in

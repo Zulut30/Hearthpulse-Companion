@@ -51,10 +51,17 @@ GAME STATISTICS
   visible offers and choices, played/drawn cards, buys, sells, shop
   refreshes, resources, visible board states and outcomes. Incomplete
   observations are marked separately. Stored journals can be reprocessed as
-  the parser improves. Game records also hold the game's build number, the
-  "Diamond 4-1" mark for Ranked games at Diamond 4 to 1 and the main tribe
-  of the final Battlegrounds board; when an Arena run ends, its result is
-  sent too: class, wins, losses and Arena kind (normal or Underground).
+  the parser improves. Game records: mode, the app's version, the game's
+  build number, result, turns, length and day; in games with a deck also
+  format, rank league (and the "Diamond 4-1" mark at Diamond 4 to 1), class,
+  hero, deck code, the opponent's class and archetype and who went first; in
+  Battlegrounds the heroes offered and picked, placement, rating rounded to
+  500, the lobby's anomaly, the final board and its main tribe, the final
+  tavern tier, triples, the turns you upgraded the tavern, trinkets and
+  quests. When an Arena run ends, its result is sent too: class, wins,
+  losses and Arena kind (normal or Underground). Popular decks, from 5
+  installations and 50 games, are published with a re-encoded code: the
+  default hero and no deck name.
 - After a Battlegrounds game the journal also holds each of its fights as the
   combat simulator saw it at the first attack: both boards (cards, stats,
   keywords, enchantments and their values, Blood Gem buffs, the card that
@@ -77,17 +84,15 @@ GAME STATISTICS
   sent and asks the server to delete the ones this installation sent.
   Settings > Data shows the deletion as pending until the server confirms
   it.
-- "Share my games with the stats pool": games for the public statistics
-  pool. After a Battlegrounds game, solo or duos, the heroes offered and
-  picked, placement, rating rounded to 500, lobby tribes and anomaly, final
-  board, trinkets, the turns you upgraded the tavern, each fight's result,
-  damage and odds, your picks and the cards you played (your Battlegrounds
-  games of the last 30 days once as well); after a Ranked or Casual game,
-  the cards each Discover-style card offered, the one you took, the format
-  and whether you won. No name, BattleTag, account, deck or anything about
-  other players. The totals are public. Turning this switch off stops all
-  further sending. Shared games cannot be deleted on request; they expire
-  after 60 days.
+- "Share my Battlegrounds games with the stats pool": games for the public
+  statistics pool. After a Battlegrounds game, solo or duos, the heroes
+  offered and picked, placement, rating rounded to 500, lobby tribes and
+  anomaly, final board, trinkets, the turns you upgraded the tavern, each
+  fight's result, damage and odds, your picks and the cards you played (your
+  Battlegrounds games of the last 30 days once as well). No name, BattleTag,
+  account, deck or anything about other players. The totals are public.
+  Turning this switch off stops all further sending. Shared games cannot be
+  deleted on request; they expire after 60 days.
 
 HEARTHPULSE.NET ACCOUNT
 - Only if you sign in with a hearthpulse.net account: your Standard, Wild,

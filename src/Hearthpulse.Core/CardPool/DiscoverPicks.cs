@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Hearthpulse.Core.Api;
 using Hearthpulse.Core.Cards;
+using Hearthpulse.Core.Pool.Own;
 
 namespace Hearthpulse.Core.CardPool;
 
@@ -31,6 +32,7 @@ public sealed record DiscoverPickRow(string CardId, string Name, double? PickRat
 
 /// <summary>The pick hint of an open choice, in offer order.</summary>
 /// <param name="Rank">The rank the numbers are from ("legend").</param>
+/// <param name="Rows">The Hearthpulse API's numbers of every offered card; empty when it has none for the source card.</param>
 public sealed record DiscoverPicksView(string SourceCardId, string Rank, IReadOnlyList<DiscoverPickRow> Rows)
 {
     /// <summary>Whether any option has a number.</summary>
@@ -38,6 +40,16 @@ public sealed record DiscoverPicksView(string SourceCardId, string Rank, IReadOn
 
     /// <summary>Whether any option with a number rests on few games.</summary>
     public bool HasLowSample => Rows.Any(r => r.PickRate is not null && r.LowSample);
+
+    /// <summary>
+    /// Hearthpulse statistics of the offered cards from the same source card, counted by the stats pool from game records
+    /// (<see cref="OwnChoices"/>), apart from <see cref="Rows"/> and never filled from them: in offer order, only the
+    /// cards whose picked share has a value; empty when there is none.
+    /// </summary>
+    public IReadOnlyList<OwnChoiceRow> Own { get; init; } = [];
+
+    /// <summary>What <see cref="Own"/> is counted from (format, rank bucket, window, publication); null when it is empty.</summary>
+    public OwnChoiceSlice? OwnSlice { get; init; }
 }
 
 /// <summary>
@@ -95,6 +107,15 @@ public static class DiscoverPicks
     }
 
     /// <summary>
+    /// The pick hint with Hearthpulse's own rows beside the API's: <paramref name="external"/> with them, a hint of own
+    /// rows only when the API has no numbers for the source card, and <paramref name="external"/> unchanged (null too)
+    /// without own rows.
+    /// </summary>
+    public static DiscoverPicksView? WithOwn(DiscoverPicksView? external, string source, IReadOnlyList<OwnChoiceRow> own, OwnChoiceSlice? slice) =>
+        own.Count == 0 || slice is null ? external
+            : (external ?? new DiscoverPicksView(source, CardChoices.DefaultRank, [])) with { Own = own, OwnSlice = slice };
+
+    /// <summary>
     /// --render-ui only: a hint for three options of <paramref name="pool"/> with made-up numbers (one clearly most
     /// taken, one on few games), so both UIs can be checked without the API.
     /// </summary>
@@ -116,11 +137,13 @@ public static class DiscoverPicks
 }
 
 /// <summary>
-/// The Hearthpulse API's card choices for the pick hint, kept in memory: the list of cards with numbers is loaded
+/// The card choices for the pick hint, kept in memory. The Hearthpulse API's: the list of cards with numbers is loaded
 /// once, then one card's choices when its choice opens (never per frame), read from the disk cache of
-/// <see cref="HearthpulseData"/> when fresh. <see cref="TryGet"/> answers from memory and never waits.
+/// <see cref="HearthpulseData"/> when fresh. Hearthpulse's own, from the stats pool when <paramref name="own"/> is
+/// given: one table a format, loaded at the first choice of that format. <see cref="TryGet"/> and
+/// <see cref="TryGetOwn"/> answer from memory and never wait.
 /// </summary>
-public sealed class DiscoverChoiceSource(HearthpulseData data)
+public sealed class DiscoverChoiceSource(HearthpulseData data, OwnStatsClient? own = null)
 {
     /// <summary>Answers in memory are asked for again after this long, like the disk cache.</summary>
     public static readonly TimeSpan MaxAge = TimeSpan.FromHours(6);
@@ -132,6 +155,7 @@ public sealed class DiscoverChoiceSource(HearthpulseData data)
 
     private readonly ConcurrentDictionary<string, (CardChoices Choices, DateTime At)> _known = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTime> _asked = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, OwnTable> _own = new(StringComparer.Ordinal);
     private volatile ChoiceList? _list;
 
     /// <summary>Raised on a worker thread when the list or a card's choices arrived (the overlay builds its pick hint again).</summary>
@@ -143,6 +167,9 @@ public sealed class DiscoverChoiceSource(HearthpulseData data)
     /// <see cref="Changed"/> was a race.
     /// </summary>
     internal Action<Func<Task>, string> Start { get; init; } = static (load, what) => Task.Run(load).Forget(what);
+
+    /// <summary>The clock that ages the own numbers in memory; tests move it.</summary>
+    internal Func<DateTime> UtcNow { get; init; } = static () => DateTime.UtcNow;
 
     /// <summary>
     /// The choices of <paramref name="sourceCardId"/> in <paramref name="format"/> when loaded; starts loading them
@@ -170,6 +197,33 @@ public sealed class DiscoverChoiceSource(HearthpulseData data)
         }
 
         return known.Choices;
+    }
+
+    /// <summary>
+    /// Hearthpulse's own rows of the offered cards of <paramref name="sourceCardId"/> in <paramref name="format"/>
+    /// (<see cref="OwnChoices.RowsOf"/>; every rank, the pool's newest window) and what they are counted from, from memory.
+    /// The format's table is loaded again when it is of another pool address, without numbers (after five minutes) or
+    /// older than <see cref="OwnStatsClient.MaxAge"/>, which is never shown, so a deletion reaches the hint.
+    /// </summary>
+    public (IReadOnlyList<OwnChoiceRow> Rows, OwnChoiceSlice? Slice) TryGetOwn(string format, string sourceCardId, IReadOnlyList<string> offered)
+    {
+        if (own is null)
+        {
+            return ([], null);
+        }
+
+        var now = UtcNow();
+        var address = own.Address;
+        if (!_own.TryGetValue(format, out var table) || table.Address != address
+            || table.Answer is not { State: OwnStatsState.Ok } answer || now - answer.FetchedAt > OwnStatsClient.MaxAge)
+        {
+            RequestOwn(own, address, format, now);
+            return ([], null);
+        }
+
+        var rows = OwnChoices.RowsOf(table.BySource.GetValueOrDefault(sourceCardId), offered);
+        return rows.Count == 0 ? ([], null)
+            : (rows, new OwnChoiceSlice(format, OwnChoices.AllRanks) { Period = answer.Period, Published = answer.Published, Stale = answer.Stale });
     }
 
     /// <summary>For tests and the render scenes: the list and a card's choices as if they had been loaded.</summary>
@@ -219,6 +273,35 @@ public sealed class DiscoverChoiceSource(HearthpulseData data)
         }, "Card choices");
     }
 
+    /// <summary>
+    /// Loads the own table of <paramref name="format"/> from the pool at <paramref name="address"/>. It is asked for only
+    /// when the hint shows nothing from it (<see cref="TryGetOwn"/>), so an answer with numbers always builds the hint
+    /// again, even with the snapshot it showed six hours before.
+    /// </summary>
+    private void RequestOwn(OwnStatsClient client, string address, string format, DateTime now)
+    {
+        if (!Ask("own|" + address + "|" + format, now))
+        {
+            return;
+        }
+
+        Start(async () =>
+        {
+            var answer = await OwnChoices.LoadAsync(client, format, OwnChoices.AllRanks).ConfigureAwait(false);
+            var bySource = new Dictionary<string, OwnChoiceSource>(StringComparer.Ordinal);
+            foreach (var source in answer.Data?.Sources ?? [])
+            {
+                bySource.TryAdd(source.Source, source);
+            }
+
+            _own[format] = new OwnTable(address, answer, bySource);
+            if (answer.State == OwnStatsState.Ok)
+            {
+                Changed?.Invoke();
+            }
+        }, "Own card choices");
+    }
+
     private bool Ask(string key, DateTime now)
     {
         if (_asked.TryGetValue(key, out var at) && now - at < RetryAfter)
@@ -229,6 +312,9 @@ public sealed class DiscoverChoiceSource(HearthpulseData data)
         _asked[key] = now;
         return true;
     }
+
+    /// <summary>The own table of one format as the pool at <paramref name="Address"/> answered, and its sources by card id.</summary>
+    private sealed record OwnTable(string Address, OwnStatsAnswer<OwnChoiceTable> Answer, IReadOnlyDictionary<string, OwnChoiceSource> BySource);
 
     /// <summary>The API's cards by card id and by dbfId.</summary>
     private sealed class ChoiceList

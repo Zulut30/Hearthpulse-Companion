@@ -56,7 +56,7 @@ public sealed class AppServices
             new Pool.MulliganPairs(http, () => Pool.PoolClient.Endpoint(settings), Path.Combine(data.Root, "cache", "pool"))) { Rank = settings.MulliganRank };
         Session.SetMulliganGuide(MulliganGuide);
         Session.SetCardPoolWiki(new WikiPoolSource(new HearthpulseData(Api)));
-        Session.SetDiscoverPicks(new DiscoverChoiceSource(new HearthpulseData(Api)));
+        Session.SetDiscoverPicks(new DiscoverChoiceSource(new HearthpulseData(Api), OwnStats));
         Session.SetBgLeaderboards(new BgLeaderboardSource(Api));
 
         var accountClient = new AccountClient(http);

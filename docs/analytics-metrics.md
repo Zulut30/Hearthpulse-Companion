@@ -343,7 +343,7 @@ Display: U5, the card page, captioned as the lists 5 installations or more playe
 
 ### `constructed.choice`: choices from a source card
 
-Status: defined.
+Status: implemented, rules `choice-1` (`server/pool/node/records/views/constructed-choices.mjs`).
 
 Resolved choices (Discover and the like) in Ranked game records, by source card; slices: format, rank bucket.
 `offered`: choices of the source whose options hold the card (once per choice); `picked`: those in which it was picked
