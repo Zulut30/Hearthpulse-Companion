@@ -13,7 +13,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { COIN, RANKS } from '../node/records/buckets.mjs';
 import * as deck from '../node/records/derive/deck.mjs';
-import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import * as view from '../node/records/views/constructed-mulligan.mjs';
 import { auditPool, disclosures, steadyNumbers } from './records-audit.mjs';
 import { TODAY, install, ranked, recordsKit } from './records-kit.mjs';
@@ -590,13 +589,34 @@ test('the query: a class is required, an archetype within it; anything else of a
   assert.equal(kit.answer(KEY, { cls: 'MAGE' }).period.fromDay, TODAY - 29);
 });
 
-test('a forget withdraws the guide; the next pass counts without that installation', () => {
-  const kit = built();
-  kit.forget(6);
-  assert.equal(kit.answer(KEY, { cls: 'MAGE' }).reason, 'rebuilding');
-  kit.advance(REBUILD_AFTER_DELETION);
+test('A6 r.8: a forget withdraws the whole guide, the slices without the installation\'s records too; the next publication counts without it', () => {
+  // Besides the sixty MAGE games, PRIEST games of installs 11-15, one won and one lost each: a published slice that holds
+  // no record of install 6, as the empty silver and Wild slices do not either.
+  const kit = kitOf();
+  addGames((n, ...games) => kit.add(n, ...games));
+  for (let n = 11; n <= 15; n++) kit.add(n, ranked({ cls: 'PRIEST', res: 'W' }), ranked({ cls: 'PRIEST', res: 'L' }));
   assert.equal(kit.refresh().built, true);
-  const data = kit.answer(KEY, { cls: 'MAGE' }).data;
+  const slices = [{ cls: 'MAGE' }, { cls: 'MAGE', arch: X }, { cls: 'MAGE', coin: 'coin' }, { cls: 'PRIEST' }, { cls: 'MAGE', rank: 'silver' }, { cls: 'MAGE', fmt: 'wild' }];
+  for (const q of slices) assert.equal(kit.answer(KEY, q).available, true, JSON.stringify(q));
+  // PRIEST: 10 games, 5 won of 10.
+  const priest = [10, 5, rate(5, 10, 0.5, 0.237, 0.763)];
+  const priestOf = data => [data.games, data.installs, data.base];
+  assert.deepEqual(priestOf(kit.answer(KEY, { cls: 'PRIEST' }).data), priest);
+
+  kit.forget(6);
+  for (const q of slices) {
+    const a = kit.answer(KEY, q);
+    assert.deepEqual([a.available, a.reason, a.published, a.data], [false, 'rebuilding', null, null], JSON.stringify(q));
+  }
+  assert.deepEqual(kit.logs, [{ ok: true, status: 'records_withdrawn', view: KEY, withdrawals: 1 }]);
+  assert.deepEqual(kit.status().withdrawals, { [KEY]: 1 });
+
+  kit.nextPublication();
+  assert.equal(kit.refresh().built, true);
+  for (const q of slices) assert.equal(kit.answer(KEY, q).available, true, JSON.stringify(q));
+  const mage = kit.answer(KEY, { cls: 'MAGE' }).data;
   // Install 6 won rounds 0 and 4 and lost 1, 2, 3, twice each: 50 games left, the ties among them; 30 - 4 won of 58 - 10.
-  assert.deepEqual([data.games, data.installs, data.base.num, data.base.den], [50, 5, 26, 48]);
+  assert.deepEqual([mage.games, mage.installs, mage.base.num, mage.base.den], [50, 5, 26, 48]);
+  assert.deepEqual(priestOf(kit.answer(KEY, { cls: 'PRIEST' }).data), priest, 'install 6 played no PRIEST game');
+  assert.deepEqual(kit.status().withdrawals, {});
 });
