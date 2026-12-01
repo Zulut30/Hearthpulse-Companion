@@ -521,7 +521,7 @@ test('A6 r.4: cards without a rankable opening win rate follow their published g
   assert.ok(turned > 0, 'some key turns P and R round');
 });
 
-test('A6 r.4: under the noise only the installations and suppressed stay put: every count goes through a helper', () => {
+test('A6 r.5: under the noise only suppressed stays put: every count and every installations count goes through a helper', () => {
   const build = noise => {
     const kit = recordsKit({ views: [view], derivers: [deck, archetypes], noise });
     addGames((n, ...games) => kit.add(n, ...games));
@@ -537,7 +537,31 @@ test('A6 r.4: under the noise only the installations and suppressed stay put: ev
     const data = kit.answer(KEY, q).data;
     return JSON.parse(JSON.stringify({ ...data, cards: [...data.cards].sort(byName) }, (k, v) => (notCounts.has(k) ? undefined : v)));
   });
-  assert.deepEqual(steadyNumbers(build, ask), ['*.cards.*.installs', '*.installs', '*.suppressed']);
+  assert.deepEqual(steadyNumbers(build, ask), ['*.suppressed']);
+});
+
+test("A6 r.5, review m9: a card of other records with the same counts per installation keeps its numbers when another's go", () => {
+  // Five installations, ten games each with a code of the class, Q1 kept in every one, won and lost in turn. P is kept
+  // from the offer in games 0-3 of each (20 games) and drawn on turn 2 in games 8 and 9 of install 1; R is kept in games
+  // 4-7 of each (20). By hand: P drawn 22 of 5 installations, opening 20; their difference is install 1's two games, so
+  // P's opening is hidden, and its kept (the same twenty records) with it. R's row, kept, opening and drawn are twenty
+  // other records with the same counts per installation as P's opening, four each: the hashes of the records the view
+  // summed tell them apart, so R keeps its row and numbers; known only by their counts, R would go with P.
+  const kit = kitOf();
+  for (let n = 1; n <= 5; n++) {
+    for (let g = 0; g < 10; g++) {
+      const hand = ['CARD_Q1', ...(g < 4 ? ['CARD_P'] : g < 8 ? ['CARD_R'] : [])];
+      kit.add(n, ranked({ cls: 'MAGE', deck: DY, res: g % 2 === 0 ? 'W' : 'L', mull: { o: hand, k: hand }, draws: n === 1 && g >= 8 ? [[2, 'CARD_P', 0]] : [] }));
+    }
+  }
+  assert.equal(kit.refresh().built, true);
+  const data = kit.answer(KEY, { cls: 'MAGE' }).data;
+  const [P, R] = [card(data, 'CARD_P'), card(data, 'CARD_R')];
+  assert.deepEqual([P.kept, P.opening, P.drawn.num, P.drawn.den], [null, null, 11, 22]);
+  assert.ok(R, JSON.stringify(data.cards.map(c => c.card)));
+  // R won in games 4 and 6 of each installation: 10 of 20.
+  assert.deepEqual([R.installs, R.kept, R.opening, R.drawn], [5, rate(20, 20, 1, 0.839, 1), rate(10, 20, 0.5, 0.299, 0.701), rate(10, 20, 0.5, 0.299, 0.701)]);
+  assert.equal(data.suppressed, 0);
 });
 
 test('QA Q3: a play before its copy came has no known arrival: no negative turns held', () => {

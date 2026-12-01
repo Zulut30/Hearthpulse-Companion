@@ -142,32 +142,44 @@ export function start() {
 }
 
 /**
- * Records are summed per installation and finest slice (format, the record's rank buckets and coin, class, archetype):
- * a window then merges each installation once into every slice that holds it, not each record.
+ * `sum` with the hash of one more record: Group.add takes the sum of Math.imul(hash, copies) over the records it adds
+ * (review m9), and a record is one game of each group it counts in.
  */
-export function add(acc, rec) {
+const plus = (sum, h) => (sum + h) >>> 0;
+
+/**
+ * Records are summed per installation and finest slice (format, the record's rank buckets and coin, class, archetype):
+ * a window then merges each installation once into every slice that holds it, not each record. Each sum keeps the
+ * hashes of its records beside their count (`h...`), so a group filled from the sums is tied only to groups of the same
+ * records, not to any of the same counts per installation (A6 round 5, review m9).
+ */
+export function add(acc, rec, ctx) {
   const f = factsOf(rec);
   if (f === null) return;
+  const h = ctx.stats.hashOf(rec);
   let cell = acc.cells.get(f.fine);
   if (!cell) acc.cells.set(f.fine, cell = { fmt: f.fmt, ranks: f.ranks, coin: f.coin, cls: f.cls, arch: f.arch, units: new Map() });
   let u = cell.units.get(rec.iid);
-  if (!u) cell.units.set(rec.iid, u = { games: 0, wl: 0, wins: 0, cards: new Map() });
+  if (!u) cell.units.set(rec.iid, u = { games: 0, h: 0, wl: 0, hwl: 0, wins: 0, cards: new Map() });
   u.games++;
+  u.h = plus(u.h, h);
   if (!f.wl) return;
   u.wl++;
+  u.hwl = plus(u.hwl, h);
   u.wins += f.win;
   for (const c of f.cards) {
     let x = u.cards.get(c.card);
     if (!x) {
-      u.cards.set(c.card, x = { row: 0, offeredGames: 0, offered: 0, kept: 0, opening: 0, openingW: 0, drawn: 0, drawnW: 0, played: 0, playedW: 0,
-        firstSum: 0, firstSq: 0, heldGames: 0, heldN: 0, heldSum: 0, heldSq: 0 });
+      u.cards.set(c.card, x = { row: 0, hRow: 0, offeredGames: 0, hKept: 0, offered: 0, kept: 0, opening: 0, hOpening: 0, openingW: 0, drawn: 0,
+        hDrawn: 0, drawnW: 0, played: 0, hPlayed: 0, playedW: 0, firstSum: 0, firstSq: 0, heldGames: 0, hHeld: 0, heldN: 0, heldSum: 0, heldSq: 0 });
     }
     x.row++;
-    if (c.offered > 0) { x.offeredGames++; x.offered += c.offered; x.kept += c.kept; }
-    if (c.opening) { x.opening++; x.openingW += f.win; }
-    if (c.drawn) { x.drawn++; x.drawnW += f.win; }
-    if (c.played) { x.played++; x.playedW += f.win; x.firstSum += c.first; x.firstSq += c.first * c.first; }
-    if (c.heldN > 0) { x.heldGames++; x.heldN += c.heldN; x.heldSum += c.heldSum; x.heldSq += c.heldSq; }
+    x.hRow = plus(x.hRow, h);
+    if (c.offered > 0) { x.offeredGames++; x.hKept = plus(x.hKept, h); x.offered += c.offered; x.kept += c.kept; }
+    if (c.opening) { x.opening++; x.hOpening = plus(x.hOpening, h); x.openingW += f.win; }
+    if (c.drawn) { x.drawn++; x.hDrawn = plus(x.hDrawn, h); x.drawnW += f.win; }
+    if (c.played) { x.played++; x.hPlayed = plus(x.hPlayed, h); x.playedW += f.win; x.firstSum += c.first; x.firstSq += c.first * c.first; }
+    if (c.heldN > 0) { x.heldGames++; x.hHeld = plus(x.hHeld, h); x.heldN += c.heldN; x.heldSum += c.heldSum; x.heldSq += c.heldSq; }
   }
 }
 
@@ -183,18 +195,18 @@ function cardRow(coords, base, card) {
 }
 
 function merge(slice, iid, u) {
-  slice.add(iid, u.games);
-  if (u.wl > 0) slice.base.add(iid, u.wl);
+  slice.add(iid, u.games, u.h);
+  if (u.wl > 0) slice.base.add(iid, u.wl, u.hwl);
   slice.wins += u.wins;
   for (const [card, x] of u.cards) {
     let r = slice.cards.get(card);
     if (!r) slice.cards.set(card, r = cardRow(slice.coords, slice.base.coords, card));
-    r.add(iid, x.row);
-    if (x.offeredGames > 0) { r.kept.add(iid, x.offeredGames); r.keptNum += x.kept; r.keptDen += x.offered; }
-    if (x.drawn > 0) { r.drawn.add(iid, x.drawn); r.drawnW += x.drawnW; }
-    if (x.opening > 0) { r.opening.add(iid, x.opening); r.openingW += x.openingW; }
-    if (x.played > 0) { r.played.add(iid, x.played); r.playedW += x.playedW; r.firstSum += x.firstSum; r.firstSq += x.firstSq; }
-    if (x.heldGames > 0) { r.held.add(iid, x.heldGames); r.heldN += x.heldN; r.heldSum += x.heldSum; r.heldSq += x.heldSq; }
+    r.add(iid, x.row, x.hRow);
+    if (x.offeredGames > 0) { r.kept.add(iid, x.offeredGames, x.hKept); r.keptNum += x.kept; r.keptDen += x.offered; }
+    if (x.drawn > 0) { r.drawn.add(iid, x.drawn, x.hDrawn); r.drawnW += x.drawnW; }
+    if (x.opening > 0) { r.opening.add(iid, x.opening, x.hOpening); r.openingW += x.openingW; }
+    if (x.played > 0) { r.played.add(iid, x.played, x.hPlayed); r.playedW += x.playedW; r.firstSum += x.firstSum; r.firstSq += x.firstSq; }
+    if (x.heldGames > 0) { r.held.add(iid, x.heldGames, x.hHeld); r.heldN += x.heldN; r.heldSum += x.heldSum; r.heldSq += x.heldSq; }
   }
 }
 
@@ -266,7 +278,7 @@ function cardNumbers(r, base, stats) {
   const turnPlayed = stats.mean(moments(r.played.games, r.firstSum, r.firstSq), r.played);
   return {
     card: r.card, games: stats.count(r), opening,
-    row: [r.card, r.installs.size, packRate(kept), packRate(opening), packRate(drawn), packRate(played), packMean(turnsHeld), packMean(turnPlayed),
+    row: [r.card, stats.installs(r), packRate(kept), packRate(opening), packRate(drawn), packRate(played), packMean(turnsHeld), packMean(turnPlayed),
       [delta(opening, base), delta(drawn, base), delta(played, base)], stats.quality(kept, opening, drawn, played, turnsHeld, turnPlayed) === 'ok' ? 1 : 0],
   };
 }
