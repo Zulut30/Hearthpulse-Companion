@@ -7,9 +7,10 @@ namespace Hearthpulse.Core.Tracking;
 public sealed record ConstructedPick(int Turn, string Source, IReadOnlyList<string> Offered, IReadOnlyList<string> Picked);
 
 /// <summary>
-/// Remembers the local player's Discover, Adapt, Choose One and similar picks in a Constructed game, for the stats pool
-/// (<see cref="Pool.ConstructedPoolGame"/>). Only choices the parser reports as the local player's, whose options are
-/// on the player's screen; the opponent's choices never reach listeners. Runs on the log thread.
+/// Remembers the local player's Discover, Adapt, Choose One and similar picks in a Constructed game
+/// (<see cref="GameOutcome.ConstructedPicks"/>). Only choices the parser reports as the local player's, whose options are
+/// on the player's screen; the opponent's choices never reach listeners. Runs on the log thread. Nothing sends them on
+/// their own any more: the game record carries the choices (docs/game-stats.md).
 /// </summary>
 public sealed class ConstructedPicksTracker : IPowerListener
 {

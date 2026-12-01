@@ -6,21 +6,19 @@ namespace Hearthpulse.Core.Pool;
 
 /// <summary>
 /// What a finished game is queued under (<see cref="PoolOutbox.Ticket"/>), read when it ended: the pool address of that
-/// moment and the withdrawals of each queue so far (<see cref="GameStatsQueues.Generation"/>). Its rows go to that
-/// address only, and are not queued once sharing was turned off in between, also when it is back on by then.
+/// moment and the withdrawals of the queue so far (<see cref="GameStatsQueues.Generation"/>). Its row goes to that
+/// address only, and is not queued once sharing was turned off in between, also when it is back on by then.
 /// </summary>
-internal readonly record struct PoolOutboxTicket(string Destination, int Games, int Constructed);
+internal readonly record struct PoolOutboxTicket(string Destination, int Games);
 
 /// <summary>
 /// Shared games waiting for the stats pool (docs/game-stats.md, "Shared games: queue and sending"): Battlegrounds games
-/// for <c>POST /v1/games</c> and the Discover-style picks of Constructed games for <c>POST /v1/constructed</c>. A game is
-/// one row, built when it ended (<see cref="PoolClient.RowNode"/>), in <c>pool-outbox/games/</c> or
-/// <c>pool-outbox/constructed/</c> of the data folder, in the folder of the pool address it ended under
+/// for <c>POST /v1/games</c>. A game is one row, built when it ended (<see cref="PoolClient.RowNode"/>), in
+/// <c>pool-outbox/games/</c> of the data folder, in the folder of the pool address it ended under
 /// (<see cref="GameStatsQueues"/>: at most 300 rows, 4 MB and 14 days). A row is sent only to that pool, also after a
 /// restart. "Not now" (429, 503, a timeout, offline) keeps it: the route tries again after 30 s, doubling up to 30 min,
-/// and never before the pool's <c>Retry-After</c>; a refusal (400, 413, 422) drops the batch. These routes have no
-/// deletion call: turning sharing off drops what waits and asks the pool nothing. Nothing is sent before
-/// <see cref="Start"/>.
+/// and never before the pool's <c>Retry-After</c>; a refusal (400, 413, 422) drops the batch. The route has no deletion
+/// call: turning sharing off drops what waits and asks the pool nothing. Nothing is sent before <see cref="Start"/>.
 /// </summary>
 internal sealed class PoolOutbox : IDisposable
 {
@@ -30,6 +28,9 @@ internal sealed class PoolOutbox : IDisposable
     /// <summary>The longest wait a <c>Retry-After</c> sets; the pool asks for 3600 s once its budget of the day is spent.</summary>
     internal static readonly TimeSpan MaxRetryAfter = TimeSpan.FromHours(6);
 
+    /// <summary>The folder of the retired queue of Constructed picks (<see cref="DeleteRetiredQueue"/>).</summary>
+    internal const string RetiredConstructed = "constructed";
+
     private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan MaxRetry = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan Idle = TimeSpan.FromMinutes(15);
@@ -37,7 +38,6 @@ internal sealed class PoolOutbox : IDisposable
     private readonly AppSettings _settings;
     private readonly HttpClient _http;
     private readonly Route _games;
-    private readonly Route _constructed;
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Not disposed: the loop may still wait on it while it winds down after Dispose cancels _stop.")]
     private readonly SemaphoreSlim _wake = new(0, int.MaxValue);
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213:Disposable fields should be disposed", Justification = "Not disposed: a pass still running when Dispose cancels _stop releases it on its way out.")]
@@ -55,14 +55,8 @@ internal sealed class PoolOutbox : IDisposable
         _settings = settings;
         _http = http;
         Root = root;
-        _games = NewRoute("/v1/games", PoolClient.GamesVersion, "games");
-        _constructed = NewRoute("/v1/constructed", PoolClient.ConstructedVersion, "constructed");
-
-        Route NewRoute(string path, int version, string kind)
-        {
-            var folder = Path.Combine(root, kind);
-            return new(path, version, folder, new GameStatsQueues(folder) { UtcNow = () => UtcNow(), Label = "Pool outbox (" + kind + ")" });
-        }
+        var folder = Path.Combine(root, "games");
+        _games = new("/v1/games", PoolClient.GamesVersion, folder, new GameStatsQueues(folder) { UtcNow = () => UtcNow(), Label = "Pool outbox (games)" });
     }
 
     /// <summary>The queues' folder.</summary>
@@ -77,43 +71,55 @@ internal sealed class PoolOutbox : IDisposable
     /// <summary>How a pass waits out <see cref="Delay"/>; a test acts inside the pause through it.</summary>
     internal Func<TimeSpan, CancellationToken, Task> Pause { get; set; } = Task.Delay;
 
-    /// <summary>Games waiting for the pool the settings name now, both routes together.</summary>
-    public int Pending => PoolDestination.Of(_settings) is { } destination ? _games.Count(destination) + _constructed.Count(destination) : 0;
+    /// <summary>Games waiting for the pool the settings name now.</summary>
+    public int Pending => PoolDestination.Of(_settings) is { } destination ? _games.Count(destination) : 0;
 
-    /// <summary>When the pool the settings name now may be asked again; null when no route of it waits for a retry.</summary>
-    internal DateTime? NextTry
-    {
-        get
-        {
-            var destination = PoolDestination.Of(_settings);
-            var waits = new[] { _games, _constructed }.Where(r => destination is not null && r.WaitFor == destination).Select(r => r.NotBefore).ToList();
-            return waits.Count > 0 ? waits.Min() : null;
-        }
-    }
+    /// <summary>When the pool the settings name now may be asked again; null when its route does not wait for a retry.</summary>
+    internal DateTime? NextTry =>
+        PoolDestination.Of(_settings) is { } destination && _games.WaitFor == destination ? _games.NotBefore : null;
 
     /// <summary>
     /// The pool and the withdrawals a game ends under; null while nothing may be queued: sharing refused
-    /// (<see cref="AppSettings.PoolConsent"/>) or no pool address. Read when the game ends, before its rows are built.
+    /// (<see cref="AppSettings.PoolConsent"/>) or no pool address. Read when the game ends, before its row is built.
     /// </summary>
     public PoolOutboxTicket? Ticket() =>
         PoolClient.Sharing(_settings) && PoolDestination.Of(_settings) is { } destination
-            ? new PoolOutboxTicket(destination, _games.Queues.Generation, _constructed.Queues.Generation)
+            ? new PoolOutboxTicket(destination, _games.Queues.Generation)
             : null;
 
     /// <summary>Queues a Battlegrounds game for the pool of <paramref name="ticket"/>; false when sharing was turned off since.</summary>
     public bool Add(PoolOutboxTicket ticket, PoolGame game) =>
         Queued(_games.Queues.Add(ticket.Destination, PoolClient.RowNode(game), ticket.Games));
 
-    /// <summary>Queues a Constructed game's picks for the pool of <paramref name="ticket"/>; false when sharing was turned off since.</summary>
-    public bool Add(PoolOutboxTicket ticket, ConstructedPoolGame game) =>
-        Queued(_constructed.Queues.Add(ticket.Destination, PoolClient.ConstructedRowNode(game), ticket.Constructed));
-
     /// <summary>Starts the background sender (live hosts only; a render never starts it): what waits goes now.</summary>
     public void Start()
     {
+        DeleteRetiredQueue();
         Open();
         _loop ??= Task.Run(() => LoopAsync(_stop.Token));
         Kick();
+    }
+
+    /// <summary>
+    /// Deletes, unsent, the picks of Constructed games earlier versions queued for <c>POST /v1/constructed</c>: the game
+    /// record carries them now (TASK-2026-11-26-pro-collection C4). A folder that cannot be deleted is tried again at
+    /// the next start.
+    /// </summary>
+    private void DeleteRetiredQueue()
+    {
+        var folder = Path.Combine(Root, RetiredConstructed);
+        try
+        {
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+                Diag.Info("Pool outbox: deleted the queue of Constructed picks an earlier version left");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Diag.Info($"Pool outbox: the queue of Constructed picks an earlier version left could not be deleted ({ex.GetType().Name})");
+        }
     }
 
     /// <summary>From here on a pass may send. <see cref="Start"/> opens and runs the passes; tests run them themselves.</summary>
@@ -123,16 +129,15 @@ internal sealed class PoolOutbox : IDisposable
     public void Kick() => _wake.Release();
 
     /// <summary>
-    /// Sharing was refused: every waiting game goes, in the current pool's queues and in those kept for other addresses,
+    /// Sharing was refused: every waiting game goes, in the current pool's queue and in those kept for other addresses,
     /// and the withdrawal count moves on, so a game still being built is not queued afterwards. No pool is asked
-    /// anything: these routes have no deletion call (what was sent expires there after 60 days). Safe to repeat.
+    /// anything: the route has no deletion call (what was sent expires there after 60 days). Safe to repeat.
     /// </summary>
     public void Withdraw()
     {
         var destination = PoolDestination.Of(_settings);
-        var dropped = _games.Waiting(destination) + _constructed.Waiting(destination);
+        var dropped = _games.Waiting(destination);
         _games.Withdraw(destination);
-        _constructed.Withdraw(destination);
         if (dropped > 0)
         {
             Diag.Info($"Pool outbox: sharing is off, dropped {dropped} waiting game(s)");
@@ -141,7 +146,7 @@ internal sealed class PoolOutbox : IDisposable
 
     /// <summary>
     /// One pass. While sharing is refused the queues are emptied again, also of what a restart or a late build left.
-    /// Otherwise each route of the pool the settings name now sends its rows in batches of up to 20, unless the pool
+    /// Otherwise the queue of the pool the settings name now sends its rows in batches of up to 20, unless the pool
     /// told it to wait; the address is read again before every request, and once it changed the rest waits in its
     /// folder. Only after <see cref="Start"/> (<see cref="Open"/>). True when nothing waits for a retry.
     /// </summary>
@@ -158,22 +163,20 @@ internal sealed class PoolOutbox : IDisposable
 
             var destination = PoolDestination.Of(_settings);
             _games.Queues.Sweep(destination);
-            _constructed.Queues.Sweep(destination);
             if (!_started || destination is null)
             {
                 return true;
             }
 
             _requests = 0;
-            var games = await SendAsync(_games, destination, cancellationToken).ConfigureAwait(false);
-            var constructed = await SendAsync(_constructed, destination, cancellationToken).ConfigureAwait(false);
+            var sent = await SendAsync(_games, destination, cancellationToken).ConfigureAwait(false);
             if (PoolDestination.Of(_settings) != destination)
             {
                 // The address changed during the pass: the next pass serves the new pool, these rows wait for their own.
                 Kick();
             }
 
-            return games && constructed;
+            return sent;
         }
         finally
         {

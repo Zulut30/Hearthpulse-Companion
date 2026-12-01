@@ -65,9 +65,11 @@ server rebuilds every record from known fields only, so anything else is dropped
   in the main window («Hearthpulse отправляет ваши игры для своей статистики», «Понятно» / «Выключить») and sent
   nothing before it was answered. It is gone from both UIs, and no flow waits for it: the Settings → Data switches are
   the only control. The installer notice and the privacy policy still describe the flows.
-- **Shared games of the stats pool** (`/v1/games`, `/v1/constructed`: public Battlegrounds totals and Discover-style
-  picks) are a separate purpose with a switch of their own, and since the owner's decision of 2026-11-15 they are
-  **on by default with an opt-out too, with no consent question** ("we do not ask whether to share").
+- **Shared games of the stats pool** (`/v1/games`: public Battlegrounds totals) are a separate purpose with a switch
+  of their own, and since the owner's decision of 2026-11-15 they are **on by default with an opt-out too, with no
+  consent question** ("we do not ask whether to share"). The Discover-style picks of Ranked and Casual games no longer
+  go on their own (`/v1/constructed`, until TASK-2026-11-26-pro-collection C4): they are the `choices` of the game
+  record, under its switch.
   - `AppSettings.PoolConsent`: `false` is the player's refusal and is always kept (the switch, «Выключить» on the
     notice earlier versions showed, or a "no" to the old question); `true` and `null` share.
   - The switch, Settings → Data: «Делиться моими играми с пулом статистики» / "Share my games with the stats pool".
@@ -88,7 +90,7 @@ address (`PoolClient.Available`) and the absence of its refusal:
 
 | Flow | Sent while | Refusal that is always kept |
 |---|---|---|
-| Shared games (`/v1/games`, `/v1/constructed`) `PoolClient.Sharing` | `PoolConsent != false`; a pool address | `PoolConsent == false` |
+| Shared games (`/v1/games`) `PoolClient.Sharing` | `PoolConsent != false`; a pool address | `PoolConsent == false` |
 | Game records (`/v1/events`) `GameStatsClient.Sharing` | `GameStatsOff == false`; a pool address | `GameStatsOff == true` |
 | Source journals (`/v1/captures/*`) `SourceCaptureClient.Sharing` | `GameStatsOff == false`; a pool address | `GameStatsOff == true` |
 
@@ -190,34 +192,36 @@ to production when `PoolEndpoint` is removed. Each queue therefore belongs to on
 
 ## Shared games: queue and sending
 
-The shared games (`/v1/games`, `/v1/constructed`) wait in a queue of their own, as game records do, so a pool that is
-busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent by
-`Core/Hosting/PoolSharingHost.cs`).
+The shared games (`/v1/games`) wait in a queue of their own, as game records do, so a pool that is busy, over its
+budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent by `Core/Hosting/PoolSharingHost.cs`).
 
-- **Layout.** `pool-outbox/games/<16 hex of the address hash>/` (Battlegrounds games) and
-  `pool-outbox/constructed/<16 hex>/` (the picks of Constructed games) in the data folder, in the store of game
-  records (`GameStatsQueues`, "Queue destination"): one JSON file per game beside the `destination` file, at most 300
-  games, 4 MB and 14 days per queue, oldest dropped. No `forget` or `sent` mark: these routes have no deletion call.
-- **Queueing.** The row is built when the game ends (`PoolClient.RowNode`, `ConstructedRowNode`), so it keeps the day
-  the game was played, also when it is sent after a restart on a later day. It is queued off the log thread for the
-  address and the withdrawal count read when the game ended (`PoolOutbox.Ticket`): a game built across a refusal is
-  not queued. A game is queued also before the live host starts (the log watcher starts first, so a game the catch-up
-  finds at start-up ends before it) and sent only after `PoolSharingHost.Start`; an off-screen render sends nothing.
-- **Sending.** A pass serves the address the settings name now: Battlegrounds games, then Constructed picks, in
-  batches of up to 20, 12 s apart. The body is the one a direct send of the same games has (`{"v":3,"games":[…]}`,
-  `{"v":1,"games":[…]}`). `2xx` removes the batch; `400`/`413`/`422` drop it for good; anything else (offline, a
-  timeout, `429`, `503`) keeps it, and that route waits 30 s, doubling up to 30 min, and at least the pool's
-  `Retry-After` when it sends one (30 s under load, 3600 s once the budget of the day is spent; at most 6 h). A pass
-  before then, also one a new game wakes, asks the pool nothing. A queue kept for another address waits for it, as
-  game records do.
+- **Layout.** `pool-outbox/games/<16 hex of the address hash>/` (Battlegrounds games) in the data folder, in the
+  store of game records (`GameStatsQueues`, "Queue destination"): one JSON file per game beside the `destination`
+  file, at most 300 games, 4 MB and 14 days per queue, oldest dropped. No `forget` or `sent` mark: the route has no
+  deletion call.
+- **Constructed picks are not queued** (TASK-2026-11-26-pro-collection C4). Earlier versions queued them in
+  `pool-outbox/constructed/` for `POST /v1/constructed`; `PoolOutbox.Start` deletes that folder unsent, again at every
+  start until it is gone. The pool keeps the route for those versions.
+- **Queueing.** The row is built when the game ends (`PoolClient.RowNode`), so it keeps the day the game was played,
+  also when it is sent after a restart on a later day. It is queued off the log thread for the address and the
+  withdrawal count read when the game ended (`PoolOutbox.Ticket`): a game built across a refusal is not queued. A game
+  is queued also before the live host starts (the log watcher starts first, so a game the catch-up finds at start-up
+  ends before it) and sent only after `PoolSharingHost.Start`; an off-screen render sends nothing.
+- **Sending.** A pass serves the address the settings name now, in batches of up to 20, 12 s apart. The body is the
+  one a direct send of the same games has (`{"v":3,"games":[…]}`). `2xx` removes the batch; `400`/`413`/`422` drop it
+  for good; anything else (offline, a timeout, `429`, `503`) keeps it, and the route waits 30 s, doubling up to
+  30 min, and at least the pool's `Retry-After` when it sends one (30 s under load, 3600 s once the budget of the day
+  is spent; at most 6 h). A pass before then, also one a new game wakes, asks the pool nothing. A queue kept for
+  another address waits for it, as game records do.
 - **Switching off** (`PoolConsent == false`, Settings → Data) empties the queues of every address at once
   (`PoolSharingHost.SharingChanged`) and again on every pass while it stays off; no pool is asked anything, and what a
   pool already has expires after 60 days. An address that is only unavailable (not https, `off`, an isolated run) is no
   refusal: its queue waits and the 14 days apply.
 - **Seen from outside.** One log line per request, with counts and the route, never the address:
   `Pool outbox: sent N game(s) to /v1/games`, `Pool outbox: /v1/games not now (503), N game(s) kept, next try in 3600 s`,
-  `Pool outbox: /v1/constructed refused N game(s) (400), dropped`, `Pool outbox: sharing is off, dropped N waiting
-  game(s)`; the lines of the queue store start with `Pool outbox (games):` or `Pool outbox (constructed):`.
+  `Pool outbox: /v1/games refused N game(s) (400), dropped`, `Pool outbox: sharing is off, dropped N waiting game(s)`,
+  `Pool outbox: deleted the queue of Constructed picks an earlier version left`; the lines of the queue store start
+  with `Pool outbox (games):`.
 - The earlier games (30 days, once) are not queued: `PoolSharingHost.ShareHistoryAsync` sends them itself and tries
   again on the next start until `PoolHistoryShared` is set.
 - Tests: `PoolOutboxTests` (answers, `Retry-After`, the day, restart, refusal, addresses, before `Start`, the body),

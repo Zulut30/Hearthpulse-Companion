@@ -87,12 +87,10 @@ GAME STATISTICS
   picked, placement, rating rounded to 500, lobby tribes and anomaly, final
   board, trinkets, the turns you upgraded the tavern, each fight's result,
   damage and odds, your picks and the cards you played (your Battlegrounds
-  games of the last 30 days once as well); after a Ranked or Casual game,
-  the cards each Discover-style card offered, the one you took, the format
-  and whether you won. No name, BattleTag, account, deck or anything about
-  other players. The totals are public. Turning this switch off stops all
-  further sending. Shared games cannot be deleted on request; they expire
-  after 60 days.
+  games of the last 30 days once as well). No name, BattleTag, account, deck
+  or anything about other players. The totals are public. Turning this
+  switch off stops all further sending. Shared games cannot be deleted on
+  request; they expire after 60 days.
 
 HEARTHPULSE.NET ACCOUNT
 - Only if you sign in with a hearthpulse.net account: your Standard, Wild,

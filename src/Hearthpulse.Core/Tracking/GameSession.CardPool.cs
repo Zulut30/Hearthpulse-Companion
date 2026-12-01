@@ -285,19 +285,22 @@ public sealed partial class GameSession
     }, this);
 
     /// <summary>
-    /// The pick hint while the player's own choice is open and its pool is up (computed or not): from the card's choices
-    /// in memory (the first publish of a choice starts loading them, so a choice never waits on the server). Null outside
-    /// a choice, in other formats and for cards the API has no numbers for.
+    /// The pick hint while the player's own choice is open and its pool is up (computed or not): the API's numbers and,
+    /// beside them or alone, Hearthpulse's own rows (<see cref="DiscoverPicksView.Own"/>), from memory: the first publish
+    /// of a choice starts loading them, so a choice never waits on the server. Null outside a choice, in other formats
+    /// and when neither has numbers for the offered cards.
     /// </summary>
     private DiscoverPicksView? PicksOf(GameState game, CardPoolView? pool)
     {
         if (pool?.Trigger != PoolTrigger.Choice || _discoverPicks is not { } source || _cardPool.OpenChoice is not { } open
-            || DiscoverPicks.FormatOf(game.FormatType) is not { } format || source.TryGet(format, open.Source, _cards) is not { } choices)
+            || DiscoverPicks.FormatOf(game.FormatType) is not { } format)
         {
             return null;
         }
 
-        return DiscoverPicks.Build(choices, open.Source, open.Offered, _cards);
+        var external = source.TryGet(format, open.Source, _cards) is { } choices ? DiscoverPicks.Build(choices, open.Source, open.Offered, _cards) : null;
+        var (own, slice) = source.TryGetOwn(format, open.Source, open.Offered);
+        return DiscoverPicks.WithOwn(external, open.Source, own, slice);
     }
 
     private CardPoolEngine? CardPoolEngineNow()

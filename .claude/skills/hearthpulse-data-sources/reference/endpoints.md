@@ -149,8 +149,9 @@ rule 6). A slice that is not listed, or that the service does not answer for, is
 
 - `POST v1/games` - shared Battlegrounds games (`PoolClient.SubmitAsync`; sent by both apps through
   `Core/Hosting/PoolSharingHost.cs`).
-- `POST v1/constructed` - Discover-style picks of shared Ranked/Casual games
-  (`PoolClient.SubmitConstructedAsync`, `ConstructedPoolGame`; the same host).
+- `POST v1/constructed` - Discover-style picks of shared Ranked/Casual games; the app no longer sends it (2026-12,
+  TASK-2026-11-26-pro-collection C4: the choices go with the game record, `docs/game-stats.md`). The server keeps the
+  route for older versions.
 - `GET v1/stats`, `v1/meta` - Battlegrounds totals and base stats (`OverlayAsync`).
 - `GET v1/choices?format=standard|wild` - pick totals of shared games; the server still serves it, but since
   2026-10-27 the app does not read it: the pick hint comes from the data API's `v1/hsreplay/card-choices` (above).

@@ -142,15 +142,17 @@ public sealed class PoolOutboxTests : IDisposable
         var before = Outbox(Settings());
         var ticket = before.Ticket()!.Value;
         Assert.True(before.Add(ticket, Game(1) with { Day = yesterday }));
-        Assert.True(before.Add(ticket, Picks(2) with { Day = yesterday }));
+        Assert.True(before.Add(ticket, Game(2) with { Day = yesterday }));
         before.Dispose();
 
         var after = Outbox(Settings());
         Assert.Equal(2, after.Pending);
         Assert.True(await after.PassAsync(CancellationToken.None));
 
-        Assert.Equal([Endpoint + "/v1/games", Endpoint + "/v1/constructed"], _pool.Requests.Select(r => r.Url));
-        Assert.All(_pool.Requests, r => Assert.Equal(yesterday, OnlyGame(r).GetProperty("day").GetInt32()));
+        var sent = Assert.Single(_pool.Requests);
+        Assert.Equal(Endpoint + "/v1/games", sent.Url);
+        using var json = JsonDocument.Parse(sent.Body);
+        Assert.All(json.RootElement.GetProperty("games").EnumerateArray(), g => Assert.Equal(yesterday, g.GetProperty("day").GetInt32()));
         Assert.Equal(0, after.Pending);
     }
 
@@ -162,7 +164,7 @@ public sealed class PoolOutboxTests : IDisposable
         var outbox = host.Outbox;
         outbox.Open();
         Assert.True(outbox.Add(outbox.Ticket()!.Value, Game(1)));
-        Assert.True(outbox.Add(outbox.Ticket()!.Value, Picks(2)));
+        Assert.True(outbox.Add(outbox.Ticket()!.Value, Game(2)));
         settings.PoolEndpoint = Other;
         Assert.True(outbox.Add(outbox.Ticket()!.Value, Game(3)));
 
@@ -193,7 +195,7 @@ public sealed class PoolOutboxTests : IDisposable
         var outbox = Outbox(settings);
         Assert.True(outbox.Add(outbox.Ticket()!.Value, Game(1)));
         settings.PoolEndpoint = Other;
-        Assert.True(outbox.Add(outbox.Ticket()!.Value, Picks(2)));
+        Assert.True(outbox.Add(outbox.Ticket()!.Value, Game(2)));
         settings.PoolEndpoint = Endpoint;
 
         settings.PoolConsent = false;
@@ -282,7 +284,6 @@ public sealed class PoolOutboxTests : IDisposable
         Assert.Contains("Pool outbox (games): a record built across a withdrawal was not queued", log, StringComparison.Ordinal);
         // A refusal before anything was queued (no queue folder yet) writes no failure line.
         Assert.DoesNotContain("Pool outbox (games): earlier queue could not be deleted", log, StringComparison.Ordinal);
-        Assert.DoesNotContain("Pool outbox (constructed): earlier queue could not be deleted", log, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -308,20 +309,15 @@ public sealed class PoolOutboxTests : IDisposable
     public async Task A_queued_batch_is_the_body_a_direct_send_of_the_same_games_has()
     {
         var game = Game(1);
-        var picks = Picks(2);
         Assert.True(await PoolClient.SubmitAsync(_http, Endpoint, [game]));
-        Assert.True(await PoolClient.SubmitConstructedAsync(_http, Endpoint, [picks]));
 
         var outbox = Outbox(Settings());
-        var ticket = outbox.Ticket()!.Value;
-        Assert.True(outbox.Add(ticket, game));
-        Assert.True(outbox.Add(ticket, picks));
+        Assert.True(outbox.Add(outbox.Ticket()!.Value, game));
         Assert.True(await outbox.PassAsync(CancellationToken.None));
 
         var requests = _pool.Requests;
-        Assert.Equal(4, requests.Count);
-        Assert.Equal(requests[0], requests[2]);
-        Assert.Equal(requests[1], requests[3]);
+        Assert.Equal(2, requests.Count);
+        Assert.Equal(requests[0], requests[1]);
         // The details went along: the board, a win chance with its decimals, the picks and plays.
         Assert.Contains("\"board\":[{\"c\":\"BEAST_A\"", requests[0].Body, StringComparison.Ordinal);
         Assert.Contains("0.613", requests[0].Body, StringComparison.Ordinal);
@@ -361,16 +357,6 @@ public sealed class PoolOutboxTests : IDisposable
         };
 
     private static PoolGame Game(int n) => PoolGame.From(Battlegrounds(n), id => id, details: true, secret: Secret)!;
-
-    private static ConstructedPoolGame Picks(int n) => ConstructedPoolGame.From(
-        new GameOutcome("Ranked", "Win", 0, null, null, "HERO_08")
-        {
-            Key = $"20261126130000-{n}|Player#1234|GT_RANKED",
-            GameType = "GT_RANKED",
-            Format = "FT_STANDARD",
-            ConstructedPicks = [new ConstructedPick(4, "CORE_YOP_001", ["CARD_A", "CARD_B", "CARD_C"], ["CARD_B"])],
-        },
-        Secret)!;
 
     /// <summary>The one game of a request's body.</summary>
     private static JsonElement OnlyGame((string Url, string Body) request)

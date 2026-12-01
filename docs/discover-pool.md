@@ -429,12 +429,21 @@ panel (TASK-2026-11-26 M1; `GameSession.WithCardPool`, `OverlayViewModel.UpdateC
   collected without HearthSim's written permission, ToS §8). **The owner accepted that risk on 2026-10-27** and chose
   the API over the stats pool, which is not deployed; the UI names the source "Hearthpulse data" like every other API
   number.
-- **Collected**: `ConstructedPicksTracker` keeps the local player's picks of a Ranked/Casual Standard/Wild game
-  (source card id as the log names it, 2 to 8 offered card ids, the taken ones; the opponent's choices never reach
-  listeners, and the source must be the player's). At the game's end `ConstructedPoolGame.From` turns them into
-  `{id, day, format, won, picks}` - no deck, class, rank or opponent - and both apps post it to
-  `POST /v1/constructed` through `Core/Hosting/PoolSharingHost.cs` while `PoolClient.Sharing` holds (on by default,
-  off by the Settings → Data switch; `docs/game-stats.md`).
+- **Collected**: the local player's choices go with the game record (`/v1/events`, field `choices`: turn, kind, source
+  card id as the log names it, 2 to 8 offered card ids, the taken ones; the opponent's choices never reach listeners)
+  while game records are on (`docs/game-stats.md`). Since TASK-2026-11-26-pro-collection C4 they no longer go on
+  their own to `POST /v1/constructed`: `PoolSharingHost` queues no Constructed game, and `PoolOutbox.Start` deletes,
+  unsent, the queue earlier versions kept for it (`pool-outbox/constructed/`).
+- **Hearthpulse statistics** (own rows): the stats pool counts those choices per source card (metric
+  `constructed.choice`, view `constructed-choices`, rules `choice-1`, Ranked only, `docs/analytics-metrics.md`). With a
+  pool set up, `DiscoverChoiceSource.TryGetOwn` reads `GET /v2/analytics/records/constructed-choices?fmt=<format>&rank=all`
+  once per format, at the first choice of that format (the pool's newest window, `OwnChoices` through `OwnStatsClient`),
+  and `DiscoverPicksView.Own` holds the offered cards, in offer order, whose picked share from the same source card has
+  a value: picked share and win rate when picked, each with its interval; `OwnSlice` says what they are counted from.
+  They are never mixed with the API's rows or filled from them, and they make a hint of their own when the API has no
+  numbers. A table counts for 6 hours from the pool's answer and is never shown after (a deletion reaches the hint),
+  one of another pool address is not used, and an answer without numbers is asked again after 5 minutes. Drawing
+  them on the panel is the overlay's part (U2 of that task); until then a hint of own rows only shows nothing.
 - **Read**: `DiscoverChoiceSource` loads `v1/hsreplay/card-choices/cards` once (which cards have numbers, in which
   formats), then, the first time a choice from a listed card opens, that card's `v1/hsreplay/card-choices?card=&format=
   &rank=legend` in the background - never per frame. Both answers are kept in memory and in `cache/api/` (6 h, trimmed

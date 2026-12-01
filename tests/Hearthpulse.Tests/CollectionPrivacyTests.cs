@@ -161,10 +161,11 @@ public sealed partial class CollectionPrivacyTests
 
             Assert.True(SpinWait.SpinUntil(() => services.GameStats.PendingCount > 0, TimeSpan.FromSeconds(30)), "the game record was queued");
             await services.GameStats.PassAsync(CancellationToken.None);
-            // The shared games wait in their queue (the Constructed picks of the game above, and a Battlegrounds game);
-            // the pool answers "unavailable", so they are still there for the check of the files at the end.
+            // The shared Battlegrounds game waits in its queue (the Constructed game above is not shared there: its choices
+            // are in its game record); the pool answers "unavailable", so it is still there for the check of the files at
+            // the end.
             await services.PoolSharing.QueueAsync(Battlegrounds());
-            Assert.True(SpinWait.SpinUntil(() => services.PoolSharing.Outbox.Pending == 2, TimeSpan.FromSeconds(30)), "both shared games were queued");
+            Assert.True(SpinWait.SpinUntil(() => services.PoolSharing.Outbox.Pending == 1, TimeSpan.FromSeconds(30)), "the shared game was queued");
             services.PoolSharing.Start();
             await services.PoolSharing.Outbox.PassAsync(CancellationToken.None);
 
@@ -199,8 +200,8 @@ public sealed partial class CollectionPrivacyTests
             Talked("usage limits", r => r.Url.EndsWith("usage/limits", StringComparison.Ordinal));
             Talked("game record", r => r.Method == "POST" && r.Url == Pool + "/v1/events" && r.Body.Length > 2);
             Talked("shared Battlegrounds game", r => r.Method == "POST" && r.Url == Pool + "/v1/games" && r.Body.Length > 2);
-            Talked("shared Constructed picks", r => r.Method == "POST" && r.Url == Pool + "/v1/constructed" && r.Body.Length > 2);
-            Assert.Equal(2, Directory.EnumerateFiles(Path.Combine(root, "pool-outbox"), "*.json", SearchOption.AllDirectories).Count());
+            Assert.DoesNotContain(sent, r => r.Url == Pool + "/v1/constructed");
+            Assert.Single(Directory.EnumerateFiles(Path.Combine(root, "pool-outbox"), "*.json", SearchOption.AllDirectories));
             Talked("source capture", r => r.Method == "POST" && r.Url == Pool + "/v1/captures/chunks" && r.Body.Contains("gzip", StringComparison.Ordinal));
             Talked("profile upload", r => r.Method == "POST" && r.Url == Site + "tracker/events/batch" && r.Headers.Contains("access-token", StringComparison.Ordinal));
             Talked("crash report", r => r.Method == "POST" && r.Url == Site + "crash-reports" && r.Body.Contains("The collection view failed", StringComparison.Ordinal));

@@ -72,27 +72,17 @@ public sealed class PoolSharingHost : IDisposable
         Outbox.Ticket() is { } ticket ? Task.Run(() => Queue(outcome, ticket)) : Task.CompletedTask;
 
     /// <summary>
-    /// Builds the rows of a finished game and queues them for the pool of <paramref name="ticket"/>, unless sharing was
-    /// turned off since the game ended.
+    /// Builds the row of a finished Battlegrounds game and queues it for the pool of <paramref name="ticket"/>, unless
+    /// sharing was turned off since the game ended. A Constructed game is not shared here: its choices go with its game
+    /// record (docs/game-stats.md).
     /// </summary>
     internal void Queue(GameOutcome outcome, PoolOutboxTicket ticket)
     {
         var cards = _cards();
-        var queued = false;
         // The event fires again once the new rating is read; the game is queued only the first time.
         if (outcome.RatingAfter is null
-            && PoolGame.From(outcome, cards.BaseHeroId, Races, details: true, PoolClient.Secret(_settings)) is { } game)
-        {
-            queued |= Outbox.Add(ticket, game);
-        }
-
-        // A Constructed game shares only its Discover-style picks.
-        if (ConstructedPoolGame.From(outcome, PoolClient.Secret(_settings)) is { } picks)
-        {
-            queued |= Outbox.Add(ticket, picks);
-        }
-
-        if (queued)
+            && PoolGame.From(outcome, cards.BaseHeroId, Races, details: true, PoolClient.Secret(_settings)) is { } game
+            && Outbox.Add(ticket, game))
         {
             SettingsChanged?.Invoke();
         }

@@ -5,15 +5,14 @@ using Hearthpulse.Core;
 using Hearthpulse.Core.Api;
 using Hearthpulse.Core.CardPool;
 using Hearthpulse.Core.Cards;
-using Hearthpulse.Core.Pool;
 using Hearthpulse.Core.Power;
 using Hearthpulse.Core.Tracking;
 
 namespace Hearthpulse.Tests;
 
 /// <summary>
-/// The Discover pick hint: what is recorded from the player's own choices, what a shared Constructed game holds, and
-/// how the Hearthpulse API's card choices turn into the numbers on the card pool panel.
+/// The Discover pick hint: what is recorded from the player's own choices, and how the Hearthpulse API's card choices
+/// turn into the numbers on the card pool panel (Hearthpulse's own rows: <see cref="OwnStats.OwnChoicesTests"/>).
 /// </summary>
 public sealed class DiscoverPicksTests
 {
@@ -71,42 +70,6 @@ public sealed class DiscoverPicksTests
         Assert.Equal(["CARD_A", "CARD_B", "CARD_C"], pick.Offered);
         Assert.Equal(["CARD_B"], pick.Picked);
         Assert.Null(pool.OpenChoice);
-    }
-
-    [Theory]
-    [InlineData("GT_RANKED", "FT_STANDARD", "Win", "standard")]
-    [InlineData("GT_CASUAL", "FT_WILD", "Loss", "wild")]
-    [InlineData("GT_ARENA", "FT_WILD", "Win", null)]
-    [InlineData("GT_VS_FRIEND", "FT_STANDARD", "Win", null)]
-    [InlineData("GT_RANKED", "FT_TWIST", "Win", null)]
-    [InlineData("GT_RANKED", "FT_STANDARD", "Tie", null)]
-    public void Only_ranked_and_casual_standard_or_wild_games_with_a_result_are_shared(string gameType, string format, string result, string? expected)
-    {
-        var game = ConstructedPoolGame.From(Outcome(gameType, format, result), new string('a', 64));
-
-        Assert.Equal(expected, game?.Format);
-        if (game is not null)
-        {
-            Assert.Equal(result == "Win", game.Won);
-            Assert.Matches("^[0-9a-f]{32}$", game.GameId);
-        }
-    }
-
-    [Fact]
-    public void A_shared_game_holds_its_picks_and_nothing_that_names_the_player_or_the_deck()
-    {
-        var outcome = Outcome("GT_RANKED", "FT_STANDARD", "Win");
-        var game = ConstructedPoolGame.From(outcome, new string('a', 64))!;
-        // The same game always gets the same id, and not the id its key would get as a Battlegrounds game.
-        Assert.Equal(game.GameId, ConstructedPoolGame.From(outcome, new string('a', 64))!.GameId);
-        Assert.NotEqual(PoolGame.Id(outcome.Key, new string('a', 64)), game.GameId);
-        Assert.Null(ConstructedPoolGame.From(outcome with { ConstructedPicks = [] }, new string('a', 64)));
-
-        using var json = JsonDocument.Parse(JsonSerializer.Serialize(PoolClient.ConstructedBody([game])));
-        Assert.Equal(1, json.RootElement.GetProperty("v").GetInt32());
-        var sent = json.RootElement.GetProperty("games")[0];
-        Assert.Equal(["id", "day", "format", "won", "src", "picks"], sent.EnumerateObject().Select(p => p.Name));
-        Assert.Equal("""[[4,"CORE_YOP_001",["CARD_A","CARD_B","CARD_C"],["CARD_B"]]]""", sent.GetProperty("picks").GetRawText());
     }
 
     [Fact]
@@ -254,15 +217,6 @@ public sealed class DiscoverPicksTests
         Assert.Equal(0.8, Assert.Single(source.TryGet("standard", "BE_555", CardDb.Empty)!.Options).PickRate);
         Assert.Equal(["https://api.test/v1/hsreplay/card-choices/cards", "https://api.test/v1/hsreplay/card-choices?card=BE_555&format=standard&rank=legend"], server.Urls);
     }
-
-    private static GameOutcome Outcome(string gameType, string format, string result) =>
-        new("Ranked", result, 0, null, null, "HERO_08")
-        {
-            Key = "20261026120000|Me#1234|" + gameType,
-            GameType = gameType,
-            Format = format,
-            ConstructedPicks = [new ConstructedPick(4, "CORE_YOP_001", ["CARD_A", "CARD_B", "CARD_C"], ["CARD_B"])],
-        };
 
     private static string[] Game() =>
     [
