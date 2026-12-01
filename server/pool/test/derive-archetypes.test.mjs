@@ -395,8 +395,9 @@ function prng(seed) {
  * mostly of the record's class, else of another class, of no playable class, unknown or missing; opponents with an
  * archetype's own cards, 3, 4, 5 or more hits, two archetypes close together, two hits, the wrong class or format,
  * noise, repeats and a generated card. Then edges (modes, formats, classes, empty, unknown and broken decks, heroes,
- * cards made during the game). Last, opponents that also played cards the game made: their rows [turn, card, 1], as the
- * app flags a card its starting deck did not hold, and the deck cards [turn, card, 0].
+ * cards made during the game). Then opponents that also played cards the game made: their rows [turn, card, 1], as the
+ * app flags a card its starting deck did not hold, and the deck cards [turn, card, 0]. Last, the quest, objectives and
+ * Secret a record names from A10 on, with and without them.
  */
 function makeCases(dict, cardIds) {
   const next = prng(SEED);
@@ -595,6 +596,35 @@ function makeCases(dict, cardIds) {
         deck: deckCode(fmt, [pick(heroes[own.cls])], list), ocls: opponentClass, oplays: rows.map(([id, created], j) => [1 + Math.floor(j / 2), id, created]) });
     }
   }
+
+  // A10 (TASK-2026-11-26-pro-collection): the quest (kept game 25.11 17:44), the objectives (25.11 17:53) and a Secret
+  // going off later, which records name from A10 on. With two more core cards they name the archetype; without them, as
+  // the record was before, nothing is.
+  const hitsOf = (x, ids) => ids.filter(id => x.coreIds.includes(id)).length;
+  const withTwo = (cls, key, shown) => {
+    const list = of('standard', cls) ?? [];
+    const a = list.find(x => x.key === key);
+    if (!a || !shown.every(id => a.coreIds.includes(id))) return null;
+    const rest = a.coreIds.filter(id => !shown.includes(id));
+    for (let i = 0; i < rest.length; i++) {
+      for (let j = i + 1; j < rest.length; j++) {
+        const ids = [...shown, rest[i], rest[j]];
+        if (list.every(x => x === a || hitsOf(x, ids) <= ids.length - 2)) return [rest[i], rest[j]];
+      }
+    }
+    return null;
+  };
+  for (const [name, cls, key, shown] of [
+    ['quest', 'PRIEST', 'Quest Priest', ['TLC_817']],
+    ['objectives', 'PALADIN', 'End of Turnadin', ['END_011', 'TIME_700']],
+    ['secret', 'MAGE', 'Secret Mage', ['CORE_EX1_287']],
+  ]) {
+    const two = withTwo(cls, key, shown);
+    if (!two) continue;
+    const rows = [...shown, ...two].map((id, k) => [k + 1, id, 0]);
+    records.push({ ...base, case: `edge/a10-${name}`, ocls: cls, oplays: rows });
+    records.push({ ...base, case: `edge/a10-${name}-before`, ocls: cls, oplays: rows.filter(([, id]) => !shown.includes(id)) });
+  }
   return { v: 1, rules: dict.rules, seed: SEED, records };
 }
 
@@ -669,6 +699,11 @@ test('agreement cases: the edges answer as the rules say', () => {
   for (const edge of ['edge/created-old', 'edge/created-deck', 'edge/created-again']) {
     assert.equal(typeof by[edge][1], 'string', edge);
     assert.equal(by[edge][1], by['edge/created-deck'][1], edge);
+  }
+  // A10: the quest, the objectives and the Secret the record names decide the call; without them nothing is named.
+  for (const [name, key] of [['quest', 'Quest Priest'], ['objectives', 'End of Turnadin'], ['secret', 'Secret Mage']]) {
+    assert.equal(by[`edge/a10-${name}`][1], key, name);
+    assert.equal(by[`edge/a10-${name}-before`][1], null, `${name} before`);
   }
   for (const edge of ['edge/skin', 'edge/unknown-hero', 'edge/no-hero']) assert.deepEqual(by[edge], by['edge/ranked'], edge);
   for (const edge of ['edge/other-hero', 'edge/neutral-hero', 'edge/second-hero']) assert.deepEqual(by[edge], [null, by['edge/ranked'][1]], edge);

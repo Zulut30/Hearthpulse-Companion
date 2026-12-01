@@ -164,8 +164,9 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>
-    /// Kept Ranked and Casual games (A7): the pool reads the opponent cards the app's archetype guess read, short of one the
-    /// record never names. Prints the pool dictionary's answers, also counting every shown card as before the flag.
+    /// Kept Ranked and Casual games (A7, A10): the pool reads the opponent cards the app's archetype guess read, short of one
+    /// the replay never showed face up. Prints the pool dictionary's answers, also counting every shown card as before the
+    /// flag, and the card backs the record names.
     /// </summary>
     [RealLogsFact(gameType: "GT_RANKED")]
     public void Kept_constructed_games_flag_the_opponent_cards_the_app_does_not_read()
@@ -178,7 +179,7 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
         string? ClassOf(GameRecord game) => game.OpponentClass is { Length: > 0 } known ? known
             : classes.FirstOrDefault(c => DeckString.ClassHero(c) is { } hero && game.OpponentHeroCardId is { } id
                 && id.StartsWith(hero, StringComparison.Ordinal) && (id.Length == hero.Length || char.IsLower(id[hero.Length])));
-        int games = 0, plays = 0, made = 0, unnamed = 0, agree = 0, agreedBefore = 0;
+        int games = 0, plays = 0, made = 0, unnamed = 0, agree = 0, agreedBefore = 0, backs = 0, backsNamed = 0;
         foreach (var (game, _) in KeptGames(store))
         {
             if (game.Mode is not ("Ranked" or "Casual") || game.Mulligan is null || store.Load(game.Replay) is not { } text
@@ -192,13 +193,18 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
             Assert.All(rows, r => Assert.Equal(3, r.Count));
             plays += rows.Count;
             made += rows.Count(r => (int)r[2]! == 1);
+            var replay = MatchReplay.ParseSeen(text)!;
+            var theirPlays = replay.Frames
+                .Where(f => f.Action is { Kind: ReplayActionKind.Play, Player: ReplayPlayer.Opponent, ActorRef: not null } && !f.Mulligan).ToList();
+            var gameBacks = theirPlays.Count(f => f.Action.CardId is null);
+            var gameBacksNamed = rows.Count - (theirPlays.Count - gameBacks);
+            backs += gameBacks;
+            backsNamed += gameBacksNamed;
 
             var app = GameCards.Turns(game.OpponentCards).Select(c => c.CardId).ToHashSet(StringComparer.Ordinal);
             var pool = rows.Where(r => (int)r[2]! == 0).Select(r => (string)r[1]!).ToHashSet(StringComparer.Ordinal);
             var shown = rows.Select(r => (string)r[1]!).ToHashSet(StringComparer.Ordinal);
-            Assert.Subset(app, pool);
             var notNamed = app.Except(pool).ToList();
-            Assert.All(notNamed, card => Assert.DoesNotContain(card, shown));
             unnamed += notNamed.Count > 0 ? 1 : 0;
 
             var meta = metas.GetValueOrDefault(ConstructedMeta.FormatKeyOf(game.Format) ?? string.Empty);
@@ -209,11 +215,15 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
             agreedBefore += ofApp == before ? 1 : 0;
             output.WriteLine($"{game.StartedAt:g} {game.Mode} {opponentClass}: {rows.Count} plays, {rows.Count(r => (int)r[2]! == 1)} created;"
                 + $" app {ofApp ?? "-"}, pool {ofPool ?? "-"}, every card {before ?? "-"}"
-                + (notNamed.Count > 0 ? $"; not in the record: {string.Join(", ", notNamed)}" : string.Empty));
+                + (gameBacks > 0 ? $"; card backs {gameBacks}, named {gameBacksNamed}" : string.Empty)
+                + (notNamed.Count > 0 ? $"; not in the record (never face up in the replay): {string.Join(", ", notNamed)}" : string.Empty));
+            Assert.Subset(app, pool);
+            Assert.All(notNamed, card => Assert.DoesNotContain(card, replay.OpponentShown));
         }
 
         output.WriteLine($"{games} games, {plays} opponent plays, {made} created; the pool names the app's archetype in {agree}, "
-            + $"counting every card in {agreedBefore}; {unnamed} games with a card the record does not name");
+            + $"counting every card in {agreedBefore}; {unnamed} games with a card the record does not name; "
+            + $"{backs} card backs played, {backsNamed} named");
         Assert.True(games > 0);
     }
 

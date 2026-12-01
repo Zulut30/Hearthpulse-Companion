@@ -18,7 +18,8 @@ namespace Hearthpulse.Core.GameStats;
 /// </summary>
 /// <remarks>
 /// Only what the local player saw during the game (ADR 0005): a Constructed replay is read without its post-game part
-/// (<see cref="MatchReplay.ParseSeen"/>), so an opponent card is in the record only once the game showed it. No name,
+/// (<see cref="MatchReplay.ParseSeen"/>), so an opponent card is in the record only once the game showed it; a card back
+/// it played takes the card the history row counts for it (<c>opponent_cards</c>) once an event showed that card. No name,
 /// BattleTag, account, deck name or legend number: the rank is its league (plus one band inside Diamond), the rating is
 /// rounded down to 500.
 /// </remarks>
@@ -236,6 +237,42 @@ public static class GameStatsRecord
         return new JsonArray(Turn(turn), card, at >= 0 ? 0 : 1);
     }
 
+    /// <summary>
+    /// Each card back the opponent played (a Secret, an objective) takes, at its place and turn, a history-row deck play of
+    /// that turn the face-up plays left and an event line showed face up later (a Secret gone off, an objective ended).
+    /// </summary>
+    private static void NameCardBacks(JsonArray opponent, List<(int At, int Turn)> backs, List<CardTurn>? deckPlays, IReadOnlySet<string> shown)
+    {
+        if (deckPlays is null || backs.Count == 0)
+        {
+            return;
+        }
+
+        // The row counts a card's use on the table (a location, a minion's ability) as a play too: never a card back.
+        var faceUp = opponent.Select(row => row!.AsArray()[1]!.GetValue<string>()).ToHashSet(StringComparer.Ordinal);
+        var named = new List<(int At, JsonArray Row)>();
+        foreach (var (at, turn) in backs)
+        {
+            var left = deckPlays.FindIndex(p => p.Turn == turn && shown.Contains(p.CardId) && !faceUp.Contains(p.CardId));
+            if (left >= 0)
+            {
+                named.Add((at, new JsonArray(Turn(turn), deckPlays[left].CardId, 0)));
+                deckPlays.RemoveAt(left);
+            }
+        }
+
+        // From the last, so the places of the earlier ones hold.
+        for (var i = named.Count - 1; i >= 0; i--)
+        {
+            opponent.Insert(named[i].At, named[i].Row);
+        }
+
+        while (opponent.Count > MaxOpponentPlays)
+        {
+            opponent.RemoveAt(opponent.Count - 1);
+        }
+    }
+
     private static void Constructed(JsonObject record, MatchReplay replay, HashSet<string>? deck, List<CardTurn>? opponentDeck, CardDb? cards)
     {
         if (replay.Mulligan is { Offered.Count: > 0 } m)
@@ -254,9 +291,16 @@ public static class GameStatsRecord
 
         var plays = new JsonArray();
         var opponent = new JsonArray();
+        var backs = new List<(int At, int Turn)>();
         for (var i = 1; i < replay.Frames.Count && plays.Count < MaxPlays; i++)
         {
             var frame = replay.Frames[i];
+            if (frame.Action is { Kind: ReplayActionKind.Play, CardId: null, Player: ReplayPlayer.Opponent, ActorRef: not null } && !frame.Mulligan)
+            {
+                backs.Add((opponent.Count, frame.PlayerTurn));
+                continue;
+            }
+
             if (frame.Action is not { Kind: ReplayActionKind.Play, CardId: { } card } action || frame.Mulligan)
             {
                 continue;
@@ -273,6 +317,7 @@ public static class GameStatsRecord
             }
         }
 
+        NameCardBacks(opponent, backs, opponentDeck, replay.OpponentShown);
         record["plays"] = plays;
         record["oplays"] = opponent;
 

@@ -31,7 +31,7 @@ Built from the game's history row and its saved replay, after the game, off the 
 | `res`, `first` | `W` `L` `T`; whether you went first | history row |
 | `mull` | `{o, k, r, n}`: offered, kept, replaced, received (the Coin left out) | replay |
 | `plays` | `[turn, card, mana spent, created]`: every card you played; created = not in the deck list (0 without a deck) | replay frames |
-| `oplays` | `[turn, card, created]`: cards the opponent played face up; created = 1 when the card was not in its starting deck (made during the game, taken from you, the Coin), as for the opponent's archetype the app reads only its deck cards; `[turn, card]` when the history row has no card facts of the game (Arena, Brawl, a game picked up after the mulligan) | replay frames + history row (`opponent_cards`) |
+| `oplays` | `[turn, card, created]`: cards the opponent played face up (a quest too), and each card back it played (a Secret, an objective: face down in the replay) once an event line showed that card face up (a Secret going off, an objective ending): the deck card the history row counts on that turn that no face-up play took and that was not played face up (the row counts a location's use too), at the turn it was played; created = 1 when the card was not in its starting deck (made during the game, taken from you, the Coin), as for the opponent's archetype the app reads only its deck cards; `[turn, card]` when the history row has no card facts of the game (Arena, Brawl, a game picked up after the mulligan), and then a card back stays out | replay frames + history row (`opponent_cards`) |
 | `choices` | `[turn, kind, source, [offered], [picked]]`, kind from the source's mechanics: `discover` `adapt` `chooseone` `dredge` `excavate` `choice` | replay |
 | `draws` | `[turn, card, created]`: every card that came into your hand after the mulligan | replay |
 | `exc` | `[turn, treasure]`: Excavate treasures that came into your hand | replay + `Excavate.Treasures` |
@@ -47,7 +47,11 @@ Lists are cut at the server's limits (400 plays, 120 choices, 300 draws, 6 mulli
 
 **Only what the player saw** (ADR 0005). A Constructed replay is read with `MatchReplay.ParseSeen`, which leaves out the
 post-game part (`N`/`K` lines: what the log revealed at the end about card backs), so an opponent card that was never
-shown (a secret that did not trigger, a card left in hand) has no name in the record. No player name, BattleTag,
+shown (a secret that did not trigger, a card left in hand) has no name in the record. A card back the opponent played
+is named from the history row instead (`opponent_cards`, the cards the app's archetype guess reads) once an event line
+showed that card face up (a Secret going off, an objective ending), at the turn it was played, as the match page shows
+it after the game (match-replay.md). An objective still in play at the end stays out: the replay keeps the opponent's
+objectives face down. Nothing of this is read during the game. No player name, BattleTag,
 account id, deck name, legend number or exact rating. `GameStatsRealLogTests` checks this on the kept logs; the
 server rebuilds every record from known fields only, so anything else is dropped.
 
