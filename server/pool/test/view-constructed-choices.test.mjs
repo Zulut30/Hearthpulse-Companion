@@ -9,6 +9,7 @@ import test from 'node:test';
 import * as choicesView from '../node/records/views/constructed-choices.mjs';
 import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView } from '../node/records/loader.mjs';
+import { steadyNumbers } from './records-audit.mjs';
 import { ranked, recordsKit } from './records-kit.mjs';
 
 const VIEW = 'constructed-choices';
@@ -235,26 +236,58 @@ test('m6: d4-legend − d4-1 would be one installation\'s picks at legend; d4-1 
   }
 });
 
-test('m6 for the win rate: the games that took an option in a bucket are checked against those of the wider bucket', () => {
-  const kit = kitOf();
-  // SRC_1 offers A B in every game. Installations 1-5 at diamond 4-1: two won games taking A. Installations 6-10 at
-  // legend: two lost games taking B; installation 6 also one won game taking A.
+/**
+ * SRC_1 offers A B in every game. Installations 1-5 at diamond 4-1: two won games taking A, and with `lost` two lost
+ * games taking B. Installations 6-10 at legend: two lost games taking B; installation 6 also one won game taking A.
+ */
+function bucketsOfTaken(kit, { lost }) {
   const ab = taken => [choice('SRC_1', ['OPT_A', 'OPT_B'], [taken])];
-  for (let n = 1; n <= 5; n++) for (let g = 0; g < 2; g++) kit.add(n, ranked({ rank: 'diamond', band: 'd4-1', res: 'W', choices: ab('OPT_A') }));
+  for (let n = 1; n <= 5; n++) {
+    for (let g = 0; g < 2; g++) kit.add(n, ranked({ rank: 'diamond', band: 'd4-1', res: 'W', choices: ab('OPT_A') }));
+    for (let g = 0; g < (lost ? 2 : 0); g++) kit.add(n, ranked({ rank: 'diamond', band: 'd4-1', res: 'L', choices: ab('OPT_B') }));
+  }
   for (let n = 6; n <= 10; n++) for (let g = 0; g < 2; g++) kit.add(n, ranked({ rank: 'legend', res: 'L', choices: ab('OPT_B') }));
   kit.add(6, ranked({ rank: 'legend', res: 'W', choices: ab('OPT_A') }));
+}
+
+test('m6 for the win rate: the games that took an option in a bucket are checked against those of the wider bucket', () => {
+  const kit = kitOf();
+  bucketsOfTaken(kit, { lost: true });
   kit.refresh();
-  // By hand: the source and both options hold every game: all and d4-legend 21 games of 10 installations, diamond and
-  // d4-1 10 of 5, legend 11 of 5; every difference is 10 or 11 games of 5 installations, so all of them are listed.
-  // The games that took A: all and d4-legend 11 of 6 installations, diamond and d4-1 10 of 5; the difference is
-  // installation 6's one won game at legend, so A's win rate goes at diamond and d4-1: 11 of 11 less 10 of 10 would
-  // be that game. The games that took B are all at legend: 10 of 5 installations in all, legend and d4-legend.
+  // By hand: the source and both options hold every game: all and d4-legend 31 games of 10 installations, diamond and
+  // d4-1 20 of 5, legend 11 of 5; every difference is 11 or 20 games of 5 installations, so all of them are listed.
+  // The games that took A: all and d4-legend 11 of 6 installations, diamond and d4-1 10 of 5, legend 1 of 1; all −
+  // diamond is installation 6's one won game at legend, so A's win rate goes at diamond and d4-1: 11 of 11 less 10 of
+  // 10 would be that game. The games that took B: all and d4-legend 20 of 10 installations, diamond, d4-1 and legend
+  // 10 of 5 each; every difference is 10 games of 5 installations, so B's win rate is listed everywhere.
   for (const rank of ['d4-1', 'diamond']) {
-    assert.deepEqual(kit.answer(VIEW, { rank }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 10, installs: 5, options: [
-      option('OPT_A', 10, RATE(10, 10), null),
-      option('OPT_B', 10, RATE(0, 10), null),
+    assert.deepEqual(kit.answer(VIEW, { rank }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 20, installs: 5, options: [
+      option('OPT_A', 20, RATE(10, 20), null),
+      option('OPT_B', 20, RATE(10, 20), RATE(0, 10)),
     ] }] }, rank);
   }
+  assert.deepEqual(kit.answer(VIEW, { rank: 'legend' }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 11, installs: 5, options: [
+    option('OPT_A', 11, RATE(1, 11), null),
+    option('OPT_B', 11, RATE(10, 11), RATE(0, 10)),
+  ] }] });
+  for (const rank of ['all', 'd4-legend']) {
+    assert.deepEqual(kit.answer(VIEW, { rank }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 31, installs: 10, options: [
+      option('OPT_A', 31, RATE(11, 31), RATE(11, 11)),
+      option('OPT_B', 31, RATE(20, 31), RATE(0, 20)),
+    ] }] }, rank);
+  }
+});
+
+test('a source whose games are all the games that took an option is those games: it goes when they go (A6 round 4)', () => {
+  const kit = kitOf();
+  bucketsOfTaken(kit, { lost: false });
+  kit.refresh();
+  // By hand: at diamond and d4-1 the source, both options and the games that took A are the same 10 won games of
+  // installations 1-5, so they share one fate ("Twins", docs/analytics-records.md). The games that took A go there
+  // (all − diamond would be installation 6's one game at legend), and the source goes with them: nothing is listed.
+  // Before A6 round 4 the source stayed with A's win rate hidden. all and d4-legend: 21 games of 10 installations; A
+  // taken in 11 won games of 6 installations, B in 10 lost games of 5 (all at legend, nothing to subtract).
+  for (const rank of ['d4-1', 'diamond']) assert.deepEqual(kit.answer(VIEW, { rank }).data, NONE, rank);
   for (const rank of ['all', 'd4-legend']) {
     assert.deepEqual(kit.answer(VIEW, { rank }).data, { sources: [{ source: 'SRC_1', kind: 'discover', offers: 21, installs: 10, options: [
       option('OPT_A', 21, RATE(11, 21), RATE(11, 11)),
@@ -294,4 +327,89 @@ test('a forget withdraws the view; ten minutes after the last pass it is rebuilt
   assert.deepEqual(src1.options[0], option('OPT_A', 28, RATE(18, 28), RATE(9, 18)));
   assert.deepEqual([src2.source, src2.offers, src2.installs], ['SRC_2', 9, 9]);
   assert.deepEqual(src2.options[0], option('OPT_E', 9, RATE(9, 9), RATE(0, 9)));
+});
+
+/** Eight noise keys as steadyNumbers makes them, and four more. */
+const KEYS = Array.from({ length: 12 }, (_, k) => (k + 1).toString(16).repeat(64));
+
+/** A kit of the view with records filled by `fill`, its pass run with the noise key `key` (null: no noise). */
+const noisyOf = fill => key => {
+  const kit = recordsKit({ views: [choicesView], noise: key });
+  fill(kit);
+  kit.refresh();
+  return kit;
+};
+
+/**
+ * Installations 1-8 play four won or lost Standard games each. Every game offers A B C from SRC_1 and takes one of
+ * them in turn; each installation's first game has a second SRC_1 choice, so SRC_1 has more choices than games. Their
+ * last two games also offer E F from SRC_2, once a game, taking one in turn. No share is 0 or 1 without noise.
+ */
+function mixed(kit) {
+  const abc = ['OPT_A', 'OPT_B', 'OPT_C'];
+  for (let n = 1; n <= 8; n++) {
+    for (let g = 0; g < 4; g++) {
+      const choices = [choice('SRC_1', abc, [abc[(n + g) % 3]])];
+      if (g === 0) choices.push(choice('SRC_1', abc, [abc[(n + 1) % 3]], 'discover', 5));
+      if (g >= 2) choices.push(choice('SRC_2', ['OPT_E', 'OPT_F'], [(n + g) % 2 === 0 ? 'OPT_E' : 'OPT_F'], 'choice', 6));
+      kit.add(n, ranked({ res: (n + 2 * g) % 3 === 0 ? 'L' : 'W', choices }));
+    }
+  }
+}
+
+test('under noise every count moves and only the installations stay (steadyNumbers, A6 round 4)', () => {
+  // Without noise every count of the answer is there: two sources, each option with both shares.
+  const exact = noisyOf(mixed)(null);
+  const { sources } = exact.answer(VIEW).data;
+  exact.close();
+  assert.deepEqual(sources.map(s => [s.source, s.offers, s.options.length]), [['SRC_1', 40, 3], ['SRC_2', 16, 2]]);
+  assert.ok(sources.every(s => s.options.every(o => o.picked !== null && o.winrate !== null)));
+  // offers, offered and the counts of both shares move under some key: published through ctx.stats.
+  const ask = kit => ['all', 'gold'].map(rank => kit.answer(VIEW, { rank }).data);
+  assert.deepEqual(steadyNumbers(noisyOf(mixed), ask), ['*.sources.*.installs']);
+});
+
+/**
+ * Installations 1-5. SRC_1: 1-3 play two games, 4-5 one; each offers A B, the first game of each installation takes A
+ * and is won, the second takes B and is lost; the first games of 1 and 2 add a choice offering A C, taking C. SRC_2,
+ * in games of its own: 1-2 play two games, 3-5 one, each offering E F, the first taking E and won, the second F and
+ * lost; the first games of 1 and 2 add a choice offering E G, taking G.
+ */
+function nearTen(kit) {
+  for (let n = 1; n <= 5; n++) {
+    for (let g = 0; g < (n <= 3 ? 2 : 1); g++) {
+      const choices = [choice('SRC_1', ['OPT_A', 'OPT_B'], [g === 0 ? 'OPT_A' : 'OPT_B'])];
+      if (g === 0 && n <= 2) choices.push(choice('SRC_1', ['OPT_A', 'OPT_C'], ['OPT_C'], 'discover', 5));
+      kit.add(n, ranked({ res: g === 0 ? 'W' : 'L', choices }));
+    }
+    for (let g = 0; g < (n <= 2 ? 2 : 1); g++) {
+      const choices = [choice('SRC_2', ['OPT_E', 'OPT_F'], [g === 0 ? 'OPT_E' : 'OPT_F'], 'choice')];
+      if (g === 0 && n <= 2) choices.push(choice('SRC_2', ['OPT_E', 'OPT_G'], ['OPT_G'], 'choice', 5));
+      kit.add(n, ranked({ res: g === 0 ? 'W' : 'L', choices }));
+    }
+  }
+}
+
+test('offered is its share\'s published denominator: under noise it stays on the side of 10 the share was decided on', () => {
+  // By hand, without noise: SRC_1 8 games of 5 installations, 10 choices. A offered 10 times in 8 games, taken in the
+  // 5 first games, all won: 5 of 10, a value. B offered in the 8 games, taken in 3: no value. C has 2 installations.
+  // SRC_2 7 games of 5 installations, 9 choices. E offered 9 times in 7 games, taken in the 5 first games: 5 of 9, no
+  // value. F offered 7 times, taken twice. G has 2 installations. The taken games of B and F have under 5.
+  const exact = noisyOf(nearTen)(null);
+  assert.deepEqual(exact.answer(VIEW).data, { sources: [
+    { source: 'SRC_1', kind: 'discover', offers: 10, installs: 5, options: [option('OPT_A', 10, RATE(5, 10), RATE(5, 5)), option('OPT_B', 8, RATE(3, 8), null)] },
+    { source: 'SRC_2', kind: 'choice', offers: 9, installs: 5, options: [option('OPT_E', 9, RATE(5, 9), RATE(5, 5)), option('OPT_F', 7, RATE(2, 7), null)] },
+  ] });
+  exact.close();
+  // A count of 10 or 9 moves by up to 2 and keeps its side: A shows 10 to 12 with its share, E 7 to 9 without one, and
+  // offered is the share's den under every key (a count of its own read 8 or 9 for A, 10 or 11 for E).
+  for (const key of KEYS) {
+    const kit = noisyOf(nearTen)(key);
+    const options = new Map(kit.answer(VIEW).data.sources.flatMap(s => s.options.map(o => [o.card, o])));
+    kit.close();
+    for (const o of options.values()) assert.equal(o.offered, o.picked.den, `${o.card}, key ${key[0]}`);
+    const [a, e] = [options.get('OPT_A'), options.get('OPT_E')];
+    assert.ok(a.offered >= 10 && a.offered <= 12 && a.picked.value !== null, `A, key ${key[0]}: ${JSON.stringify(a)}`);
+    assert.ok(e.offered >= 7 && e.offered <= 9 && e.picked.value === null, `E, key ${key[0]}: ${JSON.stringify(e)}`);
+  }
 });
