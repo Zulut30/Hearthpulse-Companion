@@ -89,13 +89,13 @@ test('AC7: after the pass the view is published, and the routes that were there 
 
   const health = await (await get(f.pool, '/healthz')).json();
   assert.deepEqual({ ...health.records, built: typeof health.records.built, passMs: typeof health.records.passMs },
-    { built: 'number', next: publicationTime(publicationOf(health.records.built) + 1), views: 2, published: 2, withdrawn: 0, slices: 0, failed: 0,
+    { built: 'number', next: publicationTime(publicationOf(health.records.built) + 1), views: 2, published: 2, withdrawn: 0, withdrawals: {}, failed: 0,
       passMs: 'number', under0: 0 });
   assert.ok(Number.isSafeInteger(health.records.passMs) && health.records.passMs >= 0, 'the last pass in whole milliseconds (m5)');
   assert.equal(JSON.stringify(health).includes(iid(0)), false);
 });
 
-test('AC6 on the service: the minute upkeep that deletes nothing keeps the views; a forget withdraws its slices until the next publication', async t => {
+test('AC6 on the service: the minute upkeep that deletes nothing keeps the views; a forget withdraws its views until the next publication', async t => {
   const recordLines = [];
   const f = await setup(t, { records: { ...RECORDS, log: line => recordLines.push(JSON.parse(line)) } });
   await seed(f.pool);
@@ -108,15 +108,15 @@ test('AC6 on the service: the minute upkeep that deletes nothing keeps the views
   assert.equal((await f.pool.refreshRecords({ now: at })).built, false);
 
   assert.deepEqual(await (await post(f.pool, '/v1/events/forget', { iid: iid(0) })).json(), { ok: true, deleted: 2 });
-  for (const path of ['test-winrate', 'test-winrate?rank=gold', 'test-trace']) {
+  // Both views took its records: each goes as a whole, also a slice its records are not in.
+  for (const path of ['test-winrate', 'test-winrate?rank=gold', 'test-winrate?rank=silver', 'test-trace']) {
     const a = await (await get(f.pool, `/v2/analytics/records/${path}`)).json();
     assert.deepEqual([a.available, a.reason, a.data], [false, 'rebuilding', null], path);
   }
-  const silver = await (await get(f.pool, '/v2/analytics/records/test-winrate?rank=silver')).json();
-  assert.equal(silver.available, true, "a slice the forget's records are not in");
-  assert.deepEqual(recordLines, [{ ok: true, status: 'records_noise_key', change: 'made' }, { ok: true, status: 'records_withdrawn', views: 2, slices: 3 }],
-    'one line, after the forget committed');
-  assert.equal((await (await get(f.pool, '/healthz')).json()).records.slices, 3);
+  assert.deepEqual(recordLines, [{ ok: true, status: 'records_noise_key', change: 'made' },
+    { ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }],
+    'a line a view, after the forget committed');
+  assert.deepEqual((await (await get(f.pool, '/healthz')).json()).records.withdrawals, { 'test-trace': 1, 'test-winrate': 1 });
   assert.equal((await f.pool.refreshRecords({ now: at + 3_600_000 })).built, false, 'nothing is rebuilt in the day');
   assert.equal((await f.pool.refreshRecords({ now: publicationTime(publicationOf(at) + 1) })).built, true, 'the next publication');
   const rebuilt = await (await get(f.pool, '/v2/analytics/records/test-winrate')).json();
@@ -160,7 +160,7 @@ test('N5: a malformed balance-patches.json switches the views off with its own l
       'the rows published under the old file are gone');
     const health = await (await get(pool, '/healthz')).json();
     assert.deepEqual({ ...health.records, built: typeof health.records.built, next: typeof health.records.next, passMs: typeof health.records.passMs },
-      { built: 'number', next: 'number', views: 0, published: 0, withdrawn: 0, slices: 0, failed: 0, passMs: 'number', under0: 0 });
+      { built: 'number', next: 'number', views: 0, published: 0, withdrawn: 0, withdrawals: {}, failed: 0, passMs: 'number', under0: 0 });
   } finally {
     await pool.close();
   }

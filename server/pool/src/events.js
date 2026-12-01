@@ -11,7 +11,7 @@
 // records are never published, and a forget or a clean-up withdraws both published views with the records.
 // A finished Arena run is one record of its own (mode "arena_run", contract K1 of TASK-2026-11-26-pro-collection). The
 // Node service also publishes the views of node/records from the records once a day (docs/analytics-records.md): a
-// forget withdraws the slices its records are in until the next publication.
+// forget withdraws the views that took its records until the next publication.
 
 const CARD = /^[A-Za-z0-9_]{3,64}$/;
 const TRIBE = /^[A-Z0-9_]{2,24}$/;
@@ -54,8 +54,8 @@ const PAIR_FORMATS = new Set(["standard", "wild"]);
 // Every published view built from the records: withdrawn together whenever records are deleted.
 const WITHDRAW = "DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')";
 // The views of the Node service's record pass are `snap` rows with this prefix (node/records/index.mjs; none in D1),
-// published once a day from the records of the 90 days up to that day. A forget withdraws the slices of the deleted
-// records through env.RECORDS (the Node service's hook, in the forget's transaction; docs/analytics-records.md,
+// published once a day from the records of the 90 days up to that day. A forget withdraws the views that took the
+// deleted records through env.RECORDS (the Node service's hook, in the forget's transaction; docs/analytics-records.md,
 // "Deletion"). The clean-up withdraws a view only when its publication read a record the clean-up deletes, which a
 // view published in the last 91 days never did: 180 days old is older than any view reads. Read before the delete.
 export const RECORD_VIEWS = "records:";
@@ -246,8 +246,8 @@ export async function submitEvents(body, env, reply) {
 /** POST /v1/events/forget: {iid}. Deletes every record that install sent. Only the app knows its install id. */
 export async function forgetEvents(body, env, reply) {
   if (typeof body?.iid !== "string" || !HEX32.test(body.iid)) return reply({ error: "send {iid}" }, 400);
-  // The Node service withdraws the slices of its record views these records are in, in the request's transaction. Its
-  // hook is synchronous (node:sqlite), as the batch below is: every write of a forget is done when this call returns.
+  // The Node service withdraws its record views that took these records, in the request's transaction. Its hook is
+  // synchronous (node:sqlite), as the batch below is: every write of a forget is done when this call returns.
   env.RECORDS?.forget(body.iid);
   // One batch (a transaction in D1 and in the Node service): the records and every view built from them go together,
   // and the fence rises with them, so a build that read these records before the delete cannot publish them after it.

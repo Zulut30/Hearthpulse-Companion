@@ -15,7 +15,7 @@ Only the Node service computes these views; the Cloudflare Worker serves none of
 
 ```
 server/pool/
-  src/events.js              intake of records (K1 fields), forget and clean-up: a forget withdraws its slices (env.RECORDS)
+  src/events.js              intake of records (K1 fields), forget and clean-up: a forget withdraws its views (env.RECORDS)
   node/server.mjs            route GET /v2/analytics/records/<view>, the pass timer, the forget hook, /healthz `records`
   node/records/
     index.mjs                refresh(db, opts) · answer(db, view, params, opts) · forget(db, iid, opts) · withdraw(db) · status(db)
@@ -49,9 +49,9 @@ one reading a day, not dozens):
   window it belongs to (`add`); then takes each view's `groups` of every window to the nesting check ("Nested
   groups"), and finally `finish`es each view in each window;
 - publishes every view in the same transaction: `snap` row `records:<view>` (`last_row` = records counted,
-  `built` = publication time, `body` = the snapshot), its rows of slices ("Deletion") and the state row `records`
+  `built` = publication time, `body` = the snapshot), its index ("Deletion") and the state row `records`
   (count, time, publication day, failed views, `passMs`, groups hidden for a corner under 0). Rows of views that no
-  longer load are deleted, with their rows of slices. The first pass with a key makes the pool's noise key, `snap` row
+  longer load are deleted, with their index. The first pass with a key makes the pool's noise key, `snap` row
   `records-key` ("Noise"), and says so in one line `{"ok":true,"status":"records_noise_key","change":"made"}`
   (`"replaced"` when a view row was there before: the key was lost and every count takes a new shift; passes that ran
   with no view, as production's from deploy 1 on, published nothing, so their pool's first key is `made`, review m13).
@@ -63,8 +63,8 @@ took, from its first read to its last write, in `/healthz`; a pass over 5 second
 A view that throws in `start`, `add`, `groups` or `finish`, whose groups break their nesting (stage `groups`), or
 whose snapshot would hold an install id or a record id of the pass, is not published: one line `records_view_failed`
 with its key, the stage and, for a throw, `cause`: our code (`noise_name`, `nesting_outside`, `nesting_undeclared`,
-...) or `error`, never the error's text, which could quote a record (review n7). Its previous row stays, with its rows
-of slices, served with `stale: true`; the other views publish. It is tried again by the next day's publication. A
+...) or `error`, never the error's text, which could quote a record (review n7). Its previous row stays, with its
+index, served with `stale: true`; the other views publish. It is tried again by the next day's publication. A
 deriver that throws leaves its fields of that record unset and is reported once a pass (`records_derive_failed` with
 the count). A failure of the pass itself rolls everything back (`records_refresh_failed`).
 
@@ -435,8 +435,9 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   shifts (σ 1.6, right by chance in 23 %); a group whose records did not change keeps its numbers. Read over many
   publications, it is the increment above. What bounds it besides: one publication a day, so the difference is a day of
   every installation's records; the route serves the current snapshot only; the records carry no name or id. A
-  deletion makes no snapshot: its slices answer `rebuilding` until the next publication, which counts a day of other
-  records as well ("Deletion"), and deleting and sending records to move a group is "Feeding" above.
+  deletion makes no snapshot: the views that took its records answer `rebuilding` until the next publication, which
+  counts a day of other records as well ("Deletion"), and deleting and sending records to move a group is "Feeding"
+  above.
 - **One count as a count and as a mean's sum** (review m14 (c), E1). `arena-classes` publishes a class's wins as its
   win rate's `num` (named `wins`) and inside its mean of wins (`wins.sum`): two steady parts, the sum's times the values'
   root mean square, since a count and a sum live in other scales. Read together under feeding (a run of known wins
@@ -454,8 +455,8 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   exact in that pair of snapshots, and at |d| = 4 both parts are known. Bounded by: one draw a patch for the unknown
   build, whose 30 days roll every day anyway (the difference of two days cancels its steady part already), and a change
   of twins needs records to leave or come around the group.
-- **What a withdrawal tells.** Which slices a forget withdrew, and when, says which slices that installation's
-  published records were in ("Deletion").
+- **What a withdrawal tells.** Which views a forget withdrew, and when, says which views took that installation's
+  records: their line and modes, not what it played in them ("Deletion").
 - A slice whose rest is a rare trait (a region, a legend place, a single player) is added only after hearthpulse-legal
   (LEGAL L-m1).
 
@@ -616,7 +617,7 @@ from the published row, parsed once per build and kept in memory; `cache-control
 |---|---|
 | `available: true` | published; `stale: true` when the numbers are older than the publication they should come from: this view failed in the last publication, or the day's publication is 15 minutes late or more (records that came in since are no reason: they wait for the next day by rule) |
 | `not_published` | the view was never published |
-| `rebuilding` | the slice was withdrawn by a deletion, or the view was published under other rules; the next day's publication brings it back |
+| `rebuilding` | the view was withdrawn by a deletion (a forget of an installation whose records it took: every slice of it), or was published under other rules; the next day's publication brings it back |
 | `no_window` | the requested window is not in the snapshot; `windows` lists those that are |
 | `unsupported_mode` | the view's `unsupported(params)` said so |
 | 400 `invalid_query` | an unknown or repeated parameter, a value a validator refuses, a malformed `window` or `patch` |
@@ -639,45 +640,52 @@ game is the view's rule, not the pass's: deck rows come from `ctx.stats.deckRows
 
 The owner's decision of 2026-12-01: a deletion takes away the numbers it is in at once, and publishes no new snapshot
 until the next day's publication. A new noisy snapshot after each deletion would be one more reading to average, and
-one rebuilt with the same noise would differ from the one before by the deleted records alone.
+one rebuilt with the same noise would differ from the one before by the deleted records alone. The coordinator's of
+the same day (A6 round 8): the whole view goes, not the slices the records are in, so a withdrawal does not tell what
+the installation played.
 
-- **A forget** (`POST /v1/events/forget`) withdraws the slices of every published view that installation's records
-  are in, in the forget's own transaction (`forget(db, iid)` of `index.mjs`, called by `src/events.js` through
-  `env.RECORDS` before the delete; a forget that fails withdraws nothing). Those slices answer `rebuilding` until the
-  next publication, which counts without the deleted records; every other slice keeps the numbers it had, and nothing
-  is rebuilt. Once the forget commits the service logs one line `{"ok":true,"status":"records_withdrawn","views":…,
-  "slices":…}` (counts, nothing of the installation); `/healthz` counts the slices withdrawn until the next publication
-  (`records.slices`).
-- **Which slices.** A publication writes, for each view, its slices (`snap` row `records-slices:<view>`: a window and
-  the values of the query's parameters) and, for each installation, the slices its records are in (`records-in:<view>:
-  <key>`, `key` 16 hex characters of SHA-256 of the install id: no install id is kept outside the records). A slice is
-  that of a group a number of the view stood on (a helper read it after the check, or it counted in a `suppressed`): its
-  window and its coordinates that the query names; a coordinate the group lacks stands for any value of that
-  parameter, so a class's own group withdraws the slices of every archetype of that class, and a view whose slice of
-  one value shows a wider group's numbers is withdrawn with it. A window where no number stood on a group (a view that
-  publishes records one by one) is one slice of any value. A forget withdraws the slices in its installation's rows
-  (`records-out:<view>`, with the snapshot's `built`) and deletes those rows; rows that cannot be read withdraw their
-  view as a whole (`records_slices_unreadable`). A view that failed in the last publication keeps its rows with its
-  snapshot, so a forget withdraws from what is served. The next publication replaces every row.
+- **A forget** (`POST /v1/events/forget`) withdraws, as a whole, every published view whose publication took that
+  installation's records, in the forget's own transaction (`forget(db, iid)` of `index.mjs`, called by `src/events.js`
+  through `env.RECORDS` before the delete; a forget that fails withdraws nothing). Every slice of such a view answers
+  `rebuilding` until the next publication, which counts without the deleted records; the other views keep the numbers
+  they had, and nothing is rebuilt. Once the forget commits the service logs a line for each view it withdrew,
+  `{"ok":true,"status":"records_withdrawn","view":…,"withdrawals":…}`: the view and how many forgets withdrew it
+  since its publication, nothing of the installation; `/healthz` has the same counts by view
+  (`records.withdrawals`).
+- **Which views.** A publication writes, for each view, its index: the installations whose records it took in any of
+  its windows (`snap` row `records-in:<view>`, their keys, 16 hex characters of SHA-256 of the install id each: no
+  install id is kept outside the records). Every record the view took counts, not only those a published number stood
+  on, so whether a view goes depends on its line, modes and windows alone, never on whether the groups of the
+  installation's class or archetype were published. A forget withdraws each view whose index holds its key
+  (`body = ''`), takes the key out, and counts the withdrawal (`records-out:<view>`, with the snapshot's `built`); a
+  view it finds withdrawn already counts it all the same. Every index is read, also that of a view that no longer
+  loads, so no key of the installation is left. An index that cannot be read withdraws its view
+  (`records_index_unreadable`). A view that failed in the last publication keeps its index with its snapshot, so a
+  forget withdraws what is served. The next publication replaces every index and drops the counts.
 - **The clean-up** deletes records older than 180 days, which no view of the last 91 days read (the pass reads 90),
   so it withdraws nothing. Only a publication older than that, of a pool that published nothing for three months, is
   withdrawn as a whole when the clean-up deletes a record it read. The minute's clean-up that finds nothing old
   touches nothing.
 - **An installation the publication did not count withdraws nothing**: records sent after the publication and
   forgotten before the next are in no published number.
-- **Misuse.** Fake installations could send records, wait for a publication and forget them, every day, to keep the
-  slices they are in withdrawn. What bounds it: a forget withdraws only what its installation's published records are
-  in, once (its rows go with it; one more needs another installation published another day); nothing it does outlasts
-  the next publication; it reads nothing (no snapshot is rebuilt, so no reading comes of it); while own numbers are
-  withdrawn the app shows the data API's, with their source (hearthpulse-analytics, "Availability"). What it costs: a
-  slice everyone's records are in (`all` ranks, `any` coin, the newest patch) is withdrawn by any forget of a record in
-  it, honest or not, so at a few opt-outs a day such slices are withdrawn for part of most days. The `records_withdrawn`
-  lines and `records.slices` show how often (LINUX-RUNBOOK, "Record views").
-- **What a withdrawal tells** (a known limit). Which slices go to `rebuilding`, and when, says which slices that
-  installation's published records were in: formats, rank buckets, coin, class and archetype where a view's query
-  names them, MMR range, Arena kind and window. It names no one: telling whose it was needs knowing who switched off
-  sharing at that minute. A coarser withdrawal (the whole view) would tell only that a deletion came and withdraw
-  everything for the rest of the day.
+- **Why the whole view.** Withdrawing only the slices a deleting installation's records were in (round 7) told, by
+  which slices went to `rebuilding`, the formats, rank buckets, class and archetype it played: someone who used the
+  right to deletion is not to be described so. The whole view tells which views took its records, which is their line
+  and modes: of the views of wave 2 the Constructed and Battlegrounds ones take every mode of their line (Ranked;
+  solo and Duos), the Arena one the run summaries, so a withdrawal tells Constructed, Battlegrounds or Arena, and the
+  minute. It names no one: telling whose it was needs knowing who switched off sharing at that minute. A view whose
+  modes are fewer than its line's (Duos alone beside solo) tells that mode too, so a new view takes its line's modes
+  unless its numbers need fewer. Withdrawing every view at every forget would tell nothing more and blank the lines the
+  installation never played.
+- **Misuse** (a known limit). One fake installation with one record can keep the views of that record's line
+  withdrawn every day: send the record before 04:00 UTC, let the publication count it, forget it after; each view of
+  the line that takes the record's mode is off from that minute to the next publication. What bounds it: a forget
+  withdraws only the views that took its installation's records, once (its key goes with it; one more needs a record
+  counted by another publication); nothing it does outlasts the next publication; it reads nothing (no snapshot is
+  rebuilt, so no reading comes of it); while own numbers are withdrawn the app shows the data API's, with their source
+  (hearthpulse-analytics, "Availability"). What it costs, honest or not: at one opt-out a day of a line, that line's
+  own numbers are off from it to the next morning. The `records_withdrawn` lines and `records.withdrawals` show it: a
+  view withdrawn every day soon after 04:00 UTC, or many withdrawals a day (LINUX-RUNBOOK, "Record views").
 
 `withdraw(db)` withdraws every view as a whole (`body = ''`), for an operator or a test: they answer `rebuilding` until
 the next publication. None of it touches the noise key (`records-key`): it belongs to no record.
@@ -707,11 +715,11 @@ refuses an `arena_run`, so the pool ships before an app that sends one).
 - nginx: one prefix `location ^~ /stats/v2/analytics/` (GET only, zone `hearthpulse_stats_read`) serves every view
   ([LINUX-RUNBOOK](../server/pool/deploy/LINUX-RUNBOOK.md), "Record views"). Until the first view is merged the route
   has no view: `GET /stats/v2/analytics/records/<anything>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
-- `/healthz` → `records: {built, next, views, published, withdrawn, slices, failed, passMs, under0}`: the time of the
-  last publication and of the next (in the past when the day's is late), the view rows published and withdrawn as a
-  whole, the slices deletions withdrew since, the views that failed in it, how long it took, and the groups it hid for
-  a corner under 0 (review n7: a view whose groups stop nesting would show there). Checking the hour after a deploy:
-  LINUX-RUNBOOK, "Record views".
+- `/healthz` → `records: {built, next, views, published, withdrawn, withdrawals, failed, passMs, under0}`: the time of
+  the last publication and of the next (in the past when the day's is late), the view rows published and withdrawn,
+  the views forgets withdrew since with how many forgets each (`{"<view>": n}`), the views that failed in it, how long
+  it took, and the groups it hid for a corner under 0 (review n7: a view whose groups stop nesting would show there).
+  Checking the hour after a deploy: LINUX-RUNBOOK, "Record views".
 - A deploy publishes nothing new by itself: the views of a new version answer `rebuilding` and new views
   `not_published` until the next publication at 04:00 UTC. Only a pool with no publication in the current publication
   day publishes at its first pass, as production does at its first deploy of the daily rule (the state row of its
@@ -725,10 +733,12 @@ refuses an `arena_run`, so the pool ships before an app that sends one).
 transaction, as the service runs it), `prune(today)`, `advance(ms)` and `nextPublication()` (the clock to the next
 day's 04:00 UTC) and the views, derivers and patches the test gives (each checked against the loader's contract); its
 stopwatch stands still (`passMs` 0) unless a test gives its own `timer`. A view's test that publishes again in a day
-passes `force: true` or moves the clock to the next publication. `records-periods.test.mjs` (windows, AC4),
+passes `force: true` or moves the clock to the next publication. A view's test of a forget forgets an installation
+the publication counted, and asks a slice without its records as well: it answers `rebuilding` like the others; after
+`nextPublication()` and `refresh()` the numbers come back without it. `records-periods.test.mjs` (windows, AC4),
 `records-framework.test.mjs` (thresholds AC5 and their floors, deletion AC6, one publication a day, `passMs`, loader
-and catalogue AC8, failures), `records-deletion.test.mjs` (which slices a forget withdraws, the rows of slices, a
-view that failed, rows that cannot be read), `records-nesting.test.mjs`
+and catalogue AC8, failures), `records-deletion.test.mjs` (which views a forget withdraws and which it leaves, the
+index, the count of withdrawals, a view that failed, an index that cannot be read), `records-nesting.test.mjs`
 (nested groups, worked out by hand), `records-http.test.mjs` (route AC7, nginx include), `record-fields.test.mjs`
 (fields AC3), `derive-deck.test.mjs` (the deck deriver, its cache, the 2^31 − 1 boundary), `records-disclosure.test.mjs`
 (the witnesses of QA and review, the table rule with its walk past hidden neighbours, its rounds, a Battlegrounds

@@ -186,7 +186,7 @@ The machine copy is `records` in the JSON (task contract K3).
   count, the installations included, then moves by a steady shift, drawn by where its group is published and its name
   and the same for a whole patch, plus a shift drawn by its group's records and its value, each −2…+2 (weights 1, 2,
   3, 2, 1); one count of groups of the same records is one number in every view. The views publish once a day, at
-  04:00 UTC, and a deletion withdraws the slices its records are in until the next publication. One snapshot gives no
+  04:00 UTC, and a deletion withdraws the views that took its records until the next publication. One snapshot gives no
   exact count, and reading every publication averages only the second shift away; shares and intervals come from the
   moved counts, every decision (the thresholds, the nesting check, `rankable`) reads the true counts, and no count
   crosses the threshold its true value is on. What the rules do not see, near differences, views with different
@@ -199,10 +199,11 @@ The machine copy is `records` in the JSON (task contract K3).
   most 0.3 places, mean Arena wins at most 0.3 wins; means of turns and seconds never are. Each metric names the
   number its rows are ordered by; rows whose number is not rankable are listed below the ordered ones, by games. At 10
   games a win rate is ±26 points: enough to publish, not to rank. An order is not a test that one row beats the next.
-- **Deletion.** A forget (`POST /v1/events/forget`) or the 180-day clean-up that deleted records withdraws every
-  record view in the same transaction: `available: false`, `reason: "rebuilding"` until the next build, which no
-  longer holds them. A maintenance pass that deleted nothing withdraws nothing. The app keeps an answer at most 6
-  hours, shows no older copy while the pool is down, and deletes a copy dated in the future.
+- **Deletion.** A forget (`POST /v1/events/forget`) withdraws, as a whole, every record view whose publication took
+  that installation's records, in the same transaction: `available: false`, `reason: "rebuilding"` in every slice
+  until the next publication, which no longer holds them; the 180-day clean-up deletes only records no view of the
+  last 91 days read, so it withdraws nothing ([analytics-records.md](analytics-records.md), "Deletion"). The app
+  keeps an answer at most 6 hours, shows no older copy while the pool is down, and deletes a copy dated in the future.
 - **Display.** "Hearthpulse statistics", beside the external "Hearthpulse data", never mixed with them or filled from
   them, always with games, installations, interval, window and patch. Main window: always, with honest empty states.
   Overlay: only where a value exists, and only for the player's own deck, offers and picks. Until about 300

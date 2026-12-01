@@ -60,8 +60,6 @@ const OWNER = Symbol('owner');
 const RECORDS = Symbol('records');
 const CELL = Symbol('cell');
 const META = Symbol('meta');
-// Which pass's numbers stood on a group (a helper read it after the check): its records are in what its slice published.
-const USED = Symbol('used');
 
 /** The hash and the installation of the record the pass is handing to its views (stats.record), else null. */
 let current = null;
@@ -89,7 +87,6 @@ export class Group {
     this[RECORDS] = 0;
     this[CELL] = null;
     this[META] = null;
-    this[USED] = null;
     this.installs[OWNER] = this;
   }
 
@@ -330,10 +327,7 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
    */
   const behind = installs => {
     const group = groupOf(installs);
-    if (group !== undefined && (!armed || group[SEEN] === pass)) {
-      if (armed) group[USED] = pass;
-      return group[HIDDEN] === pass ? 0 : group.installs;
-    }
+    if (group !== undefined && (!armed || group[SEEN] === pass)) return group[HIDDEN] === pass ? 0 : group.installs;
     if (armed) throw broken('undeclared');
     return installs;
   };
@@ -344,12 +338,6 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     behind(group);
     return groupOf(group)?.[HIDDEN] !== pass;
   };
-
-  /**
-   * Whether a helper read the group after the check in this pass: a number of its slice stood on it, or it counted in
-   * a `suppressed` (index.mjs: the slices a forget withdraws).
-   */
-  const used = group => group[USED] === pass;
 
   // The noise ("Noise"): off without a key, so a count is published as it is.
   const salt = noise === null || noise === undefined ? null : saltOf(noise);
@@ -1165,6 +1153,6 @@ export function createStats({ minInstalls = THRESHOLDS.minInstalls, minGames = T
     return count;
   }
 
-  return Object.freeze({ minInstalls, minGames, minDeckGames, enough, shown, used, count, installs: installsOut, rate, mean, placement, totals,
+  return Object.freeze({ minInstalls, minGames, minDeckGames, enough, shown, count, installs: installsOut, rate, mean, placement, totals,
     rankable, quality, rows, deckRows, rankFirst, nest, nestViews, record, hashOf: recordHash, Moments, Group });
 }

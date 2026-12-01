@@ -2,14 +2,15 @@
 // docs/analytics-records.md). refresh() is the pass: once a day, at PUBLISH_HOUR UTC (owner, 2026-12-01), it reads the
 // records of the last 90 days once, runs the derivers, hands every record to each view in every window it belongs to
 // and publishes all views in one transaction, outside HTTP. answer() serves a view from its published snapshot, parsed
-// once per build. A forget withdraws the slices the installation's records are in (forget(), called by the forget of
-// src/events.js in its transaction): they answer "rebuilding" until the next publication, which counts without them.
+// once per build. A forget withdraws every view whose publication took the installation's records (forget(), called by
+// the forget of src/events.js in its transaction): they answer "rebuilding" until the next publication, which counts
+// without them.
 //
 // Storage, `snap` rows, no migration (they appear with the first pass): "records:<view>" (last_row = records counted,
-// built = publication time, body = the snapshot or '' once withdrawn as a whole), the state row "records" (the last
-// pass: its count, time, day and publication day, failed views, duration), and per published view the slices of its
-// snapshot ("records-slices:<view>"), the slices each installation's records are in ("records-in:<view>:<key>", the key
-// a hash of the install id) and the slices deletions withdrew ("records-out:<view>"), each with the snapshot's `built`.
+// built = publication time, body = the snapshot or '' once withdrawn), the state row "records" (the last pass: its
+// count, time, day and publication day, failed views, duration), and per published view the installations its
+// publication took ("records-in:<view>": their keys, hashes of the install ids) and the deletions that withdrew it since
+// ("records-out:<view>": their count), each with the snapshot's `built`.
 import { createHash, randomBytes } from 'node:crypto';
 import { RECORD_VIEWS } from '../../src/events.js';
 import { thresholds as analyticsThresholds } from '../analytics.mjs';
@@ -38,17 +39,18 @@ const STATE = 'records';
 export const NOISE_ROW = 'records-key';
 const rowOf = key => RECORD_VIEWS + key;
 const LIKE = RECORD_VIEWS + '%';
-const slicesRow = key => `records-slices:${key}`;
-const outRow = key => `records-out:${key}`;
-const inPrefix = key => `records-in:${key}:`;
+const IN = 'records-in:';
+const OUT = 'records-out:';
+const UPSERT = `INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)
+  ON CONFLICT(mode) DO UPDATE SET last_row = excluded.last_row, built = excluded.built, body = excluded.body`;
 // 32 lowercase hex characters or more: where an install id or a record id would show if a view published one.
 const HEX_RUN = /[0-9a-f]{32,}/g;
 
 /**
- * The key of an installation in the rows of the slices its records are in: 64 bits of SHA-256 of the install id, so
- * no install id is kept outside the records themselves and only the app, which holds the id, finds its key.
+ * The key of an installation in the index of a view: 64 bits of SHA-256 of the install id, so no install id is kept
+ * outside the records themselves and only the app, which holds the id, finds its key.
  */
-export const installKey = iid => createHash('sha256').update(`records-slices\u0000${iid}`).digest('hex').slice(0, 16);
+export const installKey = iid => createHash('sha256').update(`records-in\u0000${iid}`).digest('hex').slice(0, 16);
 
 const memos = new WeakMap();
 /** What the process keeps per database: the parsed snapshots by view. */
@@ -129,57 +131,15 @@ const CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$/;
 const causeOf = e => (typeof e?.message === 'string' && e.message.length <= 48 && CODE.test(e.message) ? e.message : 'error');
 
 /**
- * The slices of a view's windows that its published numbers are in, and the installations whose records are in each
- * (docs/analytics-records.md, "Deletion"): every group a helper read after the check (`stats.used`: a number stood on
- * it, or it counted in a `suppressed`) is in the slice of its window and of the values of its coordinates that the
- * view's query names, a coordinate it lacks standing for any value. A window where no group was read is one slice of
- * any value, made of every installation the window received. Returns {slices: [[window, params], ...], byInstall:
- * Map<iid, slice indices>}.
+ * The index of a view's publication (docs/analytics-records.md, "Deletion"): the keys of the installations whose
+ * records it took in any of its windows, sorted. Every record it took, not only those a published number stood on:
+ * whether a forget withdraws the view then depends on the view's line, modes and windows alone, never on whether the
+ * groups of the installation's class or archetype were published.
  */
-function slicesOf(run, stats) {
-  const names = Object.keys(run.view.query);
-  const windowAt = new Map(run.windows.map((x, i) => [x.window, i]));
-  const at = new Map();
-  const slices = [];
-  const members = [];
-  const sliceOf = (w, params, key) => {
-    let i = at.get(key);
-    if (i === undefined) {
-      at.set(key, i = slices.length);
-      slices.push([w, params]);
-      members.push(new Set());
-    }
-    return members[i];
-  };
-  const grouped = new Set();
-  for (const { window, group } of run.entries) {
-    if (!stats.used(group)) continue;
-    const w = windowAt.get(window);
-    grouped.add(w);
-    const params = {};
-    let key = String(w);
-    for (const name of names) {
-      const value = group.coords[name];
-      if (value === undefined) continue;
-      params[name] = value;
-      key += `\u0000${name}\u0001${typeof value}\u0001${value}`;
-    }
-    const set = sliceOf(w, params, key);
-    for (const iid of group.installs.keys()) set.add(iid);
-  }
-  run.windows.forEach((x, w) => {
-    if (grouped.has(w) || x.iids.size === 0) return;
-    const set = sliceOf(w, {}, String(w));
-    for (const iid of x.iids) set.add(iid);
-  });
-  const byInstall = new Map();
-  members.forEach((set, i) => {
-    for (const iid of set) {
-      const list = byInstall.get(iid);
-      if (list) list.push(i); else byInstall.set(iid, [i]);
-    }
-  });
-  return { slices, byInstall };
+function installsOf(run, keyOf) {
+  const iids = new Set();
+  for (const x of run.windows) for (const iid of x.iids) iids.add(iid);
+  return [...iids].map(keyOf).sort();
 }
 
 /** Runs every view over the records of the pass; returns the snapshots to publish and the views that failed. */
@@ -192,7 +152,7 @@ function build(db, { modules, patches, today, now, thresholds, noise, log }) {
     log(JSON.stringify({ ok: false, error: 'records_view_failed', view: run.view.key, stage, ...(e === null ? {} : { cause: causeOf(e) }) }));
   };
   const runs = modules.views.map(view => {
-    const run = { view, modes: new Set(view.modes), failed: false, windows: [], entries: null };
+    const run = { view, modes: new Set(view.modes), failed: false, windows: [] };
     const latest = latestPatch(patches, view.line);
     for (const w of windowsOf(patches, view.line, today)) {
       const window = Object.freeze({ line: view.line, patch: w.patch, window: w.window, fromDay: w.fromDay, toDay: w.toDay, latest });
@@ -246,7 +206,6 @@ function build(db, { modules, patches, today, now, thresholds, noise, log }) {
     try {
       const entries = [];
       for (const x of run.windows) for (const group of run.view.groups(x.acc, x.ctx)) entries.push({ window: x.window, group });
-      run.entries = entries;
       declared.push({ key: run.view.key, entries, nesting: run.view.nesting, run });
     } catch (e) { fail(run, 'groups', e); }
   }
@@ -254,6 +213,12 @@ function build(db, { modules, patches, today, now, thresholds, noise, log }) {
   for (const d of declared) if (failed.has(d.key)) fail(d.run, 'groups', failed.get(d.key));
 
   const published = [];
+  const keys = new Map();
+  const keyOf = iid => {
+    let k = keys.get(iid);
+    if (k === undefined) keys.set(iid, k = installKey(iid));
+    return k;
+  };
   for (const run of runs) {
     if (run.failed) continue;
     try {
@@ -266,23 +231,22 @@ function build(db, { modules, patches, today, now, thresholds, noise, log }) {
         day: today, latest: latestPatch(patches, run.view.line), windows });
       const found = leak(text, iids, recordIds);
       if (found) fail(run, found);
-      else published.push({ key: run.view.key, text, ...slicesOf(run, stats) });
+      else published.push({ key: run.view.key, text, installs: installsOf(run, keyOf) });
     } catch (e) { fail(run, 'finish', e); }
   }
   return { published, failed: runs.filter(r => r.failed).map(r => r.view.key), counts, under0 };
 }
 
-/** Removes a view's rows of slices: those of its snapshot, of each installation, of what deletions withdrew. */
-function dropSlices(db, key) {
-  db.prepare('DELETE FROM snap WHERE mode IN (?, ?)').run(slicesRow(key), outRow(key));
-  db.prepare('DELETE FROM snap WHERE mode >= ? AND mode < ?').run(inPrefix(key), `records-in:${key};`);
+/** Removes a view's index and its count of withdrawals. */
+function dropIndex(db, key) {
+  db.prepare('DELETE FROM snap WHERE mode IN (?, ?)').run(IN + key, OUT + key);
 }
 
 /**
  * The pass (K0). Runs when due (see `due`: once a publication day) or with `force`, in one transaction: a failure
  * leaves every published row as it was and throws (the timer reports records_refresh_failed and tries again the next
  * minute). A view that throws, or whose snapshot would hold an install id or a record id, logs records_view_failed with
- * its key, the stage and the cause's code and keeps its previous row (and its slices); the others publish. How long the
+ * its key, the stage and the cause's code and keeps its previous row (and its index); the others publish. How long the
  * pass took (`timer`, a stopwatch in milliseconds) goes to the state row (`passMs` of /healthz), and one line
  * records_pass_slow when it is over SLOW_PASS_MS. `noise`: the key of the noise on published counts; by default the
  * pool's own (`noiseKey`), `null` for none (tests). Returns {built: false} when nothing was due, else {built: true,
@@ -305,22 +269,19 @@ export function refresh(db, { modules, patches, now = Date.now(), force = false,
     const made = noise === undefined ? noiseKey(db, now) : { key: noise, made: false };
     const change = made.made ? (viewRows(db).size > 0 ? 'replaced' : 'made') : null;
     const result = build(db, { modules, patches, today, now, thresholds, noise: made.key, log });
-    const upsert = db.prepare(`INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)
-      ON CONFLICT(mode) DO UPDATE SET last_row = excluded.last_row, built = excluded.built, body = excluded.body`);
-    const insert = db.prepare('INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)');
+    const upsert = db.prepare(UPSERT);
     for (const p of result.published) {
       upsert.run(rowOf(p.key), count, now, p.text);
-      // The slices of the new snapshot replace the old ones; what deletions withdrew from the old one goes with it.
-      dropSlices(db, p.key);
-      upsert.run(slicesRow(p.key), count, now, JSON.stringify(p.slices));
-      for (const [iid, list] of p.byInstall) insert.run(inPrefix(p.key) + installKey(iid), list.length, now, JSON.stringify(list));
+      // The index of the new snapshot replaces the old one; the withdrawals of the old one go with it.
+      dropIndex(db, p.key);
+      upsert.run(IN + p.key, p.installs.length, now, JSON.stringify(p.installs));
     }
     // A view that no longer loads is not served: its rows go.
     const loaded = new Set(modules.views.map(v => v.key));
     for (const key of viewRows(db).keys()) {
       if (loaded.has(key)) continue;
       db.prepare('DELETE FROM snap WHERE mode = ?').run(rowOf(key));
-      dropSlices(db, key);
+      dropIndex(db, key);
     }
     const passMs = Math.max(0, Math.round(timer() - started));
     upsert.run(STATE, count, now, JSON.stringify({ v: 1, day: today, publication: publicationOf(now), failed: result.failed, passMs,
@@ -339,59 +300,52 @@ export function refresh(db, { modules, patches, now = Date.now(), force = false,
 }
 
 /**
- * A forget (POST /v1/events/forget, in its transaction, before the records go): the slices of every published view
- * that installation `iid` has records in are withdrawn until the next publication, and its rows of slices go. Nothing
- * is rebuilt: no new snapshot to average, no difference of two snapshots that is the deleted records alone. An
- * installation the publication did not count (its records came after it) withdraws nothing. A view whose rows of
- * slices cannot be read is withdrawn as a whole (records_slices_unreadable). Returns {views, slices}: how many views
- * it withdrew from, and how many slices that were not withdrawn yet; `logWithdrawal` says so once the forget commits.
+ * A forget (POST /v1/events/forget, in its transaction, before the records go): every view whose publication took
+ * records of installation `iid`, in any window, is withdrawn as a whole until the next publication, and the
+ * installation leaves its index. The whole view, not the slices the records are in: which slices went would tell what
+ * the installation played (format, rank, class, archetype); which views go tells only which views took its records, by
+ * their line and modes (round 8). Nothing is rebuilt: no new snapshot to average, no difference of two snapshots that is
+ * the deleted records alone. An installation the publication did not count (its records came after it) withdraws
+ * nothing. An index that cannot be read withdraws its view (records_index_unreadable). Every index is read, also of a
+ * view that no longer loads, so no key of the installation is left. Returns [{view, withdrawals}]: each view it
+ * withdrew and how many forgets withdrew it since its publication; `logWithdrawal` says so once the forget commits.
  */
-export function forget(db, iid, { modules, log = console.error } = {}) {
+export function forget(db, iid, { log = console.error } = {}) {
   const key = installKey(iid);
-  const get = db.prepare('SELECT built, body FROM snap WHERE mode = ?');
-  const drop = db.prepare('DELETE FROM snap WHERE mode = ?');
-  let views = 0;
-  let slices = 0;
-  for (const view of modules.views) {
-    const mine = get.get(inPrefix(view.key) + key);
-    if (!mine) continue;
-    drop.run(inPrefix(view.key) + key);
-    const head = db.prepare('SELECT built, octet_length(body) AS size FROM snap WHERE mode = ?').get(rowOf(view.key));
-    // Rows of another snapshot than the one served (or none) withdraw nothing: nothing served is made of them.
-    if (!head || head.size === 0 || head.built !== mine.built) continue;
-    views++;
-    let added = 0;
-    try {
-      const all = get.get(slicesRow(view.key));
-      if (!all || all.built !== mine.built) throw new Error('records_slices_missing');
-      const list = JSON.parse(all.body);
-      const old = get.get(outRow(view.key));
-      const out = old && old.built === mine.built ? JSON.parse(old.body) : [];
-      const seen = new Set(out.map(s => JSON.stringify(s)));
-      for (const i of JSON.parse(mine.body)) {
-        const slice = list[i];
-        if (!Array.isArray(slice)) throw new Error('records_slices_missing');
-        const text = JSON.stringify(slice);
-        if (seen.has(text)) continue;
-        seen.add(text);
-        out.push(slice);
-        added++;
-      }
-      db.prepare(`INSERT INTO snap (mode, last_row, built, body) VALUES (?, ?, ?, ?)
-        ON CONFLICT(mode) DO UPDATE SET last_row = excluded.last_row, built = excluded.built, body = excluded.body`)
-        .run(outRow(view.key), out.length, mine.built, JSON.stringify(out));
-    } catch {
-      db.prepare("UPDATE snap SET body = '' WHERE mode = ?").run(rowOf(view.key));
-      log(JSON.stringify({ ok: false, error: 'records_slices_unreadable', view: view.key }));
+  const upsert = db.prepare(UPSERT);
+  const head = db.prepare('SELECT last_row, built FROM snap WHERE mode = ?');
+  const withdrawn = [];
+  for (const index of db.prepare(`SELECT mode, built, body FROM snap WHERE mode LIKE '${IN}%' ORDER BY mode`).all()) {
+    const view = index.mode.slice(IN.length);
+    // An index of another snapshot than the one served (or of none) withdraws nothing: nothing served is made of it.
+    if (head.get(rowOf(view))?.built !== index.built) continue;
+    let keys = null;
+    try { keys = JSON.parse(index.body); } catch { /* unreadable: below */ }
+    if (!Array.isArray(keys)) {
+      db.prepare('DELETE FROM snap WHERE mode = ?').run(index.mode);
+      log(JSON.stringify({ ok: false, error: 'records_index_unreadable', view }));
+    } else {
+      // One occurrence: two installations of the same 64-bit key would each keep theirs.
+      const at = keys.indexOf(key);
+      if (at < 0) continue;
+      keys.splice(at, 1);
+      upsert.run(index.mode, keys.length, index.built, JSON.stringify(keys));
     }
-    slices += added;
+    db.prepare("UPDATE snap SET body = '' WHERE mode = ?").run(rowOf(view));
+    const before = head.get(OUT + view);
+    const withdrawals = (before?.built === index.built ? before.last_row : 0) + 1;
+    upsert.run(OUT + view, withdrawals, index.built, '');
+    withdrawn.push({ view, withdrawals });
   }
-  return { views, slices };
+  return withdrawn;
 }
 
-/** The line of a committed forget that withdrew slices (`forget`'s result): counts only, nothing of the installation. */
+/**
+ * The lines of a committed forget (`forget`'s result): one a view it withdrew, with how many forgets withdrew that view
+ * since its publication; nothing of the installation.
+ */
 export function logWithdrawal(result, log = console.error) {
-  if (result?.views > 0) log(JSON.stringify({ ok: true, status: 'records_withdrawn', views: result.views, slices: result.slices }));
+  for (const { view, withdrawals } of result ?? []) log(JSON.stringify({ ok: true, status: 'records_withdrawn', view, withdrawals }));
 }
 
 /** The query of a request: {window, patch, params} with the view's values, or null for anything outside the contract. */
@@ -433,19 +387,6 @@ function snapshot(db, key) {
   return entry;
 }
 
-// A coordinate's value as a slice compares it: a value of the query and the same value in a group's coordinates, and
-// "none" (null or absent) with "none".
-const same = (a, b) => (a === null || a === undefined ? b === null || b === undefined : b !== null && b !== undefined && String(a) === String(b));
-
-/** Whether a deletion withdrew the slice of window `w` and query `params` from the snapshot built at `built`. */
-function withdrawnSlice(db, key, built, w, params) {
-  const row = db.prepare('SELECT built, body FROM snap WHERE mode = ?').get(outRow(key));
-  if (!row || row.built !== built) return false;
-  let out;
-  try { out = JSON.parse(row.body); } catch { return true; }
-  return !Array.isArray(out) || out.some(s => !Array.isArray(s) || (s[0] === w && Object.entries(s[1] ?? {}).every(([name, value]) => same(value, params[name]))));
-}
-
 /**
  * GET /v2/analytics/records/<view> (K4): {status, body}. 404 unknown_view, 400 invalid_query, else 200 with the
  * envelope: available, or not_published / rebuilding / no_window / unsupported_mode with `data: null`. Reads only the
@@ -481,8 +422,6 @@ export function answer(db, key, params, { modules, log = console.error, now = Da
   const name = query.window ?? (patch === UNKNOWN ? '30d' : 'patch');
   const found = snap.value.windows.find(w => w.patch === patch && w.window === name);
   if (!found) return envelope({ ...known, reason: 'no_window' });
-  // A slice a deletion withdrew serves nothing until the next publication counts without the deleted records.
-  if (withdrawnSlice(db, view.key, snap.built, snap.value.windows.indexOf(found), query.params)) return envelope({ reason: 'rebuilding' });
   let data;
   try { data = view.slice(found.body, query.params); } catch (e) {
     log(JSON.stringify({ ok: false, error: 'records_view_failed', view: view.key, stage: 'slice', cause: causeOf(e) }));
@@ -493,7 +432,7 @@ export function answer(db, key, params, { modules, log = console.error, now = Da
 
 /**
  * Withdraws every published view in the caller's transaction, for an operator or a test: they answer "rebuilding"
- * until the next publication. Deletions withdraw slices instead (`forget`).
+ * until the next publication. A forget withdraws only the views that took its records (`forget`).
  */
 export function withdraw(db) {
   return Number(db.prepare("UPDATE snap SET body = '' WHERE mode LIKE ? AND octet_length(body) > 0").run(LIKE).changes);
@@ -501,18 +440,20 @@ export function withdraw(db) {
 
 /**
  * For /healthz: the last publication (`built`, its time) and the next one (`next`; in the past when late), how long the
- * pass took, how many view rows are published or withdrawn as a whole, how many slices deletions withdrew until the
- * next publication, and how many groups a corner under 0 hid. Counts and times, no content.
+ * pass took, how many view rows are published or withdrawn, the views forgets withdrew with how many forgets withdrew
+ * each since its publication (`withdrawals`, by view key: a day's, unless the view failed in the day's publication),
+ * and how many groups a corner under 0 hid. Counts and times, no content.
  */
 export function status(db, now = Date.now()) {
   const state = readState(db);
   const rows = viewRows(db);
   const published = [...rows.values()].filter(r => r.size > 0).length;
-  let slices = 0;
-  for (const r of db.prepare("SELECT mode, last_row, built FROM snap WHERE mode LIKE 'records-out:%'").all()) {
-    if (rows.get(r.mode.slice('records-out:'.length))?.built === r.built) slices += r.last_row;
+  const withdrawals = {};
+  for (const r of db.prepare(`SELECT mode, last_row, built FROM snap WHERE mode LIKE '${OUT}%' ORDER BY mode`).all()) {
+    const key = r.mode.slice(OUT.length);
+    if (rows.get(key)?.built === r.built) withdrawals[key] = r.last_row;
   }
   const day = publicationOf(now);
   return { built: state?.built ?? null, next: publicationTime(state?.publication >= day ? state.publication + 1 : day), views: rows.size, published,
-    withdrawn: rows.size - published, slices, failed: state?.failed.length ?? 0, passMs: state?.passMs ?? null, under0: state?.under0 ?? null };
+    withdrawn: rows.size - published, withdrawals, failed: state?.failed.length ?? 0, passMs: state?.passMs ?? null, under0: state?.under0 ?? null };
 }

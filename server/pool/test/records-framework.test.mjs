@@ -1,13 +1,13 @@
 // The record pass and its views (TASK-2026-11-26-pro-collection A0): thresholds and ranking (AC5), withdrawal on
 // deletion (AC6), the loader against the contract and the catalogue (AC8), and what a broken view or deriver does.
 // A6: the duration of the pass (m5), the floors of the thresholds (L-m2), the catalogue's thresholds; round 7: one
-// publication a day, and a forget that withdraws its slices until the next one.
+// publication a day; round 8: a forget that withdraws the views that took its records until the next one.
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { PUBLISH_HOUR, SLOW_PASS_MS, recordThresholds } from '../node/records/index.mjs';
+import { PUBLISH_HOUR, SLOW_PASS_MS, installKey, recordThresholds } from '../node/records/index.mjs';
 import { CATALOG_FILE, catalogProblems, loadModules, readCatalog } from '../node/records/loader.mjs';
 import { Group, THRESHOLDS, createStats } from '../node/records/stats.mjs';
 import { DAY, TODAY, install, ranked, recordsKit, traceView, winrateView } from './records-kit.mjs';
@@ -130,7 +130,7 @@ test('m2: the totals of a slice are numbers too: null under 5 installations, sma
     'a hidden slice is not in the snapshot');
 });
 
-test('AC6: a forget withdraws the slices of its records in its own transaction; the next publication has lost that install; a clean-up that deletes nothing withdraws nothing', async () => {
+test('AC6: a forget withdraws the views of its records in its own transaction; the next publication has lost that install; a clean-up that deletes nothing withdraws nothing', async () => {
   const kit = recordsKit({ views: [winrateView(), traceView()] });
   spread(kit, { cls: 'MAGE', games: 12, installs: 6, wins: 8, first: 1 });
   kit.refresh();
@@ -149,13 +149,14 @@ test('AC6: a forget withdraws the slices of its records in its own transaction; 
 
   const forgot = await kit.forget(6);
   assert.deepEqual(forgot.body, { ok: true, deleted: 2 });
-  // Install 6 played Standard Gold: the slices of all ranks and of gold, and the one slice of the trace view.
-  for (const [view, query] of [['test-winrate', {}], ['test-winrate', { rank: 'gold' }], ['test-trace', {}]]) {
+  // Both views took install 6's records: each goes as a whole, a rank install 6 never played in as well.
+  for (const [view, query] of [['test-winrate', {}], ['test-winrate', { rank: 'gold' }], ['test-winrate', { rank: 'silver' }], ['test-trace', {}]]) {
     const a = kit.answer(view, query);
     assert.deepEqual([a.available, a.reason, a.data, a.published, a.period], [false, 'rebuilding', null, null, null], `${view} ${JSON.stringify(query)}`);
   }
-  assert.deepEqual(kit.logs.filter(l => l.status === 'records_withdrawn'), [{ ok: true, status: 'records_withdrawn', views: 2, slices: 3 }]);
-  // Nothing is rebuilt in the day: the slices wait for the next publication, which counts without install 6.
+  assert.deepEqual(kit.logs.filter(l => l.status === 'records_withdrawn'),
+    [{ ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }]);
+  // Nothing is rebuilt in the day: the views wait for the next publication, which counts without install 6.
   assert.equal(kit.refresh().built, false, 'no new snapshot after a deletion');
   kit.nextPublication();
   assert.equal(kit.refresh().built, true, 'the next day at the publication hour');
@@ -399,18 +400,23 @@ test('a pass that fails leaves every published row as it was', () => {
   assert.equal(a.data.records.length, 1);
 });
 
-test('the view of a removed module is no longer kept, nor its rows of slices', () => {
+test('the view of a removed module is no longer kept, nor its index or withdrawals; a forget before that reaches its index too', () => {
   const kit = recordsKit({ views: [traceView(), traceView({ key: 'test-gone' })] });
   kit.add(1, ranked());
+  kit.add(2, ranked());
   kit.refresh();
   const rows = () => kit.db.prepare("SELECT mode FROM snap WHERE mode LIKE 'records%' AND mode NOT IN ('records', 'records-key') ORDER BY mode").all()
-    .map(r => r.mode.replace(/[0-9a-f]{16}$/, '<key>'));
-  assert.deepEqual(rows(), ['records-in:test-gone:<key>', 'records-in:test-trace:<key>', 'records-slices:test-gone', 'records-slices:test-trace',
-    'records:test-gone', 'records:test-trace']);
+    .map(r => r.mode);
+  assert.deepEqual(rows(), ['records-in:test-gone', 'records-in:test-trace', 'records:test-gone', 'records:test-trace']);
+  // A deploy removes the module: its rows stay until the next publication, and a forget takes its installation out of
+  // them as well, so no key of it is left anywhere.
   kit.modules.views.splice(kit.modules.views.findIndex(v => v.key === 'test-gone'), 1);
+  kit.forget(1);
+  assert.deepEqual(rows(), ['records-in:test-gone', 'records-in:test-trace', 'records-out:test-gone', 'records-out:test-trace', 'records:test-gone', 'records:test-trace']);
+  assert.equal(kit.db.prepare("SELECT body FROM snap WHERE mode = 'records-in:test-gone'").get().body, JSON.stringify([installKey(install(2))]));
   kit.nextPublication();
   assert.equal(kit.refresh().built, true);
-  assert.deepEqual(rows(), ['records-in:test-trace:<key>', 'records-slices:test-trace', 'records:test-trace']);
+  assert.deepEqual(rows(), ['records-in:test-trace', 'records:test-trace']);
 });
 
 // ---- The loader (AC8, loader part) ---------------------------------------------------------------------------------
@@ -513,7 +519,7 @@ test('withdraw() empties every view row and leaves the state row', () => {
   assert.equal(kit.withdraw(), 1);
   assert.equal(kit.withdraw(), 0, 'already withdrawn');
   assert.equal(kit.answer('test-trace').reason, 'rebuilding');
-  assert.deepEqual(kit.status(), { built: kit.now, next: Date.UTC(2026, 10, 27, 4), views: 1, published: 0, withdrawn: 1, slices: 0, failed: 0,
+  assert.deepEqual(kit.status(), { built: kit.now, next: Date.UTC(2026, 10, 27, 4), views: 1, published: 0, withdrawn: 1, withdrawals: {}, failed: 0,
     passMs: 0, under0: 0 });
   kit.nextPublication();
   assert.equal(kit.refresh().built, true);
@@ -522,10 +528,10 @@ test('withdraw() empties every view row and leaves the state row', () => {
 
 // ---- A6: the duration of the pass (m5), the floors of the thresholds (L-m2), the catalogue ---------------------------
 
-test('round 7: a forget a minute makes no pass: what it withdrew waits for the next publication, the rest stays as published', async () => {
+test('round 7: a forget a minute makes no pass: what it withdrew waits for the next publication', async () => {
   // Fake installations that send a record and forget it, again and again: no pass in the day, so no new snapshot to
   // average and no snapshot before and after a deletion to subtract. Installation 99's records were never published,
-  // so its forgets withdraw nothing; one counted by the publication withdraws its own slices once.
+  // so its forgets withdraw nothing; one counted by the publication withdraws the view, once (round 8).
   const kit = recordsKit({ views: [winrateView()] });
   spread(kit, { cls: 'MAGE', games: 12, installs: 6, wins: 6 });
   spread(kit, { cls: 'MAGE', games: 10, installs: 5, rank: 'silver', first: 11 });
@@ -540,18 +546,18 @@ test('round 7: a forget a minute makes no pass: what it withdrew waits for the n
     assert.deepEqual(kit.answer('test-winrate', { rank: 'gold' }), gold, `minute ${minute}: nothing of 99 was published`);
   }
   assert.deepEqual(kit.logs, [], 'no withdrawal');
+  assert.equal(silver.available, true);
   await kit.forget(6);
-  assert.equal(kit.answer('test-winrate', { rank: 'gold' }).reason, 'rebuilding');
-  assert.equal(kit.answer('test-winrate').reason, 'rebuilding', 'all ranks hold gold');
-  assert.deepEqual(kit.answer('test-winrate', { rank: 'silver' }), silver, 'a slice without install 6: as published');
-  assert.equal(kit.status().slices, 2);
-  // Forgotten again (its rows of slices went with the first forget): nothing more.
+  for (const rank of ['gold', undefined, 'silver']) assert.equal(kit.answer('test-winrate', rank ? { rank } : {}).reason, 'rebuilding', rank ?? 'all');
+  assert.deepEqual(kit.status().withdrawals, { 'test-winrate': 1 });
+  // Forgotten again (its key went with the first forget): nothing more.
   await kit.forget(6);
-  assert.deepEqual(kit.logs, [{ ok: true, status: 'records_withdrawn', views: 1, slices: 2 }]);
+  assert.deepEqual(kit.logs, [{ ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }]);
   assert.equal(kit.refresh().built, false);
   kit.nextPublication();
   assert.equal(kit.refresh().built, true);
-  assert.deepEqual([kit.answer('test-winrate', { rank: 'gold' }).data.games, kit.status().slices], [10, 0], 'the next publication counts without 6');
+  assert.deepEqual([kit.answer('test-winrate', { rank: 'gold' }).data.games, kit.answer('test-winrate', { rank: 'silver' }).data, kit.status().withdrawals],
+    [10, silver.data, {}], 'the next publication counts without 6');
 });
 
 test('m5: the time of the last pass is records.passMs of /healthz, and a pass over 5 s logs one line of counts', () => {

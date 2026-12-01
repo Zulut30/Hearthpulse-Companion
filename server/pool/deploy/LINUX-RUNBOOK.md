@@ -209,13 +209,27 @@ The service computes Hearthpulse's own numbers from game records and serves them
 ([docs/analytics-records.md](../../../docs/analytics-records.md)). It publishes them **once a day**: the first pass
 from 04:00 UTC (the timer looks every minute) builds every view in the service queue, in one transaction; nothing
 else does, neither new records, nor a deletion, nor a new version, so a deploy's new view answers `not_published`, and
-a view of new rules `rebuilding`, until the next 04:00. No migration (`snap` rows `records`, `records:<view>`, and the
-rows of slices `records-slices:<view>`, `records-in:<view>:<key>`, `records-out:<view>`). A forget withdraws, in its
-own transaction, the slices that installation's published records are in, until the next publication, with one line
-`{"ok":true,"status":"records_withdrawn","views":…,"slices":…}` (counts only); `records.slices` of `/healthz` counts
-the slices withdrawn since the publication. Many such lines a day, or slices withdrawn every day, are fake
-installations forgetting their records (analytics-records.md, "Deletion", misuse): tell the owner; nothing on the host
-needs changing, and each withdrawal ends at the next publication.
+a view of new rules `rebuilding`, until the next 04:00. No migration (`snap` rows `records`, `records:<view>`, and per
+view its index `records-in:<view>` and its count of withdrawals `records-out:<view>`).
+
+**Deletion withdraws whole views.** A forget withdraws, in its own transaction, every view whose publication took that
+installation's records, as a whole, until the next publication: all of its slices answer `rebuilding`, the other
+views keep their numbers. Not only the slices its records were in: which slices went would tell the format, rank,
+class and archetype of someone who used their right to deletion; which views go tells only Constructed,
+Battlegrounds or Arena. For each view it withdrew the service logs `{"ok":true,"status":"records_withdrawn","view":…,
+"withdrawals":…}` once the forget commits (no installation in it), and `records.withdrawals` of `/healthz` shows the
+same by view: how many forgets withdrew it since the day's publication. The limit of misuse: one fake installation
+with one record can blank the views of that record's line every day, from a forget soon after 04:00 UTC to the next
+publication (analytics-records.md, "Deletion"). Watch for it after the deploy:
+
+```
+journalctl -u hearthpulse-pool --since "$(date -u +%F) 04:00" | grep records_withdrawn
+curl -s http://127.0.0.1:3181/healthz
+```
+
+(`records.withdrawals` in the second.) A view withdrawn on most days soon after 04:00, or several withdrawals of a
+view in a day, is misuse or more opt-outs than the pool can carry: tell the owner. Nothing on the host needs changing,
+and each withdrawal ends at the next publication.
 
 **The publication hour after a deploy.** `curl -s http://127.0.0.1:3181/healthz` shows `records.built`, the time of
 the last publication, and `records.next`, the next one (ms since 1970, UTC; `date -ud @<ms/1000>` reads them). Right
@@ -248,8 +262,9 @@ sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "ATTACH '<the current pool.sqlite,
 Then start the service. A copy that already holds the same key needs nothing; when the current database is lost as
 well, the copy's key, or a new one, stands, and the counts move once.
 
-`/healthz` shows `records: {built, next, views, published, withdrawn, slices, failed, passMs, under0}`: `built` and
-`next` the last and the next publication, `slices` the slices deletions withdrew since, `passMs` how long the last
+`/healthz` shows `records: {built, next, views, published, withdrawn, withdrawals, failed, passMs, under0}`: `built`
+and `next` the last and the next publication, `withdrawn` the views withdrawn now, `withdrawals` the views forgets
+withdrew since the publication with how many forgets each (`{"<view>": n}`), `passMs` how long the last
 pass took (the whole service waits that long: a pass is synchronous), `under0` the groups it hid for a corner under 0
 (a number that jumps with a deploy of a view says its groups stopped nesting as it declares: tell the owner). Until
 the first view is merged (wave 2) no view is loaded and every `/v2/analytics/records/<view>` answers the service's 404
@@ -298,16 +313,17 @@ intake of records included. Fix the file and deploy again; the views rebuild wit
 | Code | Meaning | What waits |
 |---|---|---|
 | `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back. `cause: records_noise_key_invalid`: the `records-key` row is not a key ("Record views" above) | every view keeps its previous row; the next minute tries again, until the day's publication goes through |
-| `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice; `cause`: our code, as `noise_name` for one name on two counts of a group or `nesting_outside`, or `error` for any other throw), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`, `cause: nesting_undeclared`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none) and its slices, said `stale`; the others publish; retried by the next day's publication, so a broken view shows once a day |
-| `records_slices_unreadable` | a forget found a view's rows of slices unreadable (`view`) | that view is withdrawn as a whole until the next publication, which writes the rows anew |
+| `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice; `cause`: our code, as `noise_name` for one name on two counts of a group or `nesting_outside`, or `error` for any other throw), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`, `cause: nesting_undeclared`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none) and its index, said `stale`; the others publish; retried by the next day's publication, so a broken view shows once a day |
+| `records_index_unreadable` | a forget found a view's index unreadable (`view`) | that view is withdrawn until the next publication, which writes the index anew |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |
 | `records_module_rejected` | at start, a module under `node/records/derive` or `views` did not load or broke the contract (`module`, `reason`) | that module is left out until a fixed deploy |
 | `records_patches_invalid` | at start, `server/pool/data/balance-patches.json` is missing or malformed (`cause: invalid_balance_patches`) | every view is off until a deploy with a fixed file; the rest of the service runs |
 
 A code that repeats every minute is a stuck step, as for the upkeep codes above.
 
-Not a failure: `{"ok":true,"status":"records_withdrawn","views":…,"slices":…}`, a forget that withdrew slices
-("Record views" above). Nor `{"ok":true,"status":"records_noise_key","change":"made"}` once, when the first pass makes the noise key;
+Not a failure: `{"ok":true,"status":"records_withdrawn","view":…,"withdrawals":…}`, a forget that withdrew a view
+("Record views" above, watched for misuse). Nor `{"ok":true,"status":"records_noise_key","change":"made"}` once,
+when the first pass makes the noise key;
 `"change":"replaced"` is the same key lost and made again ("Record views" above).
 
 One line is not a failure: `{"ok":true,"status":"records_pass_slow","passMs":…,"records":…,"views":…}` says a pass took

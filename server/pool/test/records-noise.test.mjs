@@ -719,7 +719,7 @@ test('the pool makes its noise key once, in the pass, says so in one line, keeps
   fill(same);
   same.refresh();
   assert.deepEqual(answers(same), own);
-  // The next pass keeps the key; a forget withdraws its slices and leaves the key; no answer holds it.
+  // The next pass keeps the key; a forget withdraws its view and leaves the key; no answer holds it.
   kit.refresh({ noise: undefined, force: true });
   assert.equal(kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(NOISE_ROW).body, key);
   assert.deepEqual(answers(kit), own);

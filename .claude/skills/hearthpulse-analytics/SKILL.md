@@ -77,8 +77,8 @@ field needs a client update and has no history.
    below n = 2. A shrunk estimate states its prior, as the lobby-tribe effect does (`delta · n / (n + 150)`, used
    from 100 games).
 8. Deletion is part of the computation: replaced or forgotten facts withdraw the snapshot in the same transaction; a
-   forget of game records withdraws the record views' slices its records are in until the next publication, and
-   rebuilds nothing ([analytics-records.md](../../../docs/analytics-records.md), "Deletion").
+   forget of game records withdraws, as a whole, every record view that took its records until the next publication,
+   and rebuilds nothing ([analytics-records.md](../../../docs/analytics-records.md), "Deletion").
    A metric that cannot be withdrawn is not finished.
 9. Tests: an independent hand calculation for the server (`server/pool/test/analytics.test.mjs` is the model), the
    client parser with hidden fields as `null`, the catalogue test. Run with `node --test server/pool/test/*.test.mjs`

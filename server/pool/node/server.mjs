@@ -78,11 +78,11 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
     archive = new CaptureArchive({ ...archiveOptions, sqlite: store.sqlite, root: path.join(dataDir, 'private'), queue });
     await archive.recover(); await archive.maintain();
   } catch (e) { store?.close(); unlock(); throw e; }
-  // RECORDS: a forget of game records withdraws the slices of the record views they are in, in the request's
-  // transaction; its line is logged once that commits (legacy requests run one at a time in the queue).
+  // RECORDS: a forget of game records withdraws the record views that took them, in the request's transaction; its
+  // lines are logged once that commits (legacy requests run one at a time in the queue).
   let withdrawal = null;
   const env = { ...legacyEnv, DB: store.DB, CACHE: cache,
-    RECORDS: { forget: iid => { withdrawal = records.forget(store.sqlite, iid, { modules, log: recordLog }); } } };
+    RECORDS: { forget: iid => { withdrawal = records.forget(store.sqlite, iid, { log: recordLog }); } } };
   let inflight = 0;
   let stopping = false;
   const server = http.createServer(async (req, res) => {
@@ -263,7 +263,8 @@ export function configFromEnvironment() {
 /**
  * "Alive" is not "producing": what arrived today (the write counters the quotas keep), what is stored, and how old the
  * analytics snapshot is. Counts and times only; no id, generation or body. `records` is the record pass: its last
- * publication and the next, and how many views are published, withdrawn or failed in it and slices withdrawn since.
+ * publication and the next, how many views are published, withdrawn or failed in it, and the views forgets withdrew
+ * since, with how many forgets withdrew each.
  */
 export function flow(db) {
   const day = Math.floor(Date.now() / 86_400_000);
