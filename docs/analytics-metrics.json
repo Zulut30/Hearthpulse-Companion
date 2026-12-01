@@ -545,6 +545,7 @@
     {
       "id": "bg.hero.records",
       "version": 1,
+      "rulesVersion": "bg-rec-hero-1",
       "area": "heroes",
       "title": "Battlegrounds heroes from game records: offered, picked, place after the pick, top and first places, by mode and MMR range",
       "view": "bg-heroes",
@@ -562,12 +563,14 @@
       "statistics": "pick, top and first: Wilson interval, z = 1.96; placement: mean +/- 1.96 s / sqrt(n), null when n < 2, with the distribution of places",
       "rankable": "heroes are ordered by placement (lower first) among the heroes whose placement is rankable (half-width at most 0.3 places); the rest are listed below them by games",
       "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "api": "GET /stats/v2/analytics/records/bg-heroes?mode=solo|duos&mmr=all|0-3999|4000-5999|6000-7999|8000+ (window and patch: task contract K4)",
       "display": "U3: the Heroes tab of the Battlegrounds page; the own block moves here from the capture snapshot (bg.hero.offer_pick_placement stays on the server as a cross-check), with mode and MMR range",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "bg.trinket.records",
       "version": 1,
+      "rulesVersion": "bg-rec-trinket-1",
       "area": "heroes",
       "title": "Battlegrounds trinkets from game records: offered, picked, place after the pick and top places, by mode and MMR range",
       "view": "bg-trinkets",
@@ -584,12 +587,14 @@
       "statistics": "pick and top: Wilson interval, z = 1.96; placement: mean +/- 1.96 s / sqrt(n), null when n < 2, with the distribution of places",
       "rankable": "trinkets are ordered by placement (lower first) among the trinkets whose placement is rankable (half-width at most 0.3 places); the rest are listed below them by games",
       "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "api": "GET /stats/v2/analytics/records/bg-trinkets?mode=solo|duos&mmr=all|0-3999|4000-5999|6000-7999|8000+ (window and patch: task contract K4)",
       "display": "U3: the Trinkets tab of the Battlegrounds page, a Hearthpulse statistics block",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "bg.comp.records",
       "version": 1,
+      "rulesVersion": "bg-rec-comp-1",
       "area": "builds",
       "title": "Battlegrounds final comps from game records: share of games, place, top and first places, by mode and MMR range",
       "view": "bg-comps",
@@ -606,12 +611,14 @@
       "statistics": "share, top and first: Wilson interval, z = 1.96; placement: mean +/- 1.96 s / sqrt(n), null when n < 2, with the distribution of places",
       "rankable": "comps are ordered by placement (lower first) among the comps whose placement is rankable (half-width at most 0.3 places); the rest are listed below them by games",
       "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "api": "GET /stats/v2/analytics/records/bg-comps?mode=solo|duos&mmr=all|0-3999|4000-5999|6000-7999|8000+ (window and patch: task contract K4)",
       "display": "U3: the Comps tab of the Battlegrounds page, a Hearthpulse statistics block",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "bg.tierup.records",
       "version": 1,
+      "rulesVersion": "bg-rec-tierup-1",
       "area": "economy",
       "title": "Battlegrounds tavern tier-ups from game records: the turn each tier was reached and the place of the games that reached it",
       "view": "bg-tierups",
@@ -628,8 +635,9 @@
       "statistics": "turn and placement: mean +/- 1.96 s / sqrt(n), null when n < 2",
       "rankable": "rows are the tiers in order, not a ranking: turn is never rankable; placement is rankable at a half-width of at most 0.3 places",
       "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "api": "GET /stats/v2/analytics/records/bg-tierups?mode=solo|duos&mmr=all|0-3999|4000-5999|6000-7999|8000+ (window and patch: task contract K4)",
       "display": "U3: the Battlegrounds page, the timings block",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "arena.class.runs",

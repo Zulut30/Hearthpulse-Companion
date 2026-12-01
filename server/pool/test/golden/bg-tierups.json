@@ -1,0 +1,132 @@
+{
+  "v": 1,
+  "view": "bg-tierups",
+  "rules": "bg-rec-tierup-1",
+  "answers": [
+    {
+      "query": {"mode":"solo"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-tierups",
+        "metric": "bg.tierup.records",
+        "rulesVersion": "bg-rec-tierup-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 20,
+          "installs": 10,
+          "quality": "ok",
+          "rows": [
+            {
+              "tier": 2,
+              "games": 20,
+              "installs": 10,
+              "turn": {"n":20,"mean":2.5,"low":2.275,"high":2.725,"rankable":false},
+              "placement": {"n":20,"mean":3.5,"low":2.332,"high":4.668,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "tier": 3,
+              "games": 20,
+              "installs": 10,
+              "turn": {"n":20,"mean":4.5,"low":4.275,"high":4.725,"rankable":false},
+              "placement": {"n":20,"mean":3.5,"low":2.332,"high":4.668,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "tier": 4,
+              "games": 20,
+              "installs": 10,
+              "turn": {"n":20,"mean":6.5,"low":6.275,"high":6.725,"rankable":false},
+              "placement": {"n":20,"mean":3.5,"low":2.332,"high":4.668,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "tier": 5,
+              "games": 10,
+              "installs": 10,
+              "turn": {"n":10,"mean":8,"low":8,"high":8,"rankable":false},
+              "placement": {"n":10,"mean":1,"low":1,"high":1,"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "tier": 6,
+              "games": 10,
+              "installs": 10,
+              "turn": {"n":10,"mean":10,"low":10,"high":10,"rankable":false},
+              "placement": {"n":10,"mean":1,"low":1,"high":1,"rankable":true},
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"duos"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-tierups",
+        "metric": "bg.tierup.records",
+        "rulesVersion": "bg-rec-tierup-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 10,
+          "installs": 5,
+          "quality": "ok",
+          "rows": [
+            {
+              "tier": 2,
+              "games": 10,
+              "installs": 5,
+              "turn": {"n":10,"mean":2,"low":2,"high":2,"rankable":false},
+              "placement": {"n":10,"mean":2.5,"low":1.52,"high":3.48,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "tier": 3,
+              "games": 10,
+              "installs": 5,
+              "turn": {"n":10,"mean":5,"low":5,"high":5,"rankable":false},
+              "placement": {"n":10,"mean":2.5,"low":1.52,"high":3.48,"rankable":false},
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"solo","mmr":"8000+"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-tierups",
+        "metric": "bg.tierup.records",
+        "rulesVersion": "bg-rec-tierup-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {"games":null,"installs":null,"quality":"small_sample","rows":[]}
+      }
+    }
+  ]
+}

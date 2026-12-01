@@ -1,0 +1,118 @@
+{
+  "v": 1,
+  "view": "bg-comps",
+  "rules": "bg-rec-comp-1",
+  "answers": [
+    {
+      "query": {"mode":"solo"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-comps",
+        "metric": "bg.comp.records",
+        "rulesVersion": "bg-rec-comp-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 35,
+          "installs": 10,
+          "quality": "ok",
+          "suppressed": 0,
+          "rows": [
+            {
+              "comp": "MECH",
+              "games": 10,
+              "installs": 5,
+              "share": {"num":10,"den":35,"value":0.286,"low":0.163,"high":0.451,"rankable":false},
+              "placement": {"n":10,"mean":4,"low":4,"high":4,"dist":[0,0,0,10,0,0,0,0],"rankable":true},
+              "top": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "first": {"num":0,"den":10,"value":0,"low":0,"high":0.278,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "comp": "MURLOC",
+              "games": 15,
+              "installs": 5,
+              "share": {"num":15,"den":35,"value":0.429,"low":0.28,"high":0.591,"rankable":false},
+              "placement": {"n":15,"mean":2.667,"low":1.776,"high":3.557,"dist":[5,5,0,0,5,0,0,0],"rankable":false},
+              "top": {"num":10,"den":15,"value":0.667,"low":0.417,"high":0.848,"rankable":false},
+              "first": {"num":5,"den":15,"value":0.333,"low":0.152,"high":0.583,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "comp": "MIXED",
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":35,"value":0.286,"low":0.163,"high":0.451,"rankable":false},
+              "placement": {"n":10,"mean":5,"low":3.693,"high":6.307,"dist":[0,0,5,0,0,0,5,0],"rankable":false},
+              "top": {"num":5,"den":10,"value":0.5,"low":0.237,"high":0.763,"rankable":false},
+              "first": {"num":0,"den":10,"value":0,"low":0,"high":0.278,"rankable":false},
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"duos"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-comps",
+        "metric": "bg.comp.records",
+        "rulesVersion": "bg-rec-comp-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 10,
+          "installs": 5,
+          "quality": "ok",
+          "suppressed": 0,
+          "rows": [
+            {
+              "comp": "BEAST",
+              "games": 10,
+              "installs": 5,
+              "share": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2,"low":1.347,"high":2.653,"dist":[5,0,5,0],"rankable":false},
+              "top": {"num":5,"den":10,"value":0.5,"low":0.237,"high":0.763,"rankable":false},
+              "first": {"num":5,"den":10,"value":0.5,"low":0.237,"high":0.763,"rankable":false},
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"solo","mmr":"0-3999"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-comps",
+        "metric": "bg.comp.records",
+        "rulesVersion": "bg-rec-comp-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {"games":null,"installs":null,"quality":"small_sample","suppressed":null,"rows":[]}
+      }
+    }
+  ]
+}

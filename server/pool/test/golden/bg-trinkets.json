@@ -1,0 +1,124 @@
+{
+  "v": 1,
+  "view": "bg-trinkets",
+  "rules": "bg-rec-trinket-1",
+  "answers": [
+    {
+      "query": {"mode":"solo"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-trinkets",
+        "metric": "bg.trinket.records",
+        "rulesVersion": "bg-rec-trinket-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 20,
+          "installs": 10,
+          "quality": "ok",
+          "suppressed": 1,
+          "rows": [
+            {
+              "trinket": "BG30_MagicItem_401",
+              "offered": 20,
+              "pick": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":2,"low":2,"high":2,"dist":[0,10,0,0,0,0,0,0],"rankable":true},
+              "top": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "trinket": "BG30_MagicItem_402",
+              "offered": 20,
+              "pick": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":7,"low":6.347,"high":7.653,"dist":[0,0,0,0,0,5,0,5],"rankable":false},
+              "top": {"num":0,"den":10,"value":0,"low":0,"high":0.278,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "trinket": "BG30_MagicItem_403",
+              "offered": 20,
+              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
+              "placement": null,
+              "top": null,
+              "quality": "small_sample"
+            },
+            {
+              "trinket": "BG30_MagicItem_404",
+              "offered": 20,
+              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
+              "placement": null,
+              "top": null,
+              "quality": "small_sample"
+            },
+            {
+              "trinket": "BG30_MagicItem_405",
+              "offered": 20,
+              "pick": {"num":20,"den":20,"value":1,"low":0.839,"high":1,"rankable":false},
+              "placement": {"n":20,"mean":4.5,"low":3.332,"high":5.668,"dist":[0,10,0,0,0,5,0,5],"rankable":false},
+              "top": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "trinket": "BG30_MagicItem_406",
+              "offered": 20,
+              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
+              "placement": null,
+              "top": null,
+              "quality": "small_sample"
+            },
+            {
+              "trinket": "BG30_MagicItem_407",
+              "offered": 20,
+              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
+              "placement": null,
+              "top": null,
+              "quality": "small_sample"
+            },
+            {
+              "trinket": "BG30_MagicItem_408",
+              "offered": 20,
+              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
+              "placement": null,
+              "top": null,
+              "quality": "small_sample"
+            },
+            {
+              "trinket": "BG30_MagicItem_410",
+              "offered": 5,
+              "pick": {"num":0,"den":5,"value":null,"low":null,"high":null,"rankable":false},
+              "placement": null,
+              "top": null,
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"duos"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-trinkets",
+        "metric": "bg.trinket.records",
+        "rulesVersion": "bg-rec-trinket-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {"games":null,"installs":null,"quality":"small_sample","suppressed":null,"rows":[]}
+      }
+    }
+  ]
+}

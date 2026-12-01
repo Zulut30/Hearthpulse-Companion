@@ -310,7 +310,7 @@ choice hint, only options with a value.
 
 ### `bg.hero.records`: Battlegrounds heroes from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-hero-1`).
 
 Battlegrounds game records; slices: mode (solo, Duos), MMR range. `pick`: games that picked the hero / `offered`, the
 games whose offer holds it; `placement` (mean, interval and the count of each place), `top` (top 4, Duos top 2) and
@@ -324,7 +324,7 @@ Heroes tab (the own block moves here from the capture snapshot).
 
 ### `bg.trinket.records`: Battlegrounds trinkets from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-trinket-1`).
 
 Battlegrounds game records with trinkets; slices: mode, MMR range. `pick`: games that picked the trinket / games whose
 offers held it; `placement` and `top` among the games that picked it. A record keeps every trinket offered in the game
@@ -333,7 +333,7 @@ Order: `placement`. Display: U3, the Trinkets tab.
 
 ### `bg.comp.records`: Battlegrounds final comps from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-comp-1`).
 
 Battlegrounds game records with `bg.comp`, the main tribe of the final board (a tribe of at least 4 minions, else
 `MIXED`); slices: mode, MMR range. `share`: games with the comp / the slice's games with a comp; `placement`, `top` and
@@ -342,7 +342,7 @@ effect. Order: `placement`. Display: U3, the Comps tab.
 
 ### `bg.tierup.records`: tavern tier-up timing from records
 
-Status: defined.
+Status: implemented (rules `bg-rec-tierup-1`).
 
 Battlegrounds game records that reached tavern tier t (2–7); slices: mode, MMR range. `turn`: the mean first turn on
 which the tavern reached t (never rankable); `placement`: the mean place of those games. A game that never reached t

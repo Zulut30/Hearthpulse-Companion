@@ -1,0 +1,168 @@
+{
+  "v": 1,
+  "view": "bg-heroes",
+  "rules": "bg-rec-hero-1",
+  "answers": [
+    {
+      "query": {"mode":"solo"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-heroes",
+        "metric": "bg.hero.records",
+        "rulesVersion": "bg-rec-hero-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 40,
+          "installs": 10,
+          "quality": "ok",
+          "suppressed": 1,
+          "rows": [
+            {
+              "hero": "TB_BaconShop_HERO_03",
+              "offered": 20,
+              "installs": 10,
+              "pick": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":4,"low":4,"high":4,"dist":[0,0,0,10,0,0,0,0],"rankable":true},
+              "top": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "first": {"num":0,"den":10,"value":0,"low":0,"high":0.278,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "hero": "TB_BaconShop_HERO_01",
+              "offered": 20,
+              "installs": 10,
+              "pick": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":20,"mean":3.25,"low":2.447,"high":4.053,"dist":[5,5,0,0,10,0,0,0],"rankable":false},
+              "top": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "first": {"num":5,"den":20,"value":0.25,"low":0.112,"high":0.469,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "hero": "TB_BaconShop_HERO_02",
+              "offered": 20,
+              "installs": 10,
+              "pick": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":5,"low":3.693,"high":6.307,"dist":[0,0,5,0,0,0,5,0],"rankable":false},
+              "top": {"num":5,"den":10,"value":0.5,"low":0.237,"high":0.763,"rankable":false},
+              "first": {"num":0,"den":10,"value":0,"low":0,"high":0.278,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "hero": "TB_BaconShop_HERO_04",
+              "offered": 20,
+              "installs": 10,
+              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
+              "placement": null,
+              "top": null,
+              "first": null,
+              "quality": "small_sample"
+            },
+            {
+              "hero": "TB_BaconShop_HERO_05",
+              "offered": 20,
+              "installs": 10,
+              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
+              "placement": null,
+              "top": null,
+              "first": null,
+              "quality": "small_sample"
+            },
+            {
+              "hero": "TB_BaconShop_HERO_06",
+              "offered": 14,
+              "installs": 9,
+              "pick": {"num":0,"den":14,"value":0,"low":0,"high":0.215,"rankable":false},
+              "placement": null,
+              "top": null,
+              "first": null,
+              "quality": "small_sample"
+            },
+            {
+              "hero": "TB_BaconShop_HERO_07",
+              "offered": 5,
+              "installs": 5,
+              "pick": {"num":0,"den":5,"value":null,"low":null,"high":null,"rankable":false},
+              "placement": null,
+              "top": null,
+              "first": null,
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"duos"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-heroes",
+        "metric": "bg.hero.records",
+        "rulesVersion": "bg-rec-hero-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 10,
+          "installs": 5,
+          "quality": "ok",
+          "suppressed": 0,
+          "rows": [
+            {
+              "hero": "TB_BaconShop_HERO_01",
+              "offered": 10,
+              "installs": 5,
+              "pick": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2.3,"low":1.581,"high":3.019,"dist":[3,3,2,2],"rankable":false},
+              "top": {"num":6,"den":10,"value":0.6,"low":0.313,"high":0.832,"rankable":false},
+              "first": {"num":3,"den":10,"value":0.3,"low":0.108,"high":0.603,"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "hero": "TB_BaconShop_HERO_02",
+              "offered": 10,
+              "installs": 5,
+              "pick": {"num":0,"den":10,"value":0,"low":0,"high":0.278,"rankable":false},
+              "placement": null,
+              "top": null,
+              "first": null,
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"solo","mmr":"8000+"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-heroes",
+        "metric": "bg.hero.records",
+        "rulesVersion": "bg-rec-hero-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {"games":null,"installs":null,"quality":"small_sample","suppressed":null,"rows":[]}
+      }
+    }
+  ]
+}
