@@ -454,6 +454,61 @@ test('QA Q1, probe D: one game drawn and not played beside 48 played: played is 
   assert.deepEqual(audit(pool, kit), []);
 });
 
+/**
+ * Review M2's probes, opening and played nested in the data: installs 1-5 with two games of D kept and played on turn 2
+ * and two of D drawn on turn 3 and not played (each won, lost); installs 1-6 with two games without D (won, lost);
+ * install 6's `sixth`.
+ */
+function siblingProbe(pool, sixth) {
+  const game = (res, o) => ranked({ cls: 'MAGE', deck: DY, res, mull: { o: ['CARD_Q'], k: ['CARD_Q'] }, ...o });
+  const openingPlayed = { mull: { o: ['CARD_D', 'CARD_Q'], k: ['CARD_D', 'CARD_Q'] }, plays: [[2, 'CARD_D', 1, 0]] };
+  const later = { draws: [[3, 'CARD_D', 0]] };
+  for (let n = 1; n <= 5; n++) pool.add(n, game('W', openingPlayed), game('L', openingPlayed), game('W', later), game('L', later));
+  for (let n = 1; n <= 6; n++) pool.add(n, game('W'), game('L'));
+  pool.add(6, ...sixth.map(([res, o]) => game(res, o)));
+}
+
+test("review M2, probe A: played minus opening would be one installation's two games won: opening is hidden, kept with it, played stays", () => {
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  // Every game with D in the opening hand played it (opening inside played); install 6 draws D on turn 3 and plays it on
+  // turn 4 in two games, both won.
+  const laterPlayed = { draws: [[3, 'CARD_D', 0]], plays: [[4, 'CARD_D', 1, 0]] };
+  siblingProbe(pool, [['W', laterPlayed], ['W', laterPlayed]]);
+  assert.equal(kit.refresh().built, true);
+  // By hand: base 18 of 34; drawn 12 of 22 (6 installations), played 7 of 12 (6), opening 5 of 10 (5). As two values of
+  // one coordinate opening and played were never compared, and played - opening was install 6's two games won. Both,
+  // the games in opening and in played, are opening's records, one fate, and played - both is those two games: opening
+  // is hidden, kept (the same ten games) with it. drawn - played is the ten games of D drawn on turn 3: played stays,
+  // with its turns (held: 10 copies 2 turns, 2 copies 1 turn; first play on turn 2 in 10 games, on turn 4 in 2).
+  const data = kit.answer(KEY, { cls: 'MAGE' }).data;
+  const D = card(data, 'CARD_D');
+  assert.deepEqual(data.base, rate(18, 34, 0.529, 0.367, 0.685));
+  assert.deepEqual([D.kept, D.opening, D.drawn, D.played], [null, null, rate(12, 22, 0.545, 0.347, 0.731), rate(7, 12, 0.583, 0.32, 0.807)]);
+  assert.deepEqual([D.turnsHeld, D.turnPlayed], [mean(12, 1.833, 1.613, 2.054), mean(12, 2.333, 1.893, 2.774)]);
+  assert.deepEqual(audit(pool, kit), []);
+});
+
+test("review M2, probe B: opening minus played would be one installation's two games lost: played and its turns are hidden, opening stays", () => {
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  // Every played copy of D was in the opening hand (played inside opening); install 6 keeps D in two games and never
+  // plays it, both lost.
+  const keptOnly = { mull: { o: ['CARD_D', 'CARD_Q'], k: ['CARD_D', 'CARD_Q'] } };
+  siblingProbe(pool, [['L', keptOnly], ['L', keptOnly]]);
+  assert.equal(kit.refresh().built, true);
+  // By hand: base 16 of 34; opening 5 of 12 (6 installations), drawn 10 of 22 (6), played 5 of 10 (5): opening - played
+  // was install 6's two games lost. Both is played's records, and opening - both is those two games: played is hidden,
+  // turns held and turn played (the same ten games) with it. Kept, 12 copies offered and kept in the 12 games of
+  // opening, and opening stay: drawn - opening is the ten games of D drawn on turn 3.
+  const data = kit.answer(KEY, { cls: 'MAGE' }).data;
+  const D = card(data, 'CARD_D');
+  assert.deepEqual(data.base, rate(16, 34, 0.471, 0.315, 0.633));
+  assert.deepEqual([D.kept, D.opening, D.drawn], [rate(12, 12, 1, 0.757, 1), rate(5, 12, 0.417, 0.193, 0.68), rate(10, 22, 0.455, 0.269, 0.653)]);
+  assert.deepEqual([D.played, D.turnsHeld, D.turnPlayed], [null, null, null]);
+  assert.deepEqual(audit(pool, kit), []);
+});
+
 test('a play without an arrival is a game the card was drawn in: one such record does not take the view down', () => {
   const kit = kitOf();
   // Ten games of 5 installations with D drawn at 2 and played at 3, and one in which D is played at 3 and never came

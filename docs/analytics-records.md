@@ -415,6 +415,10 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   counts are equal and two shifts where they differ: each count of things draws its steady part by its group's own
   place since round 7 (review m14; round 6 gave both one, and a difference that stayed read exactly: the options of a
   Choose One source, `picked`, in 195 trials of 200 after 48 passes, now 46).
+- **A card's kept and opening** (review C1 m7). `mulligan.card` does not compare them: where no copy of the card came
+  in the exchange, `opening` is inside `kept`, and `kept − opening`, the games that offered the card and threw it back
+  (and those without a deck code of their class), is a count without wins (`kept` publishes copies) that the review's
+  exact audit found under the thresholds in 3 pools of 400.
 - **A parameter in the coordinates.** A query parameter that only changes the kind of row (`by`) put into `coords`
   makes groups of an unknown coordinate, which are never compared. Bounded by: the rule above and the view's review;
   the foundation cannot tell.

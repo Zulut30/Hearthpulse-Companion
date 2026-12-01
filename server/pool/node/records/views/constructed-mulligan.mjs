@@ -9,8 +9,12 @@
 //   share one fate; base {..slice, n: 'base'}: those won or lost;
 // - a card's numbers nest by construction, and the view declares it: inside base, kept {..base, offered: card} (the
 //   card was offered) and drawn {..base, drawn: card} (a deck copy came into the hand or was played); inside drawn,
-//   opening {..drawn, in: 'opening'} and played {..drawn, in: 'played'}; inside played, the games of turns held
+//   opening {..drawn, open: 'yes'} and played {..drawn, play: 'yes'}; inside played, the games of turns held
 //   {..played, turns: 'held'} (a played copy whose arrival is known);
+// - opening and played may nest in the data (every game with the card in the opening hand played it, or the other way
+//   round), and the check never compares two groups beside each other: so the view declares their intersection,
+//   both {..drawn, open: 'yes', play: 'yes'}, which publishes no number. The check then compares opening and played
+//   with both, and drawn - opening - played + both (review M2);
 // - the row {..slice, row: card} only lists the card and its installations: it is checked against wider buckets,
 //   windows and the class of an archetype, not the slice.
 import { readFileSync } from 'node:fs';
@@ -57,7 +61,7 @@ export const query = {
   arch: v => (v === undefined ? null : ARCHETYPE.test(v) ? v : undefined),
 };
 
-export const nesting = Object.freeze({ arch: 'split', offered: 'overlap', drawn: 'overlap', in: 'overlap', turns: 'overlap' });
+export const nesting = Object.freeze({ arch: 'split', offered: 'overlap', drawn: 'overlap', open: 'overlap', play: 'overlap', turns: 'overlap' });
 
 /** The data of a slice under the thresholds, or of one nobody played: the two answer the same. */
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', base: null, suppressed: null, cards: Object.freeze([]) });
@@ -171,7 +175,8 @@ export function add(acc, rec, ctx) {
     let x = u.cards.get(c.card);
     if (!x) {
       u.cards.set(c.card, x = { row: 0, hRow: 0, offeredGames: 0, hKept: 0, offered: 0, kept: 0, opening: 0, hOpening: 0, openingW: 0, drawn: 0,
-        hDrawn: 0, drawnW: 0, played: 0, hPlayed: 0, playedW: 0, firstSum: 0, firstSq: 0, heldGames: 0, hHeld: 0, heldN: 0, heldSum: 0, heldSq: 0 });
+        hDrawn: 0, drawnW: 0, played: 0, hPlayed: 0, playedW: 0, firstSum: 0, firstSq: 0, both: 0, hBoth: 0, heldGames: 0, hHeld: 0, heldN: 0,
+        heldSum: 0, heldSq: 0 });
     }
     x.row++;
     x.hRow = plus(x.hRow, h);
@@ -179,17 +184,22 @@ export function add(acc, rec, ctx) {
     if (c.opening) { x.opening++; x.hOpening = plus(x.hOpening, h); x.openingW += f.win; }
     if (c.drawn) { x.drawn++; x.hDrawn = plus(x.hDrawn, h); x.drawnW += f.win; }
     if (c.played) { x.played++; x.hPlayed = plus(x.hPlayed, h); x.playedW += f.win; x.firstSum += c.first; x.firstSq += c.first * c.first; }
+    if (c.opening && c.played) { x.both++; x.hBoth = plus(x.hBoth, h); }
     if (c.heldN > 0) { x.heldGames++; x.hHeld = plus(x.hHeld, h); x.heldN += c.heldN; x.heldSum += c.heldSum; x.heldSq += c.heldSq; }
   }
 }
 
-/** A card row of a slice: the row's Group (games with the card) and one Group per number, each counting records. */
+/**
+ * A card row of a slice: the row's Group (games with the card), one Group per number and `both`, the games in opening
+ * and in played, each counting records.
+ */
 function cardRow(coords, base, card) {
   const drawn = new Group({ ...base, drawn: card });
-  const played = new Group({ ...drawn.coords, in: 'played' });
+  const played = new Group({ ...drawn.coords, play: 'yes' });
   return Object.assign(new Group({ ...coords, row: card }), {
     card, kept: new Group({ ...base, offered: card }), keptNum: 0, keptDen: 0, drawn, drawnW: 0,
-    opening: new Group({ ...drawn.coords, in: 'opening' }), openingW: 0, played, playedW: 0, firstSum: 0, firstSq: 0,
+    opening: new Group({ ...drawn.coords, open: 'yes' }), openingW: 0, played, playedW: 0, firstSum: 0, firstSq: 0,
+    both: new Group({ ...drawn.coords, open: 'yes', play: 'yes' }),
     held: new Group({ ...played.coords, turns: 'held' }), heldN: 0, heldSum: 0, heldSq: 0,
   });
 }
@@ -205,6 +215,7 @@ function merge(slice, iid, u) {
     if (x.offeredGames > 0) { r.kept.add(iid, x.offeredGames, x.hKept); r.keptNum += x.kept; r.keptDen += x.offered; }
     if (x.drawn > 0) { r.drawn.add(iid, x.drawn, x.hDrawn); r.drawnW += x.drawnW; }
     if (x.opening > 0) { r.opening.add(iid, x.opening, x.hOpening); r.openingW += x.openingW; }
+    if (x.both > 0) r.both.add(iid, x.both, x.hBoth);
     if (x.played > 0) { r.played.add(iid, x.played, x.hPlayed); r.playedW += x.playedW; r.firstSum += x.firstSum; r.firstSq += x.firstSq; }
     if (x.heldGames > 0) { r.held.add(iid, x.heldGames, x.hHeld); r.heldN += x.heldN; r.heldSum += x.heldSum; r.heldSq += x.heldSq; }
   }
@@ -241,7 +252,7 @@ export function groups(acc) {
   const out = [];
   for (const s of slices(acc).values()) {
     out.push(s, s.base);
-    for (const r of s.cards.values()) out.push(r, r.kept, r.drawn, r.opening, r.played, r.held);
+    for (const r of s.cards.values()) out.push(r, r.kept, r.drawn, r.opening, r.played, r.both, r.held);
   }
   return out;
 }

@@ -252,6 +252,8 @@ observed difference, not the effect of keeping, drawing or playing the card. Cre
 `opening`, `drawn`, `played` and the turns need a readable deck code of the game's class (another class's code is an
 earlier game's deck); copies match first in, first out; turns are the player's own. A game with a played copy is one the
 card was drawn in, so `opening` and `played` sit inside `drawn` by construction, and the nesting check compares them.
+They may also nest in the data (every game with the card in the opening hand played it, or the other way round), so the
+view declares the games in both and the check compares each of the two with them (review M2).
 Each number needs 5 installations among its own records: `base` among the games won or lost, `turnsHeld` among the games
 with a played copy of known arrival. A tie counts in `games` only: `games` minus `base.den` is the slice's ties, which
 no threshold checks, give or take the two counts' shifts (a known limit, as in `constructed.archetype`). A deck copy is an approximation: a card whose id is in the list, not a tracked card. A copy of a listed card
