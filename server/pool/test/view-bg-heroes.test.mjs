@@ -6,7 +6,7 @@ import test from 'node:test';
 import * as view from '../node/records/views/bg-heroes.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';
 import { battlegrounds, install, recordsKit } from './records-kit.mjs';
-import { bgAudit, bgAuditPool, bgPublished, golden, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
+import { bgAudit, bgAuditPool, bgPublished, golden, noiseKeys, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
 
 const H = n => `TB_BaconShop_HERO_0${n}`;
 const HIDDEN = { games: null, installs: null, quality: 'small_sample', suppressed: null, rows: [] };
@@ -263,6 +263,29 @@ test('the query is mode and MMR range; anything else is refused', () => {
     assert.equal(kit.request('bg-heroes', query).status, 400, JSON.stringify(query));
   }
   assert.equal(kit.answer('bg-heroes').reason, 'not_published', 'solo and all by default');
+});
+
+// A6 round 5 (handover-A6, section 16): a name for each count of a group that publishes more than one share.
+test('A6 round 5: a hero picked in fewer than 10 games publishes its top and first, two counts under names of their own', () => {
+  // Installs 1-5, one game each, H1 picked from H1 and H2 at places 1, 3, 5, 6 and 7: 2 in the top 4, 1 first. Under 10
+  // games the places are hidden with their mean, and top and first count the picks apart: under one name ('num') two
+  // values were refused (noise_name), and the view was not published.
+  const kit = recordsKit({ views: [view] });
+  [1, 3, 5, 6, 7].forEach((placement, i) => kit.add(i + 1, battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement })));
+  assert.deepEqual(kit.refresh().failed, []);
+  const row = kit.answer('bg-heroes', { mode: 'solo' }).data.rows.find(r => r.hero === H(1));
+  assert.deepEqual([row.offered, row.placement.dist, row.top, row.first], [5, null, counts(2, 5), counts(1, 5)]);
+  kit.close();
+  // The first places of a hero with places are the count of place 1: under the noise one number.
+  for (const key of noiseKeys(8)) {
+    const noisy = recordsKit({ views: [view], noise: key });
+    soloGames(noisy);
+    noisy.refresh();
+    for (const r of noisy.answer('bg-heroes', { mode: 'solo' }).data.rows) {
+      if (r.placement?.dist) assert.equal(r.first.num, r.placement.dist[0], `${key.slice(0, 2)} ${r.hero}`);
+    }
+    noisy.close();
+  }
 });
 
 test('golden: the worked example as the route answers it, which OwnBattlegroundsTests reads', () => {

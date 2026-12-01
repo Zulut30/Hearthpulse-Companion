@@ -177,9 +177,11 @@ function picksWithPlaces(data, trinkets) {
 test('A6 round 4: under noise both forms of the trinket limit read install 11\'s games only roughly', () => {
   // Without noise the subtraction is exact: install 11's two games, without trinkets (places 8, 8) or with the hidden T3
   // (8 and 7, the count of each place). With it every count, sum and place count takes its own shift: the same
-  // subtraction gives other numbers under other keys, and the reader cannot tell which is right. Measured over 2,000
-  // keys (handover-D1): the games off by 1.1 and 1.3 on average (4 and 6 at most), the place sum by 4.3 and 5.0 (15 and
-  // 19 at most), T3's place counts by 9.9 in all on average (34 at most).
+  // subtraction gives other numbers under other keys, and the reader cannot tell which is right. Measured on A6 round 5
+  // (handover-D1): one snapshot reads the games off by 1.5 and 1.9 on average (6 and 10 at most), the place sum by 7.4
+  // and 6.9 (27 and 32 at most), T3's place counts by 13.9 in all on average (52 at most; 2,000 keys); averaged over 48
+  // passes the games stay off by 1.3 and 1.6 (4.4 and 5.2 at most), the place sum by 8.4 and 7.5 (32 and 26 at most;
+  // 400 keys).
   const forms = [
     { build: withoutTrinkets, truth: { n: 2, places: 16 } },
     { build: hiddenTrinket, truth: { n: 2, places: 15, dist: [0, 0, 0, 0, 0, 0, 1, 1] } },

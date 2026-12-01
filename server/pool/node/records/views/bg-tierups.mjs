@@ -2,7 +2,7 @@
 // per mode and MMR range, the first turn (a round; 0 before the first shop) each tavern tier is reached and the place
 // of the games that reached it. The rows are the tiers in order; a tier under the thresholds is just absent.
 import { Group, Moments } from '../stats.mjs';
-import { answerOf, finishSlices, gameOf, query as battlegroundsQuery, slicesOf } from '../battlegrounds.mjs';
+import { answerOf, finishSlices, gameOf, lastPlace, query as battlegroundsQuery, slicesOf } from '../battlegrounds.mjs';
 
 export const key = 'bg-tierups';
 export const metric = 'bg.tierup.records';
@@ -66,8 +66,9 @@ export function finish(acc, ctx) {
   return finishSlices(acc, ctx, slice => ({
     rows: stats.rows([...slice.tiers.values()].sort((a, b) => a.tier - b.tier), r => {
       const turn = stats.mean(r.turns, r);
-      const placement = stats.mean(r.places, r, 'place');
-      return { tier: r.tier, games: stats.count(r), installs: r.installs.size, turn, placement, quality: stats.quality(turn, placement) };
+      // A mean of places 1..last, and its interval, stay in that range (QA Q11 of A6).
+      const placement = stats.mean(r.places, r, 'place', { within: [1, lastPlace(slice.coords.mode)] });
+      return { tier: r.tier, games: stats.count(r), installs: stats.installs(r), turn, placement, quality: stats.quality(turn, placement) };
     }).rows,
   }));
 }

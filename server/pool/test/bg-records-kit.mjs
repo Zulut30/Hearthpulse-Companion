@@ -27,18 +27,22 @@ export function rateByHand(num, den) {
   return { num, den, value: round(num / den), low: round(low), high: round(high), rankable: (high - low) / 2 <= 0.05 + 1e-9 };
 }
 
-/** Mean ± 1.96·s/√n of values (10 or more), s the sample standard deviation; rankable within `limit` (null: never). */
-export function meanByHand(values, limit = null) {
+/**
+ * Mean ± 1.96·s/√n of values (10 or more), s the sample standard deviation; rankable within `limit` (null: never). With
+ * `within` [low, high] the mean and its interval are held in the values' range (A6 round 5, QA Q11).
+ */
+export function meanByHand(values, limit = null, within = null) {
   const n = values.length;
   const mean = values.reduce((a, b) => a + b, 0) / n;
   const s = Math.sqrt(values.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1));
   const half = (Z * s) / Math.sqrt(n);
-  return { n, mean: round(mean), low: round(mean - half), high: round(mean + half), rankable: limit !== null && half <= limit + 1e-9 };
+  const hold = x => (within === null ? x : Math.min(Math.max(x, within[0]), within[1]));
+  return { n, mean: round(hold(mean)), low: round(hold(mean - half)), high: round(hold(mean + half)), rankable: limit !== null && half <= limit + 1e-9 };
 }
 
 /** PLACEMENT of places 1..last (10 or more): the mean place with its interval (rankable within 0.3) and each place's count. */
 export function placementByHand(places, last = 8) {
-  const { n, mean, low, high, rankable } = meanByHand(places, 0.3);
+  const { n, mean, low, high, rankable } = meanByHand(places, 0.3, [1, last]);
   const dist = Array.from({ length: last }, (_, i) => places.filter(p => p === i + 1).length);
   return { n, mean, low, high, dist, rankable };
 }

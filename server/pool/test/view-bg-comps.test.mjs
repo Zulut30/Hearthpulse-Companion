@@ -184,8 +184,9 @@ test('A6 round 4: under noise both ways of the limit read install 7\'s games onl
   // Without noise each subtraction is exact: the tier-2 row minus the comps is install 7's three games of an older app
   // (places 8, 8, 7: sum 23), the comps minus the tier-2 row its two games after a reconnect (1, 2: sum 3). With it every
   // count and sum takes its own shift: the same subtraction gives other numbers under other keys, and the reader
-  // cannot tell which is right. Measured over 2,000 keys (handover-D1): the games off by 2.1 and 1.6 on average (6 at
-  // most), the place sum by 8.2 and 8.3 (29 and 32 at most).
+  // cannot tell which is right. Measured on A6 round 5 (handover-D1): one snapshot reads the games off by 2.7 and 2.2
+  // on average (11 and 9 at most), the place sum by 11.5 and 11.6 (50 and 55 at most; 2,000 keys); averaged over 48
+  // passes they stay off by 1.6 (5.5 at most) and 8 (31 at most), the steady part of the shifts (400 keys).
   const ways = [
     { build: laggardAndLeavers, read: x => ({ n: x.row2.n - x.comps.n, places: Math.round(x.row2.places - x.comps.places) }), truth: { n: 3, places: 23 } },
     { build: reconnects, read: x => ({ n: x.comps.n - x.row2.n, places: Math.round(x.comps.places - x.row2.places) }), truth: { n: 2, places: 3 } },
@@ -213,6 +214,28 @@ test('A6 round 4: a comp\'s share counts its own games, the number every other f
       assert.deepEqual([row.share.num, row.placement.n, row.top.den, row.first.den], Array(4).fill(row.games), `${key.slice(0, 2)} ${row.comp}`);
     }
     kit.close();
+  }
+});
+
+// A6 round 5 (handover-A6, section 16): a name for each count of a group that publishes more than one share.
+test('A6 round 5: a comp of fewer than 10 games publishes its top and first, two counts under names of their own', () => {
+  // Installs 1-5, one MURLOC game each, at places 1, 3, 5, 6 and 7: 2 in the top 4, 1 first. Under 10 games the places
+  // are hidden with their mean, and top and first count the comp's games apart: under one name ('num') two values were
+  // refused (noise_name), and the view was not published.
+  const kit = recordsKit({ views: [view] });
+  [1, 3, 5, 6, 7].forEach((placement, i) => kit.add(i + 1, battlegrounds({ comp: 'MURLOC', placement })));
+  assert.deepEqual(kit.refresh().failed, []);
+  const [row] = kit.answer('bg-comps', { mode: 'solo' }).data.rows;
+  const counts = (num, den) => ({ num, den, value: null, low: null, high: null, rankable: false });
+  assert.deepEqual([row.comp, row.games, row.placement.dist, row.top, row.first], ['MURLOC', 5, null, counts(2, 5), counts(1, 5)]);
+  kit.close();
+  // The first places of a comp with places are the count of place 1: under the noise one number.
+  for (const key of noiseKeys(8)) {
+    const noisy = recordsKit({ views: [view], noise: key });
+    games(noisy);
+    noisy.refresh();
+    for (const r of noisy.answer('bg-comps', { mode: 'solo' }).data.rows) assert.equal(r.first.num, r.placement.dist[0], `${key.slice(0, 2)} ${r.comp}`);
+    noisy.close();
   }
 });
 

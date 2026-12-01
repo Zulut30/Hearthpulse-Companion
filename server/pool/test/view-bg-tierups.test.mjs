@@ -4,11 +4,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as view from '../node/records/views/bg-tierups.mjs';
 import { battlegrounds, recordsKit } from './records-kit.mjs';
-import { bgAudit, bgAuditPool, bgPublished, golden, meanByHand, repeat } from './bg-records-kit.mjs';
+import { bgAudit, bgAuditPool, bgPublished, golden, meanByHand, noiseKeys, repeat } from './bg-records-kit.mjs';
 
 const HIDDEN = { games: null, installs: null, quality: 'small_sample', rows: [] };
-/** A tier row by hand: its games, installations, mean turn (never rankable) and mean place (rankable within 0.3). */
-const tier = (t, games, installs, turns, places) => ({ tier: t, games, installs, turn: meanByHand(turns), placement: meanByHand(places, 0.3), quality: 'ok' });
+/**
+ * A tier row by hand: its games, installations, mean turn (never rankable) and mean place (rankable within 0.3), held
+ * with its interval in 1..last (8 solo, 4 in Duos).
+ */
+const tier = (t, games, installs, turns, places, last = 8) => ({ tier: t, games, installs, turn: meanByHand(turns),
+  placement: meanByHand(places, 0.3, [1, last]), quality: 'ok' });
 
 /**
  * The worked example, solo: ten installations, four games each. 1: tiers 2-6 on turns 2, 4, 6, 8, 10, place 1. 2: tiers 2-4 on turns 3, 5, 7, place 5 (installs 6-10: 7). 3: an empty list (never left tier 1).
@@ -103,7 +107,7 @@ test('AC16: in Duos the places are 1 to 4, and a Duos record placed above 4 is n
   kit.refresh();
   const d = kit.answer('bg-tierups', { mode: 'duos' }).data;
   assert.deepEqual([d.games, d.installs], [10, 5], 'the game placed 5 counts nowhere');
-  assert.deepEqual(d.rows, [tier(2, 10, 5, repeat([2], 10), repeat([1, 4], 5)), tier(3, 10, 5, repeat([5], 10), repeat([1, 4], 5))]);
+  assert.deepEqual(d.rows, [tier(2, 10, 5, repeat([2], 10), repeat([1, 4], 5), 4), tier(3, 10, 5, repeat([5], 10), repeat([1, 4], 5), 4)]);
 });
 
 test('nesting: a tier row is inside the row below it, so a row that would tell the places of a few games is hidden', () => {
@@ -117,7 +121,41 @@ test('nesting: a tier row is inside the row below it, so a row that would tell t
   const d = kit.answer('bg-tierups', { mode: 'solo' }).data;
   assert.deepEqual(d.rows.map(r => r.tier), [2, 3]);
   assert.deepEqual(d.rows[1], tier(3, 11, 6, [...repeat([4], 10), 5], [...repeat([1, 2], 5), 8]));
-  assert.equal(d.rows[1].placement.mean, 2.091);
+  // The interval of the mean place, 2.091 ± 1.195, starts at place 1, not at 0.896 (A6 round 5, QA Q11).
+  assert.deepEqual([d.rows[1].placement.mean, d.rows[1].placement.low, d.rows[1].placement.high], [2.091, 1, 3.286]);
+});
+
+test('A6 round 5, QA Q11: the mean place of a tier and its interval stay within place 1 and the last place', () => {
+  // Solo: installs 1 and 2 reach tier 2 three times each, places 1, 1 and 2; installs 3-5 twice each, place 1. The mean
+  // place 14/12 = 1.167 ± 0.220 would start at 0.946. Duos: the same games at places 4, 4, 3 and 4, 4: 3.833 ± 0.220
+  // would end at 4.054.
+  const fill = kit => {
+    for (const [mode, places] of [['bg', [1, 1, 2]], ['duos', [4, 4, 3]]]) {
+      for (let n = 1; n <= 5; n++) {
+        kit.add(n, ...places.slice(0, n <= 2 ? 3 : 2).map(placement => battlegrounds({ tierups: [[3, 2]], placement }, { mode })));
+      }
+    }
+  };
+  const kit = recordsKit({ views: [view] });
+  fill(kit);
+  kit.refresh();
+  const place = mode => kit.answer('bg-tierups', { mode }).data.rows[0].placement;
+  assert.deepEqual([place('solo'), place('duos')], [
+    { n: 12, mean: 1.167, low: 1, high: 1.387, rankable: true },
+    { n: 12, mean: 3.833, low: 3.613, high: 4, rankable: true },
+  ]);
+  kit.close();
+  // Under the noise the sum of the places moves too: the mean and both ends still never leave 1..last.
+  for (const key of noiseKeys()) {
+    const noisy = recordsKit({ views: [view], noise: key });
+    fill(noisy);
+    noisy.refresh();
+    for (const [mode, last] of [['solo', 8], ['duos', 4]]) {
+      const { mean, low, high } = noisy.answer('bg-tierups', { mode }).data.rows[0].placement;
+      assert.ok([mean, low, high].every(x => x >= 1 && x <= last), `${key.slice(0, 2)} ${mode}: ${[mean, low, high]}`);
+    }
+    noisy.close();
+  }
 });
 
 test('golden: the worked example as the route answers it, which OwnBattlegroundsTests reads', () => {

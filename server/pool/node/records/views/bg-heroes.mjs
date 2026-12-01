@@ -64,10 +64,11 @@ export function finish(acc, ctx) {
     const { rows, suppressed } = stats.rows(slice.heroes.values(), r => {
       const pick = stats.rate(r.chosen, r.offer.games, r.offer);
       const placement = stats.placement(r.places, r.picks, lastPlace(slice.coords.mode));
-      const top = stats.rate(r.top, r.picks.games, r.picks);
-      const first = stats.rate(r.first, r.picks.games, r.picks);
+      // Two counts of the picks, each under a name of its own ("Noise"); the first places are dist[0]'s count.
+      const top = stats.rate(r.top, r.picks.games, r.picks, { num: 'top' });
+      const first = stats.rate(r.first, r.picks.games, r.picks, { num: 'place1' });
       // `offered` is the share's denominator: hidden with it (review m1).
-      return { hero: r.hero, offered: stats.count(r.offer), installs: r.installs.size, pick, placement, top, first,
+      return { hero: r.hero, offered: stats.count(r.offer), installs: stats.installs(r), pick, placement, top, first,
         quality: stats.quality(pick, placement, top, first) };
     });
     return { suppressed, rows: byPlacement(stats, rows, r => r.offered ?? -1, r => r.hero) };

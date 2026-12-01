@@ -346,9 +346,11 @@ Known limit: a trinket's picks overlap and make no line. When every game with tr
 are published and so are every hero's, the slice minus them can be the games without trinkets of fewer than 5
 installations; and as every game that reaches an offer picks one trinket of it, the heroes' picks minus the published
 trinkets' picks can be the places of a trinket hidden for its few installations (review round 2, m5). With the noise
-neither is exact: in the tests' scenes (two games of one installation) the count reads off by 1.1–1.3 games on average
-(6 at most), the sum of the places by 4–5 (19 at most) and the hidden trinket's place counts by 10 in all (the `todo`
-tests of `view-bg-trinkets.test.mjs`; 2,000 noise keys).
+neither is exact: in the tests' scenes (two games of one installation) one snapshot reads the count off by 1.5–1.9
+games on average (10 at most), the sum of the places by 7 (32 at most) and the hidden trinket's place counts by 14 in
+all (2,000 noise keys); read in every pass, the count stays off by 1.3–1.6 games on average (5.2 at most) and the sum
+by 7.5–8.4 (32 at most), the steady part of the shifts (400 keys, 48 passes; the `todo` tests of
+`view-bg-trinkets.test.mjs`).
 
 ### `bg.comp.records`: Battlegrounds final comps from records
 
@@ -364,8 +366,10 @@ games, when every game with a comp also has a whole list of tier-ups and the gam
 installations. And for as long as games come back from a reconnect (a comp, but no whole list), the comps minus the
 tier-2 row can be those games, when every game with a whole list has a comp (review round 2, M2): a lasting way, not
 one that ends once every app sends the comp. With the noise neither is exact: in the tests' scenes (two or three games
-of one installation) the count reads off by 1.6–2.1 games on average (6 at most) and the sum of the places by 8 (32
-at most; the `todo` tests of `view-bg-comps.test.mjs`, 2,000 noise keys).
+of one installation) one snapshot reads the count off by 2.2–2.7 games on average (11 at most) and the sum of the
+places by 12 (55 at most; 2,000 noise keys); read in every pass, the count stays off by 1.6 games on average (5.5 at
+most) and the sum by 8 (31 at most), the steady part of the shifts (400 keys, 48 passes; the `todo` tests of
+`view-bg-comps.test.mjs`).
 
 ### `bg.tierup.records`: tavern tier-up timing from records
 
@@ -375,8 +379,8 @@ Battlegrounds game records; slices: mode, MMR range. Row t (2–7) is the games 
 tier-ups is whole: one step a tier, tier 2, 3, ... in that order. A game back from a reconnect lists only what came
 after it and a list that skips a tier says nothing sure of the tiers below, so such a game, one whose tavern never
 left tier 1 and one without the list count in the slice's totals only. `turn`: the mean turn on which the tavern reached
-t, a Battlegrounds round (1 the first shop, 0 before it; never rankable); `placement`: the mean place of those games.
-The rows are different sets of games. Rows are the tiers in order. Display: U3, the Battlegrounds page. Known limit:
+t, a Battlegrounds round (1 the first shop, 0 before it; never rankable); `placement`: the mean place of those games,
+held with its interval within the places (1–8, Duos 1–4). The rows are different sets of games. Rows are the tiers in order. Display: U3, the Battlegrounds page. Known limit:
 the tier-2 row and the comps of `bg.comp.records` differ by the games either leaves out, an older app's without a comp
 or the games back from a reconnect without a whole list (see there).
 

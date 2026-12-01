@@ -68,11 +68,14 @@ test('random small pools: no combination of the four views\' numbers with places
   }
 });
 
-test('A6 round 4: every count of the four views moves with the noise; the installations, suppressed and the tiers stay', () => {
+/** The rows of an answer by what they are of (hero, trinket, comp, tier), not by their place: rows sort by published numbers. */
+const byRow = data => ({ ...data, rows: Object.fromEntries(data.rows.map(r => [r.hero ?? r.trinket ?? r.comp ?? r.tier, r])) });
+
+test('A6 round 5: every count of the four views moves with the noise, the installations too; suppressed and the tiers stay', () => {
   // Installs 1-6, ten games each with whole lists to tier 3, H1 picked from H1 and H2: five MURLOC at places 1-5 with T1
   // picked from T1 and T2, five DEMON at 4-8 with T2; installs 7-11 leave at the hero pick twice (H2; 8, 7). Every
-  // view lists rows. Round 2 published a comp's and a tier's games and a hero's and a trinket's offered as they are:
-  // the noise did not reach them, and a reader subtracted them exactly.
+  // view lists rows. Round 2 published a comp's and a tier's games and a hero's and a trinket's offered as they are,
+  // and the rows' installations until round 5: the noise did not reach them, and a reader subtracted them exactly.
   const build = key => {
     const kit = recordsKit({ views: VIEWS, noise: key });
     const H = n => HEROES[n - 1];
@@ -88,6 +91,6 @@ test('A6 round 4: every count of the four views moves with the noise; the instal
     kit.refresh();
     return kit;
   };
-  assert.deepEqual(steadyNumbers(build, kit => KEYS.map(key => kit.answer(key, { mode: 'solo' }).data)),
-    ['*.installs', '*.rows.*.installs', '*.rows.*.tier', '*.suppressed']);
+  assert.deepEqual(steadyNumbers(build, kit => KEYS.map(key => byRow(kit.answer(key, { mode: 'solo' }).data))),
+    ['*.rows.*.tier', '*.suppressed']);
 });

@@ -374,7 +374,11 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
 - **Overlapping rows in the data.** Cards (`overlap`) make no line, and two card rows are never compared: when card B
   is only ever in decks with card A, row A − row B is the games of A without B, unchecked by the rules and moved by
   two counts' shifts. Bounded by: each card row passes against its slice and the wider ones; the difference of two
-  cards is no declared group.
+  cards is no declared group. Trinket picks (`overlap`) make no line either, and every game that reaches a trinket
+  offer picks one of it: the heroes' picks minus the published trinkets' picks are the places of a trinket hidden for
+  its few installations (`bg.trinket.records`, D1 review round 2, m5). With the noise two games of one installation
+  read off by 1.9 games and 7 in the place sum on average in one snapshot, 10 and 32 at most (2,000 keys); read in
+  every pass, by 1.6 and 7.5 on average, 5.2 and 26 at most (400 keys, 48 passes; `view-bg-trinkets.test.mjs`).
 - **A parameter in the coordinates.** A query parameter that only changes the kind of row (`by`) put into `coords`
   makes groups of an unknown coordinate, which are never compared. Bounded by: the rule above and the view's review;
   the foundation cannot tell.
@@ -383,7 +387,12 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   `constructed-classes` minus mulligan `MAGE` of `constructed-mulligan` is the `MAGE` games without a mulligan record,
   perhaps one old client's, unchecked by the rules. With the noise it is two counts of two places, each with a steady
   shift of its own (the view is part of the place): σ 2.3 in one snapshot, 1.6 however often read. Not closed: it
-  needs each view's base as a group of the other.
+  needs each view's base as a group of the other. The Battlegrounds views share one slice, and each one's own base (the
+  games with a comp, the tier rows) is checked against it, not against another's: the comps and the tier-2 row differ
+  by the games either leaves out, an older app's without a comp or, for as long as reconnects happen, the games back
+  from one (a comp, no whole list of tier-ups; D1 review round 2, M2). With the noise two or three games of one
+  installation read off by about 2.5 games and 12 in the place sum on average in one snapshot, 11 and 55 at most (2,000
+  keys); read in every pass, by 1.6 and 8 on average, 5.5 and 31 at most (400 keys, 48 passes; `view-bg-comps.test.mjs`).
 - **A line or a table across views** (review n6). A view that publishes a slice's totals without its rows, beside one
   that publishes the rows as slices of their own, makes a line no view holds; with windows or buckets beside them, a
   table no view holds (the second case of "Tables the rule does not read"). Their rests are not checked by the rules.
