@@ -1,0 +1,167 @@
+{
+  "v": 1,
+  "view": "constructed-classes",
+  "made": "server/pool/test/constructed-records.mjs (AC13 records), view-constructed-classes.test.mjs",
+  "answers": [
+    {
+      "query": {
+        "fmt": "standard",
+        "rank": "all"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-classes",
+        "metric": "constructed.class",
+        "rulesVersion": "cons-class-1",
+        "derivers": {
+          "archetypes": "arch-test-1"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "34.2.0",
+          "builds": [
+            255790,
+            255790
+          ],
+          "window": "patch",
+          "fromDay": 20773,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "34.2.0",
+            "window": "patch"
+          },
+          {
+            "patch": "34.2.0",
+            "window": "7d"
+          },
+          {
+            "patch": "34.2.0",
+            "window": "30d"
+          },
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "games": 70,
+          "installs": 15,
+          "quality": "ok",
+          "rows": [
+            {
+              "cls": "MAGE",
+              "games": 40,
+              "installs": 5,
+              "winrate": {
+                "num": 20,
+                "den": 40,
+                "value": 0.5,
+                "low": 0.352,
+                "high": 0.648,
+                "rankable": false
+              },
+              "share": {
+                "num": 40,
+                "den": 70,
+                "value": 0.571,
+                "low": 0.455,
+                "high": 0.681,
+                "rankable": false
+              },
+              "first": {
+                "num": 10,
+                "den": 20,
+                "value": 0.5,
+                "low": 0.299,
+                "high": 0.701,
+                "rankable": false
+              },
+              "coin": {
+                "num": 10,
+                "den": 20,
+                "value": 0.5,
+                "low": 0.299,
+                "high": 0.701,
+                "rankable": false
+              },
+              "quality": "ok"
+            },
+            {
+              "cls": "PRIEST",
+              "games": 20,
+              "installs": 5,
+              "winrate": {
+                "num": 10,
+                "den": 15,
+                "value": 0.667,
+                "low": 0.417,
+                "high": 0.848,
+                "rankable": false
+              },
+              "share": {
+                "num": 20,
+                "den": 70,
+                "value": 0.286,
+                "low": 0.193,
+                "high": 0.401,
+                "rankable": false
+              },
+              "first": {
+                "num": 10,
+                "den": 10,
+                "value": 1,
+                "low": 0.722,
+                "high": 1,
+                "rankable": false
+              },
+              "coin": {
+                "num": 0,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "quality": "ok"
+            },
+            {
+              "cls": "ROGUE",
+              "games": 10,
+              "installs": 5,
+              "winrate": {
+                "num": 5,
+                "den": 10,
+                "value": 0.5,
+                "low": 0.237,
+                "high": 0.763,
+                "rankable": false
+              },
+              "share": {
+                "num": 10,
+                "den": 70,
+                "value": 0.143,
+                "low": 0.079,
+                "high": 0.243,
+                "rankable": false
+              },
+              "first": null,
+              "coin": null,
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

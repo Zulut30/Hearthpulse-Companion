@@ -1,0 +1,245 @@
+{
+  "v": 1,
+  "view": "constructed-matchups",
+  "made": "server/pool/test/constructed-records.mjs (AC13 records), view-constructed-matchups.test.mjs",
+  "answers": [
+    {
+      "query": {
+        "fmt": "standard",
+        "rank": "all",
+        "by": "archetype"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-matchups",
+        "metric": "constructed.matchup",
+        "rulesVersion": "cons-matchup-1",
+        "derivers": {
+          "archetypes": "arch-test-1"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "34.2.0",
+          "builds": [
+            255790,
+            255790
+          ],
+          "window": "patch",
+          "fromDay": 20773,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "34.2.0",
+            "window": "patch"
+          },
+          {
+            "patch": "34.2.0",
+            "window": "7d"
+          },
+          {
+            "patch": "34.2.0",
+            "window": "30d"
+          },
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "suppressed": 1,
+          "rows": [
+            {
+              "a": "Control Priest",
+              "b": "Aggro Paladin",
+              "games": 10,
+              "installs": 5,
+              "winrate": {
+                "num": 5,
+                "den": 10,
+                "value": 0.5,
+                "low": 0.237,
+                "high": 0.763,
+                "rankable": false
+              },
+              "quality": "ok"
+            },
+            {
+              "a": "Control Priest",
+              "b": "Control Warrior",
+              "games": 10,
+              "installs": 5,
+              "winrate": {
+                "num": 5,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "quality": "small_sample"
+            },
+            {
+              "a": "Spell Mage",
+              "b": "Aggro Paladin",
+              "games": 10,
+              "installs": 5,
+              "winrate": {
+                "num": 5,
+                "den": 10,
+                "value": 0.5,
+                "low": 0.237,
+                "high": 0.763,
+                "rankable": false
+              },
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "fmt": "standard",
+        "rank": "all",
+        "by": "class"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-matchups",
+        "metric": "constructed.matchup",
+        "rulesVersion": "cons-matchup-1",
+        "derivers": {
+          "archetypes": "arch-test-1"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "34.2.0",
+          "builds": [
+            255790,
+            255790
+          ],
+          "window": "patch",
+          "fromDay": 20773,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "34.2.0",
+            "window": "patch"
+          },
+          {
+            "patch": "34.2.0",
+            "window": "7d"
+          },
+          {
+            "patch": "34.2.0",
+            "window": "30d"
+          },
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "suppressed": 2,
+          "rows": [
+            {
+              "a": "MAGE",
+              "b": "PALADIN",
+              "games": 30,
+              "installs": 5,
+              "winrate": {
+                "num": 10,
+                "den": 30,
+                "value": 0.333,
+                "low": 0.192,
+                "high": 0.512,
+                "rankable": false
+              },
+              "quality": "ok"
+            },
+            {
+              "a": "MAGE",
+              "b": "WARRIOR",
+              "games": 10,
+              "installs": 5,
+              "winrate": {
+                "num": 10,
+                "den": 10,
+                "value": 1,
+                "low": 0.722,
+                "high": 1,
+                "rankable": false
+              },
+              "quality": "ok"
+            },
+            {
+              "a": "PRIEST",
+              "b": "PALADIN",
+              "games": 10,
+              "installs": 5,
+              "winrate": {
+                "num": 5,
+                "den": 10,
+                "value": 0.5,
+                "low": 0.237,
+                "high": 0.763,
+                "rankable": false
+              },
+              "quality": "ok"
+            },
+            {
+              "a": "PRIEST",
+              "b": "WARRIOR",
+              "games": 10,
+              "installs": 5,
+              "winrate": {
+                "num": 5,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "quality": "small_sample"
+            },
+            {
+              "a": "ROGUE",
+              "b": "PALADIN",
+              "games": 5,
+              "installs": 5,
+              "winrate": {
+                "num": 5,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
