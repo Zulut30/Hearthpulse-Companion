@@ -2,12 +2,20 @@
 // six numbers for each card of a slice - format, rank bucket, coin, class or the server's archetype within it - and
 // the deviation of three of them from the slice's base. Definitions: docs/analytics-metrics.md, `mulligan.card`.
 //
-// Every slice, card row and number is a Group of the nesting check (docs/analytics-records.md, "Nested groups"): a
-// number's group is {..slice, card, n}. Card rows overlap (one game holds many cards) and have no rest, but a card's
-// win-rate games (opening, drawn, played) sit inside the slice's games won or lost, which base counts: {..slice, n}
-// holds them, and the difference would be the games without the card. Kept and turns held count copies and the row
-// only lists the card: these are checked against wider buckets, windows and the class of an archetype, not the slice.
+// Every number stands on a Group of the nesting check (docs/analytics-records.md, "Nested groups"), each counting
+// records:
+// - the slice {fmt, rank, coin, cls[, arch]}: every Ranked record of the class or archetype, the records the class and
+//   archetype rows of constructed-archetypes and constructed-classes count under the same coordinates, so the views
+//   share one fate; base {..slice, n: 'base'}: those won or lost;
+// - a card's numbers nest by construction, and the view declares it: inside base, kept {..base, offered: card} (the
+//   card was offered) and drawn {..base, drawn: card} (a deck copy came into the hand or was played); inside drawn,
+//   opening {..drawn, in: 'opening'} and played {..drawn, in: 'played'}; inside played, the games of turns held
+//   {..played, turns: 'held'} (a played copy whose arrival is known);
+// - the row {..slice, row: card} only lists the card and its installations: it is checked against wider buckets,
+//   windows and the class of an archetype, not the slice.
+import { readFileSync } from 'node:fs';
 import { oneOf, param } from '../buckets.mjs';
+import { deckFits } from '../derive/archetypes.mjs';
 import { Group, Moments } from '../stats.mjs';
 
 export const key = 'constructed-mulligan';
@@ -20,8 +28,22 @@ const FORMATS = Object.freeze(['standard', 'wild']);
 const CLASS = /^[A-Z]{4,14}$/;
 // The record's own pattern for an archetype (src/events.js): the server's archetype keys are HSGuru's names.
 const ARCHETYPE = /^[\p{L}\p{N}' .&-]{2,48}$/u;
-/** The win rates of a card row whose games the slice's games hold. */
-const WIN_RATES = Object.freeze(['opening', 'drawn', 'played']);
+
+/**
+ * Hero and hero skin dbf id -> class, the `heroes` of the archetype dictionary (data/archetypes.json, B1) that deckFits
+ * reads, as constructed-decks reads them. Without the file every code fits; derive/archetypes.mjs logs the missing or
+ * broken dictionary.
+ */
+const HEROES = (() => {
+  const heroes = new Map();
+  try {
+    const json = JSON.parse(readFileSync(new URL('../../../data/archetypes.json', import.meta.url), 'utf8'));
+    for (const [cls, list] of Object.entries(json?.heroes ?? {})) {
+      if (Array.isArray(list)) for (const dbf of list) if (Number.isInteger(dbf)) heroes.set(dbf, cls.toUpperCase());
+    }
+  } catch { /* no dictionary: no hero is known, every code fits */ }
+  return { heroes };
+})();
 
 /**
  * `cls` is required: an archetype is asked for within its class (`cls` and `arch`), which keeps a name two classes
@@ -35,7 +57,7 @@ export const query = {
   arch: v => (v === undefined ? null : ARCHETYPE.test(v) ? v : undefined),
 };
 
-export const nesting = Object.freeze({ arch: 'split', card: 'overlap' });
+export const nesting = Object.freeze({ arch: 'split', offered: 'overlap', drawn: 'overlap', in: 'overlap', turns: 'overlap' });
 
 /** The data of a slice under the thresholds, or of one nobody played: the two answer the same. */
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', base: null, suppressed: null, cards: Object.freeze([]) });
@@ -65,34 +87,36 @@ function push(map, card, turn) {
 }
 
 /**
- * A record as this view counts it, or null when it is not a unit (another format, no class, no mulligan). A game won or
- * lost has one entry per card; a game keeps at most the copies it offered, and played copies are matched first in,
- * first out to the copies that came into the hand, the opening hand at turn 0.
+ * A record as this view counts it, or null when it is no unit (another format, no class). Every unit counts in its
+ * slice; a game won or lost with a mulligan has one entry per card. A game keeps at most the copies it offered. The win
+ * rates and turns need the deck's list: a code the deck deriver read, of the record's class (the client keeps the deck
+ * of an earlier game on a reconnect, GameRecords.DeckFits). Played copies are matched first in, first out to the copies
+ * that came into the hand, the opening hand at turn 0, and a game with a played copy is a game the card was drawn in.
  */
 function facts(rec) {
   const b = rec.body;
-  if (!FORMATS.includes(rec.fmt) || typeof b.cls !== 'string' || !CLASS.test(b.cls) || !Array.isArray(b.mull?.o) || b.mull.o.length === 0) return null;
+  if (!FORMATS.includes(rec.fmt) || typeof b.cls !== 'string' || !CLASS.test(b.cls)) return null;
   const arch = typeof rec.d?.arch === 'string' && ARCHETYPE.test(rec.d.arch) ? rec.d.arch : null;
   const f = {
     fine: [rec.fmt, rec.ranks.join(','), rec.coin.join(','), b.cls, arch ?? ''].join('\u0000'),
     fmt: rec.fmt, ranks: rec.ranks, coin: rec.coin, cls: b.cls, arch, wl: b.res === 'W' || b.res === 'L', win: b.res === 'W' ? 1 : 0, cards: [],
   };
-  if (!f.wl) return f;
+  if (!f.wl || !Array.isArray(b.mull?.o) || b.mull.o.length === 0) return f;
 
   const offered = tally(b.mull.o);
   const kept = tally(b.mull.k);
+  const coded = rec.d?.cards instanceof Map && deckFits(HEROES, b.deck, b.cls);
   const opening = new Map();
-  for (const [card, n] of kept) if (Math.min(n, offered.get(card) ?? 0) > 0) opening.set(card, Math.min(n, offered.get(card)));
-  for (const [card, n] of tally(b.mull.n)) opening.set(card, (opening.get(card) ?? 0) + n);
-  // Without a list the client marks nothing created: draws and plays are not read.
   const arrivals = new Map();
   const plays = new Map();
-  if (rec.d?.cards instanceof Map) {
+  if (coded) {
+    for (const [card, n] of kept) if (Math.min(n, offered.get(card) ?? 0) > 0) opening.set(card, Math.min(n, offered.get(card)));
+    for (const [card, n] of tally(b.mull.n)) opening.set(card, (opening.get(card) ?? 0) + n);
     for (const [card, n] of opening) arrivals.set(card, Array(n).fill(0));
     for (const r of b.draws ?? []) if (r[2] === 0) push(arrivals, r[1], r[0]);
     for (const r of b.plays ?? []) if (r[3] === 0) push(plays, r[1], r[0]);
   }
-  for (const card of new Set([...offered.keys(), ...opening.keys(), ...arrivals.keys(), ...plays.keys()])) {
+  for (const card of new Set([...offered.keys(), ...arrivals.keys(), ...plays.keys()])) {
     const came = arrivals.get(card) ?? [];
     const went = plays.get(card) ?? [];
     let heldN = 0;
@@ -107,7 +131,7 @@ function facts(rec) {
       heldSq += held * held;
     }
     const o = offered.get(card) ?? 0;
-    f.cards.push({ card, offered: o, kept: Math.min(kept.get(card) ?? 0, o), opening: opening.has(card), drawn: came.length > 0,
+    f.cards.push({ card, offered: o, kept: Math.min(kept.get(card) ?? 0, o), opening: opening.has(card), drawn: came.length > 0 || went.length > 0,
       played: went.length > 0, heldN, heldSum, heldSq, first: went.length > 0 ? Math.min(...went) : 0 });
   }
   return f;
@@ -135,49 +159,48 @@ export function add(acc, rec) {
   for (const c of f.cards) {
     let x = u.cards.get(c.card);
     if (!x) {
-      u.cards.set(c.card, x = { row: 0, offered: 0, kept: 0, opening: 0, openingW: 0, drawn: 0, drawnW: 0, played: 0, playedW: 0,
-        firstSum: 0, firstSq: 0, heldN: 0, heldSum: 0, heldSq: 0 });
+      u.cards.set(c.card, x = { row: 0, offeredGames: 0, offered: 0, kept: 0, opening: 0, openingW: 0, drawn: 0, drawnW: 0, played: 0, playedW: 0,
+        firstSum: 0, firstSq: 0, heldGames: 0, heldN: 0, heldSum: 0, heldSq: 0 });
     }
     x.row++;
-    x.offered += c.offered;
-    x.kept += c.kept;
+    if (c.offered > 0) { x.offeredGames++; x.offered += c.offered; x.kept += c.kept; }
     if (c.opening) { x.opening++; x.openingW += f.win; }
     if (c.drawn) { x.drawn++; x.drawnW += f.win; }
     if (c.played) { x.played++; x.playedW += f.win; x.firstSum += c.first; x.firstSq += c.first * c.first; }
-    x.heldN += c.heldN;
-    x.heldSum += c.heldSum;
-    x.heldSq += c.heldSq;
+    if (c.heldN > 0) { x.heldGames++; x.heldN += c.heldN; x.heldSum += c.heldSum; x.heldSq += c.heldSq; }
   }
 }
 
-/** A card row of a slice: the row's Group (games with the card) and one Group per number. */
-function cardRow(coords, card) {
-  const at = n => new Group({ ...coords, card, n });
-  return Object.assign(at('row'), {
-    card, kept: at('kept'), keptNum: 0, opening: at('opening'), openingW: 0, drawn: at('drawn'), drawnW: 0,
-    played: at('played'), playedW: 0, firstSum: 0, firstSq: 0, held: at('held'), heldSum: 0, heldSq: 0,
+/** A card row of a slice: the row's Group (games with the card) and one Group per number, each counting records. */
+function cardRow(coords, base, card) {
+  const drawn = new Group({ ...base, drawn: card });
+  const played = new Group({ ...drawn.coords, in: 'played' });
+  return Object.assign(new Group({ ...coords, row: card }), {
+    card, kept: new Group({ ...base, offered: card }), keptNum: 0, keptDen: 0, drawn, drawnW: 0,
+    opening: new Group({ ...drawn.coords, in: 'opening' }), openingW: 0, played, playedW: 0, firstSum: 0, firstSq: 0,
+    held: new Group({ ...played.coords, turns: 'held' }), heldN: 0, heldSum: 0, heldSq: 0,
   });
 }
 
 function merge(slice, iid, u) {
   slice.add(iid, u.games);
-  if (u.wl > 0) slice.decided.add(iid, u.wl);
+  if (u.wl > 0) slice.base.add(iid, u.wl);
   slice.wins += u.wins;
   for (const [card, x] of u.cards) {
     let r = slice.cards.get(card);
-    if (!r) slice.cards.set(card, r = cardRow(slice.coords, card));
+    if (!r) slice.cards.set(card, r = cardRow(slice.coords, slice.base.coords, card));
     r.add(iid, x.row);
-    if (x.offered > 0) { r.kept.add(iid, x.offered); r.keptNum += x.kept; }
-    if (x.opening > 0) { r.opening.add(iid, x.opening); r.openingW += x.openingW; }
+    if (x.offeredGames > 0) { r.kept.add(iid, x.offeredGames); r.keptNum += x.kept; r.keptDen += x.offered; }
     if (x.drawn > 0) { r.drawn.add(iid, x.drawn); r.drawnW += x.drawnW; }
+    if (x.opening > 0) { r.opening.add(iid, x.opening); r.openingW += x.openingW; }
     if (x.played > 0) { r.played.add(iid, x.played); r.playedW += x.playedW; r.firstSum += x.firstSum; r.firstSq += x.firstSq; }
-    if (x.heldN > 0) { r.held.add(iid, x.heldN); r.heldSum += x.heldSum; r.heldSq += x.heldSq; }
+    if (x.heldGames > 0) { r.held.add(iid, x.heldGames); r.heldN += x.heldN; r.heldSum += x.heldSum; r.heldSq += x.heldSq; }
   }
 }
 
 /**
  * The slices of the window, built once from the installations' sums: every rank bucket, coin, and class and archetype.
- * A slice's Group holds all its games, ties too (`games`); `decided` holds those won or lost, base's denominator.
+ * A slice's Group holds all its games, ties too; `base` holds those won or lost.
  */
 function slices(acc) {
   if (acc.built) return acc.built;
@@ -191,7 +214,7 @@ function slices(acc) {
           let s = out.get(name);
           if (!s) {
             const coords = arch === null ? { fmt: cell.fmt, rank, coin, cls: cell.cls } : { fmt: cell.fmt, rank, coin, cls: cell.cls, arch };
-            out.set(name, s = Object.assign(new Group(coords), { decided: new Group({ ...coords, n: 'base' }), wins: 0, cards: new Map() }));
+            out.set(name, s = Object.assign(new Group(coords), { base: new Group({ ...coords, n: 'base' }), wins: 0, cards: new Map() }));
           }
           for (const [iid, u] of cell.units) merge(s, iid, u);
         }
@@ -201,21 +224,12 @@ function slices(acc) {
   return (acc.built = out);
 }
 
-/**
- * Every group the window may publish: each slice, its games won or lost (base) and those once more as the holder of
- * each card's win-rate games ({..slice, n}; ties are in no win rate, so they are no part of the difference), and each
- * card's row and numbers. A slice under the installation threshold publishes nothing and none of its groups take part.
- */
-export function groups(acc, ctx) {
-  const min = ctx.stats.minInstalls;
+/** Every group the window may publish, each one `finish` gives a number on: the slices, their base and the cards' groups. */
+export function groups(acc) {
   const out = [];
   for (const s of slices(acc).values()) {
-    if (s.installs.size < min) continue;
-    out.push(s, s.decided);
-    for (const n of WIN_RATES) out.push({ coords: { ...s.coords, n }, games: s.decided.games, installs: s.decided.installs });
-    for (const r of s.cards.values()) {
-      for (const g of [r, r.kept, r.opening, r.drawn, r.played, r.held]) if (g.installs.size >= min) out.push(g);
-    }
+    out.push(s, s.base);
+    for (const r of s.cards.values()) out.push(r, r.kept, r.drawn, r.opening, r.played, r.held);
   }
   return out;
 }
@@ -232,29 +246,34 @@ function moments(n, sum, sq) {
 
 const delta = (x, base) => (x?.value != null && base?.value != null ? round(x.value - base.value) : null);
 
+// The snapshot keeps numbers as arrays (review m4: a third of the size); `slice` gives the K5 objects back.
+const packRate = x => (x === null ? null : [x.num, x.den, x.value, x.low, x.high, x.rankable ? 1 : 0]);
+const packMean = x => (x === null ? null : [x.n, x.mean, x.low, x.high, x.rankable ? 1 : 0]);
+const rateOf = a => (a === null ? null : { num: a[0], den: a[1], value: a[2], low: a[3], high: a[4], rankable: a[5] === 1 });
+const meanOf = a => (a === null ? null : { n: a[0], mean: a[1], low: a[2], high: a[3], rankable: a[4] === 1 });
+const qualityOf = ok => (ok === 1 ? 'ok' : 'small_sample');
+
 /** One card's numbers; `games` (the row's, never published) orders the cards whose opening win rate cannot be ranked. */
 function cardNumbers(r, base, stats) {
-  const kept = stats.rate(r.keptNum, r.kept.games, r.kept);
+  const kept = stats.rate(r.keptNum, r.keptDen, r.kept);
   const opening = stats.rate(r.openingW, r.opening.games, r.opening);
   const drawn = stats.rate(r.drawnW, r.drawn.games, r.drawn);
   const played = stats.rate(r.playedW, r.played.games, r.played);
-  const turnsHeld = stats.mean(moments(r.held.games, r.heldSum, r.heldSq), r.held);
+  const turnsHeld = stats.mean(moments(r.heldN, r.heldSum, r.heldSq), r.held);
   const turnPlayed = stats.mean(moments(r.played.games, r.firstSum, r.firstSq), r.played);
   return {
-    games: r.games,
-    row: {
-      card: r.card, installs: r.installs.size, kept, opening, drawn, played, turnsHeld, turnPlayed,
-      delta: { opening: delta(opening, base), drawn: delta(drawn, base), played: delta(played, base) },
-      quality: stats.quality(kept, opening, drawn, played, turnsHeld, turnPlayed),
-    },
+    card: r.card, games: r.games, opening,
+    row: [r.card, r.installs.size, packRate(kept), packRate(opening), packRate(drawn), packRate(played), packMean(turnsHeld), packMean(turnPlayed),
+      [delta(opening, base), delta(drawn, base), delta(played, base)], stats.quality(kept, opening, drawn, played, turnsHeld, turnPlayed) === 'ok' ? 1 : 0],
   };
 }
 
-const byCard = (a, b) => (a.row.card < b.row.card ? -1 : a.row.card > b.row.card ? 1 : 0);
+const byCard = (a, b) => (a.card < b.card ? -1 : a.card > b.card ? 1 : 0);
 
 /**
- * The window's slices: {slices: {"<fmt>|<rank>|<coin>|<cls>[|<arch>]": data}}. A slice whose totals are hidden is left
- * out. Cards with a rankable opening win rate come first, highest first; the rest follow by games.
+ * The window's slices: {slices: {"<fmt>|<rank>|<coin>|<cls>[|<arch>]": [games, installs, ok, base, suppressed, cards]}},
+ * a card [card, installs, kept, opening, drawn, played, turnsHeld, turnPlayed, deltas, ok]. A slice whose totals are
+ * hidden is left out. Cards with a rankable opening win rate come first, highest first; the rest follow by games.
  */
 export function finish(acc, ctx) {
   const { stats } = ctx;
@@ -262,11 +281,11 @@ export function finish(acc, ctx) {
   for (const [name, s] of slices(acc)) {
     const totals = stats.totals(s);
     if (totals.games === null) continue;
-    const base = stats.rate(s.wins, s.decided.games, s.decided);
+    const base = stats.rate(s.wins, s.base.games, s.base);
     const { rows, suppressed } = stats.rows(s.cards.values(), r => cardNumbers(r, base, stats));
-    const ranked = stats.rankFirst(rows, x => stats.rankable(x.row.opening),
-      (a, b) => (stats.rankable(a.row.opening) ? b.row.opening.value - a.row.opening.value : 0) || b.games - a.games || byCard(a, b));
-    out[name] = { ...totals, base, suppressed, cards: ranked.map(x => x.row) };
+    const ranked = stats.rankFirst(rows, x => stats.rankable(x.opening),
+      (a, b) => (stats.rankable(a.opening) ? b.opening.value - a.opening.value : 0) || b.games - a.games || byCard(a, b));
+    out[name] = [totals.games, totals.installs, totals.quality === 'ok' ? 1 : 0, packRate(base), suppressed, ranked.map(x => x.row)];
   }
   return { slices: out };
 }
@@ -274,5 +293,13 @@ export function finish(acc, ctx) {
 /** data of contract K5: {games, installs, quality, base, suppressed, cards: [...]}. */
 export function slice(body, p) {
   const name = sliceName(p.fmt, p.rank, p.coin, p.cls, p.arch);
-  return Object.hasOwn(body.slices, name) ? body.slices[name] : HIDDEN;
+  if (!Object.hasOwn(body.slices, name)) return HIDDEN;
+  const [games, installs, ok, base, suppressed, cards] = body.slices[name];
+  return {
+    games, installs, quality: qualityOf(ok), base: rateOf(base), suppressed,
+    cards: cards.map(([card, rowInstalls, kept, opening, drawn, played, turnsHeld, turnPlayed, d, rowOk]) => ({
+      card, installs: rowInstalls, kept: rateOf(kept), opening: rateOf(opening), drawn: rateOf(drawn), played: rateOf(played),
+      turnsHeld: meanOf(turnsHeld), turnPlayed: meanOf(turnPlayed), delta: { opening: d[0], drawn: d[1], played: d[2] }, quality: qualityOf(rowOk),
+    })),
+  };
 }

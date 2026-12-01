@@ -1,14 +1,21 @@
 // The mulligan guide per card, view constructed-mulligan (TASK-2026-11-26-pro-collection C1, AC12; metric mulligan.card,
-// rules mull-card-1). Thirty Ranked Standard MAGE games of six installations in five rounds; every number is worked out
-// by hand in the comments. The answers are golden/constructed-mulligan.json, which the .NET test OwnMulliganTests reads
-// back through the app's client. After a change of the view or of these games, remake it:
+// rules mull-card-1). Sixty Ranked Standard MAGE games of six installations in five rounds, each round played twice by
+// every installation (thirty games would leave every coin and archetype slice hidden: any two of them differ by one
+// round's six games, under the 10 games a difference needs); every number is worked out by hand in the comments. The
+// answers are golden/constructed-mulligan.json, which the .NET test OwnMulliganTests reads back through the app's
+// client. After a change of the view or of these games, remake it:
 //   HP_REGEN_MULLIGAN=1 node --test server/pool/test/view-constructed-mulligan.test.mjs
+// The audits (records-audit.mjs) read every group whose records a reader can count: the slice, its games won or lost
+// (base), and each card's games of kept (offered), opening, drawn, played and turns held (a played copy of known
+// arrival). The row publishes only its installations.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
+import { COIN, RANKS } from '../node/records/buckets.mjs';
 import * as deck from '../node/records/derive/deck.mjs';
 import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import * as view from '../node/records/views/constructed-mulligan.mjs';
+import { auditPool, disclosures } from './records-audit.mjs';
 import { TODAY, install, ranked, recordsKit } from './records-kit.mjs';
 
 const GOLDEN = new URL('./golden/constructed-mulligan.json', import.meta.url);
@@ -16,6 +23,8 @@ const KEY = 'constructed-mulligan';
 const X = 'Spell Mage';
 const DX = deck.encodeDeck(new Map(Array.from({ length: 15 }, (_, i) => [40001 + i, 2])), 'MAGE', 'standard');
 const DY = deck.encodeDeck(new Map(Array.from({ length: 15 }, (_, i) => [50001 + i, 2])), 'MAGE', 'standard');
+/** A Warrior's deck: in a MAGE record it is the deck of an earlier game the client still held (a reconnect). */
+const DW = deck.encodeDeck(new Map(Array.from({ length: 15 }, (_, i) => [60001 + i, 2])), 'WARRIOR', 'standard');
 /** The archetype deriver of these tests: deck DX is archetype X, any other deck none. */
 const archetypes = { name: 'archetypes', order: 20, version: 'arch-test', derive: rec => { rec.d.arch = rec.body.deck === DX ? X : null; } };
 const HIDDEN = { games: null, installs: null, quality: 'small_sample', base: null, suppressed: null, cards: [] };
@@ -39,14 +48,15 @@ function meanByHand(values) {
   return [m - (1.96 * s) / Math.sqrt(n), m + (1.96 * s) / Math.sqrt(n)];
 }
 const near = (got, [low, high]) => assert.ok(Math.abs(got.low - low) < 0.001 && Math.abs(got.high - high) < 0.001, JSON.stringify(got));
-const rate = (num, den, value, low, high) => ({ num, den, value, low, high, rankable: false });
+const rate = (num, den, value, low, high, rankable = false) => ({ num, den, value, low, high, rankable });
 const mean = (n, m, low, high) => ({ n, mean: m, low, high, rankable: false });
 const times = (k, ...values) => Array.from({ length: k }, () => values).flat();
+const card = (data, id) => data.cards.find(c => c.card === id);
 
 /**
- * The thirty games: round r (0..4) of install n (1..6). A round's mulligan, draws and plays are the same for every
- * installation; `res` gives each installation's result. Rounds 0, 2 and 4 go first, 1 and 3 on the coin; rounds 0 and
- * 1 play deck DX (archetype X), the rest DY. Round 4 of install 5 is a tie.
+ * The games: round r (0..4) of install n (1..6), each played twice. A round's mulligan, draws and plays are the same for
+ * every installation; `res` gives each installation's result. Rounds 0, 2 and 4 go first, 1 and 3 on the coin; rounds 0
+ * and 1 play deck DX (archetype X), the rest DY. Round 4 of install 5 is a tie (two games).
  *
  * Cards: A (both decks), S (drawn on turn 1 of every game), X1 (only DX), Y1 (only DY), E (in DY; generated, created
  * = 1, in DX games), G (generated in every game it shows), R (drawn by installs 1-4 only), Q1-Q5 (the rest of the hand).
@@ -85,71 +95,127 @@ const ROUNDS = [
   },
 ];
 
-function addGames(kit) {
-  ROUNDS.forEach(round => {
+/** The sixty games through `add` (the kit's own, or an audit pool's), each round twice per installation. */
+function addGames(add) {
+  ROUNDS.forEach((round, r) => {
     for (let n = 1; n <= 6; n++) {
-      kit.add(n, ranked({ cls: 'MAGE', rank: 'gold', first: round.first, deck: round.deck, res: round.res[n - 1], mull: round.mull,
-        draws: [...round.draws, ...(round.extra?.(n) ?? [])], plays: round.plays }));
+      for (let twice = 0; twice < 2; twice++) {
+        add(n, ranked({ cls: 'MAGE', rank: 'gold', first: round.first, deck: round.deck, res: round.res[n - 1], mull: round.mull,
+          draws: [...round.draws, ...(round.extra?.(n) ?? [])], plays: round.plays, round: r }));
+      }
     }
   });
 }
 
-/** The kit with the thirty games, built. */
+/** The kit with the sixty games, built. */
 function built() {
   const kit = kitOf();
-  addGames(kit);
+  addGames((n, ...games) => kit.add(n, ...games));
   assert.equal(kit.refresh().built, true);
   return kit;
 }
 
-const card = (data, id) => data.cards.find(c => c.card === id);
+// --- The audit: what the published groups give away, from the records' own fields, apart from the view. ---
 
-// Results by round (W/L/T): 4/2, 2/4, 4/2, 2/4, 3/2/1. Over the class: 30 games, 29 of them won or lost, 15 won.
+const MAGE_CODES = new Set([DX, DY]);
+const decided = r => r.res === 'W' || r.res === 'L';
+/** In the opening hand: kept from the offer, or received in exchange. */
+const opens = (r, c) => (r.mull.o.includes(c) && (r.mull.k ?? []).includes(c)) || (r.mull.n ?? []).includes(c);
+const playsCopy = (r, c) => (r.plays ?? []).some(p => p[1] === c && p[3] === 0);
+const drawsCopy = (r, c) => opens(r, c) || (r.draws ?? []).some(d => d[1] === c && d[2] === 0) || playsCopy(r, c);
+const mulliganed = r => decided(r) && r.mull?.o?.length > 0;
+/** A card's win rates and turns need a won or lost game with a mulligan and the list of a MAGE deck. */
+const counted = r => mulliganed(r) && r.cls === 'MAGE' && MAGE_CODES.has(r.deck);
+/** A played copy whose arrival is known: the n-th play of the card at or after the n-th copy that came into the hand. */
+function heldIn(r, c) {
+  const came = [...Array(r.mull.o.filter(x => x === c).length > 0 && (r.mull.k ?? []).includes(c) ? Math.min(r.mull.o.filter(x => x === c).length, r.mull.k.filter(x => x === c).length) : 0).fill(0),
+    ...Array((r.mull.n ?? []).filter(x => x === c).length).fill(0), ...(r.draws ?? []).filter(d => d[1] === c && d[2] === 0).map(d => d[0])];
+  const went = (r.plays ?? []).filter(p => p[1] === c && p[3] === 0).map(p => p[0]);
+  return went.some((turn, i) => i < came.length && turn >= came[i]);
+}
+const inSlice = (r, q) => r.mode === 'ranked' && r.fmt === 'standard' && r.cls === q.cls && r.ranks.includes(q.rank) && r.coins.includes(q.coin)
+  && (q.arch === undefined || (r.deck === DX ? X : null) === q.arch);
+
+/**
+ * The groups the view published in its window, for every rank bucket, coin, and the class and its archetypes: each
+ * slice whose totals it shows, its base when shown, and each card's groups of the numbers it shows; with `counts`
+ * false, only those that publish results (win rates), without kept and turns held.
+ */
+function published(kit, { counts = true, cls = 'MAGE', archs = [X] } = {}) {
+  const out = [];
+  const group = (name, has) => out.push({ name, has });
+  for (const rank of RANKS) {
+    for (const coin of COIN) {
+      for (const arch of [undefined, ...archs]) {
+        const q = { cls, rank, coin, ...(arch === undefined ? {} : { arch }) };
+        const data = kit.answer(KEY, q).data;
+        if (data.games === null) continue;
+        group(JSON.stringify(q), r => inSlice(r, q));
+        if (data.base !== null) group(`${JSON.stringify(q)} base`, r => inSlice(r, q) && decided(r));
+        for (const c of data.cards) {
+          if (counts && c.kept !== null) group(`${JSON.stringify(q)} kept ${c.card}`, r => inSlice(r, q) && mulliganed(r) && r.mull.o.includes(c.card));
+          if (counts && c.turnsHeld !== null) group(`${JSON.stringify(q)} held ${c.card}`, r => inSlice(r, q) && counted(r) && heldIn(r, c.card));
+          if (c.drawn !== null) group(`${JSON.stringify(q)} drawn ${c.card}`, r => inSlice(r, q) && counted(r) && drawsCopy(r, c.card));
+          if (c.opening !== null) group(`${JSON.stringify(q)} opening ${c.card}`, r => inSlice(r, q) && counted(r) && opens(r, c.card));
+          if (c.played !== null) group(`${JSON.stringify(q)} played ${c.card}`, r => inSlice(r, q) && counted(r) && playsCopy(r, c.card));
+        }
+      }
+    }
+  }
+  return out;
+}
+
+const label = r => `i${r.iid} ${r.round ?? '-'} ${r.res}`;
+const audit = (pool, kit, options) => disclosures(pool.records, published(kit, options), { label });
+
+// Results by round (W/L/T), twice each: 8/4, 4/8, 8/4, 4/8, 6/4/2. Over the class: 60 games, 58 of them won or lost,
+// 30 won.
 test('AC12: card A of the class slice - kept, the three win rates, turns held, turn played and the deltas, by hand', () => {
   const kit = built();
   const a = kit.answer(KEY, { cls: 'MAGE' });
   assert.equal(a.available, true);
   const data = a.data;
-  assert.deepEqual([data.games, data.installs, data.quality], [30, 6, 'ok']);
-  // base: 15 of the 29 games won or lost; the tie counts in games only.
-  assert.deepEqual(data.base, rate(15, 29, 0.517, 0.344, 0.686));
-  near(data.base, wilsonByHand(15, 29));
+  assert.deepEqual([data.games, data.installs, data.quality], [60, 6, 'ok']);
+  // base: 30 of the 58 games won or lost; the two ties count in games only.
+  assert.deepEqual(data.base, rate(30, 58, 0.517, 0.392, 0.641));
+  near(data.base, wilsonByHand(30, 58));
 
   const A = card(data, 'CARD_A');
   assert.equal(A.installs, 6);
-  // kept, copies one by one: offered 2 + 1 + 2 a game in rounds 0, 1, 3 (x6) = 30, kept 1 + 0 + 2 (x6) = 18.
-  assert.deepEqual(A.kept, rate(18, 30, 0.6, 0.423, 0.754));
-  near(A.kept, wilsonByHand(18, 30));
-  // opening: in the hand after the mulligan in rounds 0 (kept), 1 (received), 3 (kept) = 18 games, won 4 + 2 + 2 = 8.
-  assert.deepEqual(A.opening, rate(8, 18, 0.444, 0.246, 0.663));
-  // drawn: a deck copy came into the hand in every game, the opening hand included: 29, won 15.
-  assert.deepEqual(A.drawn, rate(15, 29, 0.517, 0.344, 0.686));
-  // played: rounds 0, 2, 3 = 18 games, won 4 + 4 + 2 = 10.
-  assert.deepEqual(A.played, rate(10, 18, 0.556, 0.337, 0.754));
-  near(A.played, wilsonByHand(10, 18));
+  // kept, copies one by one: offered 2 + 1 + 2 a game in rounds 0, 1, 3 (x12) = 60, kept 1 + 0 + 2 (x12) = 36.
+  assert.deepEqual(A.kept, rate(36, 60, 0.6, 0.474, 0.714));
+  near(A.kept, wilsonByHand(36, 60));
+  // opening: in the hand after the mulligan in rounds 0 (kept), 1 (received), 3 (kept) = 36 games, won 8 + 4 + 4 = 16.
+  assert.deepEqual(A.opening, rate(16, 36, 0.444, 0.295, 0.604));
+  // drawn: a deck copy came into the hand in every game, the opening hand included: 58, won 30.
+  assert.deepEqual(A.drawn, rate(30, 58, 0.517, 0.392, 0.641));
+  // played: rounds 0, 2, 3 = 36 games, won 8 + 8 + 4 = 20.
+  assert.deepEqual(A.played, rate(20, 36, 0.556, 0.396, 0.705));
+  near(A.played, wilsonByHand(20, 36));
   // turnsHeld, played copies first in, first out: round 0: 3, 3; round 2: 2; round 3: 2, 6 (the third play has no
-  // arrival) - each x6: 30 copies, mean 96 / 30 = 3.2.
-  const held = [...times(6, 3, 3), ...times(6, 2), ...times(6, 2, 6)];
-  assert.equal(held.length, 30);
-  assert.deepEqual(A.turnsHeld, mean(30, 3.2, 2.665, 3.735));
+  // arrival) - each x12: 60 copies, mean 192 / 60 = 3.2.
+  const held = [...times(12, 3, 3), ...times(12, 2), ...times(12, 2, 6)];
+  assert.equal(held.length, 60);
+  assert.deepEqual(A.turnsHeld, mean(60, 3.2, 2.825, 3.575));
   near(A.turnsHeld, meanByHand(held));
-  // turnPlayed, the first play of each game: 3, 4, 2 (x6): 54 / 18 = 3.
-  assert.deepEqual(A.turnPlayed, mean(18, 3, 2.612, 3.388));
-  near(A.turnPlayed, meanByHand([...times(6, 3), ...times(6, 4), ...times(6, 2)]));
+  // turnPlayed, the first play of each game: 3, 4, 2 (x12): 108 / 36 = 3.
+  assert.deepEqual(A.turnPlayed, mean(36, 3, 2.729, 3.271));
+  near(A.turnPlayed, meanByHand([...times(12, 3), ...times(12, 4), ...times(12, 2)]));
   // delta = value - base.value: 0.444 - 0.517, 0.517 - 0.517, 0.556 - 0.517.
   assert.deepEqual(A.delta, { opening: -0.073, drawn: 0, played: 0.039 });
   assert.equal(A.quality, 'ok');
 
-  // Created cards are never deck copies: E counts only in round 2 (DY, created = 0), not in round 0 (created = 1).
+  // Created cards are never deck copies: E counts only in round 2 (DY, created = 0), not in round 0 (created = 1). It
+  // comes at 4 and is played at 4: held 0, first play 4; won 4 of 6 a pass.
   const E = card(data, 'CARD_E');
-  assert.deepEqual([E.drawn, E.played], [rate(4, 6, null, null, null), rate(4, 6, null, null, null)]);
-  assert.deepEqual([E.kept, E.opening, E.turnsHeld, E.turnPlayed], [null, null, mean(6, null, null, null), mean(6, null, null, null)]);
+  assert.deepEqual([E.drawn, E.played], [rate(8, 12, 0.667, 0.391, 0.862), rate(8, 12, 0.667, 0.391, 0.862)]);
+  assert.deepEqual([E.kept, E.opening, E.turnsHeld, E.turnPlayed], [null, null, mean(12, 0, 0, 0), mean(12, 4, 4, 4)]);
   assert.equal(E.quality, 'small_sample');
   // G is created wherever it shows: no row at all.
   assert.equal(card(data, 'CARD_G'), undefined);
   // S came into the hand in every game and was never offered or played.
-  assert.deepEqual([card(data, 'CARD_S').drawn, card(data, 'CARD_S').kept, card(data, 'CARD_S').played], [rate(15, 29, 0.517, 0.344, 0.686), null, null]);
-  // Nothing can be ranked at 29 games: by the row's games (A, S 29; Q1-Q5 17; X1, Y1 12; E 6), then by card.
+  assert.deepEqual([card(data, 'CARD_S').drawn, card(data, 'CARD_S').kept, card(data, 'CARD_S').played], [rate(30, 58, 0.517, 0.392, 0.641), null, null]);
+  // Nothing can be ranked at 58 games: by the row's games (A, S 58; Q1-Q5 34; X1, Y1 24; E 12), then by card.
   assert.deepEqual(data.cards.map(c => c.card), ['CARD_A', 'CARD_S', 'CARD_Q1', 'CARD_Q2', 'CARD_Q3', 'CARD_Q4', 'CARD_Q5', 'CARD_X1', 'CARD_Y1', 'CARD_E']);
   assert.equal(JSON.stringify(a).includes(install(1)), false, 'no install id in the answer');
 });
@@ -157,65 +223,81 @@ test('AC12: card A of the class slice - kept, the three win rates, turns held, t
 test('AC12: the archetype slice holds only the games of X, a card of X only is the same in both slices', () => {
   const kit = built();
   const x = kit.answer(KEY, { cls: 'MAGE', arch: X }).data;
-  // Rounds 0 and 1: 12 games of 6 installations, 6 won.
-  assert.deepEqual([x.games, x.installs, x.quality, x.suppressed], [12, 6, 'ok', 0]);
-  assert.deepEqual(x.base, rate(6, 12, 0.5, 0.254, 0.746));
-  // Y1, E and R never came into the hand of an X game.
-  assert.deepEqual(x.cards.map(c => c.card).sort(), ['CARD_A', 'CARD_Q1', 'CARD_Q2', 'CARD_Q3', 'CARD_Q4', 'CARD_Q5', 'CARD_S', 'CARD_X1']);
+  // Rounds 0 and 1: 24 games of 6 installations, 12 won.
+  assert.deepEqual([x.games, x.installs, x.quality, x.suppressed], [24, 6, 'ok', 0]);
+  assert.deepEqual(x.base, rate(12, 24, 0.5, 0.314, 0.686));
+  // Y1, E and R never came into the hand of an X game. By the row's games: A, S, X1 24; Q1-Q5 12.
+  assert.deepEqual(x.cards.map(c => c.card), ['CARD_A', 'CARD_S', 'CARD_X1', 'CARD_Q1', 'CARD_Q2', 'CARD_Q3', 'CARD_Q4', 'CARD_Q5']);
 
-  // X1 is only in DX: kept 1 of 1 in round 0, 0 of 1 in round 1; drawn and played in both; held 2 and 1, first play
-  // 2 and 3. The same numbers in the class's slice; the deltas differ by base (0.5 against 0.517).
+  // X1 is only in DX: kept 1 of 1 in round 0, 0 of 1 in round 1; in the opening hand in round 0 (won 8 of 12); drawn
+  // and played in both; held 2 and 1, first play 2 and 3. The same numbers in the class's slice; the deltas differ by
+  // base (0.5 against 0.517).
   const inX = card(x, 'CARD_X1');
   const inClass = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_X1');
-  assert.deepEqual(inX.kept, rate(6, 12, 0.5, 0.254, 0.746));
-  assert.deepEqual([inX.drawn, inX.played], [rate(6, 12, 0.5, 0.254, 0.746), rate(6, 12, 0.5, 0.254, 0.746)]);
-  assert.deepEqual(inX.turnsHeld, mean(12, 1.5, 1.205, 1.795));
-  near(inX.turnsHeld, meanByHand([...times(6, 2), ...times(6, 1)]));
-  assert.deepEqual(inX.turnPlayed, mean(12, 2.5, 2.205, 2.795));
-  for (const number of ['kept', 'drawn', 'played', 'turnsHeld', 'turnPlayed']) assert.deepEqual(inClass[number], inX[number], number);
-  assert.deepEqual(inX.delta, { opening: null, drawn: 0, played: 0 });
-  assert.deepEqual(inClass.delta, { opening: null, drawn: -0.017, played: -0.017 });
-  // A's draws of X games: rounds 0 and 1, 12 games, 6 won.
-  assert.deepEqual(card(x, 'CARD_A').drawn, rate(6, 12, 0.5, 0.254, 0.746));
+  assert.deepEqual(inX.kept, rate(12, 24, 0.5, 0.314, 0.686));
+  assert.deepEqual(inX.opening, rate(8, 12, 0.667, 0.391, 0.862));
+  assert.deepEqual([inX.drawn, inX.played], [rate(12, 24, 0.5, 0.314, 0.686), rate(12, 24, 0.5, 0.314, 0.686)]);
+  assert.deepEqual(inX.turnsHeld, mean(24, 1.5, 1.296, 1.704));
+  near(inX.turnsHeld, meanByHand([...times(12, 2), ...times(12, 1)]));
+  assert.deepEqual(inX.turnPlayed, mean(24, 2.5, 2.296, 2.704));
+  for (const number of ['kept', 'opening', 'drawn', 'played', 'turnsHeld', 'turnPlayed']) assert.deepEqual(inClass[number], inX[number], number);
+  assert.deepEqual(inX.delta, { opening: 0.167, drawn: 0, played: 0 });
+  assert.deepEqual(inClass.delta, { opening: 0.15, drawn: -0.017, played: -0.017 });
+  // A in X games: in the opening hand and drawn in all 24 (12 won), played in round 0 only (8 of 12).
+  assert.deepEqual([card(x, 'CARD_A').opening, card(x, 'CARD_A').drawn], [rate(12, 24, 0.5, 0.314, 0.686), rate(12, 24, 0.5, 0.314, 0.686)]);
+  assert.deepEqual(card(x, 'CARD_A').played, rate(8, 12, 0.667, 0.391, 0.862));
 });
 
 test('AC12: going first and on the coin are slices of their own', () => {
   const kit = built();
   const first = kit.answer(KEY, { cls: 'MAGE', coin: 'first' }).data;
   const coin = kit.answer(KEY, { cls: 'MAGE', coin: 'coin' }).data;
-  // First: rounds 0, 2, 4 = 18 games (the tie among them), won 4 + 4 + 3 = 11 of 17. Coin: rounds 1, 3 = 12, won 4.
-  assert.deepEqual([first.games, first.installs, first.base], [18, 6, rate(11, 17, 0.647, 0.413, 0.827)]);
-  assert.deepEqual([coin.games, coin.installs, coin.base], [12, 6, rate(4, 12, 0.333, 0.138, 0.609)]);
-  // A kept: going first 1 of 2 in round 0 (x6); on the coin 0 of 1 and 2 of 2 in rounds 1 and 3 (x6).
-  assert.deepEqual(card(first, 'CARD_A').kept, rate(6, 12, 0.5, 0.254, 0.746));
-  assert.deepEqual(card(coin, 'CARD_A').kept, rate(12, 18, 0.667, 0.437, 0.837));
+  // First: rounds 0, 2, 4 = 36 games (the two ties among them), won 8 + 8 + 6 = 22 of 34. Coin: rounds 1, 3 = 24, won 8.
+  assert.deepEqual([first.games, first.installs, first.base], [36, 6, rate(22, 34, 0.647, 0.479, 0.785)]);
+  assert.deepEqual([coin.games, coin.installs, coin.base], [24, 6, rate(8, 24, 0.333, 0.18, 0.533)]);
+  // A kept: going first 1 of 2 in round 0 (x12); on the coin 0 of 1 and 2 of 2 in rounds 1 and 3 (x12).
+  assert.deepEqual(card(first, 'CARD_A').kept, rate(12, 24, 0.5, 0.314, 0.686));
+  assert.deepEqual(card(coin, 'CARD_A').kept, rate(24, 36, 0.667, 0.503, 0.798));
   // S, drawn in every game: the slice's own games.
-  assert.deepEqual(card(first, 'CARD_S').drawn, rate(11, 17, 0.647, 0.413, 0.827));
-  assert.deepEqual(card(coin, 'CARD_S').drawn, rate(4, 12, 0.333, 0.138, 0.609));
-  // Nesting, `any` holding both: a card's row going first goes when its other games, on the coin, are under 10 (Q2, X1,
-  // Y1: 6), and on the coin when those going first are (Q3, Q4, Q5: 5; X1, Y1: 6). R has 4 installations. The rows
-  // left, by their games: first A, Q1, S 17, E 6, Q3-Q5 5; coin A, S 12, Q2 6.
-  assert.deepEqual(first.cards.map(c => c.card), ['CARD_A', 'CARD_Q1', 'CARD_S', 'CARD_E', 'CARD_Q3', 'CARD_Q4', 'CARD_Q5']);
-  assert.deepEqual(coin.cards.map(c => c.card), ['CARD_A', 'CARD_S', 'CARD_Q2']);
-  assert.deepEqual([first.suppressed, coin.suppressed], [4, 5]);
+  assert.deepEqual(card(first, 'CARD_S').drawn, rate(22, 34, 0.647, 0.479, 0.785));
+  assert.deepEqual(card(coin, 'CARD_S').drawn, rate(8, 24, 0.333, 0.18, 0.533));
+  // Rows by their games. First: A, Q1, S 34; Q2 22; E, X1, Y1 12; Q3-Q5 10 (round 4 without install 5's ties: 5
+  // installations); R has 4 installations. Coin: A, Q3, Q4, Q5, S 24; Q2, X1, Y1 12.
+  assert.deepEqual(first.cards.map(c => c.card), ['CARD_A', 'CARD_Q1', 'CARD_S', 'CARD_Q2', 'CARD_E', 'CARD_X1', 'CARD_Y1', 'CARD_Q3', 'CARD_Q4', 'CARD_Q5']);
+  assert.deepEqual(coin.cards.map(c => c.card), ['CARD_A', 'CARD_Q3', 'CARD_Q4', 'CARD_Q5', 'CARD_S', 'CARD_Q2', 'CARD_X1', 'CARD_Y1']);
+  assert.deepEqual([first.suppressed, coin.suppressed], [1, 0]);
 });
 
-test('AC12: under the thresholds a number is null - counts without a value, hidden by nesting, a row of 4 installations, a slice nobody played', () => {
-  const kit = built();
+test('AC12: the audit of the sixty games: only the two ties of one installation, games minus base (a known limit)', () => {
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  addGames((n, ...games) => pool.add(n, ...games));
+  assert.equal(kit.refresh().built, true);
+  // Every slice, base and win rate of a card is a union of whole rounds of 5 or 6 installations, except the slice's
+  // games without its base: install 5's two ties of round 4 (a known limit: docs/analytics-metrics.md, `mulligan.card`).
+  assert.deepEqual(audit(pool, kit), [{ records: 2, installs: 1, atoms: ['i5 4 T'] }]);
+});
+
+test('AC12: under the thresholds a number is null - counts without a value, a row of 4 installations, a slice nobody played', () => {
+  const kit = kitOf();
+  // Five installations, three games each with deck DY: D in the opening hand of one of them (won by installs 1-3); R
+  // drawn in one game of installs 1-4 only.
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n,
+      ranked({ cls: 'MAGE', deck: DY, res: n <= 3 ? 'W' : 'L', mull: { o: ['CARD_D', 'CARD_Q1'], k: ['CARD_D', 'CARD_Q1'] } }),
+      ranked({ cls: 'MAGE', deck: DY, res: 'L', mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] }, draws: n <= 4 ? [[3, 'CARD_R', 0]] : [] }),
+      ranked({ cls: 'MAGE', deck: DY, res: 'W', mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] } }));
+  }
+  assert.equal(kit.refresh().built, true);
   const all = kit.answer(KEY, { cls: 'MAGE' }).data;
+  assert.deepEqual([all.games, all.installs, all.base], [15, 5, rate(8, 15, 0.533, 0.301, 0.752)]);
+  // D: 5 games of 5 installations, 3 won: counts without a value; the slice's other 10 games pass, so nothing is hidden.
+  const D = card(all, 'CARD_D');
+  assert.deepEqual([D.kept, D.opening, D.drawn], [rate(5, 5, null, null, null), rate(3, 5, null, null, null), rate(3, 5, null, null, null)]);
+  assert.deepEqual([D.played, D.turnsHeld, D.turnPlayed, D.quality], [null, null, null, 'small_sample']);
   // R came into the hands of installations 1-4 only: not a row, counted in suppressed.
   assert.equal(card(all, 'CARD_R'), undefined);
   assert.equal(all.suppressed, 1);
-  // Under 10 games a number keeps its counts without a value: X1 in the opening hand in round 0 only (6 games, 4 won).
-  assert.deepEqual(card(all, 'CARD_X1').opening, rate(4, 6, null, null, null));
-
-  // Nesting: X's games with A in the opening hand (rounds 0, 1) minus the class's (rounds 0, 1, 3) would be round 3's
-  // 6 games; A played in X games (round 0) leaves X's other 6 games. Both are hidden, A's draws in X stay.
-  const x = kit.answer(KEY, { cls: 'MAGE', arch: X }).data;
-  assert.deepEqual([card(x, 'CARD_A').opening, card(x, 'CARD_A').played, card(x, 'CARD_A').turnPlayed], [null, null, null]);
-  assert.notEqual(card(x, 'CARD_A').drawn, null);
-  // X going first (round 0) is X minus its 6 games on the coin: hidden whole, answered as a slice nobody played.
-  assert.deepEqual(kit.answer(KEY, { cls: 'MAGE', arch: X, coin: 'first' }).data, HIDDEN);
   // Nobody played silver, another class, Wild or another archetype.
   for (const q of [{ rank: 'silver' }, { cls: 'PRIEST' }, { fmt: 'wild' }, { arch: 'Big Spell Mage' }]) {
     assert.deepEqual(kit.answer(KEY, { cls: 'MAGE', ...q }).data, HIDDEN, JSON.stringify(q));
@@ -228,55 +310,195 @@ const GOLDEN_QUERIES = [
   { cls: 'MAGE', coin: 'coin' },
   { cls: 'MAGE', arch: X },
   { cls: 'MAGE', arch: X, coin: 'first' },
+  { cls: 'MAGE', rank: 'silver' },
 ];
 
 test('AC12: the answers are golden/constructed-mulligan.json, which the app reads back (OwnMulliganTests)', () => {
   const kit = built();
   const answers = GOLDEN_QUERIES.map(query => ({ query, answer: kit.answer(KEY, query) }));
-  const golden = { v: 1, view: KEY, rules: view.rules, about: 'view-constructed-mulligan.test.mjs: thirty Ranked Standard MAGE games of six installations', answers };
+  const golden = { v: 1, view: KEY, rules: view.rules, about: 'view-constructed-mulligan.test.mjs: sixty Ranked Standard MAGE games of six installations', answers };
   if (process.env.HP_REGEN_MULLIGAN === '1') writeFileSync(GOLDEN, JSON.stringify(golden, null, 2) + '\n');
   assert.deepEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')), golden, 'remake the golden file (HP_REGEN_MULLIGAN=1) after a change');
 });
 
-test('draws and plays count only with a deck code the deck deriver reads; a game keeps at most what it offered; other games are no units', () => {
+test('the snapshot keeps the numbers as arrays, a third of the objects, and the route answers the same objects', () => {
+  const kit = built();
+  const stored = kit.db.prepare('SELECT body FROM snap WHERE mode = ?').get(`records:${KEY}`).body;
+  const { windows } = JSON.parse(stored);
+  const body = windows[0].body;
+  const [games, installs, ok, base, suppressed, cards] = body.slices['standard|all|any|MAGE'];
+  assert.deepEqual([games, installs, ok, base, suppressed], [60, 6, 1, [30, 58, 0.517, 0.392, 0.641, 0], 1]);
+  assert.deepEqual(cards[0].slice(0, 4), ['CARD_A', 6, [36, 60, 0.6, 0.474, 0.714, 0], [16, 36, 0.444, 0.295, 0.604, 0]]);
+  assert.deepEqual(cards[0][6], [60, 3.2, 2.825, 3.575, 0]);
+  // The objects the route makes of every slice of the window weigh about three times the arrays.
+  const objects = Object.keys(body.slices).map(name => {
+    const [fmt, rank, coin, cls, arch] = name.split('|');
+    return view.slice(body, { fmt, rank, coin, cls, arch: arch ?? null });
+  });
+  const ratio = JSON.stringify(objects).length / JSON.stringify(body).length;
+  assert.ok(ratio > 2.5, `objects / arrays = ${ratio.toFixed(2)}`);
+});
+
+test('every record of the class counts in the slice; the win rates and turns need a deck code of its class, kept does not', () => {
   const kit = kitOf();
+  const game = { cls: 'MAGE', mull: { o: ['CARD_A'], k: ['CARD_A'] }, draws: [[2, 'CARD_A', 0]], plays: [[3, 'CARD_A', 2, 0]] };
   for (let n = 1; n <= 5; n++) {
-    const game = { cls: 'MAGE', mull: { o: ['CARD_A'], k: ['CARD_A'] }, draws: [[2, 'CARD_A', 0]], plays: [[3, 'CARD_A', 2, 0]] };
-    // Two won games with DY and two lost without a code; one of these keeps two copies of the one offered.
-    kit.add(n, ranked({ ...game, deck: DY }), ranked({ ...game, deck: DY }),
-      ranked({ ...game, res: 'L' }), ranked({ ...game, res: 'L', mull: { o: ['CARD_A'], k: ['CARD_A', 'CARD_A'] } }));
-    // Not units of the view: Classic, no class, no mulligan, an offer list that is empty.
-    kit.add(n, ranked({ ...game, fmt: 'classic', deck: DY }), ranked({ ...game, cls: undefined, deck: DY }),
-      ranked({ ...game, mull: undefined, deck: DY }), ranked({ ...game, mull: { o: [], k: ['CARD_A'] }, deck: DY }));
+    // Two won games with DY; two lost without a code, one of which keeps two copies of the one offered; one lost with
+    // DW, a Warrior's deck the client held from an earlier game.
+    kit.add(n, ranked({ ...game, deck: DY }), ranked({ ...game, deck: DY }), ranked({ ...game, res: 'L' }),
+      ranked({ ...game, res: 'L', mull: { o: ['CARD_A'], k: ['CARD_A', 'CARD_A'] } }), ranked({ ...game, res: 'L', deck: DW }));
+    // Units of the slice, not of the cards: no mulligan, an offer list that is empty (both won).
+    kit.add(n, ranked({ ...game, mull: undefined, deck: DY }), ranked({ ...game, mull: { o: [], k: ['CARD_A'] }, deck: DY }));
+    // Not units at all: Classic, no class.
+    kit.add(n, ranked({ ...game, fmt: 'classic', deck: DY }), ranked({ ...game, cls: undefined, deck: DY }));
   }
   assert.equal(kit.refresh().built, true);
   const data = kit.answer(KEY, { cls: 'MAGE' }).data;
-  assert.deepEqual([data.games, data.installs, data.base], [20, 5, rate(10, 20, 0.5, 0.299, 0.701)]);
+  // Seven games an installation in the slice, 4 won: 35 of 5 installations, 20 of 35.
+  assert.deepEqual([data.games, data.installs, data.base], [35, 5, rate(20, 35, 0.571, 0.409, 0.72)]);
   const A = card(data, 'CARD_A');
-  // Every game offered and kept one copy, with a code or without: 20 of 20, never 25 of 20.
-  assert.deepEqual(A.kept, rate(20, 20, 1, 0.839, 1));
-  assert.deepEqual(A.opening, rate(10, 20, 0.5, 0.299, 0.701));
-  // Only the ten games with a code: drawn (the kept copy and the draw), played, held 3 - 0 = 3, first play 3.
-  assert.deepEqual([A.drawn, A.played], [rate(10, 10, 1, 0.722, 1), rate(10, 10, 1, 0.722, 1)]);
+  // Kept in the five games with a mulligan, with a code or without, its own deck or not: 25 of 25, never 30 of 25.
+  assert.deepEqual(A.kept, rate(25, 25, 1, 0.867, 1));
+  // Only the ten games with DY: in the opening hand, drawn, played, held 3 - 0 = 3, first play 3.
+  assert.deepEqual([A.opening, A.drawn, A.played], [rate(10, 10, 1, 0.722, 1), rate(10, 10, 1, 0.722, 1), rate(10, 10, 1, 0.722, 1)]);
   assert.deepEqual([A.turnsHeld, A.turnPlayed], [mean(10, 3, 3, 3), mean(10, 3, 3, 3)]);
-  assert.deepEqual(A.delta, { opening: 0, drawn: 0.5, played: 0.5 });
+  assert.deepEqual(A.delta, { opening: 0.429, drawn: 0.429, played: 0.429 });
   assert.deepEqual(kit.answer(KEY, { cls: 'MAGE', fmt: 'wild' }).data, HIDDEN);
 });
 
-test('nesting inside a slice: a win rate whose games are nearly the slice\'s is hidden, the card and its other numbers stay', () => {
+test('base holds the drawn games: a card drawn in nearly all of them is hidden with its twins, its kept stays', () => {
   const kit = kitOf();
-  // 20 games of 5 installations, all with D in the opening hand; D came into the hand in 15 of them (a code), the other
-  // 5 have no code. base - drawn would be those 5 games: drawn is hidden; opening is the slice's games exactly: shown.
+  // 20 games of 5 installations, all with D in the opening hand; 15 of them with a code. base - drawn would be the 5
+  // games without a code, one an installation: drawn is hidden, and opening, the same 15 games, with it.
   for (let n = 1; n <= 5; n++) {
     const game = { cls: 'MAGE', mull: { o: ['CARD_D'], k: ['CARD_D'] } };
     kit.add(n, ranked({ ...game, deck: DY }), ranked({ ...game, deck: DY, res: 'L' }), ranked({ ...game, deck: DY }), ranked({ ...game, res: 'L' }));
   }
   assert.equal(kit.refresh().built, true);
   const D = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_D');
-  assert.equal(D.drawn, null);
-  assert.deepEqual(D.opening, rate(10, 20, 0.5, 0.299, 0.701));
+  assert.deepEqual([D.drawn, D.opening, D.played], [null, null, null]);
   assert.deepEqual(D.kept, rate(20, 20, 1, 0.839, 1));
   assert.equal(D.installs, 5);
+});
+
+test('base holds the kept games too: a card offered in all but five games of five installations has no kept', () => {
+  const kit = kitOf();
+  // Four games of each of 5 installations, D drawn in all: kept from the offer in three, drawn on turn 3 in the fourth.
+  // base - kept is the five fourth games: kept is hidden; drawn is base's own games (a twin) and stays.
+  for (let n = 1; n <= 5; n++) {
+    const offered = { cls: 'MAGE', deck: DY, mull: { o: ['CARD_D', 'CARD_Q'], k: ['CARD_D', 'CARD_Q'] } };
+    kit.add(n, ranked({ ...offered }), ranked({ ...offered, res: 'L' }), ranked({ ...offered }),
+      ranked({ cls: 'MAGE', deck: DY, res: 'L', mull: { o: ['CARD_Q'], k: ['CARD_Q'] }, draws: [[3, 'CARD_D', 0]] }));
+  }
+  assert.equal(kit.refresh().built, true);
+  const D = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_D');
+  assert.deepEqual([D.kept, D.drawn], [null, rate(10, 20, 0.5, 0.299, 0.701)]);
+});
+
+/** Review M1's probes: installs 1-5 with two games of D (`withD`) and three without it (won, lost, lost); install 6. */
+function reviewProbe(pool, withD, sixth) {
+  const q = { o: ['CARD_Q'], k: ['CARD_Q'] };
+  for (let n = 1; n <= 5; n++) {
+    pool.add(n, ranked({ cls: 'MAGE', deck: DY, mull: q, ...withD, res: 'W' }), ranked({ cls: 'MAGE', deck: DY, mull: q, ...withD, res: 'L' }),
+      ...['W', 'L', 'L'].map(res => ranked({ cls: 'MAGE', deck: DY, mull: q, res })));
+  }
+  pool.add(6, ...sixth.map(([res, o]) => ranked({ cls: 'MAGE', deck: DY, mull: q, res, ...o })));
+}
+
+test("review M1, probe 1: drawn minus opening would be one installation's two games won: opening is hidden, drawn stays", () => {
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  // D kept in the opening hand of two games of installs 1-5; install 6 draws it on turn 4 in two games, both won.
+  const later = { draws: [[4, 'CARD_D', 0]] };
+  reviewProbe(pool, { mull: { o: ['CARD_D', 'CARD_Q'], k: ['CARD_D', 'CARD_Q'] } }, [['W', later], ['W', later], ['L', {}]]);
+  assert.equal(kit.refresh().built, true);
+  // By hand: drawn 7 of 12 (6 installations), opening 5 of 10 (5): their difference is install 6's two games, both
+  // won, so opening is hidden; base - drawn is the 16 games without D of all six: drawn passes.
+  const D = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_D');
+  assert.deepEqual([D.drawn, D.opening, D.kept], [rate(7, 12, 0.583, 0.32, 0.807), null, rate(10, 10, 1, 0.722, 1)]);
+  // Kept counts the same ten games here, so drawn - kept is install 6's two games as a count, with no result: kept and
+  // drawn do not nest (an offered copy may go back to the deck), rows that overlap only in data (a known limit). The
+  // groups that publish results give nothing away.
+  assert.deepEqual(audit(pool, kit, { counts: false }), []);
+});
+
+test("review M1, probe 2: drawn minus played would be one installation's two games lost: played, turnPlayed and turns held are hidden", () => {
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  // D drawn on turn 2 and played on turn 3 in two games of installs 1-5; install 6 draws it and never plays it, twice, lost.
+  const drawn = { draws: [[2, 'CARD_D', 0]] };
+  reviewProbe(pool, { ...drawn, plays: [[3, 'CARD_D', 2, 0]] }, [['L', drawn], ['L', drawn], ['W', {}]]);
+  assert.equal(kit.refresh().built, true);
+  // By hand: played 5 of 10 (5 installations), drawn 5 of 12 (6): the difference is install 6's two lost games. Turns
+  // held (the same 10 games) go with played: past hidden played their holder is drawn, two games more.
+  const D = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_D');
+  assert.deepEqual([D.drawn, D.played, D.turnPlayed, D.turnsHeld], [rate(5, 12, 0.417, 0.193, 0.68), null, null, null]);
+  assert.deepEqual(audit(pool, kit), []);
+});
+
+test('QA Q1, probe D: one game drawn and not played beside 48 played: played is hidden, drawn and base stay', () => {
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  const withD = { mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] }, draws: [[2, 'CARD_D', 0]], plays: [[3, 'CARD_D', 2, 0]] };
+  for (let n = 1; n <= 6; n++) {
+    for (let k = 0; k < 8; k++) pool.add(n, ranked({ cls: 'MAGE', deck: DY, res: k < 4 ? 'W' : 'L', ...withD }));
+    for (let k = 0; k < 3; k++) pool.add(n, ranked({ cls: 'MAGE', deck: DY, res: 'L', mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] } }));
+  }
+  pool.add(1, ranked({ cls: 'MAGE', deck: DY, res: 'W', mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] }, draws: [[2, 'CARD_D', 0]] }));
+  assert.equal(kit.refresh().built, true);
+  // By hand: base 25 of 67; drawn 25 of 49, played 24 of 48: drawn - played is install 1's one game, won. Turns held
+  // (the 48 games) go with played.
+  const data = kit.answer(KEY, { cls: 'MAGE' }).data;
+  const D = card(data, 'CARD_D');
+  assert.deepEqual(data.base, rate(25, 67, 0.373, 0.267, 0.493));
+  assert.deepEqual([D.drawn, D.played, D.turnPlayed, D.turnsHeld], [rate(25, 49, 0.51, 0.375, 0.644), null, null, null]);
+  assert.deepEqual(audit(pool, kit), []);
+});
+
+test('a play without an arrival is a game the card was drawn in: one such record does not take the view down', () => {
+  const kit = kitOf();
+  // Ten games of 5 installations with D drawn at 2 and played at 3, and one in which D is played at 3 and never came
+  // into the hand (a list cut at the server's limit): it counts in drawn and played, not in turns held, which that one
+  // game would then give away (played - turns held): turns held are hidden.
+  const withD = { mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] }, draws: [[2, 'CARD_D', 0]], plays: [[3, 'CARD_D', 2, 0]] };
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n, ranked({ cls: 'MAGE', deck: DY, ...withD }), ranked({ cls: 'MAGE', deck: DY, res: 'L', ...withD }),
+      ...Array.from({ length: 2 }, () => ranked({ cls: 'MAGE', deck: DY, res: 'L', mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] } })));
+  }
+  kit.add(1, ranked({ cls: 'MAGE', deck: DY, mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] }, plays: [[3, 'CARD_D', 2, 0]] }));
+  const result = kit.refresh();
+  assert.deepEqual([result.built, result.failed], [true, []]);
+  assert.equal(kit.logs.some(l => l.error === 'records_view_failed'), false);
+  const D = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_D');
+  assert.deepEqual([D.drawn.den, D.played.den, D.turnsHeld], [11, 11, null]);
+});
+
+test('QA Q2: cards with a rankable opening win rate come first, highest first; the others below them by games', () => {
+  const kit = kitOf();
+  // 420 games of 6 installations, R in every opening hand: 300 won, 120 lost. T is in 210 of the won ones (210 of 210,
+  // rankable: half-width 0.009); U in 150 won and all 120 lost (150 of 270, half-width 0.059: not rankable, though it
+  // has more games than T). By hand: T 1.0, R 0.714 (half-width 0.043), then U.
+  for (let i = 0; i < 420; i++) {
+    const won = i < 300;
+    const hand = ['CARD_R', ...(i < 210 ? ['CARD_T'] : []), ...((won && i >= 150) || !won ? ['CARD_U'] : [])];
+    kit.add(1 + (i % 6), ranked({ cls: 'MAGE', deck: DY, res: won ? 'W' : 'L', mull: { o: hand, k: hand } }));
+  }
+  assert.equal(kit.refresh().built, true);
+  const cards = kit.answer(KEY, { cls: 'MAGE' }).data.cards;
+  assert.deepEqual(cards.map(c => [c.card, c.opening.num, c.opening.den, c.opening.rankable]),
+    [['CARD_T', 210, 210, true], ['CARD_R', 300, 420, true], ['CARD_U', 150, 270, false]]);
+});
+
+test('QA Q3: a play before its copy came has no known arrival: no negative turns held', () => {
+  const kit = kitOf();
+  // 12 games of 6 installations: A drawn at 5 and played at 3 (first in, first out: 3 - 5 < 0), won 6.
+  for (let n = 1; n <= 6; n++) {
+    kit.add(n, ...['W', 'L'].map(res => ranked({ cls: 'MAGE', deck: DY, res, mull: { o: ['CARD_Q1'], k: ['CARD_Q1'] },
+      draws: [[5, 'CARD_A', 0]], plays: [[3, 'CARD_A', 1, 0]] })));
+  }
+  assert.equal(kit.refresh().built, true);
+  const A = card(kit.answer(KEY, { cls: 'MAGE' }).data, 'CARD_A');
+  assert.deepEqual([A.drawn, A.played, A.turnPlayed, A.turnsHeld], [rate(6, 12, 0.5, 0.254, 0.746), rate(6, 12, 0.5, 0.254, 0.746), mean(12, 3, 3, 3), null]);
 });
 
 test('the query: a class is required, an archetype within it; anything else of another shape is invalid_query', () => {
@@ -300,6 +522,6 @@ test('a forget withdraws the guide; the next pass counts without that installati
   kit.advance(REBUILD_AFTER_DELETION);
   assert.equal(kit.refresh().built, true);
   const data = kit.answer(KEY, { cls: 'MAGE' }).data;
-  // Install 6 won rounds 0 and 4 and lost 1, 2, 3: 25 games left, the tie among them; 15 - 2 won of 29 - 5 decided.
-  assert.deepEqual([data.games, data.installs, data.base.num, data.base.den], [25, 5, 13, 24]);
+  // Install 6 won rounds 0 and 4 and lost 1, 2, 3, twice each: 50 games left, the ties among them; 30 - 4 won of 58 - 10.
+  assert.deepEqual([data.games, data.installs, data.base.num, data.base.den], [50, 5, 26, 48]);
 });

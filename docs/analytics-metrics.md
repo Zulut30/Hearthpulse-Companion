@@ -207,7 +207,7 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 
 | Metric | View | Query (besides `window`, `patch`) | Package · planned rules |
 |---|---|---|---|
-| `mulligan.card` | `constructed-mulligan` | `fmt`, `rank`, `cls` or `arch`, `coin` | C1 · `mull-card-1` |
+| `mulligan.card` | `constructed-mulligan` | `fmt`, `rank`, `cls`; `arch` within the class, `coin` | C1 · `mull-card-1` |
 | `constructed.archetype` | `constructed-archetypes` | `fmt`, `rank` | C2 · `cons-arch-1` |
 | `constructed.class` | `constructed-classes` | `fmt`, `rank` | C2 · `cons-class-1` |
 | `constructed.matchup` | `constructed-matchups` | `fmt`, `rank`, `by` (`archetype` or `class`) | C2 · `cons-matchup-1` |
@@ -224,14 +224,15 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 
 Status: implemented.
 
-Ranked game records with a class and a mulligan; slices: format, rank bucket, class or the server's archetype, coin.
+Ranked game records with a class; slices: format, rank bucket, class or the server's archetype within it, coin. Every
+record of a slice counts in its `games` and `base`, a mulligan or not; the card numbers count the records with one.
 `kept` and `turnsHeld` count the copies of a card one by one; the win rates and `turnPlayed` count games.
 
 | Number | Counts | Out of |
 |---|---|---|
-| `kept` | offered copies that were kept | copies offered in opening hands; a game keeps at most what it offered |
+| `kept` | offered copies that were kept | copies offered in the opening hands of games won or lost; a game keeps at most what it offered |
 | `opening` | games won with the card in the hand after the mulligan (kept or received) | those games, W or L |
-| `drawn` | games won in which a deck copy came into the hand at any time, the opening hand included | those games, W or L |
+| `drawn` | games won in which a deck copy came into the hand at any time, the opening hand included, or was played | those games, W or L |
 | `played` | games won in which a deck copy was played | those games, W or L |
 | `turnsHeld` | play turn minus arrival turn over played deck copies (the opening hand is turn 0) | played deck copies with a known arrival |
 | `turnPlayed` | the turn of the card's first play | games in which a deck copy was played |
@@ -239,8 +240,12 @@ Ranked game records with a class and a mulligan; slices: format, rank bucket, cl
 
 `delta` is `opening`, `drawn` or `played` minus `base.value` (`null` when either is), with no interval of its own: an
 observed difference, not the effect of keeping, drawing or playing the card. Created cards are never deck copies;
-`drawn`, `played` and the turns need a readable deck code; copies match first in, first out; turns are the player's
-own. A deck copy is an approximation: a card whose id is in the list, not a tracked card. A copy of a listed card
+`opening`, `drawn`, `played` and the turns need a readable deck code of the game's class (another class's code is an
+earlier game's deck); copies match first in, first out; turns are the player's own. A game with a played copy is one the
+card was drawn in, so `opening` and `played` sit inside `drawn` by construction, and the nesting check compares them.
+Each number needs 5 installations among its own records: `base` among the games won or lost, `turnsHeld` among the games
+with a played copy of known arrival. A tie counts in `games` only: `games` minus `base.den` is the slice's ties, which
+no threshold checks (a known limit, as in `constructed.archetype`). A deck copy is an approximation: a card whose id is in the list, not a tracked card. A copy of a listed card
 that an effect generated counts as one, a listed card whose id changed in the hand (Corrupt or Infuse, for example)
 is played as created, and a card returned to the hand, or traded into the deck and drawn again, arrives again. So
 `drawn`, `played`, `turnsHeld` and `turnPlayed` are approximate; an exact count needs a new record field and a new
