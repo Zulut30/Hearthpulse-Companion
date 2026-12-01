@@ -80,7 +80,7 @@ function tableView({ key, query, ask, slices, rows = () => [], nesting = {} }) {
       for (const [id, slice] of acc) {
         const totals = ctx.stats.totals(slice);
         if (totals.games === null) continue;
-        const { rows: out, suppressed } = ctx.stats.rows(slice.rows.values(), row => ({ ...row.own, games: row.games, winrate: ctx.stats.rate(row.wins, row.games, row) }));
+        const { rows: out, suppressed } = ctx.stats.rows(slice.rows.values(), row => ({ ...row.own, games: ctx.stats.count(row), winrate: ctx.stats.rate(row.wins, row.games, row) }));
         body[id] = { ...totals, base: ctx.stats.rate(slice.wins, slice.games, slice), suppressed, rows: out };
       }
       return body;
@@ -405,9 +405,7 @@ test('random small pools, rank × class and rank × coin: no combination of the 
   }
 });
 
-const TABLE = 'docs/analytics-records.md, Known limits: a two-by-two table across two coordinates';
-
-test('known limit, rank × window: (30d, all) − (7d, all) − (30d, diamond) + (7d, diamond)', { todo: TABLE }, () => {
+test('the table rule, rank × window: (30d, all) − (7d, all) − (30d, diamond) + (7d, diamond) would be 12 games of 4 installations', () => {
   const kit = recordsKit({ views: [winrateView()], patches: P1 });
   const pool = auditPool(kit);
   const old = { build: 100, day: TODAY - 10 };
@@ -416,13 +414,18 @@ test('known limit, rank × window: (30d, all) − (7d, all) − (30d, diamond) +
   pool.spread(ranked, { rank: undefined, build: 100, games: 10, installs: 5, wins: 5, from: 11 });
   pool.spread(ranked, { rank: undefined, ...old, games: 12, installs: 4, wins: 4, from: 16 });
   kit.refresh();
-  // Every group passes by itself and against its neighbours: 7d all 20/10, 30d all 42/19, 7d diamond 10/5, 30d
-  // diamond 20/10; each pair and each line leaves 10 games of 5 installations or more. But the older games without a
-  // rank are (30d, all) − (7d, all) − (30d, diamond) + (7d, diamond): 12 games of 4 installations.
+  // By hand: every group passes by itself and against its neighbours: 7d all 20/10, 30d all 42/19, 7d diamond 10/5,
+  // 30d diamond 20/10 (patch = 30d); each pair and line leaves 10 games of 5 installations or more. Their table's
+  // corner, the older games without a rank, is (30d, all) − (7d, all) − (30d, diamond) + (7d, diamond): 12 games of
+  // 4 installations, so the narrowest group, (7d, diamond), goes. 7d all then holds a hidden diamond and 10 games
+  // without a rank: two unknowns.
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: '7d' }), ['all']);
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: '30d' }), ['all', 'diamond']);
+  assert.deepEqual(shownRanks(kit, 'test-winrate', { window: 'patch' }), ['all', 'diamond']);
   assert.deepEqual(audit(pool, published(kit, 'test-winrate', STANDARD)), []);
 });
 
-test('known limit, rank × class (the review\'s seeds 37 and 182): all − (all, ROGUE) − diamond + (diamond, ROGUE)', { todo: TABLE }, () => {
+test('the table rule, rank × class (the review\'s seeds 37 and 182): all − (all, ROGUE) − diamond + (diamond, ROGUE) would be gold MAGE', () => {
   const kit = recordsKit({ views: [winrateView()] });
   const pool = auditPool(kit);
   pool.spread(ranked, { rank: 'diamond', cls: 'ROGUE', games: 10, installs: 5, wins: 5, from: 1 });
@@ -432,14 +435,17 @@ test('known limit, rank × class (the review\'s seeds 37 and 182): all − (all,
   pool.spread(ranked, { rank: undefined, cls: 'ROGUE', games: 2, installs: 1, wins: 1, from: 17 });
   pool.spread(ranked, { rank: 'gold', cls: 'MAGE', games: 3, installs: 1, wins: 3, from: 18 });
   kit.refresh();
-  // By hand: all 37 games of 18 installations; gold (13 of 6), (gold, ROGUE), (all, MAGE) and (diamond, MAGE) go by
-  // the rules above; all, diamond (22 of 11), (all, ROGUE) (22 of 11) and (diamond, ROGUE) (10 of 5) stay, and every
-  // pair and line of them leaves 12 games of 6 installations or more. Their table's corner, outside diamond and
-  // outside ROGUE, is gold MAGE: 3 games of one installation.
+  // By hand: all 37 games of 18 installations; gold (13 of 6), (gold, ROGUE), (all, MAGE) and (diamond, MAGE) go by the
+  // pairs and lines; all, diamond (22 of 11), (all, ROGUE) (22 of 11) and (diamond, ROGUE) (10 of 5) pass them. Their
+  // table's corner, outside diamond and outside ROGUE, is gold MAGE: 37 − 22 − 22 + 10 = 3 games of one installation,
+  // so (diamond, ROGUE) goes. Diamond is left with no row: all its classes are hidden.
+  assert.deepEqual(shownRanks(kit), ['all', 'diamond']);
+  const rows = rank => kit.answer('test-winrate', { rank }).data.rows.map(r => r.cls);
+  assert.deepEqual([rows('all'), rows('diamond')], [['ROGUE'], []]);
   assert.deepEqual(audit(pool, published(kit, 'test-winrate', STANDARD)), []);
 });
 
-test('known limit, rank × coin (the review\'s seed 141): (all, any) − (all, first) − (d4-legend, any) + (d4-legend, first)', { todo: TABLE }, () => {
+test('the table rule, rank × coin (the review\'s seed 141): (all, any) − (all, first) − (d4-legend, any) + (d4-legend, first) would be gold with the Coin', () => {
   const kit = recordsKit({ views: [coinView()] });
   const pool = auditPool(kit);
   pool.spread(ranked, { rank: 'legend', first: true, games: 10, installs: 5, wins: 5, from: 1 });
@@ -449,13 +455,16 @@ test('known limit, rank × coin (the review\'s seed 141): (all, any) − (all, f
   pool.spread(ranked, { rank: undefined, first: true, games: 2, installs: 1, wins: 1, from: 18 });
   pool.spread(ranked, { rank: 'gold', first: false, games: 3, installs: 1, wins: 3, from: 16 });
   kit.refresh();
-  // By hand: (all, any) 37 games of 18 installations; (all, first) 22 of 11; (d4-legend, any) 22 of 11 and
-  // (d4-legend, first) 10 of 5 stay (gold and the Coin cells go). The corner outside d4-legend and not going first is
-  // gold with the Coin: 3 games of one installation.
+  // By hand: (all, any) 37 games of 18 installations, (all, first) 22 of 11, (d4-legend, any) = (legend, any) 22 of 11
+  // and (d4-legend, first) = (legend, first) 10 of 5 pass the pairs and lines (gold and the Coin cells go). Their
+  // table's corner, outside d4-legend and not going first, is gold with the Coin: 37 − 22 − 22 + 10 = 3 games of one
+  // installation, so (d4-legend, first) goes, and (legend, first), the same records.
+  const shown = COIN_QUERIES.filter(q => kit.answer('test-coin', q).data.games !== null).map(q => `${q.rank}/${q.coin}`);
+  assert.deepEqual(shown, ['all/any', 'all/first', 'legend/any', 'd4-legend/any']);
   assert.deepEqual(audit(pool, published(kit, 'test-coin', COIN_QUERIES)), []);
 });
 
-test('known limit, coin × window (the review\'s seed 94): (patch, any) − (patch, first) − (30d, any) + (30d, first)', { todo: TABLE }, () => {
+test('the table rule, coin × window (the review\'s seed 94): (patch, any) − (patch, first) − (30d, any) + (30d, first) would be 3 older games with the Coin', () => {
   const kit = recordsKit({ views: [coinView()], patches: P1 });
   const pool = auditPool(kit);
   const old = { build: 100, day: TODAY - 35 };
@@ -466,7 +475,54 @@ test('known limit, coin × window (the review\'s seed 94): (patch, any) − (pat
   pool.spread(ranked, { ...old, first: false, games: 3, installs: 1, wins: 3, from: 17 });
   kit.refresh();
   // By hand: patch 35 games of 17 installations, 30 days (= 7 days) 22 of 11; going first 20 of 10 and 10 of 5. The
-  // Coin cells go; the four stay, each pair leaving 12 games of 6 installations or more. The corner, older than 30
-  // days and not going first, is 3 games with the Coin of one installation.
+  // Coin cells go; the four left pass every pair and line. Their table's corner, older than 30 days and not going
+  // first, is 35 − 20 − 22 + 10 = 3 games with the Coin of one installation: (30d, first) goes, and (7d, first), the
+  // same records.
+  const shown = window => COIN.filter(coin => kit.answer('test-coin', { rank: 'all', coin, window }).data.games !== null);
+  assert.deepEqual([shown('7d'), shown('30d'), shown('patch')], [['any'], ['any'], ['any', 'first']]);
   assert.deepEqual(audit(pool, published(kit, 'test-coin', COIN_QUERIES)), []);
+});
+
+/** The winrate view counted on another base: only the games going first (as a mulligan view counts its own records). */
+const firstOnlyView = () => {
+  const base = winrateView({ key: 'test-first-only', metric: 'test.first-only', rules: 'test-first-only-1' });
+  return { ...base, add: (acc, rec, ctx) => { if (rec.body.first === true) base.add(acc, rec, ctx); } };
+};
+
+test('review C3 r.2: a tie across views of different bases joins different records; their pair is checked all the same', () => {
+  const kit = recordsKit({ views: [winrateView(), firstOnlyView()] });
+  const pool = auditPool(kit);
+  pool.spread(ranked, { cls: 'MAGE', first: true, games: 10, installs: 5, wins: 5, from: 1 });
+  pool.spread(ranked, { cls: 'PRIEST', first: false, games: 3, installs: 1, wins: 3, from: 6 });
+  kit.refresh();
+  // By hand (the C3 developer's probe): the winrate view's gold is 13 games of 6 installations and its MAGE 10 of 5;
+  // the second view counts only the games going first, so its gold and its MAGE are the same 10 records (twins), and
+  // each is tied to the first view's group of the same coordinates. One fate joins the first view's gold and its MAGE
+  // though their records differ by i6's 3 games: before the fix the pair was skipped as one fate, and gold − MAGE gave
+  // those 3 games and 3 wins. Now the pair is checked: it fails, and the whole fate is hidden, in both views.
+  for (const key of ['test-winrate', 'test-first-only']) assert.deepEqual(shownRanks(kit, key), [], key);
+  assert.deepEqual(audit(pool, published(kit, 'test-winrate', STANDARD), published(kit, 'test-first-only', STANDARD)), []);
+});
+
+const ARCHES = ['Spell Mage', 'Control Priest', 'Tempo Rogue'];
+/** Slices per format, rank and archetype, with no slice of all archetypes: an archetype's records under another name than its class. */
+const archOnlyView = () => tableView({ key: 'test-arch-only', query: { ...fmtRank, arch: oneOf(ARCHES, ARCHES[0]) },
+  ask: p => ({ fmt: p.fmt, rank: p.rank, arch: p.arch }), slices: rec => rec.ranks.map(rank => ({ fmt: rec.fmt, rank, arch: rec.body.oarch })) });
+
+test('review C3 r.2: groups of the same records under other coordinates share one fate, in one view or two', () => {
+  const kit = recordsKit({ views: [winrateView(), archOnlyView()] });
+  const pool = auditPool(kit);
+  pool.spread(ranked, { rank: 'legend', cls: 'MAGE', oarch: 'Spell Mage', games: 10, installs: 5, wins: 5, from: 1 });
+  pool.spread(ranked, { rank: 'gold', cls: 'PRIEST', oarch: 'Control Priest', games: 15, installs: 5, wins: 5, from: 6 });
+  pool.spread(ranked, { rank: 'silver', cls: 'ROGUE', oarch: 'Tempo Rogue', games: 2, installs: 1, wins: 2, from: 11 });
+  kit.refresh();
+  // By hand: the winrate view's all is 27 games of 11 installations; its leagues leave silver's 2 games, so legend (10,
+  // the smaller) goes, and its twins (all, MAGE) and (legend, MAGE). The archetype view has no slice of all archetypes,
+  // so no line of its own: its (all, Spell Mage) is MAGE's 10 records under another coordinate. Before the fix it
+  // stayed, and all − (all, PRIEST) − (all, Spell Mage) was ROGUE's 2 games of one installation. Now the same records
+  // share one fate: every Spell Mage slice goes with MAGE.
+  assert.deepEqual(kit.answer('test-winrate').data.rows.map(r => r.cls), ['PRIEST']);
+  assert.deepEqual(ARCHES.map(arch => kit.answer('test-arch-only', { arch }).data.games), [null, 15, null]);
+  const archQueries = STANDARD.flatMap(q => ARCHES.map(arch => ({ ...q, arch })));
+  assert.deepEqual(audit(pool, published(kit, 'test-winrate', STANDARD), published(kit, 'test-arch-only', archQueries)), []);
 });
