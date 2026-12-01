@@ -1,0 +1,163 @@
+{
+  "v": 2,
+  "source": "game_records",
+  "view": "constructed-decks",
+  "metric": "constructed.deck",
+  "rulesVersion": "cons-deck-1",
+  "derivers": {
+    "deck": "deck-1",
+    "archetypes": "arch-test"
+  },
+  "available": true,
+  "reason": null,
+  "published": 1795694400000,
+  "stale": false,
+  "thresholds": {
+    "minInstalls": 5,
+    "minGames": 10
+  },
+  "period": {
+    "line": "constructed",
+    "patch": "b255790",
+    "builds": [
+      255790,
+      255790
+    ],
+    "window": "patch",
+    "fromDay": 20773,
+    "toDay": 20783
+  },
+  "windows": [
+    {
+      "patch": "b255790",
+      "window": "patch"
+    },
+    {
+      "patch": "b255790",
+      "window": "7d"
+    },
+    {
+      "patch": "b255790",
+      "window": "30d"
+    },
+    {
+      "patch": "unknown",
+      "window": "30d"
+    }
+  ],
+  "data": {
+    "minGames": 50,
+    "suppressed": 2,
+    "rows": [
+      {
+        "key": "75x1,46031x1,53756x1,56504x1,59151x1,59411x1,67193x1,71781x1,72588x1,75631x1,76302x1,76984x1,79767x1,86626x1,90749x1,97697x1,100875x1,101367x1,102175x1,102225x1,102983x1,103441x1,103471x1,103660x1,104528x1,105813x1,106382x1,106682x1,107770x1,107891x1,111914x1,113321x1,115139x1,116718x1,117723x1,118163x1,119786x1,120828x1,126100x1,129245x1",
+        "code": "AAEBAQcoS8/nAvyjA7i5A4/OA5PQA/mMBOWwBIy3BO/OBI7UBLjZBJfvBOKkBf3EBaH7BYuUBveXBp+eBtGeBsekBpGoBq+oBuypBtCwBtW6Bo6/BrrBBvrJBvPKBqrqBqn1BsODB+6PB9uXB5ObB+qnB/yvB5TZB93xBwAAAQagzgL9xAXD6gL9xAXRngb9xAX1swbHpAb3swbHpAbu3gbHpAYAAA==",
+        "cls": "WARRIOR",
+        "arch": null,
+        "games": 58,
+        "installs": 7,
+        "winrate": {
+          "num": 32,
+          "den": 58,
+          "value": 0.552,
+          "low": 0.425,
+          "high": 0.673,
+          "rankable": false
+        },
+        "secs": {
+          "n": 58,
+          "mean": 600,
+          "low": 600,
+          "high": 600,
+          "rankable": false
+        },
+        "turns": {
+          "n": 58,
+          "mean": 10,
+          "low": 10,
+          "high": 10,
+          "rankable": false
+        },
+        "vsClass": {
+          "DEATHKNIGHT": null,
+          "DEMONHUNTER": null,
+          "DRUID": {
+            "num": 32,
+            "den": 58,
+            "value": 0.552,
+            "low": 0.425,
+            "high": 0.673,
+            "rankable": false
+          },
+          "HUNTER": null,
+          "MAGE": null,
+          "PALADIN": null,
+          "PRIEST": null,
+          "ROGUE": null,
+          "SHAMAN": null,
+          "WARLOCK": null,
+          "WARRIOR": null
+        },
+        "quality": "ok"
+      },
+      {
+        "key": "97377x2,102224x2,102227x1,114654x2,115139x1,115198x2,117686x2,120074x1,120082x1,120083x1,121058x2,122770x2,122773x2,128215x2,130729x2,131262x2,132339x1,132347x2",
+        "code": "AAEBAea5AwbTngbDgweKqgeSqgeTqgfziQgM4fgF0J4G3v8G/oMHtpcH4rEHkr8Hlb8H1+kHqf0HvoEI+4kIAAA=",
+        "cls": "DEMONHUNTER",
+        "arch": "Test Demon Hunter",
+        "games": 50,
+        "installs": 5,
+        "winrate": {
+          "num": 29,
+          "den": 49,
+          "value": 0.592,
+          "low": 0.452,
+          "high": 0.718,
+          "rankable": false
+        },
+        "secs": {
+          "n": 50,
+          "mean": 435,
+          "low": 410.873,
+          "high": 459.127,
+          "rankable": false
+        },
+        "turns": {
+          "n": 50,
+          "mean": 8,
+          "low": 7.604,
+          "high": 8.396,
+          "rankable": false
+        },
+        "vsClass": {
+          "DEATHKNIGHT": null,
+          "DEMONHUNTER": null,
+          "DRUID": null,
+          "HUNTER": null,
+          "MAGE": null,
+          "PALADIN": null,
+          "PRIEST": {
+            "num": 10,
+            "den": 20,
+            "value": 0.5,
+            "low": 0.299,
+            "high": 0.701,
+            "rankable": false
+          },
+          "ROGUE": {
+            "num": 3,
+            "den": 5,
+            "value": null,
+            "low": null,
+            "high": null,
+            "rankable": false
+          },
+          "SHAMAN": null,
+          "WARLOCK": null,
+          "WARRIOR": null
+        },
+        "quality": "ok"
+      }
+    ]
+  }
+}

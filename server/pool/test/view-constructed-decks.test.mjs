@@ -1,0 +1,361 @@
+// TASK-2026-11-26-pro-collection C3 (AC14): view constructed-decks - popular deck lists from game records. Every
+// expectation is worked out by hand in the test, apart from the code under test. The answer of the AC14 scene is the
+// golden file golden/constructed-decks.json, which OwnDecksTests reads through the client (regenerate it with
+// HP_REGEN_GOLDEN=1 after a deliberate change, then check the diff by hand).
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import test from 'node:test';
+import * as deckProducer from '../node/records/derive/deck.mjs';
+import { decodeDeck, deckKey, encodeDeck } from '../node/records/derive/deck.mjs';
+import { deckFits } from '../node/records/derive/archetypes.mjs';
+import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
+import { checkView } from '../node/records/loader.mjs';
+import * as view from '../node/records/views/constructed-decks.mjs';
+import { CLASSES, canonicalCode, sideboardOf } from '../node/records/views/constructed-decks.mjs';
+import { NOW, TODAY, install, ranked, recordsKit } from './records-kit.mjs';
+
+const GOLDEN = new URL('./golden/constructed-decks.json', import.meta.url);
+const fixture = JSON.parse(readFileSync(new URL('./fixtures/deckcodes.json', import.meta.url), 'utf8'));
+const caseOf = name => fixture.cases.find(c => c.name === name);
+/** "<dbf>x<copies>,..." -> Map. */
+const listOf = key => new Map(key.split(',').map(entry => entry.split('x').map(Number)));
+
+// One list in seven codes: other card orders, a hero skin (HERO_10a), the Wild format byte, no tail, copies written
+// apart. A list is its key, so they are one row.
+const L1_CODES = ['dh-standard', 'dh-reordered', 'dh-hero-skin', 'dh-wild-byte', 'dh-no-tail', 'dh-x2-in-xn', 'dh-x2-as-two-x1']
+  .map(name => caseOf(name).code);
+const L1 = caseOf('dh-standard').key;
+const L2 = caseOf('dh-one-card-swapped');
+const L3 = caseOf('dh-copies-moved');
+const WARRIOR = caseOf('warrior-wild-etc-zilliax');
+const OTHER_BAND = caseOf('warrior-other-band');
+
+/** One balance patch from build 255790, ten days old: the records of today are in its patch, 7d and 30d windows. */
+const PATCHES = { v: 1, lines: { constructed: [{ id: 'b255790', fromBuild: 255790, fromDay: TODAY - 10 }], battlegrounds: [], arena: [] } };
+/** The archetype deriver's part, fixed for the test: the dictionary's own answers are B1's to test. */
+const archetypes = { name: 'archetypes', order: 20, version: 'arch-test',
+  derive: rec => { rec.d.arch = rec.d.deckKey === L1 ? 'Test Demon Hunter' : null; } };
+
+const kitOf = () => recordsKit({ views: [view], derivers: [deckProducer, archetypes], patches: PATCHES });
+const game = o => ranked({ fmt: 'wild', cls: 'DEMONHUNTER', build: 255790, ...o });
+
+/** The Wilson score interval worked out by hand (z = 1.96), rounded as published. */
+function wilsonByHand(k, n) {
+  const z = 1.96;
+  const p = k / n;
+  const denominator = 1 + (z * z) / n;
+  const centre = p + (z * z) / (2 * n);
+  const spread = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
+  return [(centre - spread) / denominator, (centre + spread) / denominator].map(x => Math.round(x * 1000) / 1000);
+}
+
+/** mean ± 1.96·s/√n worked out by hand, rounded as published. */
+function meanByHand(values) {
+  const n = values.length;
+  const mean = values.reduce((a, b) => a + b, 0) / n;
+  const s = Math.sqrt(values.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1));
+  const half = (1.96 * s) / Math.sqrt(n);
+  return [mean, mean - half, mean + half].map(x => Math.round(x * 1000) / 1000);
+}
+
+/**
+ * The AC14 scene, all Ranked Wild at gold of build 255790. Demon Hunter:
+ * - L1: installations 1-5, ten games each, in the seven codes of one list. Each plays 4 against PRIEST (2 won), 1
+ *   against ROGUE (won by 1-3), and 5 against WARRIOR (3 won, installations 1-4) or HUNTER (4 won and a tie,
+ *   installation 5). Lengths 300, 330 ... 570 seconds and 6-10 turns twice over, for every installation;
+ * - L2: 49 games of installations 6-10 (10, 10, 10, 10, 9), lost to PRIEST;
+ * - L3: 60 games of installations 11-14, won against MAGE.
+ * Warrior: one list of 58 games, 3 each of installations 21-26 with E.T.C.'s band and Zilliax's modules of the
+ * fixture, 40 of installation 27 with another band; won and lost by turns against DRUID.
+ * Returns the lengths of L1's games.
+ */
+function scene(kit) {
+  const secs = [];
+  const turns = [];
+  for (let i = 1; i <= 5; i++) {
+    const games = [];
+    for (let k = 0; k < 4; k++) games.push({ ocls: 'PRIEST', res: k < 2 ? 'W' : 'L' });
+    games.push({ ocls: 'ROGUE', res: i <= 3 ? 'W' : 'L' });
+    for (let k = 0; k < 5; k++) games.push(i <= 4 ? { ocls: 'WARRIOR', res: k < 3 ? 'W' : 'L' } : { ocls: 'HUNTER', res: k < 4 ? 'W' : 'T' });
+    games.forEach((g, k) => {
+      secs.push(300 + 30 * k);
+      turns.push(6 + (k % 5));
+      kit.add(i, game({ ...g, deck: L1_CODES[(i + k) % L1_CODES.length], secs: 300 + 30 * k, turns: 6 + (k % 5) }));
+    });
+  }
+  for (let i = 6; i <= 10; i++) for (let k = 0; k < (i === 10 ? 9 : 10); k++) kit.add(i, game({ ocls: 'PRIEST', res: 'L', deck: L2.code, secs: 400, turns: 7 }));
+  for (let i = 11; i <= 14; i++) for (let k = 0; k < 15; k++) kit.add(i, game({ ocls: 'MAGE', res: 'W', deck: L3.code, secs: 500, turns: 9 }));
+  const warrior = o => game({ cls: 'WARRIOR', ocls: 'DRUID', secs: 600, turns: 10, ...o });
+  for (let i = 21; i <= 26; i++) for (let k = 0; k < 3; k++) kit.add(i, warrior({ res: k % 2 ? 'L' : 'W', deck: WARRIOR.code }));
+  for (let k = 0; k < 40; k++) kit.add(27, warrior({ res: k % 2 ? 'L' : 'W', deck: OTHER_BAND.code }));
+  return { secs, turns };
+}
+
+test('the module keeps contracts K2 and K5: view constructed-decks of metric constructed.deck, rules cons-deck-1', () => {
+  const { view: checked, reason } = checkView(view, { file: 'constructed-decks.mjs' });
+  assert.equal(reason, undefined);
+  assert.deepEqual([checked.key, checked.metric, checked.rules, checked.line, checked.modes], ['constructed-decks', 'constructed.deck', 'cons-deck-1', 'constructed', ['ranked']]);
+  assert.deepEqual(checked.nesting, { cls: 'split', deck: 'split', ocls: 'split' });
+  assert.deepEqual(CLASSES, ['DEATHKNIGHT', 'DEMONHUNTER', 'DRUID', 'HUNTER', 'MAGE', 'PALADIN', 'PRIEST', 'ROGUE', 'SHAMAN', 'WARLOCK', 'WARRIOR']);
+});
+
+test('AC14: of three lists - 50 games of 5 installations, 49 of 5, 60 of 4 - only the first is published, with its code, win rate, lengths and win rates against each class', () => {
+  const kit = kitOf();
+  const lengths = scene(kit);
+  assert.equal(kit.refresh().built, true);
+  assert.deepEqual(kit.logs, [], 'nothing failed');
+
+  const a = kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'DEMONHUNTER' });
+  assert.equal(a.available, true);
+  assert.deepEqual([a.period.patch, a.period.window, a.period.builds], ['b255790', 'patch', [255790, 255790]]);
+  assert.equal(a.data.minGames, 50);
+  assert.equal(a.data.suppressed, 2, 'L2 under 50 games and L3 under 5 installations');
+  assert.equal(a.data.rows.length, 1);
+  const [row] = a.data.rows;
+
+  assert.deepEqual([row.key, row.cls, row.arch, row.games, row.installs, row.quality], [L1, 'DEMONHUNTER', 'Test Demon Hunter', 50, 5, 'ok']);
+  // The code: the list with the class's default hero (HERO_10, 56550) and the record's format, no sideboard.
+  assert.equal(row.code, encodeDeck(listOf(L1), 'DEMONHUNTER', 'wild'));
+  const read = decodeDeck(row.code);
+  assert.deepEqual([read.heroes, read.fmt, deckKey(read.cards), read.sideboard.size], [[56550], 'wild', L1, 0]);
+
+  // Won: 2 of 4 against PRIEST by each of 5, 3 against ROGUE, 3 of 5 against WARRIOR by each of 4, 4 against HUNTER:
+  // 10 + 3 + 12 + 4 = 29. The tie is one of the 50 games, not of the 49 the win rate counts.
+  assert.deepEqual(row.winrate, { num: 29, den: 49, value: 0.592, low: wilsonByHand(29, 49)[0], high: wilsonByHand(29, 49)[1], rankable: false });
+  const [secs, secsLow, secsHigh] = meanByHand(lengths.secs);
+  assert.equal(secs, 435);
+  assert.deepEqual(row.secs, { n: 50, mean: secs, low: secsLow, high: secsHigh, rankable: false });
+  const [turns, turnsLow, turnsHigh] = meanByHand(lengths.turns);
+  assert.equal(turns, 8);
+  assert.deepEqual(row.turns, { n: 50, mean: turns, low: turnsLow, high: turnsHigh, rankable: false });
+
+  // Each opponent class by its own thresholds: PRIEST 20 games of 5 installations has a value; ROGUE 5 of 5 keeps its
+  // counts only; WARRIOR (4 installations) and HUNTER (one) are null, as is every class never met.
+  const [low, high] = wilsonByHand(10, 20);
+  assert.deepEqual(Object.keys(row.vsClass), CLASSES);
+  assert.deepEqual(row.vsClass.PRIEST, { num: 10, den: 20, value: 0.5, low, high, rankable: false });
+  assert.deepEqual(row.vsClass.ROGUE, { num: 3, den: 5, value: null, low: null, high: null, rankable: false });
+  for (const cls of CLASSES.filter(c => c !== 'PRIEST' && c !== 'ROGUE')) assert.equal(row.vsClass[cls], null, cls);
+
+  // Every window of the patch holds the same games; the unknown build has none.
+  for (const window of ['7d', '30d']) assert.deepEqual(kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'DEMONHUNTER', window }).data, a.data, window);
+  assert.deepEqual(kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', patch: 'unknown' }).data, { minGames: 50, suppressed: null, rows: [] });
+});
+
+test('AC14: every class at once; one class; a class nobody played and a format nobody played answer as no games', () => {
+  const kit = kitOf();
+  scene(kit);
+  kit.refresh();
+  const all = kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold' }).data;
+  // Unrankable rows by games: the Warrior list (58) before L1 (50).
+  assert.deepEqual(all.rows.map(r => [r.cls, r.games]), [['WARRIOR', 58], ['DEMONHUNTER', 50]]);
+  assert.equal(all.suppressed, 2);
+  assert.deepEqual(kit.answer('constructed-decks', { fmt: 'wild', rank: 'all' }).data, all, 'every record is at gold');
+  const warrior = kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'WARRIOR' }).data;
+  assert.deepEqual([warrior.suppressed, warrior.rows.map(r => r.cls)], [0, ['WARRIOR']]);
+  // Won by turns: W L W for each of 21-26 (12 of 18), 20 of 40 for 27.
+  assert.deepEqual([warrior.rows[0].winrate.num, warrior.rows[0].winrate.den, warrior.rows[0].vsClass.DRUID.num], [32, 58, 32]);
+  const none = { minGames: 50, suppressed: null, rows: [] };
+  assert.deepEqual(kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'MAGE' }).data, none);
+  assert.deepEqual(kit.answer('constructed-decks', { fmt: 'wild', rank: 'legend' }).data, none);
+  assert.deepEqual(kit.answer('constructed-decks', { rank: 'gold' }).data, none, 'standard by default');
+  for (const query of [{ fmt: 'classic' }, { cls: 'NEUTRAL' }, { cls: 'mage' }, { rank: 'd5' }]) {
+    assert.equal(kit.request('constructed-decks', query).status, 400, JSON.stringify(query));
+  }
+});
+
+test('the code carries the sideboard most installations played, from 5 of them: the band and modules of installations 21-26, not of 27 with more games', () => {
+  const kit = kitOf();
+  scene(kit);
+  kit.refresh();
+  const [row] = kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'WARRIOR' }).data.rows;
+  const read = decodeDeck(row.code);
+  assert.deepEqual([read.heroes, read.fmt, deckKey(read.cards)], [[7], 'wild', WARRIOR.key]);
+  assert.equal(deckKey(read.sideboard), WARRIOR.sideboard, 'the sideboard of installations 21-26');
+  assert.notEqual(WARRIOR.sideboard, OTHER_BAND.sideboard);
+  const cards = listOf(WARRIOR.key);
+  assert.equal(sideboardOf(row.code, cards).key, sideboardOf(WARRIOR.code, cards).key, 'owners kept');
+});
+
+test('a sideboard fewer than 5 installations played is not published: the code carries none, so it is the list alone', () => {
+  const kit = kitOf();
+  // 50 games of 7 installations: the fixture's sideboard by 1-4, another band by 5-7, so neither reaches 5.
+  for (let i = 1; i <= 7; i++) {
+    for (let k = 0; k < (i <= 4 ? 8 : 6); k++) kit.add(i, game({ cls: 'WARRIOR', deck: i <= 4 ? WARRIOR.code : OTHER_BAND.code, res: 'W' }));
+  }
+  kit.refresh();
+  const [row] = kit.answer('constructed-decks', { fmt: 'wild', cls: 'WARRIOR' }).data.rows;
+  assert.equal(row.games, 50);
+  assert.equal(row.code, WARRIOR.canonical.code, 'the canonical code of B2: default hero, no sideboard');
+  assert.equal(decodeDeck(row.code).sideboard.size, 0);
+});
+
+test('a sideboard that does not read gives no vote; a list played without a sideboard by most installations has none', () => {
+  const kit = kitOf();
+  // 60 games of 6 installations: 1-5 without a sideboard, 6 with the fixture's band in 20 games, 3 cut short and 2
+  // with flag 2 (unread): none is played by the most installations.
+  for (let i = 1; i <= 5; i++) for (let k = 0; k < 7; k++) kit.add(i, game({ cls: 'WARRIOR', deck: caseOf('warrior-no-sideboard').code }));
+  for (let k = 0; k < 20; k++) kit.add(6, game({ cls: 'WARRIOR', deck: WARRIOR.code }));
+  for (let k = 0; k < 5; k++) kit.add(k + 1, game({ cls: 'WARRIOR', deck: caseOf(k < 3 ? 'warrior-sideboard-cut-short' : 'warrior-sideboard-flag-2').code }));
+  kit.refresh();
+  const [row] = kit.answer('constructed-decks', { fmt: 'wild', cls: 'WARRIOR' }).data.rows;
+  assert.equal(row.games, 60);
+  assert.equal(row.code, WARRIOR.canonical.code);
+});
+
+test('sideboardOf reads the owner of every sideboard card; canonicalCode writes it back, and the deck reader agrees', () => {
+  const cards = listOf(WARRIOR.key);
+  const side = sideboardOf(WARRIOR.code, cards);
+  assert.equal(side.entries.length, 6);
+  assert.equal(new Set(side.entries.map(e => e.owner)).size, 2, "E.T.C.'s band and Zilliax's modules");
+  assert.ok(side.entries.every(e => cards.has(e.owner)));
+  assert.equal(deckKey(new Map(side.entries.map(e => [e.dbf, e.copies]))), WARRIOR.sideboard);
+  const code = canonicalCode(cards, 'WARRIOR', 'wild', side);
+  const read = decodeDeck(code);
+  assert.deepEqual([read.heroes, read.fmt, deckKey(read.cards), deckKey(read.sideboard)], [[7], 'wild', WARRIOR.key, WARRIOR.sideboard]);
+  assert.equal(sideboardOf(code, cards).key, side.key);
+  assert.equal(canonicalCode(cards, 'WARRIOR', 'wild', null), WARRIOR.canonical.code);
+  assert.equal(canonicalCode(cards, 'WARRIOR', 'wild', sideboardOf(caseOf('warrior-no-sideboard').code, cards)), WARRIOR.canonical.code);
+
+  assert.equal(sideboardOf(caseOf('warrior-no-sideboard').code, cards).key, '');
+  assert.equal(sideboardOf(caseOf('dh-no-tail').code, listOf(L1)).key, '');
+  assert.equal(sideboardOf(caseOf('warrior-sideboard-cut-short').code, cards), null);
+  assert.equal(sideboardOf(caseOf('warrior-sideboard-flag-2').code, cards), null);
+  // An owner the main deck does not hold is no sideboard of this list.
+  assert.equal(sideboardOf(WARRIOR.code, listOf(L1)), null);
+  for (const bad of ['', 'not base64', 'AAEBAQ==']) assert.equal(sideboardOf(bad, cards), null, bad);
+});
+
+test("a code naming a hero of another class is a deck held from an earlier game: the game counts in its class, not as that list", () => {
+  const kit = kitOf();
+  scene(kit);
+  // Five Mage games of five installations with L1's code (a Demon Hunter hero): no Mage list, and L1 keeps 50 games.
+  for (let i = 31; i <= 35; i++) kit.add(i, game({ cls: 'MAGE', deck: caseOf('dh-standard').code }));
+  assert.equal(deckFits({ heroes: new Map([[56550, 'DEMONHUNTER']]) }, caseOf('dh-standard').code, 'MAGE'), false);
+  kit.refresh();
+  const mage = kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'MAGE' }).data;
+  assert.deepEqual(mage, { minGames: 50, suppressed: 0, rows: [] }, 'the class is published (5 installations) and has no list');
+  const dh = kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'DEMONHUNTER' }).data;
+  assert.deepEqual([dh.rows[0].games, dh.suppressed], [50, 2]);
+});
+
+test('a number needs 5 installations among its own games: one installation\'s ties leave the win rate of 4 null, the list stays', () => {
+  const kit = kitOf();
+  // 50 games of installations 1-5: 1-4 win and lose by turns, 5 ties all ten. The list and its lengths are of five
+  // installations; its won or lost games are of four.
+  for (let i = 1; i <= 5; i++) {
+    for (let k = 0; k < 10; k++) kit.add(i, game({ deck: L1_CODES[k % 7], res: i === 5 ? 'T' : k % 2 ? 'L' : 'W', secs: 600, turns: 9 }));
+  }
+  kit.refresh();
+  const [row] = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows;
+  assert.deepEqual([row.games, row.installs, row.winrate, row.quality], [50, 5, null, 'small_sample']);
+  assert.deepEqual([row.secs.n, row.secs.mean, row.turns.mean], [50, 600, 9]);
+});
+
+test('the games of a class minus its published lists cannot single out a few games: the list is hidden', () => {
+  const kit = kitOf();
+  // L1 alone: 50 games of installations 1-5. With 5 more games of installation 6 (L2), the class minus L1 is one
+  // installation's 5 games: L1 is hidden and counts in suppressed. With 5 more of installations 7-10 the rest is
+  // 10 games of 5 installations, and L1 is listed.
+  const l1 = (kitNow) => { for (let i = 1; i <= 5; i++) for (let k = 0; k < 10; k++) kitNow.add(i, game({ deck: L1_CODES[k % 7], res: 'W' })); };
+  const hidden = kitOf();
+  l1(hidden);
+  for (let k = 0; k < 5; k++) hidden.add(6, game({ deck: L2.code, res: 'L' }));
+  hidden.refresh();
+  assert.deepEqual(hidden.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data, { minGames: 50, suppressed: 2, rows: [] });
+
+  l1(kit);
+  for (let k = 0; k < 5; k++) kit.add(6, game({ deck: L2.code, res: 'L' }));
+  for (let i = 7; i <= 10; i++) kit.add(i, game({ deck: L3.code, res: 'L' }), game({ res: 'L' }));
+  kit.refresh();
+  const shown = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data;
+  assert.deepEqual([shown.rows.map(r => r.games), shown.suppressed], [[50], 2], 'L1 listed; L2 and L3 counted, the games without a code are no list');
+});
+
+test('a class whose games the nesting check hides lists nothing, though its list would pass by itself', () => {
+  const kit = kitOf();
+  // Demon Hunter: L1 in 50 games of installations 1-5 and L2 in 20 of installations 6-10; Mage: 3 games of
+  // installation 11. The slice minus Demon Hunter, its only published class, is those 3 games: the class is hidden.
+  // L1 alone would pass (the slice minus L1 is 23 games of 6 installations), but a hidden class lists nothing.
+  for (let i = 1; i <= 5; i++) for (let k = 0; k < 10; k++) kit.add(i, game({ deck: L1_CODES[k % 7], res: 'W' }));
+  for (let i = 6; i <= 10; i++) for (let k = 0; k < 4; k++) kit.add(i, game({ deck: L2.code, res: 'L' }));
+  for (let k = 0; k < 3; k++) kit.add(11, game({ cls: 'MAGE', res: 'W' }));
+  kit.refresh();
+  assert.deepEqual(kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data, { minGames: 50, suppressed: null, rows: [] });
+  // The slice is published (73 games of 11 installations); it counts the lists of the classes it shows: none.
+  assert.deepEqual(kit.answer('constructed-decks', { fmt: 'wild' }).data, { minGames: 50, suppressed: 0, rows: [] });
+});
+
+test('a win rate against a class is hidden when the list minus its published cells would be one installation\'s games', () => {
+  const kit = kitOf();
+  // 50 games of installations 1-5, 49 against PRIEST and installation 5's last one against ROGUE: the list minus
+  // PRIEST's cell is that one game, so the cell is hidden. Every other number of the row stays.
+  for (let i = 1; i <= 5; i++) {
+    for (let k = 0; k < 9; k++) kit.add(i, game({ deck: L1_CODES[k % 7], ocls: 'PRIEST', res: k % 2 ? 'L' : 'W' }));
+    kit.add(i, game({ deck: L1_CODES[0], ocls: i === 5 ? 'ROGUE' : 'PRIEST', res: 'W' }));
+  }
+  kit.refresh();
+  let [row] = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows;
+  assert.equal(row.vsClass.PRIEST, null);
+  assert.equal(row.vsClass.ROGUE, null);
+  assert.deepEqual([row.winrate.num, row.winrate.den], [30, 50]);
+
+  // Each of 1-5 plays its tenth game against ROGUE and installation 6 plays the list 5 times against ROGUE: the list
+  // minus PRIEST's cell is 10 games of 6 installations, and both cells show.
+  const kit2 = kitOf();
+  for (let i = 1; i <= 5; i++) {
+    for (let k = 0; k < 9; k++) kit2.add(i, game({ deck: L1_CODES[k % 7], ocls: 'PRIEST', res: k % 2 ? 'L' : 'W' }));
+    kit2.add(i, game({ deck: L1_CODES[0], ocls: 'ROGUE', res: 'W' }));
+  }
+  for (let k = 0; k < 5; k++) kit2.add(6, game({ deck: L1_CODES[1], ocls: 'ROGUE', res: 'L' }));
+  kit2.refresh();
+  [row] = kit2.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows;
+  assert.equal(row.games, 55);
+  assert.deepEqual([row.vsClass.PRIEST.num, row.vsClass.PRIEST.den], [25, 45]);
+  assert.deepEqual([row.vsClass.ROGUE.num, row.vsClass.ROGUE.den], [5, 10]);
+});
+
+test('rankable lists come first, by win rate; the rest below them, by games', () => {
+  const kit = kitOf();
+  // L1: 400 games of 8 installations, 200 won (half-width 0.049: rankable). L2: 60 games of 6, 48 won (0.8, not
+  // rankable). L3: 70 games of 7, 7 won. The class's games minus the lists is none.
+  for (let k = 0; k < 400; k++) kit.add(1 + (k % 8), game({ deck: L1_CODES[k % 7], res: k % 2 ? 'L' : 'W' }));
+  for (let k = 0; k < 60; k++) kit.add(11 + (k % 6), game({ deck: L2.code, res: k < 48 ? 'W' : 'L' }));
+  for (let k = 0; k < 70; k++) kit.add(21 + (k % 7), game({ deck: L3.code, res: k < 7 ? 'W' : 'L' }));
+  kit.refresh();
+  const rows = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows;
+  assert.deepEqual(rows.map(r => [r.key, r.winrate.value, r.winrate.rankable]), [[L1, 0.5, true], [L3.key, 0.1, false], [L2.key, 0.8, false]]);
+});
+
+test('a forget withdraws the view; the pass 10 minutes on counts without the installation, and its list drops under 50 games', async () => {
+  const kit = kitOf();
+  scene(kit);
+  kit.refresh();
+  assert.equal(kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows.length, 1);
+  await kit.forget(1);
+  assert.equal(kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).reason, 'rebuilding');
+  kit.advance(REBUILD_AFTER_DELETION);
+  assert.equal(kit.refresh().built, true);
+  const after = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data;
+  assert.deepEqual([after.rows.length, after.suppressed], [0, 3], 'L1 has 40 games of 4 installations');
+});
+
+test('no code a player sent with a hero skin, no install id and no record id reaches the snapshot', () => {
+  const kit = kitOf();
+  scene(kit);
+  kit.refresh();
+  const text = kit.db.prepare("SELECT body FROM snap WHERE mode = 'records:constructed-decks'").get().body;
+  assert.equal(text.includes(caseOf('dh-hero-skin').code), false);
+  for (const i of [1, 5, 21, 27]) assert.equal(text.includes(install(i)), false);
+  assert.equal(/[0-9a-f]{32}/.test(text), false);
+});
+
+test('the golden answer is the route\'s answer for the AC14 scene (OwnDecksTests reads the same file)', () => {
+  const kit = kitOf();
+  scene(kit);
+  kit.refresh();
+  const answer = kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold' });
+  assert.equal(answer.published, NOW);
+  if (process.env.HP_REGEN_GOLDEN === '1') writeFileSync(GOLDEN, `${JSON.stringify(answer, null, 2)}\n`);
+  assert.deepEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')), answer);
+});
