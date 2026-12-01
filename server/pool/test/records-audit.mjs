@@ -197,8 +197,11 @@ export function auditPool(kit) {
  * through a helper (`totals`, `count`, `installs`, `rate`, `mean`, `placement`) moves under some of the keys; one that
  * never moves was published as it is, unless it is no count (`suppressed`, a coordinate, a threshold). A count on a
  * bound (0 wins, 10 games on the side of minGames, 5 installations) stays there under a key with a chance of about
- * 0.6, so 8 keys took some for steady (review m12); under 32 the chance is 2·10^-7 a count. Returns the paths of the
- * steady numbers with every index as `*` ('rows.*.games'), sorted.
+ * 0.6, so 8 keys took some for steady (review m12); under 32 the chance is 2·10^-7 a count. A group of 5 games of 5
+ * installations sits on two bounds at once (its installations not under 5, nor over its published games, which are 5
+ * under half the keys): 0.85 a key, 0.6 % under 32 (QA Q16). Its fixture declares its installations through
+ * `installations` below, two records each. Returns the paths of the steady numbers with every index as `*`
+ * ('rows.*.games'), sorted.
  */
 export function steadyNumbers(build, ask, keys = 32) {
   const runs = Array.from({ length: keys }, (_, k) => {
@@ -211,6 +214,17 @@ export function steadyNumbers(build, ask, keys = 32) {
     if (runs.every(run => run.get(path) === value)) steady.add(path.replace(/(^|\.)\d+(?=\.|$)/g, '$1*'));
   }
   return [...steady].sort();
+}
+
+/**
+ * The installations of a steadyNumbers fixture (QA Q16): `installs` of them from `from` on, `perInstall` records each
+ * made by `make(i, k)` (the i-th installation, its k-th record) and stored through the kit. Two records an
+ * installation at least, so no group of every record of its installations sits on 5 games of 5 installations; a group
+ * of a part of them (the games won, going first) needs two of each as well.
+ */
+export function installations(kit, { installs, perInstall = 2, from = 1 }, make) {
+  if (!Number.isSafeInteger(perInstall) || perInstall < 2) throw new Error('installations: two records an installation at least (QA Q16)');
+  for (let i = 0; i < installs; i++) for (let k = 0; k < perInstall; k++) kit.add(from + i, make(i, k));
 }
 
 /** Every leaf of a JSON value by its path ('rows.0.games'). */
