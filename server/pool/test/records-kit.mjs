@@ -86,16 +86,20 @@ export function recordsKit({ views = [], derivers = [], patches = NO_PATCHES, no
       if (a.status !== 200) throw new Error(`kit answer ${a.status}: ${JSON.stringify(a.body)}`);
       return a.body;
     },
-    /** POST /v1/events/forget for install n, through the shared code, in one transaction as the service runs it. */
-    async forget(n) {
+    /**
+     * POST /v1/events/forget for install n, through the shared code, in one transaction as the service runs it. Every
+     * write is done when the call returns (awaited or not): it commits when the records are gone, else rolls back.
+     */
+    forget(n) {
       store.sqlite.exec('BEGIN IMMEDIATE');
       withdrawal = null;
-      try {
-        const answer = await forgetEvents({ iid: install(n) }, env, reply);
-        store.sqlite.exec(answer.status >= 400 ? 'ROLLBACK' : 'COMMIT');
-        if (answer.status < 400) logWithdrawal(withdrawal, log);
-        return answer;
-      } catch (e) { store.sqlite.exec('ROLLBACK'); throw e; } finally { withdrawal = null; }
+      const answer = forgetEvents({ iid: install(n) }, env, reply);
+      if (store.sqlite.prepare('SELECT COUNT(*) AS n FROM e WHERE iid = ?').get(install(n)).n === 0) {
+        store.sqlite.exec('COMMIT');
+        logWithdrawal(withdrawal, log);
+      } else store.sqlite.exec('ROLLBACK');
+      withdrawal = null;
+      return answer;
     },
     /** Moves the frozen clock to the next day's publication (PUBLISH_HOUR UTC), `ms` after it. */
     nextPublication(ms = 0) { clock = publicationTime(publicationOf(clock) + 1) + ms; },

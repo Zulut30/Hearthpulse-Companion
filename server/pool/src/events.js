@@ -246,8 +246,9 @@ export async function submitEvents(body, env, reply) {
 /** POST /v1/events/forget: {iid}. Deletes every record that install sent. Only the app knows its install id. */
 export async function forgetEvents(body, env, reply) {
   if (typeof body?.iid !== "string" || !HEX32.test(body.iid)) return reply({ error: "send {iid}" }, 400);
-  // The Node service withdraws the slices of its record views these records are in, in the request's transaction.
-  await env.RECORDS?.forget(body.iid);
+  // The Node service withdraws the slices of its record views these records are in, in the request's transaction. Its
+  // hook is synchronous (node:sqlite), as the batch below is: every write of a forget is done when this call returns.
+  env.RECORDS?.forget(body.iid);
   // One batch (a transaction in D1 and in the Node service): the records and every view built from them go together,
   // and the fence rises with them, so a build that read these records before the delete cannot publish them after it.
   const [result] = await env.DB.batch([

@@ -108,6 +108,19 @@ test('round 7: a view that failed in a publication keeps its snapshot, and a for
   assert.equal(kit.answer('test-winrate').reason, 'rebuilding');
 });
 
+test('round 7: a forget has done all its writes when the call returns, as the service\'s queue needs', () => {
+  // The hook and the batch are synchronous (node:sqlite): the next statement of the caller, awaited or not, sees the
+  // records gone and the slices withdrawn (the views' tests call it so).
+  const kit = recordsKit({ views: [winrateView()] });
+  for (let i = 0; i < 12; i++) kit.add(1 + (i % 6), ranked());
+  kit.refresh();
+  const pending = kit.forget(4);
+  assert.equal(kit.db.prepare('SELECT COUNT(*) AS n FROM e WHERE iid = ?').get(install(4)).n, 0);
+  assert.equal(kit.answer('test-winrate').reason, 'rebuilding');
+  assert.equal(kit.db.isTransaction, false, 'committed');
+  return pending.then(a => assert.deepEqual(a.body, { ok: true, deleted: 2 }));
+});
+
 test('round 7: rows of slices that cannot be read withdraw their view as a whole, with one line', async () => {
   const kit = recordsKit({ views: [winrateView(), traceView()] });
   for (let i = 0; i < 12; i++) kit.add(1 + (i % 6), ranked());
