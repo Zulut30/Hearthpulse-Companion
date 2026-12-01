@@ -90,12 +90,12 @@ public sealed record OwnDecksQuery(string Format, string Rank = "all", string? C
 public sealed record OwnDeckSlice(int MinGames, int? Suppressed, IReadOnlyList<OwnDeckRow> Rows);
 
 /// <summary>
-/// A published list: its key (<c>"&lt;dbf&gt;x&lt;copies&gt;,…"</c>, <see cref="DeckRecords.CardListKey"/>), the code to copy
-/// (checked to read into that list), the class and the pool's archetype (null: not recognised), its games and
-/// installations, the win rate, the mean length in seconds and in turns, the win rate against each class (every class,
-/// null where too few played it) and <c>ok</c> or <c>small_sample</c>.
+/// A published list, field by field as the view's <c>data</c> names them: its key (<c>"&lt;dbf&gt;x&lt;copies&gt;,…"</c>,
+/// <see cref="DeckRecords.CardListKey"/>), the code to copy (checked to read into that list), the class and the pool's
+/// archetype (null: not recognised), its games and installations, the win rate, the mean length in seconds and in turns,
+/// the win rate against each class (every class, null where too few played it) and <c>ok</c> or <c>small_sample</c>.
 /// </summary>
-public sealed record OwnDeckRow(string Key, string Code, string Class, string? Archetype, int Games, int Installs, OwnRate? WinRate,
+public sealed record OwnDeckRow(string Key, string Code, string Cls, string? Arch, int Games, int Installs, OwnRate? Winrate,
     OwnMean? Secs, OwnMean? Turns, IReadOnlyDictionary<string, OwnRate?> VsClass, string Quality);
 
 /// <summary>Reading helpers the views of C3 share: texts, totals and the query of a Constructed slice.</summary>

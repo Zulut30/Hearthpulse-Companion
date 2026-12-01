@@ -40,11 +40,11 @@ public sealed class OwnDecksTests : IDisposable
         Assert.Equal(new OwnPeriod("constructed", "b255790", 255790, 255790, "patch", 20773, 20783), answer.Period);
         var slice = answer.Data!;
         Assert.Equal((50, 2), (slice.MinGames, slice.Suppressed));
-        Assert.Equal(["WARRIOR", "DEMONHUNTER"], slice.Rows.Select(r => r.Class));
+        Assert.Equal(["WARRIOR", "DEMONHUNTER"], slice.Rows.Select(r => r.Cls));
 
         var dh = slice.Rows[1];
-        Assert.Equal((Key("dh-standard"), "Test Demon Hunter", 50, 5, "ok"), (dh.Key, dh.Archetype, dh.Games, dh.Installs, dh.Quality));
-        Assert.Equal(new OwnRate(29, 49, 0.592, 0.452, 0.718, false), dh.WinRate);
+        Assert.Equal((Key("dh-standard"), "Test Demon Hunter", 50, 5, "ok"), (dh.Key, dh.Arch, dh.Games, dh.Installs, dh.Quality));
+        Assert.Equal(new OwnRate(29, 49, 0.592, 0.452, 0.718, false), dh.Winrate);
         Assert.Equal(new OwnMean(50, 435, 410.873, 459.127, false), dh.Secs);
         Assert.Equal(new OwnMean(50, 8, 7.604, 8.396, false), dh.Turns);
         Assert.Equal(11, dh.VsClass.Count);
@@ -53,9 +53,9 @@ public sealed class OwnDecksTests : IDisposable
         Assert.All(dh.VsClass.Where(c => c.Key is not ("PRIEST" or "ROGUE")), c => Assert.Null(c.Value));
 
         var warrior = slice.Rows[0];
-        Assert.Equal((58, 7, (string?)null), (warrior.Games, warrior.Installs, warrior.Archetype));
-        Assert.Equal(new OwnRate(32, 58, 0.552, 0.425, 0.673, false), warrior.WinRate);
-        Assert.Equal(warrior.WinRate, warrior.VsClass["DRUID"]);
+        Assert.Equal((58, 7, (string?)null), (warrior.Games, warrior.Installs, warrior.Arch));
+        Assert.Equal(new OwnRate(32, 58, 0.552, 0.425, 0.673, false), warrior.Winrate);
+        Assert.Equal(warrior.Winrate, warrior.VsClass["DRUID"]);
     }
 
     [Fact]

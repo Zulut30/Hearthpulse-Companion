@@ -38,23 +38,23 @@ public sealed class OwnCardsTests : IDisposable
         // X, in every game: won 23 of the 49 without the tie; a deck copy played in 29 of the 49 games that list their
         // plays, the tie among them, and 17 of the other 28 won.
         var x = slice.Rows.Single(r => r.Dbf == 97377);
-        Assert.Equal(("CORE_YOP_001", "ok"), (x.CardId, x.Quality));
+        Assert.Equal(("CORE_YOP_001", "ok"), (x.Card, x.Quality));
         Assert.Equal(new OwnRate(50, 50, 1, 0.929, 1, true), x.Decks);
-        Assert.Equal(new OwnRate(23, 49, 0.469, 0.337, 0.606, false), x.DeckWinRate);
+        Assert.Equal(new OwnRate(23, 49, 0.469, 0.337, 0.606, false), x.DeckWinrate);
         Assert.Equal(new OwnRate(29, 49, 0.592, 0.452, 0.718, false), x.Played);
-        Assert.Equal(new OwnRate(17, 28, 0.607, 0.424, 0.764, false), x.PlayedWinRate);
+        Assert.Equal(new OwnRate(17, 28, 0.607, 0.424, 0.764, false), x.PlayedWinrate);
 
         // A, in one list: played in 6 games, all won - too few for a value, the counts stay.
         var a = slice.Rows.Single(r => r.Dbf == 102227);
         Assert.Equal(new OwnRate(30, 50, 0.6, 0.462, 0.724, false), a.Decks);
         Assert.Equal(new OwnRate(6, 29, 0.207, 0.098, 0.384, false), a.Played);
-        Assert.Equal(new OwnRate(6, 6, null, null, null, false), a.PlayedWinRate);
+        Assert.Equal(new OwnRate(6, 6, null, null, null, false), a.PlayedWinrate);
         Assert.Equal("small_sample", a.Quality);
 
         // B, never played: no win rate when played.
         var b = slice.Rows.Single(r => r.Dbf == 127067);
         Assert.Equal(new OwnRate(0, 20, 0, 0, 0.161, false), b.Played);
-        Assert.Null(b.PlayedWinRate);
+        Assert.Null(b.PlayedWinrate);
 
         // The cards in every game (rankable share) first, then A and B by games.
         Assert.All(slice.Rows.Take(17), r => Assert.True(r.Decks!.Rankable));
@@ -86,7 +86,7 @@ public sealed class OwnCardsTests : IDisposable
              "played":null,"playedWinrate":null,"quality":"small_sample"}]}
             """);
         var row = Assert.Single(OwnCards.Parse(unknown.RootElement).Rows);
-        Assert.Equal(((string?)null, 999999, (OwnRate?)null, (OwnRate?)null), (row.CardId, row.Dbf, row.Played, row.PlayedWinRate));
+        Assert.Equal(((string?)null, 999999, (OwnRate?)null, (OwnRate?)null), (row.Card, row.Dbf, row.Played, row.PlayedWinrate));
         Assert.Equal(10, row.Decks!.Num);
     }
 
@@ -98,6 +98,19 @@ public sealed class OwnCardsTests : IDisposable
         await OwnCards.LoadAsync(Client(pool), new OwnCardsQuery("standard", "MAGE", "legend", "30d", "unknown"));
 
         Assert.Equal(["GET " + Pool + "/v2/analytics/records/constructed-cards?cls=MAGE&fmt=standard&patch=unknown&rank=legend&window=30d"], pool.Requests);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task A_query_without_a_class_is_refused_before_any_request(string playerClass)
+    {
+        var pool = new FakePool(Golden);
+
+        // Sent without cls, the pool would answer 400 and the client would keep it an hour as offline (review n6, QA Q5).
+        await Assert.ThrowsAsync<ArgumentException>(() => OwnCards.LoadAsync(Client(pool), new OwnCardsQuery("wild", playerClass)));
+
+        Assert.Empty(pool.Requests);
     }
 
     private OwnStatsClient Client(FakePool pool) =>

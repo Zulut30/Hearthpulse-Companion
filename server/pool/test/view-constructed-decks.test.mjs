@@ -12,6 +12,8 @@ import { REBUILD_AFTER_DELETION } from '../node/records/index.mjs';
 import { checkView } from '../node/records/loader.mjs';
 import * as view from '../node/records/views/constructed-decks.mjs';
 import { CLASSES, canonicalCode, sideboardOf } from '../node/records/views/constructed-decks.mjs';
+import { archetypeRows, archetypesView, publishedArchetypes, publishedC3 } from './constructed-audit.mjs';
+import { auditPool, disclosures } from './records-audit.mjs';
 import { NOW, TODAY, install, ranked, recordsKit } from './records-kit.mjs';
 
 const GOLDEN = new URL('./golden/constructed-decks.json', import.meta.url);
@@ -95,7 +97,7 @@ test('the module keeps contracts K2 and K5: view constructed-decks of metric con
   const { view: checked, reason } = checkView(view, { file: 'constructed-decks.mjs' });
   assert.equal(reason, undefined);
   assert.deepEqual([checked.key, checked.metric, checked.rules, checked.line, checked.modes], ['constructed-decks', 'constructed.deck', 'cons-deck-1', 'constructed', ['ranked']]);
-  assert.deepEqual(checked.nesting, { cls: 'split', deck: 'split', ocls: 'split' });
+  assert.deepEqual(checked.nesting, { cls: 'split', arch: 'split', deck: 'split', ocls: 'split' });
   assert.deepEqual(CLASSES, ['DEATHKNIGHT', 'DEMONHUNTER', 'DRUID', 'HUNTER', 'MAGE', 'PALADIN', 'PRIEST', 'ROGUE', 'SHAMAN', 'WARLOCK', 'WARRIOR']);
 });
 
@@ -358,4 +360,103 @@ test('the golden answer is the route\'s answer for the AC14 scene (OwnDecksTests
   assert.equal(answer.published, NOW);
   if (process.env.HP_REGEN_GOLDEN === '1') writeFileSync(GOLDEN, `${JSON.stringify(answer, null, 2)}\n`);
   assert.deepEqual(JSON.parse(readFileSync(GOLDEN, 'utf8')), answer);
+});
+
+// Round 2 (review m2, QA Q3 and Q4): every number on a group of its own records, worked out by hand and audited
+// (records-audit.mjs) where a subtraction is at stake.
+const label = r => `i${r.iid} ${r.rank ?? '-'} ${r.res} ${r.ocls ?? '-'}`;
+/**
+ * The audit of what the win rates stand on: the won or lost games of each list and cell. A list's games and its won or
+ * lost games differ by its ties, a count without a result that no check compares (`n` is no nesting coordinate; the
+ * smallSample rule of constructed.deck in docs/analytics-metrics.json says so), so this audit leaves the rows' games out.
+ */
+const auditResults = (kit, pool, queries) => disclosures(pool.records, publishedC3(kit, queries, new Set()).filter(g => /won or lost| vs /.test(g.name)), { label });
+
+test('m2: a list\'s won or lost games are a group of their own: all − gold cannot give one installation\'s wins through ties', () => {
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  pool.spread(game, { deck: L1_CODES[0], rank: 'gold', games: 50, installs: 5, wins: 25, from: 1 });
+  pool.spread(game, { deck: L1_CODES[0], rank: 'silver', res: 'T', games: 10, installs: 5, from: 6 });
+  pool.spread(game, { deck: L1_CODES[0], rank: 'silver', games: 2, installs: 1, wins: 2, from: 11 });
+  pool.spread(game, { rank: 'gold', games: 10, installs: 5, from: 12 });
+  kit.refresh();
+  // By hand: L1 at all is 62 games of installations 1-11, at gold 50 of 1-5; all − gold is 12 games of 6 installations,
+  // so both rows are listed (the class keeps 10 games of 12-16 without a list at gold). Their win rates count 52 and 50
+  // won or lost games: all − gold is installation 11's 2 wins of 2. The gold row's won or lost games go, and its win
+  // rate with them, as do the class's at gold (60 against 62 at all) that constructed-classes would publish (review m2:
+  // in round 1 the gold row had 25 of 50).
+  const row = rank => kit.answer('constructed-decks', { fmt: 'wild', rank, cls: 'DEMONHUNTER' }).data.rows[0];
+  assert.deepEqual([row('all').games, row('all').winrate.num, row('all').winrate.den], [62, 27, 52]);
+  assert.deepEqual([row('gold').games, row('gold').winrate], [50, null]);
+  const queries = ['all', 'gold', 'silver'].map(rank => ({ fmt: 'wild', rank, cls: 'DEMONHUNTER' }));
+  assert.deepEqual(auditResults(kit, pool, queries), []);
+});
+
+test('archetypes: a list is hidden when the other games of its archetype, which constructed-archetypes publishes, are one installation\'s', () => {
+  // L1 and L2 (one card swapped) are one archetype here, as the dictionary would call both; the stand-in for
+  // constructed-classes and constructed-archetypes counts the same records by it.
+  const ARCH = 'Test Demon Hunter';
+  const sameArchetype = { name: 'archetypes', order: 20, version: 'arch-test',
+    derive: rec => { rec.d.arch = rec.d.deckKey === L1 || rec.d.deckKey === L2.key ? ARCH : null; } };
+  const kit = recordsKit({ views: [view, archetypesView()], derivers: [deckProducer, sameArchetype], patches: PATCHES });
+  const pool = auditPool(kit);
+  pool.spread(game, { deck: L1_CODES[0], tag: 'L1', games: 50, installs: 5, wins: 25, from: 1 });
+  pool.spread(game, { deck: L2.code, tag: 'L2', games: 3, installs: 1, wins: 3, from: 6 });
+  pool.spread(game, { games: 10, installs: 5, from: 7 });
+  kit.refresh();
+  // By hand: the archetype is L1's 50 games and L2's 3 of installation 6, the class 63 games of 11 installations. The
+  // class minus L1 is 13 games of 6 installations, but the archetype minus L1 is installation 6's 3 wins: L1 is hidden
+  // by the view's archetype group {fmt, rank, cls, arch}, the stand-in's (round 1 listed it).
+  const gold = { fmt: 'wild', rank: 'gold' };
+  assert.deepEqual(archetypeRows(kit, gold), ['DEMONHUNTER', `DEMONHUNTER/${ARCH}`, 'DEMONHUNTER/-']);
+  assert.deepEqual(kit.answer('constructed-decks', { ...gold, cls: 'DEMONHUNTER' }).data, { minGames: 50, suppressed: 2, rows: [] });
+  const queries = [gold, { fmt: 'wild', rank: 'all' }];
+  const archOf = rec => (rec.tag === 'L1' || rec.tag === 'L2' ? ARCH : null);
+  assert.deepEqual(disclosures(pool.records, [...publishedC3(kit, queries.map(q => ({ ...q, cls: 'DEMONHUNTER' })), new Set()),
+    ...publishedArchetypes(kit, queries, archOf)], { label }), []);
+});
+
+test('m2, S4: a tie is no part of the cells against each class: they split the won or lost games, and one tie hides none', () => {
+  const kit = kitOf();
+  const opponents = ['PRIEST', 'ROGUE', 'WARRIOR', 'HUNTER', 'MAGE', 'DRUID'];
+  // Ten installations, each 5 games against PRIEST, ROGUE, WARRIOR and HUNTER and one against MAGE and DRUID (220 won
+  // or lost, every cell of 10 installations), one tie of installation 1 against PRIEST, and 10 games without a list.
+  for (let i = 1; i <= 10; i++) {
+    opponents.forEach((ocls, j) => { for (let k = 0; k < (j < 4 ? 5 : 1); k++) kit.add(i, game({ deck: L1_CODES[0], ocls, res: (i + k) % 2 ? 'L' : 'W' })); });
+  }
+  kit.add(1, game({ deck: L1_CODES[0], ocls: 'PRIEST', res: 'T' }));
+  for (let i = 11; i <= 15; i++) kit.add(i, game({ res: 'L' }), game({ res: 'L' }));
+  kit.refresh();
+  // The cells add up to the 220 won or lost games exactly. In round 1 they split the list's 221 games, the rest was the
+  // tie, one game, and the smallest cell (MAGE or DRUID, 10 games) was hidden.
+  const [row] = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows;
+  assert.deepEqual([row.games, row.winrate.den], [221, 220]);
+  assert.deepEqual(opponents.map(ocls => row.vsClass[ocls]?.den ?? null), [50, 50, 50, 50, 10, 10]);
+});
+
+test('QA Q3: a mean needs 5 installations among the games with its field: without installation 5\'s seconds, secs is null and turns is not', () => {
+  const kit = kitOf();
+  for (let i = 1; i <= 5; i++) {
+    for (let k = 0; k < 10; k++) kit.add(i, game({ deck: L1_CODES[k % 7], res: k % 2 ? 'L' : 'W', turns: 9, ...(i === 5 ? {} : { secs: 600 }) }));
+  }
+  kit.refresh();
+  // The list is 50 games of 5 installations; its seconds are 40 games of installations 1-4.
+  const [row] = kit.answer('constructed-decks', { fmt: 'wild', cls: 'DEMONHUNTER' }).data.rows;
+  assert.deepEqual([row.games, row.secs, row.turns.n, row.turns.mean, row.quality], [50, null, 50, 9, 'small_sample']);
+});
+
+test('QA Q4: while a slice\'s totals are hidden its answer of every class is a slice nobody played; a class still shown keeps its own', () => {
+  const kit = kitOf();
+  // Today (7 days): L1, 50 games of installations 1-5, and Priest, 20 games of 6-10; ten days ago (30 days, not 7):
+  // Mage, 3 games of installation 11. 30d − 7d is those 3 games: the 7-day slice goes. Its classes then make all of it,
+  // so the smaller, Priest, goes too (and its 30-day twin); Demon Hunter stays in both windows.
+  for (let i = 1; i <= 5; i++) for (let k = 0; k < 10; k++) kit.add(i, game({ deck: L1_CODES[k % 7], res: 'W' }));
+  for (let i = 6; i <= 10; i++) for (let k = 0; k < 4; k++) kit.add(i, game({ cls: 'PRIEST', res: 'L' }));
+  for (let k = 0; k < 3; k++) kit.add(11, game({ cls: 'MAGE', day: TODAY - 10 }));
+  kit.refresh();
+  const answer = (window, cls) => kit.answer('constructed-decks', { fmt: 'wild', window, ...(cls ? { cls } : {}) }).data;
+  assert.deepEqual(answer('7d'), { minGames: 50, suppressed: null, rows: [] });
+  assert.deepEqual(answer('7d', 'DEMONHUNTER').rows.map(r => [r.key, r.games]), [[L1, 50]]);
+  assert.deepEqual(answer('7d', 'PRIEST'), { minGames: 50, suppressed: null, rows: [] });
+  assert.deepEqual([answer('30d').suppressed, answer('30d').rows.map(r => r.games)], [0, [50]]);
 });

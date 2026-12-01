@@ -4,11 +4,16 @@
 // The published code is never one a player sent (decision 17; the coordinator's decision on m3 of the B2 review): the
 // class's default hero, as a rare skin could single a player out, and only a sideboard 5 installations played.
 //
-// A class {fmt, rank, cls} holds every game of the class, as constructed-classes counts them, so that the class's
-// win rate minus the published lists' cannot single out a few games (docs/analytics-records.md, "Nested groups").
+// Every number stands on a group of the nesting check (docs/analytics-records.md, "Nested groups"), under the
+// coordinates the views of C2 give the same records, so the views hide them together: the slice {fmt, rank}, the class
+// {fmt, rank, cls} with every game of the class and the server's archetype {fmt, rank, cls, arch} with every game of
+// it (as constructed-classes and constructed-archetypes count them), so that their numbers minus the published lists'
+// cannot single out a few games, and a list {..., arch, deck}. Won or lost games are groups of their own ({..., n:
+// 'wl'}; `n` is no nesting coordinate, so a tie is no difference): a list's win rate stands on them and its cells
+// against each class split them. The games with a length in seconds or turns are the means' groups.
 import { readFileSync } from 'node:fs';
 import { oneOf, param } from '../buckets.mjs';
-import { deckFits } from '../derive/archetypes.mjs';
+import { compile, deckFits } from '../derive/archetypes.mjs';
 import { CLASS_HEROES, encodeDeck } from '../derive/deck.mjs';
 import { Group, Moments } from '../stats.mjs';
 
@@ -25,24 +30,44 @@ export const CLASSES = Object.freeze(Object.keys(CLASS_HEROES).sort());
 const CLASS_INDEX = new Map(CLASSES.map((cls, i) => [cls, i]));
 
 export const query = { fmt: oneOf(FORMATS, 'standard'), rank: param.rank, cls: oneOf(CLASSES, null) };
-export const nesting = { cls: 'split', deck: 'split', ocls: 'split' };
+export const nesting = { cls: 'split', arch: 'split', deck: 'split', ocls: 'split' };
+
+/** The server's archetype of a record (deriver archetypes, B1), null when unknown: constructed-archetypes' rows. */
+export const archOf = rec => (typeof rec.d?.arch === 'string' ? rec.d.arch : null);
 
 const MAX_INT = 0x7fffffff;
 
 /**
- * Hero and hero skin dbf id -> class, the `heroes` of the archetype dictionary (data/archetypes.json, B1) that deckFits
- * reads. Without the file every code fits; derive/archetypes.mjs logs the missing or broken dictionary.
+ * Hero and hero skin dbf id -> class: the `heroes` of the archetype dictionary (data/archetypes.json) as B1's own
+ * `compile` reads them, so a dictionary B1 refuses gives no heroes here either and every code fits (review n3).
+ * derive/archetypes.mjs logs the missing or broken dictionary.
  */
 const HEROES = (() => {
-  const heroes = new Map();
   try {
-    const json = JSON.parse(readFileSync(new URL('../../../data/archetypes.json', import.meta.url), 'utf8'));
-    for (const [cls, list] of Object.entries(json?.heroes ?? {})) {
-      if (Array.isArray(list)) for (const dbf of list) if (Number.isInteger(dbf)) heroes.set(dbf, cls.toUpperCase());
-    }
-  } catch { /* no dictionary: no hero is known, every code fits */ }
-  return { heroes };
+    return { heroes: compile(JSON.parse(readFileSync(new URL('../../../data/archetypes.json', import.meta.url), 'utf8'))).heroes };
+  } catch {
+    return { heroes: new Map() };
+  }
 })();
+
+// Installations as numbers of the pass (review n2, as in constructed-classes): a Group keyed by the 32-character id
+// spends a third of `add` hashing it. Every window and both views of C3 get the same ctx.stats, so a number holds
+// across them.
+const passes = new WeakMap();
+let lastStats = null;
+let lastIid = null;
+let lastInstall = 0;
+
+/** The number of a record's installation in the pass of `stats`. */
+export function installOf(rec, stats) {
+  if (rec.iid === lastIid && stats === lastStats) return lastInstall;
+  let installs = passes.get(stats);
+  if (!installs) passes.set(stats, installs = new Map());
+  let n = installs.get(rec.iid);
+  if (n === undefined) installs.set(rec.iid, n = installs.size);
+  [lastStats, lastIid, lastInstall] = [stats, rec.iid, n];
+  return n;
+}
 
 const NO_SIDEBOARD = Object.freeze({ key: '', entries: Object.freeze([]) });
 
@@ -147,45 +172,19 @@ export function deckOf(rec) {
   const { body, d } = rec;
   if (FORMATS.includes(rec.fmt) && CLASSES.includes(body.cls) && typeof d.deckKey === 'string' && d.cards instanceof Map
     && deckFits(HEROES, body.deck, body.cls)) {
-    deck = { key: d.deckKey, cards: d.cards, arch: typeof d.arch === 'string' ? d.arch : null, sideboard: sideboardOf(body.deck, d.cards) };
+    deck = { key: d.deckKey, cards: d.cards, arch: archOf(rec), sideboard: sideboardOf(body.deck, d.cards) };
   }
   decks.set(rec, deck);
   return deck;
 }
 
-/** Counts `n` records of installation `iid` in `map` (records per installation, made on first use) and returns it. */
-export function leftOut(map, iid, n = 1) {
-  const out = map ?? new Map();
-  out.set(iid, (out.get(iid) ?? 0) + n);
-  return out;
-}
-
-/** The records counted in `map` (see leftOut); 0 for none. */
-export function total(map) {
-  let n = 0;
-  if (map) for (const records of map.values()) n += records;
-  return n;
-}
-
-/**
- * The installations behind a number made of part of `group`: those with a record that `left` (records per
- * installation the number leaves out: the ties of a win rate, the records without the field of a mean) does not take
- * whole. The group's own Map when nothing is left out; 0 once the nesting check hid the group.
- */
-export function installsOf(stats, group, left) {
-  if (!stats.shown(group)) return 0;
-  if (!left) return group.installs;
-  let n = 0;
-  for (const [iid, records] of group.installs) if (records > (left.get(iid) ?? 0)) n++;
-  return n;
-}
-
-/** Counts a record in `group` (a Group with `wins` and `ties`): a tie is a game, not in a win rate. */
-export function tally(group, iid, res) {
-  group.add(iid);
-  if (res === 'W') group.wins++;
-  else if (res === 'T') group.ties = leftOut(group.ties, iid);
-}
+// A list's counts per installation: games won or lost, games with a length in seconds and in turns, games whose
+// sideboard does not read, then the games won or lost against each class and their wins.
+const DECIDED = 0;
+const SECS = 1;
+const TURNS = 2;
+const UNREAD = 3;
+const AGAINST = 4;
 
 export function start() {
   return new Map();
@@ -194,68 +193,93 @@ export function start() {
 export function add(acc, rec, ctx) {
   const cls = rec.body.cls;
   if (!FORMATS.includes(rec.fmt) || typeof cls !== 'string') return;
+  const install = installOf(rec, ctx.stats);
   const deck = deckOf(rec);
+  const arch = archOf(rec);
+  const decided = rec.body.res === 'W' || rec.body.res === 'L';
   for (const rank of rec.ranks) {
     const name = `${rec.fmt}|${rank}`;
     let slice = acc.get(name);
     if (!slice) acc.set(name, slice = Object.assign(new Group({ fmt: rec.fmt, rank }), { classes: new Map() }));
-    slice.add(rec.iid);
+    slice.add(install);
     let group = slice.classes.get(cls);
-    if (!group) slice.classes.set(cls, group = Object.assign(new Group({ fmt: rec.fmt, rank, cls }), { lists: new Map() }));
-    group.add(rec.iid);
-    if (deck) count(group, deck, rec, ctx);
+    if (!group) slice.classes.set(cls, group = holder({ fmt: rec.fmt, rank, cls }, { arches: new Map() }));
+    let kind = group.arches.get(arch);
+    if (!kind) group.arches.set(arch, kind = holder({ ...group.coords, arch }, { lists: new Map() }));
+    for (const g of [group, kind]) {
+      g.add(install);
+      if (decided) g.wl.add(install);
+    }
+    if (deck) count(kind, deck, rec, install, ctx);
   }
 }
 
-/** Counts a record in the row of its list: result, length, opponent's class and sideboard. */
-function count(group, deck, rec, ctx) {
-  let row = group.lists.get(deck.key);
+/** A class or an archetype: a Group of all its games with its won or lost games beside it, and fields of its own. */
+const holder = (coords, own) => Object.assign(new Group(coords), { wl: new Group({ ...coords, n: 'wl' }) }, own);
+
+/** Counts a record in the row of its list, inside its archetype `kind`: result, length, opponent's class and sideboard. */
+function count(kind, deck, rec, install, ctx) {
+  let row = kind.lists.get(deck.key);
   if (!row) {
-    row = Object.assign(new Group({ ...group.coords, deck: deck.key }, ctx.stats.minDeckGames), {
-      wins: 0, ties: null, arch: null, secs: new Moments(), turns: new Moments(), noSecs: null, noTurns: null, against: null,
-      vs: null, sideboards: null, unread: null,
+    row = Object.assign(new Group({ ...kind.coords, deck: deck.key }, ctx.stats.minDeckGames), {
+      wins: 0, secs: new Moments(), turns: new Moments(), counts: new Map(), sideboards: null, parts: null,
     });
-    group.lists.set(deck.key, row);
+    kind.lists.set(deck.key, row);
   }
-  const { iid, body } = rec;
-  tally(row, iid, body.res);
-  if (Number.isInteger(body.secs)) row.secs.add(body.secs); else row.noSecs = leftOut(row.noSecs, iid);
-  if (Number.isInteger(body.turns)) row.turns.add(body.turns); else row.noTurns = leftOut(row.noTurns, iid);
-  row.arch ??= deck.arch;
-  const against = CLASS_INDEX.get(body.ocls);
-  if (body.res !== 'T' && against !== undefined) {
-    // Games and wins against each class per installation: most lists never reach their floor, and only those that do
-    // get the Groups of their cells (cellsOf).
-    row.against ??= new Map();
-    let counts = row.against.get(iid);
-    if (!counts) row.against.set(iid, counts = new Uint32Array(CLASSES.length * 2));
-    counts[against * 2]++;
-    if (body.res === 'W') counts[against * 2 + 1]++;
+  const { body } = rec;
+  row.add(install);
+  let counts = row.counts.get(install);
+  if (!counts) row.counts.set(install, counts = new Uint32Array(AGAINST + 2 * CLASSES.length));
+  if (body.res === 'W' || body.res === 'L') {
+    const won = body.res === 'W' ? 1 : 0;
+    row.wins += won;
+    counts[DECIDED]++;
+    const against = CLASS_INDEX.get(body.ocls);
+    if (against !== undefined) {
+      counts[AGAINST + 2 * against]++;
+      counts[AGAINST + 2 * against + 1] += won;
+    }
   }
-  if (deck.sideboard === null) row.unread = leftOut(row.unread, iid);
+  if (Number.isInteger(body.secs)) { row.secs.add(body.secs); counts[SECS]++; }
+  if (Number.isInteger(body.turns)) { row.turns.add(body.turns); counts[TURNS]++; }
+  if (deck.sideboard === null) counts[UNREAD]++;
   else if (deck.sideboard.key !== '') {
     row.sideboards ??= new Map();
     let vote = row.sideboards.get(deck.sideboard.key);
     if (!vote) row.sideboards.set(deck.sideboard.key, vote = { sideboard: deck.sideboard, games: 0, installs: new Map() });
     vote.games++;
-    vote.installs.set(iid, (vote.installs.get(iid) ?? 0) + 1);
+    vote.installs.set(install, (vote.installs.get(install) ?? 0) + 1);
   }
 }
 
-/** The won or lost games of a list against each class it met, as Groups {..., ocls}, made once from its counts. */
-function cellsOf(row) {
-  if (row.vs) return row.vs;
-  row.vs = new Map();
-  for (const [iid, counts] of row.against ?? []) {
+/** Whether a list can be listed: minDeckGames games of minInstalls installations, before the nesting check. */
+const atFloor = (row, stats) => row.games >= stats.minDeckGames && row.installs.size >= stats.minInstalls;
+
+/**
+ * The groups of a list's numbers, made once from its counts: its won or lost games {..., n: 'wl'} and their cells
+ * against each class {..., n: 'wl', ocls}, and its games with a length in seconds and in turns. Most lists never reach
+ * their floor and never get them.
+ */
+function partsOf(row) {
+  if (row.parts) return row.parts;
+  const wl = new Group({ ...row.coords, n: 'wl' });
+  const secs = new Group({ ...row.coords, n: 'secs' });
+  const turns = new Group({ ...row.coords, n: 'turns' });
+  const cells = new Map();
+  for (const [install, counts] of row.counts) {
+    if (counts[DECIDED] > 0) wl.add(install, counts[DECIDED]);
+    if (counts[SECS] > 0) secs.add(install, counts[SECS]);
+    if (counts[TURNS] > 0) turns.add(install, counts[TURNS]);
     for (let i = 0; i < CLASSES.length; i++) {
-      if (counts[i * 2] === 0) continue;
-      let cell = row.vs.get(CLASSES[i]);
-      if (!cell) row.vs.set(CLASSES[i], cell = Object.assign(new Group({ ...row.coords, ocls: CLASSES[i] }), { wins: 0 }));
-      cell.add(iid, counts[i * 2]);
-      cell.wins += counts[i * 2 + 1];
+      const games = counts[AGAINST + 2 * i];
+      if (games === 0) continue;
+      let cell = cells.get(CLASSES[i]);
+      if (!cell) cells.set(CLASSES[i], cell = Object.assign(new Group({ ...wl.coords, ocls: CLASSES[i] }), { wins: 0 }));
+      cell.add(install, games);
+      cell.wins += counts[AGAINST + 2 * i + 1];
     }
   }
-  return row.vs;
+  return (row.parts = { wl, secs, turns, cells });
 }
 
 export function groups(acc, { stats }) {
@@ -263,12 +287,15 @@ export function groups(acc, { stats }) {
   for (const slice of acc.values()) {
     out.push(slice);
     for (const group of slice.classes.values()) {
-      out.push(group);
-      for (const row of group.lists.values()) {
-        // A list under its floor is never published and hides nothing: the check would pass over it.
-        if (row.games < stats.minDeckGames || row.installs.size < stats.minInstalls) continue;
-        out.push(row);
-        for (const cell of cellsOf(row).values()) if (cell.installs.size >= stats.minInstalls) out.push(cell);
+      out.push(group, group.wl);
+      for (const kind of group.arches.values()) {
+        out.push(kind, kind.wl);
+        for (const row of kind.lists.values()) {
+          // A list under its floor is never published: finish counts it in suppressed without a number.
+          if (!atFloor(row, stats)) continue;
+          const { wl, secs, turns, cells } = partsOf(row);
+          out.push(row, wl, secs, turns, ...cells.values());
+        }
       }
     }
   }
@@ -283,12 +310,13 @@ export function groups(acc, { stats }) {
 function chosenSideboard(row, minInstalls) {
   if (!row.sideboards) return null;
   const votes = [...row.sideboards.values()];
-  let plainGames = row.games - total(row.unread);
+  let plainGames = row.games;
+  for (const counts of row.counts.values()) plainGames -= counts[UNREAD];
   for (const vote of votes) plainGames -= vote.games;
   let plainInstalls = 0;
-  for (const [iid, records] of row.installs) {
-    let left = records - (row.unread?.get(iid) ?? 0);
-    for (const vote of votes) left -= vote.installs.get(iid) ?? 0;
+  for (const [install, records] of row.installs) {
+    let left = records - row.counts.get(install)[UNREAD];
+    for (const vote of votes) left -= vote.installs.get(install) ?? 0;
     if (left > 0) plainInstalls++;
   }
   let best = { sideboard: null, key: '', games: plainGames, installs: plainInstalls };
@@ -304,17 +332,17 @@ function chosenSideboard(row, minInstalls) {
 function deckRow(row, cls, stats) {
   const code = canonicalCode(listOf(row.coords.deck), cls, row.coords.fmt, chosenSideboard(row, stats.minInstalls));
   if (code === null) return null;
-  const winrate = stats.rate(row.wins, row.games - total(row.ties), installsOf(stats, row, row.ties));
-  const secs = stats.mean(row.secs, installsOf(stats, row, row.noSecs));
-  const turns = stats.mean(row.turns, installsOf(stats, row, row.noTurns));
+  const { wl, cells } = row.parts;
+  const winrate = stats.rate(row.wins, wl.games, wl);
+  const secs = stats.mean(row.secs, row.parts.secs);
+  const turns = stats.mean(row.turns, row.parts.turns);
   // Every class, so a class without a number reads the same whether it was met or not.
-  const cells = cellsOf(row);
   const vsClass = {};
   for (const other of CLASSES) {
     const cell = cells.get(other);
     vsClass[other] = cell ? stats.rate(cell.wins, cell.games, cell) : null;
   }
-  return { key: row.coords.deck, code, cls, arch: row.arch, games: row.games, installs: row.installs.size, winrate, secs, turns,
+  return { key: row.coords.deck, code, cls, arch: row.coords.arch, games: row.games, installs: row.installs.size, winrate, secs, turns,
     vsClass, quality: stats.quality(winrate, secs, turns) };
 }
 
@@ -330,9 +358,17 @@ export function finish(acc, { stats }) {
     const entry = { suppressed: 0, classes: {}, rows: [] };
     for (const [cls, group] of slice.classes) {
       if (!CLASSES.includes(cls) || stats.totals(group).games === null) continue;
-      const { rows, suppressed } = stats.deckRows(group.lists.values(), row => deckRow(row, cls, stats));
-      entry.classes[cls] = suppressed;
-      entry.suppressed += suppressed;
+      const lists = [];
+      let under = 0;
+      for (const kind of group.arches.values()) {
+        for (const row of kind.lists.values()) {
+          if (atFloor(row, stats)) lists.push(row);
+          else under++;
+        }
+      }
+      const { rows, suppressed } = stats.deckRows(lists, row => deckRow(row, cls, stats));
+      entry.classes[cls] = suppressed + under;
+      entry.suppressed += suppressed + under;
       entry.rows.push(...rows);
     }
     if (stats.totals(slice).games === null) entry.suppressed = null;
