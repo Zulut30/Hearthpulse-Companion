@@ -247,10 +247,12 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
   - **Floors.** A cell is published from 10 games and 5 installs of its own, a day from 10 games and 5 installs of
     that day, mode and format. `games` counts every game of the window and is `null` under 5 installs, as in rule K3
     of the record views. `games` and `days` count games: a finished Arena run (`arena_run`) is not one.
-  - **Size.** At most 200 cards (most offered first) and 200 options (most picked first) a mode, format and class; 3
-    modes × 5 formats × 12 classes (both counting none) make at most 180 groups a list. The body stays under 1,000,000
-    bytes, half of the 2,000,000 D1 keeps in a row: past it every group keeps its first k rows, the largest k that
-    fits. The summary is written in one batch with the pair table, and a body D1 refused would take the pairs down.
+  - **Size.** At most 200 cards (most offered first) and 200 options (most picked first) a mode, format and class, cut
+    in the query itself: a build holds no more rows than that, however many cells above the floor a sender's records
+    open. 3 modes × 5 formats × 12 classes (both counting none) make at most 180 groups a list. The body stays under
+    1,000,000 bytes, half of the 2,000,000 D1 keeps in a row: past it every group of both lists keeps its first k
+    rows, the largest k that fits. The summary is written in one batch with the pair table, and a body D1 refused
+    would take the pairs down.
   - **Copies.** A mulligan row's `offered` and `kept` count copies: two copies in one opening hand are two offers,
     and a game counts at most as many kept copies as it was offered (min of the two), so a longer kept list adds
     nothing; the floor counts games, not copies.

@@ -402,6 +402,43 @@ test("each mode, format and class keeps its own 200 cards and its own 200 option
   assert.equal(summary.discover.length, 206);
 });
 
+/** The rows each query hands over to JS, in the order of the queries. */
+function rowsOut(env) {
+  const out = [];
+  const { prepare } = env.DB;
+  const wrap = (statement) => ({
+    ...statement,
+    bind: (...values) => wrap(statement.bind(...values)),
+    all: async () => {
+      const answer = await statement.all();
+      out.push(answer.results);
+      return answer;
+    },
+  });
+  env.DB.prepare = (sql) => wrap(prepare(sql));
+  return out;
+}
+
+for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", nodeSqlite]]) {
+  test(`on ${adapter} the cells of a group past its first 200 stay in SQL: a sender's records do not fill the build's memory`, async () => {
+    // One sender posing as five installs, one Casual Standard Mage group: ten games offer the same 120 choices of eight
+    // options (960 option cells), and 34 hands of six cards in ten games each make 204 card cells. Cut after the query,
+    // every cell above the floor was handed over first.
+    const env = open();
+    const choices = Array.from({ length: 120 }, (_, j) => [3, "discover", `S_${j}`, Array.from({ length: 8 }, (_, k) => `D_${8 * j + k}`), [`D_${8 * j}`]]);
+    let n = 0;
+    await deal(env, Array.from({ length: 34 }, (_, h) => Array.from({ length: 10 }, () => casual({
+      id: recordId(0xd000 + n++), mull: mull(Array.from({ length: 6 }, (_, k) => `M_${6 * h + k}`), []), choices: h === 0 ? choices : [],
+    }))).flat());
+
+    const out = rowsOut(env);
+    const summary = JSON.parse(await rebuildEvents(env, true));
+    assert.deepEqual([summary.discover.length, summary.mulligan.length], [200, 200]);
+    const cells = out.filter((rows) => rows.length > 0 && "offered" in rows[0]);
+    assert.deepEqual(cells.map((rows) => rows.length), [200, 200], "each cell query hands over the 200 rows of its group");
+  });
+}
+
 test("a choice cell is one kind and one source: the same option in another kind, or of no source, is a cell of its own", async () => {
   const env = sqlite();
   let n = 0;

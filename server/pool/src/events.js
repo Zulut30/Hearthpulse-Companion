@@ -404,28 +404,34 @@ async function buildOnce(env, force) {
      HAVING COUNT(DISTINCT iid) >= ?2 AND COUNT(*) >= ?3 ORDER BY day, mode, fmt`).bind(since, MIN_PLAYERS, MIN_CELL).all()).results;
   // An option offered by a Discover-style card, and whether it was the one taken, by the player's class: a neutral
   // source offers each class cards of its own. A format, class or source the record does not name is a cell of its own
-  // (null), here and in the mulligan below, never merged into a named one.
+  // (null), here and in the mulligan below, never merged into a named one. Both queries hand over at most TOP cells a
+  // group (ROW_NUMBER): a sender's records can hold any number of cells above the floor, and every row handed over
+  // stays in memory until the build ends (A3 review M2).
   const discover = (await env.DB.prepare(
-    `${windowRecords("$.choices")}
+    `${windowRecords("$.choices")}, cell AS (
      SELECT r.mode AS mode, r.fmt AS fmt, r.cls AS cls, json_extract(c.value, '$[1]') AS kind,
             json_extract(c.value, '$[2]') AS source, o.value AS card, COUNT(*) AS offered,
             SUM(EXISTS (SELECT 1 FROM json_each(c.value, '$[4]') p WHERE p.value = o.value)) AS picked
      FROM r, json_each(r.list) c, json_each(c.value, '$[3]') o
      WHERE json_extract(c.value, '$[1]') IN ('discover', 'adapt', 'chooseone', 'dredge')
-     GROUP BY r.mode, r.fmt, r.cls, kind, source, card HAVING COUNT(DISTINCT r.id) >= ?2 AND COUNT(DISTINCT r.iid) >= ?3
-     ORDER BY r.mode, r.fmt, r.cls, picked DESC, offered DESC, kind, source, card`)
+     GROUP BY r.mode, r.fmt, r.cls, kind, source, card HAVING COUNT(DISTINCT r.id) >= ?2 AND COUNT(DISTINCT r.iid) >= ?3)
+     SELECT mode, fmt, cls, kind, source, card, offered, picked FROM (
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY mode, fmt, cls ORDER BY picked DESC, offered DESC, kind, source, card) AS place FROM cell)
+     WHERE place <= ${TOP} ORDER BY mode, fmt, cls, place`)
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
   // Copies count one by one (the app sends one entry per copy, validateEvent keeps duplicates): the i-th offered copy
   // of a card is kept when the hand kept at least i copies of it. A game so keeps min(offered, kept) copies, and a
   // kept list longer than the offer adds nothing. The floor still counts games and installs, not copies.
   const mulligan = (await env.DB.prepare(
-    `${windowRecords("$.mull")}
+    `${windowRecords("$.mull")}, cell AS (
      SELECT r.mode AS mode, r.fmt AS fmt, r.cls AS cls, o.value AS card, COUNT(*) AS offered,
             SUM((SELECT COUNT(*) FROM json_each(r.list, '$.o') p WHERE p.value = o.value AND p.key <= o.key)
              <= (SELECT COUNT(*) FROM json_each(r.list, '$.k') k WHERE k.value = o.value)) AS kept
      FROM r, json_each(r.list, '$.o') o
-     GROUP BY r.mode, r.fmt, r.cls, card HAVING COUNT(DISTINCT r.id) >= ?2 AND COUNT(DISTINCT r.iid) >= ?3
-     ORDER BY r.mode, r.fmt, r.cls, offered DESC, card`)
+     GROUP BY r.mode, r.fmt, r.cls, card HAVING COUNT(DISTINCT r.id) >= ?2 AND COUNT(DISTINCT r.iid) >= ?3)
+     SELECT mode, fmt, cls, card, offered, kept FROM (
+       SELECT *, ROW_NUMBER() OVER (PARTITION BY mode, fmt, cls ORDER BY offered DESC, card) AS place FROM cell)
+     WHERE place <= ${TOP} ORDER BY mode, fmt, cls, place`)
     .bind(since, MIN_CELL, MIN_PLAYERS).all()).results;
 
   // The games come from the day index alone; the install count stops at the floor, reading records only until it has
