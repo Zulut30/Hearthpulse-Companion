@@ -6,32 +6,33 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as archetypes from '../node/records/derive/archetypes.mjs';
 import * as view from '../node/records/views/constructed-matchups.mjs';
-import * as classes from '../node/records/views/constructed-classes.mjs';
 import { createStats } from '../node/records/stats.mjs';
 import { ranked, recordsKit } from './records-kit.mjs';
-import { BUILD, DECKS, PATCHES, archetypesByHand, caseRecords, golden, rateByHand, scenario } from './constructed-records.mjs';
+import { BUILD, DECKS, caseRecords, constructedKit, golden, rateByHand, scenario } from './constructed-records.mjs';
 
 const HIDDEN = { suppressed: null, rows: [] };
-const kitOf = () => recordsKit({ views: [view, classes], derivers: [archetypesByHand], patches: PATCHES });
-const row = (a, b, games, installs, [won, decided]) => ({ a, b, games, installs, winrate: rateByHand(won, decided), quality: decided >= 10 ? 'ok' : 'small_sample' });
+/** A cell: its win rate by hand from [won, decided], or null when the nesting check hid the decided games. */
+const row = (a, b, games, installs, wl) => ({ a, b, games, installs, winrate: wl && rateByHand(...wl), quality: wl?.[1] >= 10 ? 'ok' : 'small_sample' });
 
 test('AC13: class by class and archetype by archetype by hand; a pair without 5 installations is not published', () => {
-  const kit = kitOf();
+  const kit = constructedKit();
   scenario(kit);
   kit.refresh();
-  // Class by class (constructed-records.mjs), cells in (a, b) order:
+  // Class by class (constructed-records.mjs), cells in (a, b) order, in a pass with the classes and the tier list, as in
+  // the pool. A win rate stands on its decided games (W or L), a group of the nesting check.
   // - MAGE v PALADIN: Spell Mage F W, F L and the unrecognised MAGE's four games of installations 1-5: 30 games, 10 won.
   // - MAGE v WARRIOR: Spell Mage's two Coin games, both won: 10 of 10.
-  // - PRIEST v PALADIN: F W and C L of installations 6-10: 5 of 10. PRIEST v WARRIOR: F W and the tie: 5 won of 5
-  //   decided, 10 games: counts only.
-  // - ROGUE v PALADIN: 5 won of 5. ROGUE v WARRIOR (installations 13-15) and ROGUE v DRUID (11, 12): under 5
-  //   installations, suppressed.
+  // - PRIEST v PALADIN: F W and C L of installations 6-10, 10 games; PRIEST v WARRIOR: F W and the tie, 10 games. Win
+  //   rates: PRIEST's 15 decided games minus PALADIN's 10 are WARRIOR's 5, under 10 games, so PALADIN's decided games are
+  //   hidden, and then WARRIOR's, else PRIEST's minus them would give PALADIN's back. The games stay.
+  // - ROGUE v PALADIN: ROGUE's 10 games minus its 5 are the 5 against WARRIOR and DRUID: hidden. ROGUE v WARRIOR
+  //   (installations 13-15) and ROGUE v DRUID (11, 12): under 5 installations. Suppressed: 3.
   const byClass = kit.answer('constructed-matchups', { by: 'class' });
   assert.deepEqual([byClass.available, byClass.rulesVersion], [true, 'cons-matchup-1']);
   assert.deepEqual(byClass.data, {
-    suppressed: 2, rows: [
-      row('MAGE', 'PALADIN', 30, 5, [10, 30]), row('MAGE', 'WARRIOR', 10, 5, [10, 10]), row('PRIEST', 'PALADIN', 10, 5, [5, 10]),
-      row('PRIEST', 'WARRIOR', 10, 5, [5, 5]), row('ROGUE', 'PALADIN', 5, 5, [5, 5]),
+    suppressed: 3, rows: [
+      row('MAGE', 'PALADIN', 30, 5, [10, 30]), row('MAGE', 'WARRIOR', 10, 5, [10, 10]), row('PRIEST', 'PALADIN', 10, 5, null),
+      row('PRIEST', 'WARRIOR', 10, 5, null),
     ],
   });
 
@@ -42,11 +43,12 @@ test('AC13: class by class and archetype by archetype by hand; a pair without 5 
   // - Spell Mage v Control Warrior: the Coin W against the wall, 5 games of 5 installations; MAGE v WARRIOR minus it is
   //   the 5 games against a WARRIOR that showed nothing clear: under 10, so the nesting check hides it (suppressed).
   //   Read from the client's guess, every Spell Mage game would be against Aggro Paladin: 20 games, 15 won.
-  // - Control Priest v Aggro Paladin: 5 of 10, the whole PRIEST v PALADIN cell; v Control Warrior: 5 of 5 decided.
+  // - Control Priest v Aggro Paladin and v Control Warrior: the same records as PRIEST's two cells, win rates hidden
+  //   with them.
   const byArchetype = kit.answer('constructed-matchups', { by: 'archetype' });
   assert.deepEqual(byArchetype.data, {
     suppressed: 1, rows: [
-      row('Control Priest', 'Aggro Paladin', 10, 5, [5, 10]), row('Control Priest', 'Control Warrior', 10, 5, [5, 5]),
+      row('Control Priest', 'Aggro Paladin', 10, 5, null), row('Control Priest', 'Control Warrior', 10, 5, null),
       row('Spell Mage', 'Aggro Paladin', 10, 5, [5, 10]),
     ],
   });
@@ -63,19 +65,21 @@ test('AC13: class by class and archetype by archetype by hand; a pair without 5 
 });
 
 test('a record without the opponent\'s class is in no matrix, but in the classes; one archetype unknown keeps a game in the class matrix only', () => {
-  const kit = kitOf();
+  const kit = constructedKit();
   const game = o => ranked({ build: BUILD, first: true, cls: 'MAGE', deck: DECKS.spell, ocls: 'PALADIN', oplays: [[1, 'TEST_AGGRO']], ...o });
   for (let n = 1; n <= 5; n++) kit.add(n, game({}), game({}), game({ ocls: undefined }), game({ oplays: [[1, 'TEST_VAGUE']] }));
   kit.refresh();
-  // MAGE: 20 games. MAGE v PALADIN: 15 (the 5 without ocls are in no cell). Spell Mage v Aggro Paladin: 10; the class
-  // cell minus it is the 5 games whose opponent showed nothing clear, under 10 games: hidden.
+  // MAGE: 20 games. MAGE v PALADIN: 15 (the 5 without ocls are in no cell): MAGE minus it, the classes' row minus the
+  // cell, would be those 5 games, under 10: the cell is hidden. Spell Mage v Aggro Paladin: 10; the class cell minus it
+  // (the 5 whose opponent showed nothing clear) is hidden with the cell, and against the wider groups it passes: Spell
+  // Mage minus it is 10 games of 5 installations, the 5 without ocls and the 5 unclear.
   assert.equal(kit.answer('constructed-classes').data.rows[0].games, 20);
-  assert.deepEqual(kit.answer('constructed-matchups', { by: 'class' }).data.rows.map(r => [r.a, r.b, r.games]), [['MAGE', 'PALADIN', 15]]);
-  assert.deepEqual(kit.answer('constructed-matchups', { by: 'archetype' }).data, { suppressed: 1, rows: [] });
+  assert.deepEqual(kit.answer('constructed-matchups', { by: 'class' }).data, { suppressed: 1, rows: [] });
+  assert.deepEqual(kit.answer('constructed-matchups', { by: 'archetype' }).data, { suppressed: 0, rows: [row('Spell Mage', 'Aggro Paladin', 10, 5, [10, 10])] });
 });
 
 test('a matrix under 5 installations publishes nothing, while the other matrix of the slice does', () => {
-  const kit = kitOf();
+  const kit = constructedKit();
   const game = o => ranked({ build: BUILD, first: true, cls: 'MAGE', ocls: 'PALADIN', oplays: [[1, 'TEST_AGGRO']], ...o });
   for (let n = 1; n <= 4; n++) kit.add(n, game({ deck: DECKS.spell }), game({ deck: DECKS.spell }), game({ deck: DECKS.spell }));
   for (let n = 5; n <= 6; n++) kit.add(n, game({ deck: DECKS.rogue }), game({ deck: DECKS.rogue }));
@@ -86,17 +90,28 @@ test('a matrix under 5 installations publishes nothing, while the other matrix o
   assert.deepEqual(kit.answer('constructed-matchups', { by: 'class' }).data.rows.map(r => [r.a, r.b, r.games, r.installs]), [['MAGE', 'PALADIN', 16, 6]]);
 });
 
-test('the groups the view declares: each class cell, and each archetype cell inside its class cell by one pair coordinate', () => {
+test('the groups the view declares: the matrices\' records, and on the lattice the slice, class, archetype row, class cell, archetype cell and the groups between, with their decided games', () => {
   const stats = createStats();
   const acc = view.start();
-  const rec = (iid, d) => ({ iid, fmt: 'standard', ranks: ['all'], coin: ['any'], body: { cls: 'MAGE', ocls: 'PALADIN', res: 'W' }, d });
-  view.add(acc, rec('i1', { arch: 'Spell Mage', oarch: 'Aggro Paladin' }), { stats });
-  view.add(acc, rec('i2', { arch: 'Spell Mage', oarch: null }), { stats });
-  assert.deepEqual(view.nesting, { pair: 'split' });
+  const rec = (iid, body, d) => ({ iid, fmt: 'standard', ranks: ['all'], coin: ['any'], body: { cls: 'MAGE', res: 'W', ...body }, d });
+  view.add(acc, rec('i1', { ocls: 'PALADIN' }, { arch: 'Spell Mage', oarch: 'Aggro Paladin' }), { stats });
+  view.add(acc, rec('i2', { ocls: 'PALADIN', res: 'T' }, { arch: null, oarch: 'Aggro Paladin' }), { stats });
+  view.add(acc, rec('i3', {}, { arch: 'Spell Mage', oarch: 'Aggro Paladin' }), { stats });
+  assert.deepEqual(view.nesting, { cls: 'split', arch: 'split', ocls: 'split', oarch: 'split' });
+  // i1 is in every group; i2 (a tie, an unrecognised deck) in no decided games and no archetype cell; i3 has no
+  // opponent's class, so no cell and no opponent's archetype, whatever the deriver named. `by` is no coordinate.
+  const at = (coords, games, decided) => [[{ fmt: 'standard', rank: 'all', ...coords }, games], [{ fmt: 'standard', rank: 'all', ...coords, n: 'wl' }, decided]];
+  const spell = { cls: 'MAGE', arch: 'Spell Mage' };
   assert.deepEqual(view.groups(acc).map(g => [g.coords, g.games]), [
-    [{ fmt: 'standard', rank: 'all', cls: 'MAGE', ocls: 'PALADIN' }, 2],
-    [{ fmt: 'standard', rank: 'all', cls: 'MAGE', ocls: 'PALADIN', pair: '["Spell Mage","Aggro Paladin"]' }, 1],
+    [{ fmt: 'standard', rank: 'all', n: 'class-matrix' }, 2], [{ fmt: 'standard', rank: 'all', n: 'archetype-matrix' }, 1],
+    ...at({}, 3, 2), ...at({ cls: 'MAGE' }, 3, 2), ...at({ cls: 'MAGE', ocls: 'PALADIN' }, 2, 1),
+    ...at({ cls: 'MAGE', ocls: 'PALADIN', oarch: 'Aggro Paladin' }, 2, 1),
+    ...at(spell, 2, 2), ...at({ ...spell, ocls: 'PALADIN' }, 1, 1), ...at({ ...spell, ocls: 'PALADIN', oarch: 'Aggro Paladin' }, 1, 1),
+    ...at({ ...spell, oarch: 'Aggro Paladin' }, 1, 1),
+    ...at({ cls: 'MAGE', arch: null }, 1, 0), ...at({ cls: 'MAGE', arch: null, ocls: 'PALADIN' }, 1, 0),
   ]);
+  // The groups pass the foundation's own check of a declaration: nothing outside the group said to hold it.
+  assert.equal(stats.nest(view.groups(acc).map(group => ({ window: { patch: 'unknown', window: '30d' }, group })), view.nesting), 0);
 });
 
 test('the real archetypes deriver names the cells: each Ranked case of the B1 fixture recorded by ten installations', () => {

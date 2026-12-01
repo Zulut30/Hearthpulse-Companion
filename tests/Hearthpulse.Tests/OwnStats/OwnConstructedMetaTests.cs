@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Hearthpulse.Core.Pool.Own;
 using Microsoft.Extensions.Time.Testing;
 
@@ -45,11 +46,13 @@ public sealed class OwnConstructedMetaTests : IDisposable
             Rate(5, 10, 0.5), Rate(10, 10, 1), "ok"), Numbers(data.Rows[0]));
         // The unrecognised MAGE decks are the class's row without an archetype.
         Assert.Equal((null, "MAGE", 5, 20), (data.Rows[1].Arch, data.Rows[1].Cls, data.Rows[1].Winrate!.Num, data.Rows[1].Winrate!.Den));
-        // Control Priest: the five ties are games, not win rates (10 of 15); with the Coin 0 of 5 decided: counts only.
+        // Control Priest: the five ties are games, not win rates (10 of 15). Its decided games going first and with the
+        // Coin are hidden by the pool's nesting check (the 5 with the Coin are under 10 games); a null number makes the
+        // row small_sample.
         Assert.Equal((10, 15, 0.667), (data.Rows[2].Winrate!.Num, data.Rows[2].Winrate!.Den, data.Rows[2].Winrate!.Value));
-        Assert.Equal(new OwnRate(0, 5, null, null, null, false), data.Rows[2].Coin);
-        // ROGUE's games going first and with the Coin are hidden by the pool's nesting check.
-        Assert.Equal(("ROGUE", null, null, null), (data.Rows[3].Cls, data.Rows[3].Arch, data.Rows[3].First, data.Rows[3].Coin));
+        Assert.Equal(((OwnRate?)null, (OwnRate?)null, "small_sample"), (data.Rows[2].First, data.Rows[2].Coin, data.Rows[2].Quality));
+        // ROGUE's games going first and with the Coin are hidden the same way.
+        Assert.Equal(("ROGUE", null, null, null, "small_sample"), (data.Rows[3].Cls, data.Rows[3].Arch, data.Rows[3].First, data.Rows[3].Coin, data.Rows[3].Quality));
         AssertMirrors(body, answer.Data!);
     }
 
@@ -85,14 +88,16 @@ public sealed class OwnConstructedMetaTests : IDisposable
             AssertMirrors(body, answer.Data!);
         }
 
-        // By archetype: Spell Mage against Control Warrior is hidden by the pool (suppressed); by class, the two ROGUE pairs
-        // of fewer than five installations. MAGE against PALADIN: 10 of 30.
+        // By archetype: Spell Mage against Control Warrior is hidden by the pool (suppressed); by class, ROGUE against
+        // PALADIN (ROGUE minus it is 5 games) and the two ROGUE pairs of fewer than five installations. MAGE against
+        // PALADIN: 10 of 30. PRIEST's cells keep their games, their win rates are hidden: PRIEST's decided games minus
+        // those against PALADIN are the 5 against WARRIOR.
         var (archetypes, classes) = (await Load(answers[0].Body, OwnMatchupGrouping.Archetype), await Load(answers[1].Body, OwnMatchupGrouping.Class));
         Assert.Equal((1, 3), (archetypes.Suppressed, archetypes.Rows.Count));
         Assert.Equal(new OwnMatchupRow("Spell Mage", "Aggro Paladin", 10, 5, Rate(5, 10, 0.5), "ok"), Numbers(archetypes.Rows[2]));
-        Assert.Equal((2, 5), (classes.Suppressed, classes.Rows.Count));
+        Assert.Equal((3, 4), (classes.Suppressed, classes.Rows.Count));
         Assert.Equal(new OwnMatchupRow("MAGE", "PALADIN", 30, 5, Rate(10, 30, 0.333), "ok"), Numbers(classes.Rows[0]));
-        Assert.Equal(new OwnRate(5, 5, null, null, null, false), classes.Rows[3].Winrate);
+        Assert.Equal(new OwnMatchupRow("PRIEST", "WARRIOR", 10, 5, null, "small_sample"), classes.Rows[3]);
     }
 
     [Fact]
@@ -120,6 +125,21 @@ public sealed class OwnConstructedMetaTests : IDisposable
 
         Assert.Equal(OwnStatsState.Unsupported, answer.State);
         Assert.Equal("cons-class-2", answer.RulesVersion);
+        Assert.Null(answer.Data);
+        Assert.Null(answer.Period);
+    }
+
+    [Fact]
+    public async Task Numbers_that_name_no_rules_are_not_shown_either()
+    {
+        var (_, body) = Assert.Single(Golden(OwnConstructedMeta.ClassesView));
+        var envelope = JsonNode.Parse(body)!.AsObject();
+        Assert.True(envelope.Remove("rulesVersion"));
+
+        var answer = await OwnConstructedMeta.LoadClassesAsync(Client(new FakePool(envelope.ToJsonString())), AllRanks);
+
+        Assert.Equal(OwnStatsState.Unsupported, answer.State);
+        Assert.Null(answer.RulesVersion);
         Assert.Null(answer.Data);
         Assert.Null(answer.Period);
     }

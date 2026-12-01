@@ -7,8 +7,8 @@ namespace Hearthpulse.Core.Pool.Own;
 /// tier list (<c>constructed-archetypes</c>), the classes (<c>constructed-classes</c>) and the matchups
 /// (<c>constructed-matchups</c>), each one slice of Ranked Standard or Wild at a time, read through
 /// <see cref="OwnStatsClient"/>. The archetypes are the pool's, named by its own copy of the app's rules; the opponent's
-/// archetype appears only here, as an aggregate. An answer computed under rules this app does not know is
-/// <see cref="OwnStatsState.Unsupported"/> without data: its numbers may mean something else.
+/// archetype appears only here, as an aggregate. An answer computed under rules this app does not know, or numbers that
+/// name no rules, is <see cref="OwnStatsState.Unsupported"/> without data: its numbers may mean something else.
 /// </summary>
 public static class OwnConstructedMeta
 {
@@ -70,9 +70,11 @@ public static class OwnConstructedMeta
     {
         ArgumentNullException.ThrowIfNull(client);
         var answer = await client.LoadAsync(view, query, parse, cancellationToken).ConfigureAwait(false);
-        return answer.RulesVersion is { } named && !string.Equals(named, rules, StringComparison.Ordinal)
-            ? answer with { State = OwnStatsState.Unsupported, Period = null, Data = null }
-            : answer;
+        // Numbers are shown only under the rules named here: an answer with data that names none may mean anything.
+        var foreign = answer.State == OwnStatsState.Ok
+            ? !string.Equals(answer.RulesVersion, rules, StringComparison.Ordinal)
+            : answer.RulesVersion is { } named && !string.Equals(named, rules, StringComparison.Ordinal);
+        return foreign ? answer with { State = OwnStatsState.Unsupported, Period = null, Data = null } : answer;
     }
 
     private static List<KeyValuePair<string, string>> Parameters(OwnConstructedMetaQuery query)

@@ -183,23 +183,9 @@
                 "high": 0.401,
                 "rankable": false
               },
-              "first": {
-                "num": 10,
-                "den": 10,
-                "value": 1,
-                "low": 0.722,
-                "high": 1,
-                "rankable": false
-              },
-              "coin": {
-                "num": 0,
-                "den": 5,
-                "value": null,
-                "low": null,
-                "high": null,
-                "rankable": false
-              },
-              "quality": "ok"
+              "first": null,
+              "coin": null,
+              "quality": "small_sample"
             },
             {
               "arch": null,
@@ -232,7 +218,7 @@
               },
               "first": null,
               "coin": null,
-              "quality": "ok"
+              "quality": "small_sample"
             }
           ]
         }

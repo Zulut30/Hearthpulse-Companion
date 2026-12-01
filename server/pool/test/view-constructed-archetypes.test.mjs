@@ -7,7 +7,8 @@ import * as archetypes from '../node/records/derive/archetypes.mjs';
 import { createStats } from '../node/records/stats.mjs';
 import * as view from '../node/records/views/constructed-archetypes.mjs';
 import { ranked, recordsKit } from './records-kit.mjs';
-import { BUILD, DECKS, PATCHES, archetypesByHand, caseRecords, golden, rateByHand, scenario } from './constructed-records.mjs';
+import { audit, auditRecords, publishedGroups } from './constructed-audit.mjs';
+import { BUILD, DECKS, PATCHES, archetypesByHand, caseRecords, constructedKit, golden, rateByHand, scenario } from './constructed-records.mjs';
 
 const HIDDEN = { games: null, installs: null, quality: 'small_sample', suppressed: null, rows: [] };
 const kitOf = () => recordsKit({ views: [view], derivers: [archetypesByHand], patches: PATCHES });
@@ -21,20 +22,23 @@ function spread(kit, { games, installs, wins = 0, from = 1, ...o }) {
 }
 
 test('AC13: archetype rows by hand: two archetypes and the unrecognised decks of their class, shares of the class and of all, first and Coin', () => {
-  const kit = kitOf();
+  const kit = constructedKit();
   scenario(kit);
   assert.equal(kit.refresh().built, true);
   const answer = kit.answer('constructed-archetypes');
   assert.deepEqual([answer.available, answer.rulesVersion, answer.period.patch, answer.period.window], [true, 'cons-arch-1', '34.2.0', 'patch']);
 
-  // 70 Ranked Standard games of 15 installations: MAGE 40 (installs 1-5), PRIEST 20 (6-10), ROGUE 10 (11-15). The
-  // Wild, Classic, Casual and classless records are not in this slice.
+  // 70 Ranked Standard games of 15 installations: MAGE 40 (installs 1-5), PRIEST 20 (6-10), ROGUE 10 (11-15), in a pass
+  // with the classes and the matchups, as in the pool. The Wild, Classic, Casual and classless records are not in this
+  // slice. A win rate stands on its decided games (W or L), a group of the nesting check.
   // - Spell Mage: per install F W, F L, C W, C W: 15 W and 5 L of 20; going first 5 of 10, with the Coin 10 of 10.
   // - MAGE unrecognised: per install F W, F L, C L, C L: 5 of 20; first 5 of 10; Coin 0 of 10.
-  // - Control Priest: per install F W, F W, C L, C T: 10 W, 5 L, 5 ties; the ties are games, not win rates: 10 of 15;
-  //   first 10 of 10; with the Coin 0 W of 5 decided games: counts without a value.
+  // - Control Priest: per install F W, F W, C L, C T: 10 W, 5 L, 5 ties; the ties are games, not win rates: 10 of 15.
+  //   Its decided games minus those going first are the Coin's 5, under 10 games: going first is hidden, and the Coin's
+  //   with it, else the win rate minus them would give going first back (PRIEST's row in the class table, the same).
   // - ROGUE unrecognised: F W, C L: 5 of 10. Its games going first (5) are the row minus its Coin games (5) and the
   //   other way round: each part leaves 5 games, under 10, so the nesting check hides both.
+  // A row with a null number is small_sample (QA Q1): Control Priest and ROGUE.
   // Shares: of the class 20/40, 20/40, 20/20, 10/10; of all 20/70, 20/70, 20/70, 10/70.
   // No win rate is rankable (at 20 games the half-width is over 15 points): the rows go by games, then class, the
   // unrecognised row of a class after its archetypes.
@@ -46,11 +50,10 @@ test('AC13: archetype rows by hand: two archetypes and the unrecognised decks of
     { arch: null, cls: 'MAGE', games: 20, installs: 5, winrate: rateByHand(5, 20), shareClass: rateByHand(20, 40), shareAll: rateByHand(20, 70),
       first: rateByHand(5, 10), coin: rateByHand(0, 10), quality: 'ok' },
     { arch: 'Control Priest', cls: 'PRIEST', games: 20, installs: 5, winrate: rateByHand(10, 15), shareClass: rateByHand(20, 20), shareAll: rateByHand(20, 70),
-      first: rateByHand(10, 10), coin: rateByHand(0, 5), quality: 'ok' },
+      first: null, coin: null, quality: 'small_sample' },
     { arch: null, cls: 'ROGUE', games: 10, installs: 5, winrate: rateByHand(5, 10), shareClass: rateByHand(10, 10), shareAll: rateByHand(10, 70),
-      first: null, coin: null, quality: 'ok' },
+      first: null, coin: null, quality: 'small_sample' },
   ]);
-  assert.deepEqual(data.rows[2].coin, { num: 0, den: 5, value: null, low: null, high: null, rankable: false });
 
   // Every record is gold and of today: gold, the 7 and 30 days of the patch hold the same games; the Wild slice of three
   // installations, a rank nobody played and the unknown build publish nothing.
@@ -128,7 +131,7 @@ test('the class is a group of the view: hidden by the nesting check, it gives it
     [['MAGE', 'Spell Mage', 30, rateByHand(30, 30), 30, 54], ['PRIEST', 'Control Priest', 10, null, 10, 54]]);
 });
 
-test('the groups the view declares: the slice, each class, each archetype row carrying its class, and its games going first and with the Coin', () => {
+test('the groups the view declares: the slice, each class, each archetype row in its class and without it, their coin buckets, and the decided games of each', () => {
   const stats = createStats();
   const acc = view.start();
   const rec = (iid, o) => ({ iid, fmt: 'standard', ranks: ['all', 'gold'], coin: o.first === undefined ? ['any'] : ['any', o.first ? 'first' : 'coin'],
@@ -136,16 +139,37 @@ test('the groups the view declares: the slice, each class, each archetype row ca
   view.add(acc, rec('i1', { first: true, arch: 'Spell Mage' }), { stats });
   view.add(acc, rec('i2', { first: false }), { stats });
   view.add(acc, rec('i3', {}), { stats });
-  assert.deepEqual(view.nesting, { cls: 'split', arch: 'split' });
-  const coords = view.groups(acc).map(g => JSON.stringify(g.coords));
-  const want = rank => [{ fmt: 'standard', rank, coin: 'any' }, { fmt: 'standard', rank, coin: 'any', cls: 'MAGE' },
-    { fmt: 'standard', rank, coin: 'any', cls: 'MAGE', arch: 'Spell Mage' }, { fmt: 'standard', rank, coin: 'first', cls: 'MAGE', arch: 'Spell Mage' },
-    { fmt: 'standard', rank, coin: 'any', cls: 'MAGE', arch: null }, { fmt: 'standard', rank, coin: 'coin', cls: 'MAGE', arch: null }];
-  assert.deepEqual(coords, [...want('all'), ...want('gold')].map(c => JSON.stringify(c)));
-  // A record without the field is in no coin part; the class holds the three records once each.
-  assert.deepEqual(view.groups(acc).slice(0, 2).map(g => g.games), [3, 3]);
+  assert.deepEqual(view.nesting, { cls: 'split', arch: 'split', ocls: 'split', oarch: 'split' });
+  // Each group is followed by its decided games, {..., n: 'wl'}. A coordinate left out is any value; the class's coin
+  // buckets are the class table's first and coin; the named archetype without its class splits the slice.
+  const want = rank => [{}, { cls: 'MAGE' }, { coin: 'first', cls: 'MAGE' }, { coin: 'coin', cls: 'MAGE' },
+    { cls: 'MAGE', arch: 'Spell Mage' }, { coin: 'first', cls: 'MAGE', arch: 'Spell Mage' }, { cls: 'MAGE', arch: null },
+    { coin: 'coin', cls: 'MAGE', arch: null }, { arch: 'Spell Mage' }].flatMap(c => [{ fmt: 'standard', rank, ...c }, { fmt: 'standard', rank, ...c, n: 'wl' }]);
+  assert.deepEqual(view.groups(acc).map(g => g.coords), [...want('all'), ...want('gold')]);
+  // A record without the field is in no coin bucket; the slice and the class hold the three records once each.
+  assert.deepEqual(view.groups(acc).slice(0, 4).map(g => g.games), [3, 3, 3, 3]);
   // The groups pass the foundation's own check of a declaration: nothing outside the group said to hold it.
   assert.equal(stats.nest(view.groups(acc).map(group => ({ window: { patch: 'unknown', window: '30d' }, group })), view.nesting), 0);
+});
+
+test('a hidden class whose archetypes are listed: the slice minus them is a line of its own, the archetype taken without its class', () => {
+  const kit = constructedKit();
+  const pool = auditRecords(kit, archetypesByHand);
+  const priest = (deck, n, res) => pool.add(n, game({ cls: 'PRIEST', deck, res }));
+  for (let i = 0; i < 10; i++) priest(DECKS.control, 1 + (i % 5), i < 5 ? 'W' : 'L');
+  for (let i = 0; i < 10; i++) priest(DECKS.big, 6 + (i % 5), i < 5 ? 'W' : 'L');
+  priest(DECKS.rogue, 11, 'W');
+  pool.add(12, game({ cls: 'ROGUE', deck: DECKS.rogue }), game({ cls: 'ROGUE', deck: DECKS.rogue }));
+  kit.refresh();
+  // By hand: the slice 23 games of 12 installations: PRIEST 21 of 11 (Control Priest 10 of 5, Big Priest 10 of 5, an
+  // unrecognised deck's game of installation 11) and ROGUE's 2 games of installation 12. The slice minus PRIEST is
+  // ROGUE's 2 games: the class is hidden. Each archetype passes against the slice (13 games of 7 installations), but the
+  // slice minus both would be installations 11 and 12's 3 games: taken without their class, the archetypes split the
+  // slice, and the smaller, Control Priest (a tie of 10 and 5: the first declared), is hidden. Before, both were listed.
+  const data = kit.answer('constructed-archetypes').data;
+  assert.deepEqual([data.games, data.installs, data.suppressed], [23, 12, 3]);
+  assert.deepEqual(data.rows.map(r => [r.cls, r.arch, r.games, r.shareClass, r.shareAll.num]), [['PRIEST', 'Big Priest', 10, null, 10]]);
+  assert.deepEqual(audit(pool, publishedGroups(kit)), []);
 });
 
 test('the real archetypes deriver names the rows: each Ranked case of the B1 fixture recorded by ten installations', () => {

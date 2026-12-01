@@ -1,6 +1,7 @@
-// Matchups of the Constructed meta page (TASK-2026-11-26-pro-collection C2, contract K5; rules of the metric
-// constructed.matchup in docs/analytics-metrics.md). Both archetypes are the server's (rec.d.arch, rec.d.oarch): the
-// client's `oarch` is never read. The view has no totals: a matrix's records only decide whether it publishes at all.
+// Matchups of the Constructed meta page (TASK-2026-11-26-pro-collection C2, contract K5; metric constructed.matchup).
+// Both archetypes are the server's (rec.d.arch, rec.d.oarch), never the client's `oarch`. A class cell is {cls, ocls},
+// an archetype cell {cls, arch, ocls, oarch}, on the lattice of constructed-classes.mjs. No totals: a matrix's records
+// only decide whether it publishes, and they are a group too, {fmt, rank, n: '<kind>-matrix'}.
 import { RANKS, oneOf, param } from '../buckets.mjs';
 import { Group } from '../stats.mjs';
 
@@ -16,48 +17,45 @@ const SLICES = new Map(FORMATS.map(fmt => [fmt, new Map(RANKS.map(rank => [rank,
 const BY = Object.freeze(['archetype', 'class']);
 
 export const query = { fmt: oneOf(FORMATS, 'standard'), rank: param.rank, by: oneOf(BY, 'archetype') };
-export const nesting = { pair: 'split' };
+/** The lattice of the three Constructed views, declared alike in each. */
+export const nesting = { cls: 'split', arch: 'split', ocls: 'split', oarch: 'split' };
 
 /** A slice under 5 installations, and one nobody played: the two answer the same. */
 const HIDDEN = Object.freeze({ suppressed: null, rows: Object.freeze([]) });
 
 // Installations as numbers of the pass, as in constructed-classes.mjs: the same number in every window.
 const passes = new WeakMap();
-let lastRec = null;
+let lastStats = null;
+let lastIid = null;
 let lastInstall = 0;
 function installOf(rec, stats) {
-  if (rec === lastRec) return lastInstall;
+  if (rec.iid === lastIid && stats === lastStats) return lastInstall;
   let installs = passes.get(stats);
   if (!installs) passes.set(stats, installs = new Map());
-  lastInstall = installs.get(rec.iid);
-  if (lastInstall === undefined) installs.set(rec.iid, lastInstall = installs.size);
-  lastRec = rec;
-  return lastInstall;
+  let n = installs.get(rec.iid);
+  if (n === undefined) installs.set(rec.iid, n = installs.size);
+  [lastStats, lastIid, lastInstall] = [stats, rec.iid, n];
+  return n;
 }
 
-/** Records of a cell and its decided games: the win rate's own. */
-function tally(coords, a, b) {
-  return Object.assign(new Group(coords), { a, b, wins: 0, decided: 0, deciders: new Set() });
+/** A group with fields of its own and its decided games (W or L), the group of its win rate (constructed-classes.mjs). */
+const node = (coords, own = {}) => Object.assign(new Group(coords), own, { decided: Object.assign(new Group({ ...coords, n: 'wl' }), { wins: 0 }) });
+
+/** The group under `key` in `map`, made by `make` the first time. */
+function child(map, key, make) {
+  let g = map.get(key);
+  if (!g) map.set(key, g = make());
+  return g;
 }
 
-function count(t, install, res) {
-  t.add(install);
+function count(g, install, res) {
+  g.add(install);
   if (res !== 'W' && res !== 'L') return;
-  t.decided++;
-  t.deciders.add(install);
-  if (res === 'W') t.wins++;
+  g.decided.add(install);
+  if (res === 'W') g.decided.wins++;
 }
 
-/** The value of `inner` under `outer` in a Map of Maps, made by `make` the first time. */
-function cellOf(map, outer, inner, make) {
-  let byInner = map.get(outer);
-  if (!byInner) map.set(outer, byInner = new Map());
-  let cell = byInner.get(inner);
-  if (!cell) byInner.set(inner, cell = make());
-  return cell;
-}
-
-const cellsOf = map => [...map.values()].flatMap(byInner => [...byInner.values()]);
+const named = name => (typeof name === 'string' ? name : null);
 
 export function start() {
   return new Map();
@@ -66,35 +64,68 @@ export function start() {
 export function add(acc, rec, ctx) {
   const { cls, ocls, res } = rec.body;
   const slices = SLICES.get(rec.fmt);
-  if (!slices || typeof cls !== 'string' || typeof ocls !== 'string') return;
+  if (!slices || typeof cls !== 'string') return;
   const install = installOf(rec, ctx.stats);
-  const arch = typeof rec.d?.arch === 'string' ? rec.d.arch : null;
-  const oarch = typeof rec.d?.oarch === 'string' ? rec.d.oarch : null;
+  const arch = named(rec.d?.arch);
+  const vs = named(ocls);
+  // The opponent's archetype is one of its class's (derive/archetypes.mjs): without that class it is unknown.
+  const oarch = vs === null ? null : named(rec.d?.oarch);
+  const fmt = rec.fmt;
   for (const rank of rec.ranks) {
     const at = slices.get(rank);
     let slice = acc.get(at);
-    if (!slice) acc.set(at, slice = { classes: new Group(), archetypes: new Group(), cells: new Map() });
-    slice.classes.add(install);
-    const cell = cellOf(slice.cells, cls, ocls, () => Object.assign(tally({ fmt: rec.fmt, rank, cls, ocls }, cls, ocls), { pairs: new Map() }));
+    if (!slice) acc.set(at, slice = node({ fmt, rank }, { classes: new Map(), classMatrix: null, archetypeMatrix: null }));
+    count(slice, install, res);
+    // The slice, the class and the archetype rows, unrecognised too: the other views publish them, and the cells split them.
+    const klass = child(slice.classes, cls, () => node({ fmt, rank, cls }, { cells: new Map(), rows: new Map() }));
+    count(klass, install, res);
+    const row = child(klass.rows, arch, () => node({ fmt, rank, cls, arch }, { vs: new Map(), opp: new Map() }));
+    count(row, install, res);
+    if (vs === null) continue;
+    (slice.classMatrix ??= new Group({ fmt, rank, n: 'class-matrix' })).add(install);
+    const cell = child(klass.cells, vs, () => node({ fmt, rank, cls, ocls: vs }, { a: cls, b: vs, opp: new Map() }));
     count(cell, install, res);
-    if (arch === null || oarch === null) continue;
-    slice.archetypes.add(install);
-    // One coordinate for both archetypes: the rest of a class cell is checked along it (A6).
-    count(cellOf(cell.pairs, arch, oarch, () => tally({ fmt: rec.fmt, rank, cls, ocls, pair: JSON.stringify([arch, oarch]) }, arch, oarch)), install, res);
+    // Between a class cell and its archetype cells along each coordinate: {cls, arch, ocls} and {cls, ocls, oarch}.
+    const within = child(row.vs, vs, () => node({ fmt, rank, cls, arch, ocls: vs }, { pairs: new Map() }));
+    count(within, install, res);
+    if (oarch === null) continue;
+    count(child(cell.opp, oarch, () => node({ fmt, rank, cls, ocls: vs, oarch })), install, res);
+    if (arch === null) continue;
+    (slice.archetypeMatrix ??= new Group({ fmt, rank, n: 'archetype-matrix' })).add(install);
+    // The archetype cell's records one coordinate below the archetype row: the row minus its cells is one line.
+    count(child(row.opp, oarch, () => node({ fmt, rank, cls, arch, oarch })), install, res);
+    count(child(within.pairs, oarch, () => node({ fmt, rank, cls, arch, ocls: vs, oarch }, { a: arch, b: oarch })), install, res);
   }
 }
 
+const own = g => [g, g.decided];
+
 export function groups(acc) {
-  return [...acc.values()].flatMap(slice => cellsOf(slice.cells).flatMap(cell => [cell, ...cellsOf(cell.pairs)]));
+  const out = [];
+  for (const slice of acc.values()) {
+    for (const gate of [slice.classMatrix, slice.archetypeMatrix]) if (gate) out.push(gate);
+    out.push(...own(slice));
+    for (const klass of slice.classes.values()) {
+      out.push(...own(klass));
+      for (const cell of klass.cells.values()) out.push(...own(cell), ...[...cell.opp.values()].flatMap(own));
+      for (const row of klass.rows.values()) {
+        out.push(...own(row));
+        for (const within of row.vs.values()) out.push(...own(within), ...[...within.pairs.values()].flatMap(own));
+        out.push(...[...row.opp.values()].flatMap(own));
+      }
+    }
+  }
+  return out;
 }
 
 const compareNames = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** One matrix of a slice: its published cells in (a, b) order, the others in `suppressed`; null under 5 installations. */
-function matrix(stats, records, cells) {
-  if (!stats.enough(records)) return null;
+function matrix(stats, gate, cells) {
+  if (gate === null || !stats.enough(gate)) return null;
   const { rows, suppressed } = stats.rows(cells, cell => {
-    const winrate = stats.rate(cell.wins, cell.decided, cell.deciders);
+    const d = cell.decided;
+    const winrate = stats.rate(d.wins, d.games, d);
     return { a: cell.a, b: cell.b, games: cell.games, installs: cell.installs.size, winrate, quality: stats.quality(winrate) };
   });
   return { suppressed, rows: rows.sort((x, y) => compareNames(x.a, y.a) || compareNames(x.b, y.b)) };
@@ -103,10 +134,11 @@ function matrix(stats, records, cells) {
 export function finish(acc, { stats }) {
   const body = {};
   for (const [at, slice] of acc) {
-    const cells = cellsOf(slice.cells);
-    const byClass = matrix(stats, slice.classes, cells);
+    const classes = [...slice.classes.values()];
+    const byClass = matrix(stats, slice.classMatrix, classes.flatMap(klass => [...klass.cells.values()]));
     if (byClass) body[`${at}|class`] = byClass;
-    const byArchetype = matrix(stats, slice.archetypes, cells.flatMap(cell => cellsOf(cell.pairs)));
+    const pairs = classes.flatMap(klass => [...klass.rows.values()].flatMap(row => [...row.vs.values()].flatMap(within => [...within.pairs.values()])));
+    const byArchetype = matrix(stats, slice.archetypeMatrix, pairs);
     if (byArchetype) body[`${at}|archetype`] = byArchetype;
   }
   return body;

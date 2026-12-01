@@ -63,29 +63,15 @@
               "b": "Aggro Paladin",
               "games": 10,
               "installs": 5,
-              "winrate": {
-                "num": 5,
-                "den": 10,
-                "value": 0.5,
-                "low": 0.237,
-                "high": 0.763,
-                "rankable": false
-              },
-              "quality": "ok"
+              "winrate": null,
+              "quality": "small_sample"
             },
             {
               "a": "Control Priest",
               "b": "Control Warrior",
               "games": 10,
               "installs": 5,
-              "winrate": {
-                "num": 5,
-                "den": 5,
-                "value": null,
-                "low": null,
-                "high": null,
-                "rankable": false
-              },
+              "winrate": null,
               "quality": "small_sample"
             },
             {
@@ -160,7 +146,7 @@
           }
         ],
         "data": {
-          "suppressed": 2,
+          "suppressed": 3,
           "rows": [
             {
               "a": "MAGE",
@@ -197,44 +183,15 @@
               "b": "PALADIN",
               "games": 10,
               "installs": 5,
-              "winrate": {
-                "num": 5,
-                "den": 10,
-                "value": 0.5,
-                "low": 0.237,
-                "high": 0.763,
-                "rankable": false
-              },
-              "quality": "ok"
+              "winrate": null,
+              "quality": "small_sample"
             },
             {
               "a": "PRIEST",
               "b": "WARRIOR",
               "games": 10,
               "installs": 5,
-              "winrate": {
-                "num": 5,
-                "den": 5,
-                "value": null,
-                "low": null,
-                "high": null,
-                "rankable": false
-              },
-              "quality": "small_sample"
-            },
-            {
-              "a": "ROGUE",
-              "b": "PALADIN",
-              "games": 5,
-              "installs": 5,
-              "winrate": {
-                "num": 5,
-                "den": 5,
-                "value": null,
-                "low": null,
-                "high": null,
-                "rankable": false
-              },
+              "winrate": null,
               "quality": "small_sample"
             }
           ]

@@ -4,7 +4,10 @@
 //   HP_REGEN_GOLDEN=1 node --test server/pool/test/view-constructed-*.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { TODAY, ranked } from './records-kit.mjs';
+import * as archetypes from '../node/records/views/constructed-archetypes.mjs';
+import * as classes from '../node/records/views/constructed-classes.mjs';
+import * as matchups from '../node/records/views/constructed-matchups.mjs';
+import { TODAY, ranked, recordsKit } from './records-kit.mjs';
 
 export const BUILD = 255790;
 /** One balance patch, 10 days old: the windows 34.2.0 patch, 7d and 30d, and the unknown build's 30 days. */
@@ -29,6 +32,12 @@ export const archetypesByHand = Object.freeze({
     rec.d.oarch = SEEN.get(rec.body.oplays?.[0]?.[1]) ?? null;
   },
 });
+
+/**
+ * A kit with the three Constructed views, as the pool's pass runs them (the nesting check ties their groups), and an
+ * archetypes deriver: this file's by default.
+ */
+export const constructedKit = (deriver = archetypesByHand) => recordsKit({ views: [classes, archetypes, matchups], derivers: [deriver], patches: PATCHES });
 
 /** A Ranked Standard gold game of the patch, with the client's own guess of the opponent's archetype, which no view reads. */
 const game = (cls, deck, [first, res], [ocls, card]) => ranked({ cls, deck, first, res, ocls, oplays: [[1, card]], oarch: 'Aggro Paladin', build: BUILD });

@@ -1,6 +1,6 @@
-// The archetype tier list of the Constructed meta page (TASK-2026-11-26-pro-collection C2, contract K5; rules of the
-// metric constructed.archetype in docs/analytics-metrics.md). The archetype is the server's (rec.d.arch); a row carries
-// its class, so the class, a group of this view as the denominator of `shareClass`, holds it in the nesting check.
+// The archetype tier list of the Constructed meta page (TASK-2026-11-26-pro-collection C2, contract K5; metric
+// constructed.archetype). The archetype is the server's (rec.d.arch). Groups on the lattice of constructed-classes.mjs;
+// the class's coin buckets are here too, as the class table publishes their win rates beside the archetypes'.
 import { RANKS, oneOf, param } from '../buckets.mjs';
 import { Group } from '../stats.mjs';
 
@@ -15,40 +15,46 @@ const FORMATS = Object.freeze(['standard', 'wild']);
 const SLICES = new Map(FORMATS.map(fmt => [fmt, new Map(RANKS.map(rank => [rank, `${fmt}|${rank}`]))]));
 
 export const query = { fmt: oneOf(FORMATS, 'standard'), rank: param.rank };
-export const nesting = { cls: 'split', arch: 'split' };
+/** The lattice of the three Constructed views, declared alike in each. */
+export const nesting = { cls: 'split', arch: 'split', ocls: 'split', oarch: 'split' };
 
 /** A slice whose totals are hidden, and one nobody played: the two answer the same. */
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', suppressed: null, rows: Object.freeze([]) });
 
 // Installations as numbers of the pass, as in constructed-classes.mjs: the same number in every window.
 const passes = new WeakMap();
-let lastRec = null;
+let lastStats = null;
+let lastIid = null;
 let lastInstall = 0;
 function installOf(rec, stats) {
-  if (rec === lastRec) return lastInstall;
+  if (rec.iid === lastIid && stats === lastStats) return lastInstall;
   let installs = passes.get(stats);
   if (!installs) passes.set(stats, installs = new Map());
-  lastInstall = installs.get(rec.iid);
-  if (lastInstall === undefined) installs.set(rec.iid, lastInstall = installs.size);
-  lastRec = rec;
-  return lastInstall;
+  let n = installs.get(rec.iid);
+  if (n === undefined) installs.set(rec.iid, n = installs.size);
+  [lastStats, lastIid, lastInstall] = [stats, rec.iid, n];
+  return n;
 }
 
-/** Records of a row or of its games going first or with the Coin, and their decided games: the win rate's own. */
-function tally(coords) {
-  return Object.assign(new Group(coords), { wins: 0, decided: 0, deciders: new Set() });
+/** A group with fields of its own and its decided games (W or L), the group of its win rate (constructed-classes.mjs). */
+const node = (coords, own = {}) => Object.assign(new Group(coords), own, { decided: Object.assign(new Group({ ...coords, n: 'wl' }), { wins: 0 }) });
+
+/** The group under `key` in `map`, made by `make` the first time. */
+function child(map, key, make) {
+  let g = map.get(key);
+  if (!g) map.set(key, g = make());
+  return g;
 }
 
-function count(t, install, res) {
-  t.add(install);
+function count(g, install, res) {
+  g.add(install);
   if (res !== 'W' && res !== 'L') return;
-  t.decided++;
-  t.deciders.add(install);
-  if (res === 'W') t.wins++;
+  g.decided.add(install);
+  if (res === 'W') g.decided.wins++;
 }
 
-/** W of W + L, from the installations of the decided games; null for a tally the nesting check hid, or none. */
-const winrate = (stats, t) => (t ? stats.rate(t.wins, t.decided, stats.shown(t) ? t.deciders : 0) : null);
+/** W of W + L on the decided games of `g`; null without `g` or when the nesting check hid them. */
+const winrate = (stats, g) => (g ? stats.rate(g.decided.wins, g.decided.games, g.decided) : null);
 
 export function start() {
   return new Map();
@@ -62,24 +68,30 @@ export function add(acc, rec, ctx) {
   const arch = typeof rec.d?.arch === 'string' ? rec.d.arch : null;
   const { res } = rec.body;
   const coin = rec.coin[1];
+  const fmt = rec.fmt;
   for (const rank of rec.ranks) {
     const at = slices.get(rank);
-    let slice = acc.get(at);
-    if (!slice) acc.set(at, slice = Object.assign(new Group({ fmt: rec.fmt, rank, coin: 'any' }), { classes: new Map() }));
-    slice.add(install);
-    let klass = slice.classes.get(cls);
-    if (!klass) slice.classes.set(cls, klass = Object.assign(new Group({ fmt: rec.fmt, rank, coin: 'any', cls }), { rows: new Map() }));
-    klass.add(install);
-    let row = klass.rows.get(arch);
-    if (!row) klass.rows.set(arch, row = Object.assign(tally({ fmt: rec.fmt, rank, coin: 'any', cls, arch }), { cls, arch, klass, parts: {} }));
+    const slice = child(acc, at, () => node({ fmt, rank }, { classes: new Map(), named: new Map() }));
+    count(slice, install, res);
+    const klass = child(slice.classes, cls, () => node({ fmt, rank, cls }, { rows: new Map(), parts: {} }));
+    count(klass, install, res);
+    const row = child(klass.rows, arch, () => node({ fmt, rank, cls, arch }, { cls, arch, klass, parts: {} }));
     count(row, install, res);
-    if (coin) count(row.parts[coin] ??= tally({ fmt: rec.fmt, rank, coin, cls, arch }), install, res);
+    // A named archetype is of one class: without it, the row splits the slice directly, and the slice minus the
+    // listed archetypes is checked even when their class is hidden.
+    if (arch !== null) count(child(slice.named, arch, () => node({ fmt, rank, arch })), install, res);
+    if (!coin) continue;
+    count(klass.parts[coin] ??= node({ fmt, rank, coin, cls }), install, res);
+    count(row.parts[coin] ??= node({ fmt, rank, coin, cls, arch }), install, res);
   }
 }
 
+/** A group and its coin buckets, each with its decided games. */
+const withParts = g => [g, ...Object.values(g.parts)].flatMap(x => [x, x.decided]);
+
 export function groups(acc) {
-  return [...acc.values()].flatMap(slice => [slice, ...[...slice.classes.values()].flatMap(klass =>
-    [klass, ...[...klass.rows.values()].flatMap(row => [row, ...Object.values(row.parts)])])]);
+  return [...acc.values()].flatMap(slice => [slice, slice.decided, ...[...slice.classes.values()].flatMap(klass =>
+    [...withParts(klass), ...[...klass.rows.values()].flatMap(withParts)]), ...[...slice.named.values()].flatMap(g => [g, g.decided])]);
 }
 
 const compareNames = (a, b) => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1);
@@ -98,12 +110,9 @@ export function finish(acc, { stats }) {
     if (totals.games === null) continue;
     const cells = [...slice.classes.values()].flatMap(klass => [...klass.rows.values()]);
     const { rows, suppressed } = stats.rows(cells, row => {
-      const rate = winrate(stats, row);
-      return {
-        arch: row.arch, cls: row.cls, games: row.games, installs: row.installs.size, winrate: rate,
-        shareClass: stats.rate(row.games, row.klass.games, row.klass), shareAll: stats.rate(row.games, slice.games, slice),
-        first: winrate(stats, row.parts.first), coin: winrate(stats, row.parts.coin), quality: stats.quality(rate),
-      };
+      const numbers = { winrate: winrate(stats, row), shareClass: stats.rate(row.games, row.klass.games, row.klass),
+        shareAll: stats.rate(row.games, slice.games, slice), first: winrate(stats, row.parts.first), coin: winrate(stats, row.parts.coin) };
+      return { arch: row.arch, cls: row.cls, games: row.games, installs: row.installs.size, ...numbers, quality: stats.quality(...Object.values(numbers)) };
     });
     body[at] = { ...totals, suppressed, rows: order(stats, rows) };
   }
