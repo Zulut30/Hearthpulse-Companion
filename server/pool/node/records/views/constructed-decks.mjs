@@ -50,23 +50,25 @@ const HEROES = (() => {
   }
 })();
 
-// Installations as numbers of the pass (review n2, as in constructed-classes): a Group keyed by the 32-character id
-// spends a third of `add` hashing it. Every window and both views of C3 get the same ctx.stats, so a number holds
-// across them.
+// Installations by their id, one string of it a pass: a Group keyed by each record's own copy of the 32-character id
+// spends a third of `add` hashing it (review n2). Not by a number of the pass: the noise keys a count by its
+// installations' ids (A6 round 4), so the same records keep their shift in every pass and view; a number by the order
+// the pass meets them gave every count a new shift whenever an earlier record came or went. Every window and both
+// views of C3 get the same ctx.stats, so one string holds across them.
 const passes = new WeakMap();
 let lastStats = null;
 let lastIid = null;
-let lastInstall = 0;
+let lastInstall = null;
 
-/** The number of a record's installation in the pass of `stats`. */
+/** A record's installation id, the same string for every record of it in the pass of `stats`. */
 export function installOf(rec, stats) {
   if (rec.iid === lastIid && stats === lastStats) return lastInstall;
   let installs = passes.get(stats);
   if (!installs) passes.set(stats, installs = new Map());
-  let n = installs.get(rec.iid);
-  if (n === undefined) installs.set(rec.iid, n = installs.size);
-  [lastStats, lastIid, lastInstall] = [stats, rec.iid, n];
-  return n;
+  let id = installs.get(rec.iid);
+  if (id === undefined) installs.set(rec.iid, id = rec.iid);
+  [lastStats, lastIid, lastInstall] = [stats, rec.iid, id];
+  return id;
 }
 
 const NO_SIDEBOARD = Object.freeze({ key: '', entries: Object.freeze([]) });
@@ -342,7 +344,7 @@ function deckRow(row, cls, stats) {
     const cell = cells.get(other);
     vsClass[other] = cell ? stats.rate(cell.wins, cell.games, cell) : null;
   }
-  return { key: row.coords.deck, code, cls, arch: row.coords.arch, games: row.games, installs: row.installs.size, winrate, secs, turns,
+  return { key: row.coords.deck, code, cls, arch: row.coords.arch, games: stats.count(row), installs: row.installs.size, winrate, secs, turns,
     vsClass, quality: stats.quality(winrate, secs, turns) };
 }
 

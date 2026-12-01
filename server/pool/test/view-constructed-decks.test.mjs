@@ -13,8 +13,8 @@ import { checkView } from '../node/records/loader.mjs';
 import * as view from '../node/records/views/constructed-decks.mjs';
 import { CLASSES, canonicalCode, sideboardOf } from '../node/records/views/constructed-decks.mjs';
 import { archetypeRows, archetypesView, publishedArchetypes, publishedC3 } from './constructed-lists-audit.mjs';
-import { auditPool, disclosures } from './records-audit.mjs';
-import { NOW, TODAY, install, ranked, recordsKit } from './records-kit.mjs';
+import { auditPool, disclosures, steadyNumbers } from './records-audit.mjs';
+import { NOISE_KEY, NOW, TODAY, install, ranked, recordsKit } from './records-kit.mjs';
 
 const GOLDEN = new URL('./golden/constructed-decks.json', import.meta.url);
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/deckcodes.json', import.meta.url), 'utf8'));
@@ -380,14 +380,16 @@ test('m2: a list\'s won or lost games are a group of their own: all − gold can
   pool.spread(game, { deck: L1_CODES[0], rank: 'silver', games: 2, installs: 1, wins: 2, from: 11 });
   pool.spread(game, { rank: 'gold', games: 10, installs: 5, from: 12 });
   kit.refresh();
-  // By hand: L1 at all is 62 games of installations 1-11, at gold 50 of 1-5; all − gold is 12 games of 6 installations,
-  // so both rows are listed (the class keeps 10 games of 12-16 without a list at gold). Their win rates count 52 and 50
-  // won or lost games: all − gold is installation 11's 2 wins of 2. The gold row's won or lost games go, and its win
-  // rate with them, as do the class's at gold (60 against 62 at all) that constructed-classes would publish (review m2:
-  // in round 1 the gold row had 25 of 50).
-  const row = rank => kit.answer('constructed-decks', { fmt: 'wild', rank, cls: 'DEMONHUNTER' }).data.rows[0];
-  assert.deepEqual([row('all').games, row('all').winrate.num, row('all').winrate.den], [62, 27, 52]);
-  assert.deepEqual([row('gold').games, row('gold').winrate], [50, null]);
+  // By hand: L1 at all is 62 games of installations 1-11, at gold 50 of 1-5; all − gold is 12 games of 6 installations
+  // (the class keeps 10 games of 12-16 without a list at gold). Their win rates count 52 and 50 won or lost games: all −
+  // gold is installation 11's 2 wins of 2. The gold row's won or lost games go, as do the class's at gold (60 against 62
+  // at all) that constructed-classes would publish (review m2: in round 1 the gold row had 25 of 50). No game at gold is
+  // a tie, so the row's games and the class's are those same records, and they go too, the gold slice whole (A6 round 4:
+  // one set of records, one fate; round 3 listed the gold row without a win rate).
+  const answer = rank => kit.answer('constructed-decks', { fmt: 'wild', rank, cls: 'DEMONHUNTER' }).data;
+  const all = answer('all').rows[0];
+  assert.deepEqual([all.games, all.winrate.num, all.winrate.den], [62, 27, 52]);
+  assert.deepEqual(answer('gold'), { minGames: 50, suppressed: null, rows: [] });
   const queries = ['all', 'gold', 'silver'].map(rank => ({ fmt: 'wild', rank, cls: 'DEMONHUNTER' }));
   assert.deepEqual(auditResults(kit, pool, queries), []);
 });
@@ -459,4 +461,29 @@ test('QA Q4: while a slice\'s totals are hidden its answer of every class is a s
   assert.deepEqual(answer('7d', 'DEMONHUNTER').rows.map(r => [r.key, r.games]), [[L1, 50]]);
   assert.deepEqual(answer('7d', 'PRIEST'), { minGames: 50, suppressed: null, rows: [] });
   assert.deepEqual([answer('30d').suppressed, answer('30d').rows.map(r => r.games)], [0, [50]]);
+});
+
+// A6 round 4: the noise on published counts (docs/analytics-records.md, "Noise").
+const QUERIES = [{ fmt: 'wild', rank: 'gold' }, ...['DEMONHUNTER', 'WARRIOR'].map(cls => ({ fmt: 'wild', rank: 'gold', cls }))];
+const noisyKit = (key, first = () => {}) => {
+  const kit = recordsKit({ views: [view], derivers: [deckProducer, archetypes], patches: PATCHES, noise: key });
+  first(kit);
+  scene(kit);
+  kit.refresh();
+  return kit;
+};
+
+test('A6 round 4: every count of a list moves with the noise; the installations, suppressed and the threshold stay', () => {
+  // A list's games were published as they are (games: row.games), so a reader subtracted them exactly.
+  assert.deepEqual(steadyNumbers(key => noisyKit(key), kit => QUERIES.map(q => kit.answer('constructed-decks', q).data)),
+    ['*.minGames', '*.rows.*.installs', '*.suppressed']);
+});
+
+test('A6 round 4: the noise of a list does not hang on the order the pass meets the installations', () => {
+  // One Standard game of another installation, read before the scene: no Wild group holds it. Numbering the
+  // installations by the order the pass met them gave every Wild group another key, and its counts other shifts.
+  const plain = noisyKit(NOISE_KEY);
+  const after = noisyKit(NOISE_KEY, kit => kit.add(99, game({ fmt: 'standard', deck: L1_CODES[0] })));
+  for (const q of QUERIES.slice(1)) assert.deepEqual(after.answer('constructed-decks', q).data, plain.answer('constructed-decks', q).data, q.cls);
+  [plain, after].forEach(kit => kit.close());
 });

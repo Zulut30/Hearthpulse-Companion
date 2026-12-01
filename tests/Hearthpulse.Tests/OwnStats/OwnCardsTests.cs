@@ -51,9 +51,9 @@ public sealed class OwnCardsTests : IDisposable
         Assert.Equal(new OwnRate(6, 6, null, null, null, false), a.PlayedWinrate);
         Assert.Equal("small_sample", a.Quality);
 
-        // B, never played: no win rate when played.
+        // B, never played: its games played are no 5 installations', so no share played and no win rate when played.
         var b = slice.Rows.Single(r => r.Dbf == 127067);
-        Assert.Equal(new OwnRate(0, 20, 0, 0, 0.161, false), b.Played);
+        Assert.Null(b.Played);
         Assert.Null(b.PlayedWinrate);
 
         // The cards in every game (rankable share) first, then A and B by games.

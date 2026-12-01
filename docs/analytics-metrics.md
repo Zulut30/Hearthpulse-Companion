@@ -326,8 +326,9 @@ card map does not know has `card: null` and no played numbers. Nested groups: th
 game of the class holds the counted lists, so a class hidden in `constructed.class`, or whose other games come from
 fewer than 5 installations or 10 games, lists no card; the games in which the card was played are a group inside the
 card's, so `played` and `playedWinrate` are hidden when the rest would come from fewer than 5 installations or 10
-games. Each card row is whole counted lists: two cards, a card and a published list of `constructed.deck`, or a card
-and an archetype of `constructed.archetype`, of any rank bucket and window, differ by whole lists or games of 5
+games, and both need 5 installations among the games the card was played in (a share's `num` is its group's own count,
+A6 round 4). Each card row is whole counted lists: two cards, a card and a published list of `constructed.deck`, or a
+card and an archetype of `constructed.archetype`, of any rank bucket and window, differ by whole lists or games of 5
 installations; combinations of more groups across several coordinates are a known limit of the nesting check
 ([rules for every record view](#rules-for-every-record-view)). The games in which two cards were played may still nest
 (a combo played together), and that difference is not compared. Order: `decks`.

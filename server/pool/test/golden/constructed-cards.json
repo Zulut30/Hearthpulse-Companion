@@ -105,14 +105,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -135,14 +128,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -165,14 +151,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -195,14 +174,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -225,14 +197,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -255,14 +220,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -285,14 +243,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -315,14 +266,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -345,14 +289,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -375,14 +312,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -405,14 +335,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -435,14 +358,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -465,14 +381,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -495,14 +404,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -525,14 +427,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -555,14 +450,7 @@
           "high": 0.606,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 49,
-          "value": 0,
-          "low": 0,
-          "high": 0.073,
-          "rankable": true
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       },
@@ -622,14 +510,7 @@
           "high": 0.488,
           "rankable": false
         },
-        "played": {
-          "num": 0,
-          "den": 20,
-          "value": 0,
-          "low": 0,
-          "high": 0.161,
-          "rankable": false
-        },
+        "played": null,
         "playedWinrate": null,
         "quality": "small_sample"
       }

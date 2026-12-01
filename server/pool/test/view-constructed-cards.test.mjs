@@ -13,7 +13,7 @@ import { checkView } from '../node/records/loader.mjs';
 import * as view from '../node/records/views/constructed-cards.mjs';
 import * as decksView from '../node/records/views/constructed-decks.mjs';
 import { archetypeRows, archetypesView, checkCounts, classesShown, publishedArchetypes, publishedC3, publishedClasses } from './constructed-lists-audit.mjs';
-import { auditPool, disclosures } from './records-audit.mjs';
+import { auditPool, disclosures, steadyNumbers } from './records-audit.mjs';
 import { NOW, TODAY, install, ranked, recordsKit, winrateView } from './records-kit.mjs';
 
 const GOLDEN = new URL('./golden/constructed-cards.json', import.meta.url);
@@ -112,11 +112,12 @@ test('AC14: the cards of a class by hand - share of decks holding the card, win 
   // A: L1's 30 games, 18 won; played in the first game of each of 1-6, out of 29 that list their plays, all won.
   assert.deepEqual(row(A), { card: 'CORE_UNG_205', dbf: A, decks: rateByHand(30, 50), deckWinrate: rateByHand(18, 30),
     played: rateByHand(6, 29), playedWinrate: rateByHand(6, 6), quality: 'small_sample' });
-  // B: L2's 20 games, 5 won and a tie; never played.
+  // B: L2's 20 games, 5 won and a tie; never played. The share played counts the games of its own group, here of no
+  // installation: no share, as no win rate when played (A6 round 4).
   assert.deepEqual(row(B), { card: cardIdOf(B), dbf: B, decks: rateByHand(20, 50), deckWinrate: rateByHand(5, 19),
-    played: rateByHand(0, 20), playedWinrate: null, quality: 'small_sample' });
+    played: null, playedWinrate: null, quality: 'small_sample' });
   const other = row(SHARED.find(dbf => dbf !== X));
-  assert.deepEqual([other.decks, other.deckWinrate, other.played, other.playedWinrate], [rateByHand(50, 50), rateByHand(23, 49), rateByHand(0, 49), null]);
+  assert.deepEqual([other.decks, other.deckWinrate, other.played, other.playedWinrate], [rateByHand(50, 50), rateByHand(23, 49), null, null]);
 
   // A card in every game has the interval 0.929-1 (half-width under 5 points): rankable, so first, by dbf among equals.
   assert.equal(row(X).decks.rankable, true);
@@ -485,9 +486,9 @@ test('m5: the snapshot keeps each number as [num, den]; the route makes the same
   const patch = body.windows.find(w => w.window === 'patch').body;
   assert.equal(patch.minGames, 10);
   const rows = patch.slices['wild|gold|DEMONHUNTER'].rows;
-  // The AC14 numbers of X and B (see above): B was never played, so it has no win rate when played.
+  // The AC14 numbers of X and B (see above): B was never played, so it has no share played and no win rate when played.
   assert.deepEqual(rows.find(r => r[0] === X), [X, [50, 50], [23, 49], [29, 49], [17, 28]]);
-  assert.deepEqual(rows.find(r => r[0] === B), [B, [20, 50], [5, 19], [0, 20], null]);
+  assert.deepEqual(rows.find(r => r[0] === B), [B, [20, 50], [5, 19], null, null]);
   const answer = kit.answer('constructed-cards', QUERY).data.rows.find(r => r.dbf === X);
   assert.deepEqual(answer, { card: 'CORE_YOP_001', dbf: X, decks: rateByHand(50, 50), deckWinrate: rateByHand(23, 49), played: rateByHand(29, 49),
     playedWinrate: rateByHand(17, 28), quality: 'ok' });
@@ -546,8 +547,11 @@ test('M2, P2: a list 30 days leave out counts in 7 days neither: no card of 7 da
   const pool = auditPool(kit);
   sceneP2(pool);
   assert.deepEqual(kit.refresh().failed, []);
-  // By hand: 7 days, L3's 20 games of today (7-11), 10 won; 30 days and the patch, L3's 40 (7-16), 20 won. A is L1's alone.
-  for (const [window, games, installs, wins] of [['7d', 20, 5, 10], ['30d', 40, 10, 20], ['patch', 40, 10, 20]]) {
+  // By hand: 7 days, L3's 20 games of today (7-11), 10 won: the stand-in's archetype "none" of 7 days, which it hides with
+  // the archetype. One set of records, one fate (A6 round 4): the class lists no card in 7 days (round 3 listed L3's).
+  assert.deepEqual(kit.answer('constructed-cards', { ...DH[0], window: '7d' }).data, HIDDEN_CLASS);
+  // 30 days and the patch, L3's 40 (7-16), 20 won. A is L1's alone.
+  for (const [window, games, installs, wins] of [['30d', 40, 10, 20], ['patch', 40, 10, 20]]) {
     const data = kit.answer('constructed-cards', { ...DH[0], window }).data;
     const row = dbf => data.rows.find(r => r.dbf === dbf);
     assert.deepEqual([data.games, data.installs], [games, installs], window);
@@ -593,11 +597,9 @@ test('M2, R: a list counts in 7 days only while its games of 30 days beyond them
   assert.deepEqual(kit.refresh().failed, []);
   const at = window => kit.answer('constructed-cards', { ...DH[0], window }).data;
   const row = (data, dbf) => data.rows.find(r => r.dbf === dbf);
-  // 7 days: L2p alone, 12 games of 12-16, 6 won; A and Y are not in it.
-  const week = at('7d');
-  assert.deepEqual([week.games, week.installs], [12, 5]);
-  assert.deepEqual([row(week, X).decks, row(week, X).deckWinrate], [rateByHand(12, 12), rateByHand(6, 12)]);
-  assert.deepEqual([row(week, A), row(week, Y)], [undefined, undefined]);
+  // 7 days: L2p alone, 12 games of 12-16, 6 won: the stand-in's archetype "none" of 7 days, which it hides with the
+  // archetype. One set of records, one fate (A6 round 4): the class lists no card in 7 days (round 3 listed L2p's).
+  assert.deepEqual(at('7d'), HIDDEN_CLASS);
   // 30 days: L1 (53 games, 28 won), L4 (12, 6 won) and L2p (12, 6 won); A is L1 and L4, Y is L1.
   const month = at('30d');
   assert.deepEqual([month.games, month.installs], [77, 16]);
@@ -610,19 +612,92 @@ test('M2, R: a list counts in 7 days only while its games of 30 days beyond them
   assert.deepEqual(disclosures(pool.records, checkCounts(pool.records, groups), { label }), []);
 });
 
-test('M2, the rest: the archetype of 30 days minus the class of 7 days plus the counted lists of 7 days', {
-  todo: 'A6 round 4: groups with the same records share their fate (C3 review round 2, M2: the rest)',
+/** The audit of a scene of M2 with every group of the C3 views and of the stand-in, its class rows and slices too. */
+function auditAll(scene, counted) {
+  const kit = archKit();
+  const pool = auditPool(kit);
+  scene(pool);
+  kit.refresh();
+  const groups = [...publishedC3(kit, DH, counted), ...publishedArchetypes(kit, WILD, archOfTag)];
+  const found = disclosures(pool.records, checkCounts(pool.records, groups), { label });
+  kit.close();
+  return found;
+}
+
+test('M2, the rest, P2: the archetype of 30 days minus the class of 7 days plus the counted lists of 7 days gives nothing', () => {
+  // The counted lists of 7 days are L3's games of today: the stand-in's archetype "none" of 7 days, which it hides with
+  // the archetype. Round 3 published them, and the three groups gave installation 6's 3 games; now they share the
+  // archetype's fate (A6 round 4), and nothing else gives anything.
+  assert.deepEqual(auditAll(sceneP2, keysOf(L3)), []);
+});
+
+test('M2, the rest, R: card rows of the patch minus the slice of 7 days', {
+  todo: 'docs/analytics-records.md, Known limits: a combination of four groups across views and windows',
 }, () => {
-  // In P2 the counted lists of 7 days are L3's games of today, in R L2p's: each time the stand-in's archetype "none" of
-  // 7 days, which it hides with the archetype. Its class of 7 days is published, and so the three groups give
-  // installation 6's 3 games.
-  const found = [[sceneP2, keysOf(L3)], [sceneR, countedR]].map(([scene, counted]) => {
-    const kit = archKit();
-    const pool = auditPool(kit);
-    scene(pool);
+  // The three groups of P2 give nothing here either: the counted lists of 7 days (L2p's games of today) go with the
+  // archetype "none" of 7 days. But L2p is the counted lists of the patch minus the card A (L1 and L4), and all its games
+  // are of today: so the slice of 7 days minus them is L1's games of today, and the list L1 of the patch (or the card
+  // Y, in L1 alone) minus those is installation 6's 3 games. Four groups of three views and two windows; no pair, line or
+  // table of the nesting check holds the rest. With noise the four counts read installation 6's games only roughly.
+  assert.deepEqual(auditAll(sceneR, countedR), []);
+});
+
+test('A6 round 4: the cards view alone publishes scene R, where a list counted in 30 days is not counted in 7 days', {
+  todo: 'A6 round 4: a table whose corner is negative fails the whole view (nesting_outside); handover-C3, "На A6 р.4"',
+}, () => {
+  // L1 counts in 30 days (53 games) and not in 7 days, where it has 50 games: its 30 days beyond them are installation
+  // 6's 3. The table of the counted lists of 7 days (L2p, 12), of 30 days (77), and the class's games of 7 days (62) and
+  // 30 days (77) has the corner 77 − 77 − 62 + 12 = −50: the tables read q − pa − pb + g as the records of q in neither
+  // pa nor pb, which holds only when g is pa ∩ pb. The counted lists of a cell are chosen in it, so g is less, and the
+  // check refuses the view: nothing is published (on A6 round 3: 7 days listed L2p's 12 games).
+  const kit = archKit([view]);
+  sceneR(auditPool(kit));
+  assert.deepEqual(kit.refresh().failed, []);
+});
+
+// A6 round 4 (handover-A6, section 14): a share stands on the groups of its num and den, and the noise on published counts.
+test('A6 round 4: a card played in the games of fewer than 5 installations has no share played: its count would be theirs', () => {
+  // L1, installations 1-5, six games each, every one listing its plays; installation 1 played a deck copy of A in three.
+  // A's other games that list their plays are 27 of the 5 installations, so the check keeps the group of the three;
+  // round 3 published its count as the share's num (3 of 30): installation 1's games.
+  const kit = kitOf();
+  const pool = auditPool(kit);
+  for (let i = 1; i <= 5; i++) {
+    for (let k = 0; k < 6; k++) pool.add(i, game({ deck: L1.code, tag: 'L1', res: k % 2 ? 'L' : 'W', plays: i === 1 && k < 3 ? [[2, cardIdOf(A), 1, 0]] : [] }));
+  }
+  kit.refresh();
+  const row = kit.answer('constructed-cards', QUERY).data.rows.find(r => r.dbf === A);
+  assert.deepEqual([row.decks, row.played, row.playedWinrate], [rateByHand(30, 30), null, null]);
+  assert.deepEqual(disclosures(pool.records, checkCounts(pool.records, publishedC3(kit, DH, new Set([L1.key]))), { label }), []);
+});
+
+/** L1, installations 1-5, 12 games each, half won, A played in 8 of them; L2, installations 6-10, 6 games each, lost. */
+function sceneNoise(kit) {
+  for (let i = 1; i <= 5; i++) {
+    for (let k = 0; k < 12; k++) kit.add(i, game({ deck: L1.code, res: k % 2 ? 'L' : 'W', plays: k < 8 ? [[2, cardIdOf(A), 1, 0]] : [] }));
+  }
+  for (let i = 6; i <= 10; i++) for (let k = 0; k < 6; k++) kit.add(i, game({ deck: L2.code, res: 'L', plays: [] }));
+}
+
+test('A6 round 4: under noise the shares of a card count its own groups, as constructed-decks counts the same records', () => {
+  // A is in L1 alone: its games are the list's of constructed-decks, the same records, so the same published count. The
+  // games A was played in are all won or lost: the share played and the win rate when played count the same records
+  // too. A num counted as games of the slice took the slice's shift, a second reading of those records (round 3).
+  const build = key => {
+    const kit = recordsKit({ views: [decksView, view], derivers: [deckProducer], patches: PATCHES, noise: key });
+    sceneNoise(kit);
     kit.refresh();
-    const groups = [...publishedC3(kit, DH, counted), ...publishedArchetypes(kit, WILD, archOfTag)];
-    return disclosures(pool.records, checkCounts(pool.records, groups), { label });
-  });
-  assert.deepEqual(found, [[], []]);
+    return kit;
+  };
+  for (let k = 1; k <= 8; k++) {
+    const kit = build(`${k}`.repeat(64));
+    const list = kit.answer('constructed-decks', QUERY).data.rows.find(r => r.key === L1.key);
+    const a = kit.answer('constructed-cards', QUERY).data.rows.find(r => r.dbf === A);
+    assert.deepEqual([a.decks.num, a.played.num], [list.games, a.playedWinrate.den], `key ${k}`);
+    kit.close();
+  }
+  // The rest moves too: only the installations, the card ids and the share of a card in every list (its games are the
+  // slice's, so num and den are one count) stay.
+  assert.deepEqual(steadyNumbers(build, kit => [kit.answer('constructed-cards', QUERY).data]),
+    ['*.installs', '*.rows.*.dbf', '*.rows.*.decks.high', '*.rows.*.decks.value']);
 });

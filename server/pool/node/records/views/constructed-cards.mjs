@@ -91,7 +91,7 @@ for (const [whole, covers] of Object.entries(COVERS.rank)) {
 const WIDER_WINDOW = new Map(Object.entries(WINDOW_PARTS).flatMap(([whole, parts]) => parts.map(part => [part, whole])));
 
 // A window chooses its lists from those of the window around it: the windows of one patch find each other through
-// ctx.stats, one per pass (as installOf's numbers).
+// ctx.stats, one per pass (as installOf's ids).
 const windowsByPass = new WeakMap();
 
 export function start(ctx) {
@@ -300,13 +300,14 @@ export function groups(acc, { stats }) {
 /** The numbers of a card: four shares, each on the group of its own denominator. */
 function numbersOf(row, lists, stats) {
   const card = cardIdOf(row.coords.card);
-  const decks = stats.rate(row.games, lists.games, lists);
+  // A share of a group's games in a wider group's: the published counts of both groups (A6 round 4, "Noise").
+  const decks = stats.rate(row, lists, lists);
   const deckWinrate = stats.rate(row.wins, row.wl.games, row.wl);
   let played = null;
   let playedWinrate = null;
   if (card !== null) {
-    // The share played counts the games of its own group: hidden with it (review m3).
-    if (stats.shown(row.played)) played = stats.rate(row.played.games, row.known.games, row.known);
+    // The share played counts the games of its own group: null under 5 installations or hidden with it (review m3).
+    played = stats.rate(row.played, row.known, row.known);
     playedWinrate = stats.rate(row.played.wins, row.played.wl.games, row.played.wl);
   }
   return { dbf: row.coords.card, decks, deckWinrate, played, playedWinrate };
