@@ -105,12 +105,19 @@ export function start(ctx) {
   return acc;
 }
 
-/** Counts a record of result `res` in `counts` from `at`: games, wins, ties. */
-function score(counts, res, at = 0) {
+/**
+ * Counts a record of result `res` and hash `hash` in `counts`: from `at` games, wins, ties; from `hashAt` the hashes of
+ * the games and the ties (the array keeps each sum mod 2^32).
+ */
+function score(counts, res, hash, at, hashAt) {
   counts[at]++;
+  counts[hashAt] += hash;
   if (res === 'W') counts[at + 1]++;
-  else if (res === 'T') counts[at + 2]++;
+  else if (res === 'T') { counts[at + 2]++; counts[hashAt + 1] += hash; }
 }
+
+/** Where the hashes start in a list's counts of an installation, for a list of `cards` cards. */
+const hashesAt = cards => 4 + 3 * cards;
 
 // A game counts once in its list, per installation; `counted` spreads the lists over their cards when the window is
 // done. Counting every card of every game took 2.8 times as long (measured on 100,000 synthetic records for C3).
@@ -124,6 +131,7 @@ export function add(acc, rec, ctx) {
   const arch = archOf(rec);
   const { res } = rec.body;
   const decided = res === 'W' || res === 'L';
+  let hash;
   for (const rank of rec.ranks) {
     const at = `${rec.fmt}|${rank}`;
     let slice = acc.slices.get(at);
@@ -149,11 +157,16 @@ export function add(acc, rec, ctx) {
     let list = entry.lists.get(deck.key);
     if (!list) entry.lists.set(deck.key, list = { key: deck.key, dbfs: [...deck.cards.keys()], arch, installs: new Map() });
     let counts = list.installs.get(install);
-    // games, wins, ties, games without plays; then games, wins and ties with a deck copy played, three a card.
-    if (!counts) list.installs.set(install, counts = new Uint32Array(4 + 3 * list.dbfs.length));
-    score(counts, res);
-    if (played === null) counts[3]++;
-    else for (const place of played) score(counts, res, 4 + 3 * place);
+    // games, wins, ties, games without plays; then games, wins and ties with a deck copy played, three a card. Then the
+    // hashes of the records of the groups `counted` makes of them, as Group.add takes them after the pass (review m9):
+    // of the games, the ties and the games without plays, then of the games with a deck copy played and their ties, two
+    // a card. A record counts once in each group, so its hash is added once.
+    const hashes = hashesAt(list.dbfs.length);
+    if (!counts) list.installs.set(install, counts = new Uint32Array(hashes + 3 + 2 * list.dbfs.length));
+    hash ??= ctx.stats.hashOf(rec);
+    score(counts, res, hash, 0, hashes);
+    if (played === null) { counts[3]++; counts[hashes + 2] += hash; }
+    else for (const place of played) score(counts, res, hash, 4 + 3 * place, hashes + 3 + 2 * place);
   }
 }
 
@@ -261,23 +274,29 @@ function counted(acc, entry, stats) {
   const keys = countedKeys(acc, entry, stats);
   for (const list of entry.lists.values()) {
     if (!keys.has(list.key)) continue;
+    // The hashes of a list's games, won or lost games and games that list their plays, per installation.
+    const h = hashesAt(list.dbfs.length);
+    const allOf = counts => counts[h];
+    const wlOf = counts => (counts[h] - counts[h + 1]) >>> 0;
+    const knownOf = counts => (counts[h] - counts[h + 2]) >>> 0;
     for (const [install, counts] of list.installs) {
-      lists.add(install, counts[0]);
-      if (counts[0] > counts[2]) lists.wl.add(install, counts[0] - counts[2]);
+      lists.add(install, counts[0], allOf(counts));
+      if (counts[0] > counts[2]) lists.wl.add(install, counts[0] - counts[2], wlOf(counts));
     }
     list.dbfs.forEach((dbf, place) => {
       let row = cards.get(dbf);
       if (!row) cards.set(dbf, row = cardRow(coords, dbf));
       const at = 4 + 3 * place;
+      const hashAt = h + 3 + 2 * place;
       for (const [install, counts] of list.installs) {
-        row.add(install, counts[0]);
+        row.add(install, counts[0], allOf(counts));
         row.wins += counts[1];
-        if (counts[0] > counts[2]) row.wl.add(install, counts[0] - counts[2]);
-        if (counts[0] > counts[3]) row.known.add(install, counts[0] - counts[3]);
+        if (counts[0] > counts[2]) row.wl.add(install, counts[0] - counts[2], wlOf(counts));
+        if (counts[0] > counts[3]) row.known.add(install, counts[0] - counts[3], knownOf(counts));
         if (counts[at] === 0) continue;
-        row.played.add(install, counts[at]);
+        row.played.add(install, counts[at], counts[hashAt]);
         row.played.wins += counts[at + 1];
-        if (counts[at] > counts[at + 2]) row.played.wl.add(install, counts[at] - counts[at + 2]);
+        if (counts[at] > counts[at + 2]) row.played.wl.add(install, counts[at] - counts[at + 2], (counts[hashAt] - counts[hashAt + 1]) >>> 0);
       }
     });
   }

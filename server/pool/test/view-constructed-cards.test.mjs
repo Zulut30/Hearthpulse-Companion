@@ -696,8 +696,43 @@ test('A6 round 4: under noise the shares of a card count its own groups, as cons
     assert.deepEqual([a.decks.num, a.played.num], [list.games, a.playedWinrate.den], `key ${k}`);
     kit.close();
   }
-  // The rest moves too: only the installations, the card ids and the share of a card in every list (its games are the
-  // slice's, so num and den are one count) stay.
-  assert.deepEqual(steadyNumbers(build, kit => [kit.answer('constructed-cards', QUERY).data]),
-    ['*.installs', '*.rows.*.dbf', '*.rows.*.decks.high', '*.rows.*.decks.value']);
+  // The rest moves too, the slice's installations as well since A6 round 5: only the card ids and the share of a card in
+  // every list (its games are the slice's, so num and den are one count) stay. The rows are compared by card, not by
+  // place: they are sorted by published counts (handover-A6, section 16).
+  assert.deepEqual(steadyNumbers(build, kit => [byCard(kit.answer('constructed-cards', QUERY).data)]),
+    ['*.rows.*.dbf', '*.rows.*.decks.high', '*.rows.*.decks.value']);
+});
+
+/** The rows of an answer by their card. */
+const byCard = data => ({ ...data, rows: Object.fromEntries(data.rows.map(r => [r.dbf, r])) });
+
+// A6 round 5 (handover-A6, section 16): the groups of the card rows, made after the pass, carry their records' hash
+// (review m9).
+test('A6 round 5, review m9: cards of two lists of the same games per installation count their own lists\' games', () => {
+  // Installations 1-5 play 12 games of L1 and 12 of L2 each, half won, A (L1 alone) or B (L2 alone) played in the first
+  // 8: A's and B's groups have the same counts per installation. Without the records' hash the check took them for the
+  // same records and both for the first such group it met, list L1 of constructed-decks: B counted L1's games and its
+  // share played A's.
+  const build = key => {
+    const kit = recordsKit({ views: [decksView, view], derivers: [deckProducer], patches: PATCHES, noise: key });
+    for (let i = 1; i <= 5; i++) {
+      for (const [list, card] of [[L1, A], [L2, B]]) {
+        for (let k = 0; k < 12; k++) kit.add(i, game({ deck: list.code, res: k % 2 ? 'L' : 'W', plays: k < 8 ? [[2, cardIdOf(card), 1, 0]] : [] }));
+      }
+    }
+    kit.refresh();
+    return kit;
+  };
+  const seen = [];
+  for (let k = 1; k <= 8; k++) {
+    const kit = build(`${k}`.repeat(64));
+    const lists = kit.answer('constructed-decks', QUERY).data.rows;
+    const games = code => lists.find(r => r.key === code.key).games;
+    const { rows } = byCard(kit.answer('constructed-cards', QUERY).data);
+    assert.deepEqual([rows[A].decks.num, rows[B].decks.num], [games(L1), games(L2)], `key ${k}`);
+    seen.push([games(L1), games(L2), rows[A].played.num, rows[B].played.num]);
+    kit.close();
+  }
+  // Both lists, and A's and B's games played, are told apart: their counts differ under some keys.
+  assert.ok(seen.some(([l1, l2]) => l1 !== l2) && seen.some(([, , a, b]) => a !== b), JSON.stringify(seen));
 });

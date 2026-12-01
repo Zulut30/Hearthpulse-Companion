@@ -181,12 +181,18 @@ export function deckOf(rec) {
 }
 
 // A list's counts per installation: games won or lost, games with a length in seconds and in turns, games whose
-// sideboard does not read, then the games won or lost against each class and their wins.
+// sideboard does not read, then the games won or lost against each class and their wins. From HASHED, the hashes of
+// the records of the groups partsOf makes of them, as Group.add takes them after the pass (review m9): won or lost,
+// with seconds, with turns, then won or lost against each class. A record counts once in each, so its hash is added
+// once; the array keeps each sum mod 2^32.
 const DECIDED = 0;
 const SECS = 1;
 const TURNS = 2;
 const UNREAD = 3;
 const AGAINST = 4;
+const HASHED = AGAINST + 2 * CLASSES.length;
+const AGAINST_HASHED = HASHED + 3;
+const SLOTS = AGAINST_HASHED + CLASSES.length;
 
 export function start() {
   return new Map();
@@ -231,19 +237,22 @@ function count(kind, deck, rec, install, ctx) {
   const { body } = rec;
   row.add(install);
   let counts = row.counts.get(install);
-  if (!counts) row.counts.set(install, counts = new Uint32Array(AGAINST + 2 * CLASSES.length));
+  if (!counts) row.counts.set(install, counts = new Uint32Array(SLOTS));
+  const hash = ctx.stats.hashOf(rec);
   if (body.res === 'W' || body.res === 'L') {
     const won = body.res === 'W' ? 1 : 0;
     row.wins += won;
     counts[DECIDED]++;
+    counts[HASHED + DECIDED] += hash;
     const against = CLASS_INDEX.get(body.ocls);
     if (against !== undefined) {
       counts[AGAINST + 2 * against]++;
       counts[AGAINST + 2 * against + 1] += won;
+      counts[AGAINST_HASHED + against] += hash;
     }
   }
-  if (Number.isInteger(body.secs)) { row.secs.add(body.secs); counts[SECS]++; }
-  if (Number.isInteger(body.turns)) { row.turns.add(body.turns); counts[TURNS]++; }
+  if (Number.isInteger(body.secs)) { row.secs.add(body.secs); counts[SECS]++; counts[HASHED + SECS] += hash; }
+  if (Number.isInteger(body.turns)) { row.turns.add(body.turns); counts[TURNS]++; counts[HASHED + TURNS] += hash; }
   if (deck.sideboard === null) counts[UNREAD]++;
   else if (deck.sideboard.key !== '') {
     row.sideboards ??= new Map();
@@ -269,15 +278,15 @@ function partsOf(row) {
   const turns = new Group({ ...row.coords, n: 'turns' });
   const cells = new Map();
   for (const [install, counts] of row.counts) {
-    if (counts[DECIDED] > 0) wl.add(install, counts[DECIDED]);
-    if (counts[SECS] > 0) secs.add(install, counts[SECS]);
-    if (counts[TURNS] > 0) turns.add(install, counts[TURNS]);
+    if (counts[DECIDED] > 0) wl.add(install, counts[DECIDED], counts[HASHED + DECIDED]);
+    if (counts[SECS] > 0) secs.add(install, counts[SECS], counts[HASHED + SECS]);
+    if (counts[TURNS] > 0) turns.add(install, counts[TURNS], counts[HASHED + TURNS]);
     for (let i = 0; i < CLASSES.length; i++) {
       const games = counts[AGAINST + 2 * i];
       if (games === 0) continue;
       let cell = cells.get(CLASSES[i]);
       if (!cell) cells.set(CLASSES[i], cell = Object.assign(new Group({ ...wl.coords, ocls: CLASSES[i] }), { wins: 0 }));
-      cell.add(install, games);
+      cell.add(install, games, counts[AGAINST_HASHED + i]);
       cell.wins += counts[AGAINST + 2 * i + 1];
     }
   }
@@ -344,7 +353,7 @@ function deckRow(row, cls, stats) {
     const cell = cells.get(other);
     vsClass[other] = cell ? stats.rate(cell.wins, cell.games, cell) : null;
   }
-  return { key: row.coords.deck, code, cls, arch: row.coords.arch, games: stats.count(row), installs: row.installs.size, winrate, secs, turns,
+  return { key: row.coords.deck, code, cls, arch: row.coords.arch, games: stats.count(row), installs: stats.installs(row), winrate, secs, turns,
     vsClass, quality: stats.quality(winrate, secs, turns) };
 }
 

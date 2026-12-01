@@ -473,10 +473,15 @@ const noisyKit = (key, first = () => {}) => {
   return kit;
 };
 
-test('A6 round 4: every count of a list moves with the noise; the installations, suppressed and the threshold stay', () => {
-  // A list's games were published as they are (games: row.games), so a reader subtracted them exactly.
-  assert.deepEqual(steadyNumbers(key => noisyKit(key), kit => QUERIES.map(q => kit.answer('constructed-decks', q).data)),
-    ['*.minGames', '*.rows.*.installs', '*.suppressed']);
+/** The rows of an answer by their list, not their place: the rows are sorted by published counts (handover-A6, §16). */
+const LIST_NAMES = new Map([[L1, 'L1'], [L2.key, 'L2'], [WARRIOR.key, 'WARRIOR']]);
+const byList = data => ({ ...data, rows: Object.fromEntries(data.rows.map(r => [LIST_NAMES.get(r.key) ?? r.key, r])) });
+
+test('A6 round 5: every count of a list moves with the noise, its installations too; suppressed and the threshold stay', () => {
+  // A list's games were published as they are on round 3 (games: row.games), and its installations until round 5
+  // (installs: row.installs.size), so a reader subtracted them exactly.
+  assert.deepEqual(steadyNumbers(key => noisyKit(key), kit => QUERIES.map(q => byList(kit.answer('constructed-decks', q).data))),
+    ['*.minGames', '*.suppressed']);
 });
 
 test('A6 round 4: the noise of a list does not hang on the order the pass meets the installations', () => {
@@ -486,4 +491,32 @@ test('A6 round 4: the noise of a list does not hang on the order the pass meets 
   const after = noisyKit(NOISE_KEY, kit => kit.add(99, game({ fmt: 'standard', deck: L1_CODES[0] })));
   for (const q of QUERIES.slice(1)) assert.deepEqual(after.answer('constructed-decks', q).data, plain.answer('constructed-decks', q).data, q.cls);
   [plain, after].forEach(kit => kit.close());
+});
+
+// A6 round 5 (handover-A6, section 16): the groups of a list made after the pass carry their records' hash (review m9).
+test('A6 round 5, review m9: two lists of the same games per installation keep their own won or lost games and lengths', () => {
+  // Installations 1-5 play 12 games of L1 and 12 of L2 each, half won, with lengths: the lists' won or lost games and
+  // games with seconds and turns, filled after the pass, have the same counts per installation in both lists. Without
+  // the records' hash the check took L2's for L1's records (the same records publish the same numbers): L2's win rate
+  // and lengths counted L1's games.
+  const build = key => {
+    const kit = recordsKit({ views: [view], derivers: [deckProducer, archetypes], patches: PATCHES, noise: key });
+    for (let i = 1; i <= 5; i++) {
+      for (const deck of [L1_CODES[0], L2.code]) {
+        for (let k = 0; k < 12; k++) kit.add(i, game({ deck, res: k % 2 ? 'L' : 'W', secs: 300 + 10 * k, turns: 5 + (k % 4) }));
+      }
+    }
+    kit.refresh();
+    return kit;
+  };
+  const games = [];
+  for (let k = 1; k <= 8; k++) {
+    const kit = build(`${k}`.repeat(64));
+    const rows = byList(kit.answer('constructed-decks', { fmt: 'wild', rank: 'gold', cls: 'DEMONHUNTER' }).data).rows;
+    for (const r of [rows.L1, rows.L2]) assert.deepEqual([r.winrate.den, r.secs.n, r.turns.n], [r.games, r.games, r.games], `key ${k}`);
+    games.push([rows.L1.games, rows.L2.games]);
+    kit.close();
+  }
+  // The two lists are told apart: their counts differ under some keys.
+  assert.ok(games.some(([a, b]) => a !== b), JSON.stringify(games));
 });
