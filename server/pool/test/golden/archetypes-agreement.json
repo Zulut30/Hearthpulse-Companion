@@ -1,7 +1,7 @@
 {
   "v": 1,
   "rules": "arch-20261126-02ae4dc1",
-  "counts": {"records":333,"decks":332,"codes":332,"opponents":332,"arch":167,"oarch":93},
+  "counts": {"records":339,"decks":338,"codes":338,"opponents":338,"arch":173,"oarch":96},
   "answers": [
     [null,"Sneaky Harold Rogue"],
     ["Imbue Mage","N'Zoth Shaman"],
@@ -335,6 +335,12 @@
     ["STD Raza DH","STD Imbue Priest"],
     ["STD Pirate Warrior",null],
     ["N'Zoth Warlock","STD Yogg Warrior"],
-    ["Old Aggro Druid",null]
+    ["Old Aggro Druid",null],
+    ["Harold Blood DK","Quest Priest"],
+    ["Harold Blood DK",null],
+    ["Harold Blood DK","End of Turnadin"],
+    ["Harold Blood DK",null],
+    ["Harold Blood DK","Secret Mage"],
+    ["Harold Blood DK",null]
   ]
 }

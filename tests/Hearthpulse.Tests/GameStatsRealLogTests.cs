@@ -114,13 +114,15 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
                 continue;
             }
 
-            // An opponent card in the record was shown during the game: an event line names it, not only the post-game part.
+            // An opponent card in the record was shown during the game, a copy for each of its rows: event lines name it under
+            // as many replay ids, not only the post-game part.
             var body = ReplayFile.Read(text)!.Value.Body;
             var shown = body.Where(l => l.StartsWith("E ", StringComparison.Ordinal)).Select(l => l.Split(' '))
-                .Where(t => t.Length > 5 && t[2] == "O" && t[5] != "-").Select(t => t[5]).ToHashSet(StringComparer.Ordinal);
-            foreach (var play in record["oplays"]!.AsArray())
+                .Where(t => t.Length > 5 && t[2] == "O" && t[5] != "-").Select(t => (Card: t[5], Id: t[1])).Distinct()
+                .CountBy(s => s.Card, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
+            foreach (var (card, rows) in record["oplays"]!.AsArray().CountBy(play => (string)play![1]!, StringComparer.Ordinal))
             {
-                Assert.Contains((string)play![1]!, shown);
+                Assert.True(rows <= shown.GetValueOrDefault(card), $"{card}: {rows} rows, {shown.GetValueOrDefault(card)} copies shown");
             }
 
             Assert.All(record["plays"]!.AsArray(), p => Assert.InRange((int)p![0]!, 0, GameStatsRecord.MaxTurn));
@@ -164,8 +166,10 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
     }
 
     /// <summary>
-    /// Kept Ranked and Casual games (A7): the pool reads the opponent cards the app's archetype guess read, short of one the
-    /// record never names. Prints the pool dictionary's answers, also counting every shown card as before the flag.
+    /// Kept Ranked and Casual games (A7, A10): the pool reads the opponent cards the app's archetype guess read, short
+    /// of a card the replay never showed face up or the card of a card back still in the secret zone at the end (which
+    /// only the post-game part names). Prints the pool dictionary's answers, also counting every shown card as before the
+    /// flag, and the card backs the record names.
     /// </summary>
     [RealLogsFact(gameType: "GT_RANKED")]
     public void Kept_constructed_games_flag_the_opponent_cards_the_app_does_not_read()
@@ -178,10 +182,10 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
         string? ClassOf(GameRecord game) => game.OpponentClass is { Length: > 0 } known ? known
             : classes.FirstOrDefault(c => DeckString.ClassHero(c) is { } hero && game.OpponentHeroCardId is { } id
                 && id.StartsWith(hero, StringComparison.Ordinal) && (id.Length == hero.Length || char.IsLower(id[hero.Length])));
-        int games = 0, plays = 0, made = 0, unnamed = 0, agree = 0, agreedBefore = 0;
+        int games = 0, plays = 0, made = 0, unnamed = 0, agree = 0, agreedBefore = 0, backs = 0, backsNamed = 0;
         foreach (var (game, _) in KeptGames(store))
         {
-            if (game.Mode is not ("Ranked" or "Casual") || game.Mulligan is null || store.Load(game.Replay) is not { } text
+            if (game.Mode is not ("Ranked" or "Casual") || (game.Mulligan is null && game.OpponentCards is null) || store.Load(game.Replay) is not { } text
                 || GameStatsRecord.Build(game, new string('a', 32), text, null, CardDb.Empty, "0.30.0") is not { } record)
             {
                 continue;
@@ -192,14 +196,23 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
             Assert.All(rows, r => Assert.Equal(3, r.Count));
             plays += rows.Count;
             made += rows.Count(r => (int)r[2]! == 1);
+            var replay = MatchReplay.ParseSeen(text)!;
+            var theirPlays = replay.Frames
+                .Where(f => f.Action is { Kind: ReplayActionKind.Play, Player: ReplayPlayer.Opponent, ActorRef: not null } && !f.Mulligan).ToList();
+            var gameBacks = theirPlays.Count(f => f.Action.CardId is null);
+            var gameBacksNamed = rows.Count - (theirPlays.Count - gameBacks);
+            backs += gameBacks;
+            backsNamed += gameBacksNamed;
 
             var app = GameCards.Turns(game.OpponentCards).Select(c => c.CardId).ToHashSet(StringComparer.Ordinal);
             var pool = rows.Where(r => (int)r[2]! == 0).Select(r => (string)r[1]!).ToHashSet(StringComparer.Ordinal);
             var shown = rows.Select(r => (string)r[1]!).ToHashSet(StringComparer.Ordinal);
-            Assert.Subset(app, pool);
             var notNamed = app.Except(pool).ToList();
-            Assert.All(notNamed, card => Assert.DoesNotContain(card, shown));
             unnamed += notNamed.Count > 0 ? 1 : 0;
+            var neverShown = notNamed.Where(card => !replay.OpponentShown.ContainsKey(card)).ToList();
+            var leftInZone = notNamed.Except(neverShown).ToHashSet(StringComparer.Ordinal);
+            var inZoneAtEnd = MatchReplay.Parse(text)!.Frames[^1].Opponent.Secrets.Select(s => s.Reveal?.CardId).OfType<string>()
+                .ToHashSet(StringComparer.Ordinal);
 
             var meta = metas.GetValueOrDefault(ConstructedMeta.FormatKeyOf(game.Format) ?? string.Empty);
             var opponentClass = ClassOf(game);
@@ -209,11 +222,16 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
             agreedBefore += ofApp == before ? 1 : 0;
             output.WriteLine($"{game.StartedAt:g} {game.Mode} {opponentClass}: {rows.Count} plays, {rows.Count(r => (int)r[2]! == 1)} created;"
                 + $" app {ofApp ?? "-"}, pool {ofPool ?? "-"}, every card {before ?? "-"}"
-                + (notNamed.Count > 0 ? $"; not in the record: {string.Join(", ", notNamed)}" : string.Empty));
+                + (gameBacks > 0 ? $"; card backs {gameBacks}, named {gameBacksNamed}" : string.Empty)
+                + (neverShown.Count > 0 ? $"; not in the record (never face up in the replay): {string.Join(", ", neverShown)}" : string.Empty)
+                + (leftInZone.Count > 0 ? $"; not in the record (a card back still in the secret zone at the end): {string.Join(", ", leftInZone)}" : string.Empty));
+            Assert.Subset(app, pool);
+            Assert.Subset(inZoneAtEnd, leftInZone);
         }
 
         output.WriteLine($"{games} games, {plays} opponent plays, {made} created; the pool names the app's archetype in {agree}, "
-            + $"counting every card in {agreedBefore}; {unnamed} games with a card the record does not name");
+            + $"counting every card in {agreedBefore}; {unnamed} games with a card the record does not name; "
+            + $"{backs} card backs played, {backsNamed} named");
         Assert.True(games > 0);
     }
 

@@ -207,8 +207,8 @@ public sealed class ReplayImportTests : IDisposable
             ]);
         var quest = Assert.Single(events, e => e.Contains(" O SECRET ", StringComparison.Ordinal) && e.Contains("TLC_602", StringComparison.Ordinal));
         Assert.EndsWith(" TLC_602 SPELL COST=1", quest, StringComparison.Ordinal);
-        // Two card backs: the secret, and the quest itself for the moment between its ZONE and QUEST tags (as in the log).
-        Assert.Equal(2, events.Count(e => e.Contains(" O SECRET ", StringComparison.Ordinal) && e.EndsWith(" - -", StringComparison.Ordinal)));
+        // One card back, the secret: the quest is face up from its reveal, though QUEST comes after ZONE (as in the log).
+        Assert.Equal(1, events.Count(e => e.Contains(" O SECRET ", StringComparison.Ordinal) && e.EndsWith(" - -", StringComparison.Ordinal)));
         ReplayChecks.AssertNothingHidden(events);
 
         var text = recorder.Text(new ReplayHeader());
@@ -223,7 +223,7 @@ public sealed class ReplayImportTests : IDisposable
         Assert.Equal(events, Events(ReplayImport.Sanitize(text, cards, out _)!));
         var blind = Events(ReplayImport.Sanitize(text, CardDb.Empty, out _)!);
         Assert.DoesNotContain(blind, e => e.Contains("TLC_602", StringComparison.Ordinal));
-        Assert.Equal(3, blind.Count(e => e.Contains(" O SECRET ", StringComparison.Ordinal) && e.EndsWith(" - -", StringComparison.Ordinal)));
+        Assert.Equal(2, blind.Count(e => e.Contains(" O SECRET ", StringComparison.Ordinal) && e.EndsWith(" - -", StringComparison.Ordinal)));
     }
 
     [Fact]

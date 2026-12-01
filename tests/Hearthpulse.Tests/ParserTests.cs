@@ -127,6 +127,32 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void A_shown_entity_is_revealing_until_its_last_tag_line()
+    {
+        // A quest's SHOW_ENTITY gives ZONE=SECRET before QUEST=1: a listener needing both sees that more tags come.
+        var parser = new PowerParser(new DateOnly(2026, 10, 20));
+        var listener = new RevealRecorder();
+        parser.AddListener(listener);
+        foreach (var body in new[]
+                 {
+                     "DebugPrintPower() - CREATE_GAME",
+                     "DebugPrintPower() -     GameEntity EntityID=1",
+                     "DebugPrintPower() - FULL_ENTITY - Creating ID=9 CardID=",
+                     "DebugPrintPower() -     tag=ZONE value=HAND",
+                     "DebugPrintPower() -     tag=CONTROLLER value=2",
+                     "DebugPrintPower() - SHOW_ENTITY - Updating Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=9 zone=HAND zonePos=1 cardId= player=2] CardID=TLC_817",
+                     "DebugPrintPower() -     tag=ZONE value=SECRET",
+                     "DebugPrintPower() -     tag=QUEST value=1",
+                     "DebugPrintPower() - TAG_CHANGE Entity=[entityName=X id=9 zone=SECRET zonePos=0 cardId=TLC_817 player=2] tag=ZONE_POSITION value=1 ",
+                 })
+        {
+            parser.Feed("D 10:00:00.0000000 GameState." + body);
+        }
+
+        Assert.Equal(["ZONE True", "QUEST True", "revealed False", "ZONE_POSITION False"], listener.Seen);
+    }
+
+    [Fact]
     public void Card_names_fall_back_to_the_name_the_client_logged()
     {
         using var json = new MemoryStream("""[{"id":"BG_KNOWN","name":"Known Card"}]"""u8.ToArray());
@@ -196,6 +222,21 @@ public sealed class ParserTests
     [InlineData(null, null)]
     public void Saved_rank_text_is_normalized(string? saved, string? expected) =>
         Assert.Equal(expected, RankInfo.Normalize(saved));
+
+    private sealed class RevealRecorder : IPowerListener
+    {
+        public List<string> Seen { get; } = new();
+
+        public void OnTagChanged(GameState game, Entity entity, string tag, string previous, string value)
+        {
+            if (entity.Id == 9)
+            {
+                Seen.Add($"{tag} {entity.Revealing}");
+            }
+        }
+
+        public void OnEntityRevealed(GameState game, Entity entity) => Seen.Add($"revealed {entity.Revealing}");
+    }
 
     private sealed class ZoneRecorder : IPowerListener
     {

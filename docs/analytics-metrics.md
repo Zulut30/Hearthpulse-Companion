@@ -365,8 +365,8 @@ sent. Order: `wins`. Display: U4, My Stats → Arena.
 (planned for a later F1 round, absent today), `unavailable` (not visible to the player or never uploaded — the metric
 stays unavailable). The `record.*` rows are the compact game record's fields (`mulligan.pair_winrate` and the record
 views); `build`, `band` and `bg.comp` come from the app version with TASK-2026-11-26-pro-collection A1, the
-`run.*` fields of an `arena_run` record from E1 and the created flag of the `oplays` rows from A7, so older records
-lack them. The `derived.*` rows are what the pool
+`run.*` fields of an `arena_run` record from E1, the created flag of the `oplays` rows from A7 and their opponent's
+quest and named card backs from A10, so older records lack them. The `derived.*` rows are what the pool
 derives from a record: the balance patch, the rank, MMR and coin slices, and the deck list, its key and the two
 archetypes (the `deck` and `archetypes` derivers). Source v2 added `start.format`, `start.arena` and `choice.choiceType`; the remaining `add` fields
 (game and run keys, class, deck key, coin, lobby tribes, mulligan phases, combat boundary and results) are the next

@@ -20,7 +20,6 @@ public sealed partial class PowerParser
 
     private Entity? _tagTarget;
     private bool _tagTargetIsNew;
-    private bool _tagTargetRevealed;
 
     private string? _choiceType;
     private bool _choiceIsLocal;
@@ -256,9 +255,9 @@ public sealed partial class PowerParser
                 entity.CardId = _strings.Get(m.Groups["card"].ValueSpan);
                 entity.WasRevealed = true;
                 entity.HiddenAgain = false;
+                entity.Revealing = true;
                 _tagTarget = entity;
                 _tagTargetIsNew = false;
-                _tagTargetRevealed = true;
             }
 
             return;
@@ -364,7 +363,6 @@ public sealed partial class PowerParser
     {
         _tagTarget = entity;
         _tagTargetIsNew = true;
-        _tagTargetRevealed = false;
     }
 
     private void FlushTagTarget()
@@ -377,10 +375,10 @@ public sealed partial class PowerParser
 
         var entity = _tagTarget;
         var wasNew = _tagTargetIsNew;
-        var revealed = _tagTargetRevealed;
+        var revealed = entity.Revealing;
         _tagTarget = null;
         _tagTargetIsNew = false;
-        _tagTargetRevealed = false;
+        entity.Revealing = false;
 
         if (wasNew)
         {

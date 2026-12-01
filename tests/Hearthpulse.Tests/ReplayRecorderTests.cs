@@ -339,6 +339,97 @@ public sealed class ReplayRecorderTests
         Assert.Contains(revealed, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O GRAVEYARD ") && e.Contains("EX1_130"));
     }
 
+    /// <summary>
+    /// Their card played from hand as a quest, ZONE=SECRET before QUEST=1 as in Hearthstone_2026_11_25_17_33_10/Power.log
+    /// near line 1504; with <paramref name="parts"/> it goes aside for them, each made in the secret zone (TLC_817).
+    /// </summary>
+    internal static string[] TheyPlayQuest(int id, string cardId, params (int Id, string CardId)[] parts) =>
+    [
+        $"DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=HAND zonePos=1 cardId= player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ",
+        Tag(id, "ZONE_POSITION", "0"),
+        Tag(id, "SECRET", "0"),
+        Tag(id, "COST", "1"),
+        .. Show(id, cardId, "tag=CONTROLLER value=2", "tag=CARDTYPE value=SPELL", "tag=COST value=1", "tag=ZONE value=SECRET", $"tag=ENTITY_ID value={id}",
+            "tag=RARITY value=LEGENDARY", "tag=ZONE_POSITION value=0", "tag=QUEST value=1"),
+        Tag(id, "3736", "1"),
+        .. parts.Length == 0
+            ? []
+            : (string[])
+            [
+                $"DebugPrintPower() - HIDE_ENTITY - Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id={id} zone=HAND zonePos=1 cardId= player=2] tag=ZONE value=SETASIDE",
+                Tag(id, "ZONE", "SETASIDE"),
+            ],
+        .. parts.SelectMany(p => Card(p.Id, p.CardId, "SECRET", 2, "SPELL", "tag=COST value=1", $"tag=CREATOR value={id}", "tag=QUEST value=1")),
+        "DebugPrintPower() - BLOCK_END",
+    ];
+
+    [Fact]
+    public void Their_quest_is_face_up_from_its_play()
+    {
+        var events = Record(out var recorder, [.. Card(62, "", "HAND", 2, ""), .. TheyPlayQuest(62, "TLC_602")]);
+
+        ReplayChecks.AssertNothingHidden(events);
+        // Never a card back, not even between its ZONE and QUEST tags: the card played is the quest, face up.
+        Assert.DoesNotContain(events, e => e.Contains(" O SECRET ", StringComparison.Ordinal) && e.EndsWith(" - -", StringComparison.Ordinal));
+        var quest = Assert.Single(events, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O SECRET ", StringComparison.Ordinal));
+        Assert.EndsWith(" O SECRET 0 TLC_602 SPELL COST=1", quest, StringComparison.Ordinal);
+        Assert.Contains($"P {IdOf(quest)} -", events);
+
+        // The replay as seen during the game (what a game record reads) names the play.
+        var replay = MatchReplay.ParseSeen(recorder.Text(new ReplayHeader()))!;
+        Assert.Equal("TLC_602", replay.Frames.Single(f => f.Action is { Kind: ReplayActionKind.Play, Player: ReplayPlayer.Opponent }).Action.CardId);
+
+        // The match page's step, also from a file without the post-game part (a game the client left): the quest played,
+        // face up in their secret zone, not a card back revealed later.
+        var page = MatchReplay.Parse(recorder.Text(new ReplayHeader(), postGame: false))!;
+        var step = page.Frames.Single(f => f.Action is { Kind: ReplayActionKind.Play, Player: ReplayPlayer.Opponent });
+        Assert.Equal("TLC_602", step.Action.CardId);
+        var secret = Assert.Single(step.Opponent.Secrets);
+        Assert.Equal("TLC_602", secret.CardId);
+        Assert.Null(secret.Reveal);
+    }
+
+    [Fact]
+    public void Their_quest_set_aside_for_its_parts_is_the_card_they_played()
+    {
+        var events = Record([.. Card(62, "", "HAND", 2, ""), .. TheyPlayQuest(62, "TLC_817", (87, "TLC_817t"), (88, "TLC_817t2"))]);
+
+        ReplayChecks.AssertNothingHidden(events);
+        var quest = Assert.Single(events, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O SECRET 0 TLC_817 ", StringComparison.Ordinal));
+        var played = events.ToList().IndexOf($"P {IdOf(quest)} -");
+        Assert.True(played > 0, "the play is the quest's");
+        Assert.True(events.ToList().IndexOf($"X {IdOf(quest)}") > played, "set aside after it was played");
+        Assert.Contains(events, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O SECRET 0 TLC_817t SPELL", StringComparison.Ordinal));
+        Assert.Contains(events, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O SECRET 0 TLC_817t2 SPELL", StringComparison.Ordinal));
+        Assert.DoesNotContain(events, e => e.Contains(" O SECRET ", StringComparison.Ordinal) && e.EndsWith(" - -", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Their_secret_shown_in_its_zone_stays_a_card_back_until_it_leaves()
+    {
+        // As the log of 24.11 16:12 (Hearthstone_2026_11_24_15_14_08, line 57191) has MAW_006: played face down, then
+        // shown in the secret zone, SECRET=1 among the tags, when it goes off.
+        var events = Record(
+            [
+                .. Card(63, "", "HAND", 2, ""),
+                "DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=UNKNOWN ENTITY [cardType=INVALID] id=63 zone=HAND zonePos=1 cardId= player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ",
+                Tag(63, "SECRET", "1"),
+                Zone(63, "SECRET"),
+                "DebugPrintPower() - BLOCK_END",
+                .. Show(63, "MAW_006", "tag=CONTROLLER value=2", "tag=CARDTYPE value=SPELL", "tag=COST value=3", "tag=SECRET value=1", "tag=ZONE_POSITION value=0"),
+                Tag(63, "NUM_TURNS_IN_PLAY", "0"),
+                Zone(63, "GRAVEYARD", "MAW_006"),
+            ]);
+
+        ReplayChecks.AssertNothingHidden(events);
+        var back = Assert.Single(events, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O SECRET ", StringComparison.Ordinal));
+        Assert.EndsWith(" O SECRET 0 - -", back, StringComparison.Ordinal);
+        Assert.Contains($"P {IdOf(back)} -", events);
+        var shown = events.ToList().FindIndex(e => e.Contains("MAW_006", StringComparison.Ordinal));
+        Assert.StartsWith("E ", events[shown], StringComparison.Ordinal);
+        Assert.Contains(" O GRAVEYARD ", events[shown], StringComparison.Ordinal);
+    }
+
     [Fact]
     public void Our_draws_are_face_up_and_our_deck_is_not()
     {

@@ -95,6 +95,13 @@ public sealed class Entity
     /// </summary>
     public bool HiddenAgain { get; internal set; }
 
+    /// <summary>
+    /// True while the tag lines of the entity's SHOW_ENTITY or CHANGE_ENTITY are read: a tag still to come can change what
+    /// the card is (an opponent's quest gets QUEST=1 after ZONE=SECRET). <see cref="IPowerListener.OnEntityRevealed"/>
+    /// follows with all of them in.
+    /// </summary>
+    public bool Revealing { get; internal set; }
+
     /// <summary>True when the card was part of the starting deck (not generated mid-game).</summary>
     public bool IsOriginalDeckCard =>
         CreatedTurn == 0

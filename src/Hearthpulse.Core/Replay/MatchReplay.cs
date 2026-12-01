@@ -26,6 +26,13 @@ public sealed class MatchReplay
     /// <summary>Cards the opponent played from hand (hero powers left out), in order of first play.</summary>
     public IReadOnlyList<ShownCard> OpponentPlayed { get; private set; } = [];
 
+    /// <summary>
+    /// Every card an event line showed face up on the opponent's side, in any zone (a Secret once it went off, in the
+    /// graveyard), with the number of its copies shown: the replay ids that showed it (a card coming out of a hidden zone
+    /// gets a new one); never one only the post-game part names.
+    /// </summary>
+    public IReadOnlyDictionary<string, int> OpponentShown { get; private set; } = new Dictionary<string, int>(StringComparer.Ordinal);
+
     /// <summary>Cards the local player played from hand (hero powers left out).</summary>
     public IReadOnlyList<ShownCard> LocalPlayed { get; private set; } = [];
 
@@ -104,6 +111,7 @@ public sealed class MatchReplay
         private readonly int[] _decks = new int[2];
         private readonly List<ReplayTurn> _turns = new();
         private readonly List<(string Card, int Turn)> _opponentPlayed = new();
+        private readonly HashSet<(string Card, int Id)> _opponentShown = new();
         private readonly List<(string Card, int Turn)> _localPlayed = new();
         private readonly List<(string Card, int Turn)> _localDrawn = new();
         private readonly List<string> _offered = new();
@@ -168,6 +176,7 @@ public sealed class MatchReplay
             replay.Choices = _frames.Select(f => f.Action).Where(a => a.Kind == ReplayActionKind.Choice).ToList();
             replay.Turns = _turns;
             replay.OpponentPlayed = Shown(_opponentPlayed);
+            replay.OpponentShown = _opponentShown.CountBy(s => s.Card, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
             replay.LocalPlayed = Shown(_localPlayed);
             replay.LocalDrawn = Shown(_localDrawn);
             replay.LocalHandEntries = _localDrawn.ToList();
@@ -407,6 +416,11 @@ public sealed class MatchReplay
             }
 
             _cards[id] = state;
+            if (player == ReplayPlayer.Opponent && card is not null)
+            {
+                _opponentShown.Add((card, id));
+            }
+
             if (zone is "PLAY" or "HAND" or "SECRET")
             {
                 _shown[id] = state;

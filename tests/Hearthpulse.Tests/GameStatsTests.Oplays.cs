@@ -82,11 +82,34 @@ public sealed partial class GameStatsTests
     ];
 
     /// <summary>
+    /// Our turn 4: we cast Polymorph on their minion <paramref name="id"/> and it turns into a Sheep, as the log of 25.11
+    /// 18:09 turns a minion on the table (Hearthstone_2026_11_25_17_33_10/Power.log line 49113: CHANGE_ENTITY, CREATOR
+    /// among its tags).
+    /// </summary>
+    private static string[] WePolymorph(int id, string cardId) =>
+    [
+        GameEntity("TURN", "7"),
+        .. CurrentPlayer(1, 0),
+        .. OurCard(8, "CS2_022", "SPELL"),
+        $"DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=Polymorph id=8 zone=HAND zonePos=1 cardId=CS2_022 player=1] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=[entityName={cardId} id={id} zone=PLAY zonePos=1 cardId={cardId} player=2] SubOption=-1 ",
+        "DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Polymorph id=8 zone=HAND zonePos=1 cardId=CS2_022 player=1] tag=ZONE value=PLAY ",
+        $"DebugPrintPower() -     BLOCK_START BlockType=POWER Entity=[entityName=Polymorph id=8 zone=PLAY zonePos=0 cardId=CS2_022 player=1] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=[entityName={cardId} id={id} zone=PLAY zonePos=1 cardId={cardId} player=2] SubOption=-1 ",
+        $"DebugPrintPower() -         CHANGE_ENTITY - Updating Entity=[entityName={cardId} id={id} zone=PLAY zonePos=1 cardId={cardId} player=2] CardID=CS2_tk1",
+        "DebugPrintPower() -             tag=CARDTYPE value=MINION",
+        "DebugPrintPower() -             tag=CREATOR value=8",
+        "DebugPrintPower() -             tag=TIMES_BEEN_TRANSFORMED value=1",
+        "DebugPrintPower() -     BLOCK_END",
+        "DebugPrintPower() -     TAG_CHANGE Entity=[entityName=Polymorph id=8 zone=PLAY zonePos=0 cardId=CS2_022 player=1] tag=ZONE value=GRAVEYARD ",
+        "DebugPrintPower() - BLOCK_END",
+    ];
+
+    /// <summary>
     /// A Ranked Standard game, Death Knight (us, first) against Priest. The opponent plays three cards of its starting
     /// deck (PRIEST_X, Y, Z on its turns 1, 2, 3), its Coin, three cards the game made in its hand (PRIEST_W, V, U), a
-    /// made copy of PRIEST_X, and our CARD_D it took from our hand.
+    /// made copy of PRIEST_X, and our CARD_D it took from our hand. <paramref name="theirTurn1"/> follows their PRIEST_X;
+    /// <paramref name="ourTurn4"/> comes before the game ends.
     /// </summary>
-    private static string[] PriestGame(bool mulligan = true) =>
+    private static string[] PriestGame(bool mulligan = true, string[]? theirTurn1 = null, string[]? ourTurn4 = null) =>
     [
         "DebugPrintPower() - CREATE_GAME",
         "DebugPrintPower() -     GameEntity EntityID=1",
@@ -141,6 +164,7 @@ public sealed partial class GameStatsTests
         .. CurrentPlayer(0, 1),
         Zone(24, "HAND"),
         .. TheyPlay(20, "PRIEST_X"),
+        .. theirTurn1 ?? [],
         .. TheyPlay(68, "GAME_005", "SPELL"),
         GameEntity("TURN", "3"),
         .. CurrentPlayer(1, 0),
@@ -167,12 +191,15 @@ public sealed partial class GameStatsTests
         "DebugPrintPower() - BLOCK_START BlockType=PLAY Entity=[entityName=E7 id=7 zone=HAND zonePos=1 cardId=CARD_D player=2] EffectCardId=System.Collections.Generic.List`1[System.String] EffectIndex=0 Target=0 SubOption=-1 ",
         "DebugPrintPower() -     TAG_CHANGE Entity=[entityName=E7 id=7 zone=HAND zonePos=1 cardId=CARD_D player=2] tag=ZONE value=PLAY ",
         "DebugPrintPower() - BLOCK_END",
+        .. ourTurn4 ?? [],
         "DebugPrintPower() - TAG_CHANGE Entity=Me#1 tag=PLAYSTATE value=WON ",
         "DebugPrintPower() - TAG_CHANGE Entity=GameEntity tag=STATE value=COMPLETE ",
     ];
 
+    private static (GameRecord Row, string Replay) PlayPriestGame(bool mulligan = true) => PlayPriestGame(PriestGame(mulligan));
+
     /// <summary>The game's history row (as <see cref="GameRecords.Build"/> saves it, archetype guess included) and its replay file.</summary>
-    private static (GameRecord Row, string Replay) PlayPriestGame(bool mulligan = true)
+    private static (GameRecord Row, string Replay) PlayPriestGame(string[] lines)
     {
         var parser = new PowerParser(new DateOnly(2026, 11, 30));
         var battlegrounds = new BattlegroundsTracker { Cards = PriestCards };
@@ -188,7 +215,7 @@ public sealed partial class GameStatsTests
             row = GameRecords.Build(game, battlegrounds, PriestCards, null, "test", facts: facts, meta: PriestMeta);
             replay = recorder.Text(new ReplayHeader());
         }));
-        Feed(parser, PriestGame(mulligan));
+        Feed(parser, lines);
         parser.Flush();
         Assert.NotNull(row);
         Assert.NotNull(replay);
@@ -223,6 +250,25 @@ public sealed partial class GameStatsTests
     }
 
     [Fact]
+    public void A_deck_play_flags_one_row_of_its_turn_so_a_made_copy_on_that_turn_or_before_it_is_1()
+    {
+        // Their turn 1 also has a made copy of PRIEST_X, played after the deck one, and a made copy of PRIEST_Y, whose
+        // deck copy comes on turn 2.
+        var (row, replay) = PlayPriestGame(PriestGame(theirTurn1:
+        [
+            .. MadeForThem(60), .. TheyPlay(60, "PRIEST_X"),
+            .. MadeForThem(61), .. TheyPlay(61, "PRIEST_Y"),
+        ]));
+        Assert.Equal([new CardTurn("PRIEST_X", 1), new CardTurn("PRIEST_Y", 2), new CardTurn("PRIEST_Z", 3)], GameCards.Turns(row.OpponentCards));
+
+        var record = GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
+
+        Assert.Equal(
+            """[[1,"PRIEST_X",0],[1,"PRIEST_X",1],[1,"PRIEST_Y",1],[1,"GAME_005",1],[2,"PRIEST_Y",0],[2,"PRIEST_W",1],[2,"PRIEST_X",1],[3,"PRIEST_Z",0],[3,"PRIEST_V",1],[3,"PRIEST_U",1],[3,"CARD_D",1]]""",
+            record["oplays"]!.ToJsonString());
+    }
+
+    [Fact]
     public void The_pool_reads_the_opponents_archetype_from_the_cards_the_app_reads()
     {
         var (row, replay) = PlayPriestGame();
@@ -239,14 +285,44 @@ public sealed partial class GameStatsTests
     }
 
     [Fact]
-    public void Without_the_games_card_facts_the_opponents_plays_go_without_the_flag()
+    public void A_deck_card_transformed_after_its_play_is_the_card_it_was_played_as()
     {
-        // Picked up without its mulligan (a reconnect), or a mode the history keeps no card facts for (Arena, Brawl):
-        // the row cannot tell a deck card from a made one, so the rows stay [turn, card] and the pool counts them all.
+        // We turn their PRIEST_Z into a Sheep on our turn 4: the row keeps PRIEST_Z, so the record flags it as a deck
+        // card and the app and the pool both read Quest Priest.
+        var (row, replay) = PlayPriestGame(PriestGame(ourTurn4: WePolymorph(22, "PRIEST_Z")));
+        Assert.Equal([new CardTurn("PRIEST_X", 1), new CardTurn("PRIEST_Y", 2), new CardTurn("PRIEST_Z", 3)], GameCards.Turns(row.OpponentCards));
+        Assert.Equal("Quest Priest", row.OpponentArchetype);
+
+        var rows = Rows(GameStatsRecord.Build(row, new string('a', 32), replay, null, PriestCards, "0.30.0")!);
+        Assert.Equal("""[3,"PRIEST_Z",0]""", rows.Single(r => (string)r[1]! == "PRIEST_Z").ToJsonString());
+        Assert.Equal(row.OpponentArchetype, ArchetypeGuess.FromSeenCards(PriestMeta, row.OpponentClass, PoolSeen(rows))?.Name);
+    }
+
+    [Fact]
+    public void A_game_picked_up_after_its_mulligan_flags_the_opponents_plays_from_its_row()
+    {
+        // A reconnect: the log missed the mulligan, but the row has the opponent's deck plays the app's archetype guess
+        // read, so the record flags the plays as the whole game's and the pool reads the same archetype.
         var (picked, replay) = PlayPriestGame(mulligan: false);
         Assert.Null(picked.Mulligan);
+        Assert.Equal("Quest Priest", picked.OpponentArchetype);
+        var (whole, wholeReplay) = PlayPriestGame();
+
+        var record = GameStatsRecord.Build(picked, new string('a', 32), replay, null, PriestCards, "0.30.0")!;
+
+        Assert.Equal(GameStatsRecord.Build(whole, new string('a', 32), wholeReplay, null, PriestCards, "0.30.0")!["oplays"]!.ToJsonString(),
+            record["oplays"]!.ToJsonString());
+        Assert.Equal(picked.OpponentArchetype, ArchetypeGuess.FromSeenCards(PriestMeta, picked.OpponentClass, PoolSeen(Rows(record)))?.Name);
+    }
+
+    [Fact]
+    public void Without_the_games_card_facts_the_opponents_plays_go_without_the_flag()
+    {
+        // Neither a mulligan nor the opponent's deck plays in the row (Arena, Brawl; a game picked up whose row has none):
+        // nothing tells a deck card from a made one, so the rows stay [turn, card] and the pool counts them all.
+        var (picked, replay) = PlayPriestGame(mulligan: false);
         var (row, _) = PlayPriestGame();
-        foreach (var game in new[] { picked, row with { Mode = "Arena", GameType = "GT_ARENA", Mulligan = null, OpponentCards = null } })
+        foreach (var game in new[] { picked with { OpponentCards = null }, row with { Mode = "Arena", GameType = "GT_ARENA", Mulligan = null, OpponentCards = null } })
         {
             var rows = Rows(GameStatsRecord.Build(game, new string('a', 32), replay, null, PriestCards, "0.30.0")!);
             Assert.Equal(9, rows.Count);
