@@ -102,7 +102,7 @@ const HIDDEN_SLICE = Object.freeze({ games: null, installs: null, quality: 'smal
  * A small view for tests and the pattern for real ones: per format and rank bucket, games, wins and installs by
  * class. Each slice and class cell is a Group; `groups` lists them all for the nesting check, `nesting` says classes
  * split their slice. A slice with hidden totals is left out and answered as a slice nobody played. Every count it
- * publishes comes from a helper (`totals`, `count`, `rate`), so the noise reaches it.
+ * publishes comes from a helper (`totals`, `count`, `installs`, `rate`), so the noise reaches it.
  * data: {games, installs, quality, suppressed, rows: [{cls, games, installs, winrate: RATE, quality}]}.
  */
 export function winrateView(o = {}) {
@@ -132,7 +132,7 @@ export function winrateView(o = {}) {
         if (totals.games === null) continue;
         const { rows, suppressed } = ctx.stats.rows(slice.classes.values(), cell => {
           const winrate = ctx.stats.rate(cell.wins, cell.games, cell);
-          return { cls: cell.cls, games: ctx.stats.count(cell), installs: cell.installs.size, winrate, quality: ctx.stats.quality(winrate) };
+          return { cls: cell.cls, games: ctx.stats.count(cell), installs: ctx.stats.installs(cell), winrate, quality: ctx.stats.quality(winrate) };
         });
         body[key] = { ...totals, suppressed,
           rows: ctx.stats.rankFirst(rows, r => ctx.stats.rankable(r.winrate), (a, b) => b.games - a.games || (a.cls < b.cls ? -1 : 1)) };
