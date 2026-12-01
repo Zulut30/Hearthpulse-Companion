@@ -41,22 +41,8 @@
               "top": {"num":0,"den":10,"value":0,"low":0,"high":0.278,"rankable":false},
               "quality": "ok"
             },
-            {
-              "trinket": "BG30_MagicItem_403",
-              "offered": 20,
-              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
-              "placement": null,
-              "top": null,
-              "quality": "small_sample"
-            },
-            {
-              "trinket": "BG30_MagicItem_404",
-              "offered": 20,
-              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
-              "placement": null,
-              "top": null,
-              "quality": "small_sample"
-            },
+            {"trinket":"BG30_MagicItem_403","offered":20,"pick":null,"placement":null,"top":null,"quality":"small_sample"},
+            {"trinket":"BG30_MagicItem_404","offered":20,"pick":null,"placement":null,"top":null,"quality":"small_sample"},
             {
               "trinket": "BG30_MagicItem_405",
               "offered": 20,
@@ -65,38 +51,10 @@
               "top": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
               "quality": "ok"
             },
-            {
-              "trinket": "BG30_MagicItem_406",
-              "offered": 20,
-              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
-              "placement": null,
-              "top": null,
-              "quality": "small_sample"
-            },
-            {
-              "trinket": "BG30_MagicItem_407",
-              "offered": 20,
-              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
-              "placement": null,
-              "top": null,
-              "quality": "small_sample"
-            },
-            {
-              "trinket": "BG30_MagicItem_408",
-              "offered": 20,
-              "pick": {"num":0,"den":20,"value":0,"low":0,"high":0.161,"rankable":false},
-              "placement": null,
-              "top": null,
-              "quality": "small_sample"
-            },
-            {
-              "trinket": "BG30_MagicItem_410",
-              "offered": 5,
-              "pick": {"num":0,"den":5,"value":null,"low":null,"high":null,"rankable":false},
-              "placement": null,
-              "top": null,
-              "quality": "small_sample"
-            }
+            {"trinket":"BG30_MagicItem_406","offered":20,"pick":null,"placement":null,"top":null,"quality":"small_sample"},
+            {"trinket":"BG30_MagicItem_407","offered":20,"pick":null,"placement":null,"top":null,"quality":"small_sample"},
+            {"trinket":"BG30_MagicItem_408","offered":20,"pick":null,"placement":null,"top":null,"quality":"small_sample"},
+            {"trinket":"BG30_MagicItem_410","offered":5,"pick":null,"placement":null,"top":null,"quality":"small_sample"}
           ]
         }
       }

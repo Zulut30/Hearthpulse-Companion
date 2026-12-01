@@ -50,10 +50,11 @@ export function finish(acc, ctx) {
   const { stats } = ctx;
   return finishSlices(acc, ctx, slice => {
     const { rows, suppressed } = stats.rows(slice.trinkets.values(), r => {
-      const pick = stats.rate(r.picks.games, r.games, r);
+      // The picks' share of the trinket's games: the published counts of both groups (A6 round 4, "Noise").
+      const pick = stats.rate(r.picks, r, r);
       const placement = stats.placement(r.places, r.picks, lastPlace(slice.coords.mode));
       const top = stats.rate(r.top, r.picks.games, r.picks);
-      return { trinket: r.trinket, offered: r.games, pick, placement, top, quality: stats.quality(pick, placement, top) };
+      return { trinket: r.trinket, offered: stats.count(r), pick, placement, top, quality: stats.quality(pick, placement, top) };
     });
     return { suppressed, rows: byPlacement(stats, rows, r => r.offered, r => r.trinket) };
   });

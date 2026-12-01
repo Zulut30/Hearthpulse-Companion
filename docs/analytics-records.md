@@ -315,7 +315,10 @@ makes every combination of published counts inexact, the unseen ones included. T
 - **Overlapping rows in the data.** Cards (`overlap`) make no line, and two card rows are never compared: when card B
   is only ever in decks with card A, row A − row B is the games of A without B, unchecked by the rules and moved by
   two shifts. Bounded by: each card row passes against its slice and the wider ones; the difference of two cards is
-  no declared group.
+  no declared group. Trinket picks (`overlap`) make no line either, and every game that reaches a trinket offer picks
+  one of it: the heroes' picks minus the published trinkets' picks are the places of a trinket hidden for its few
+  installations (`bg.trinket.records`, D1 review round 2, m5). With the noise two games of one installation read off by
+  1.3 games and 5 in the place sum on average, 6 and 19 at most (2,000 keys, `view-bg-trinkets.test.mjs`).
 - **A parameter in the coordinates.** A query parameter that only changes the kind of row (`by`) put into `coords`
   makes groups of an unknown coordinate, which are never compared. Bounded by: the rule above and the view's review;
   the foundation cannot tell.
@@ -323,7 +326,11 @@ makes every combination of published counts inexact, the unseen ones included. T
   pair in the fate is checked; but a group of one view is never subtracted from the group of another: classes `MAGE` of
   `constructed-classes` minus mulligan `MAGE` of `constructed-mulligan` is the `MAGE` games without a mulligan record,
   perhaps one old client's, unchecked by the rules and moved by two shifts. Not closed: it needs each view's base as a
-  group of the other.
+  group of the other. The Battlegrounds views share one slice, and each one's own base (the games with a comp, the tier
+  rows) is checked against it, not against another's: the comps and the tier-2 row differ by the games either leaves
+  out, an older app's without a comp or, for as long as reconnects happen, the games back from one (a comp, no whole
+  list of tier-ups; D1 review round 2, M2). With the noise two or three games of one installation read off by about 2
+  games and 8 in the place sum on average, 6 and 32 at most (2,000 keys, `view-bg-comps.test.mjs`).
 - **A line across views.** A view that publishes a slice's totals without its rows, beside one that publishes the rows
   as slices of their own, makes a line no view holds; its rest is not checked by the rules. Bounded by: where one view
   holds the whole table (the classes of `constructed-classes`), ties give the other views' slices its rows' fate; the

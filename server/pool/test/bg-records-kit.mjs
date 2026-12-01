@@ -7,6 +7,7 @@ import { validateEvent } from '../src/events.js';
 import { mmrOf } from '../node/records/buckets.mjs';
 import { patchOf, windowsOf } from '../node/records/periods.mjs';
 import { disclosures } from './records-audit.mjs';
+import { recordsKit } from './records-kit.mjs';
 
 const Z = 1.96;
 const round = x => Math.round(x * 1000) / 1000;
@@ -40,6 +41,28 @@ export function placementByHand(places, last = 8) {
   const { n, mean, low, high, rankable } = meanByHand(places, 0.3);
   const dist = Array.from({ length: last }, (_, i) => places.filter(p => p === i + 1).length);
   return { n, mean, low, high, dist, rankable };
+}
+
+/** Keys of the noise on published counts (A6 round 4) for the tests that read under it: '0101…', '0202…', … */
+export const noiseKeys = (count = 16) => Array.from({ length: count }, (_, k) => (k + 1).toString(16).padStart(2, '0').repeat(32));
+
+/** The sum of the places of a MEAN or PLACEMENT as a reader takes it from the answer: n times the mean. */
+export const placeSum = m => m.n * m.mean;
+
+/**
+ * The readings of a subtraction under noise: for each key `build(kit)` fills a kit of `views` with that key, and
+ * `read(data)` subtracts its published numbers (data(view) is the solo slice of all ranges); null where a number of
+ * the subtraction is not published.
+ */
+export function noisyReads(views, keys, build, read) {
+  return keys.map(key => {
+    const kit = recordsKit({ views, noise: key });
+    build(kit);
+    kit.refresh();
+    const r = read(view => kit.answer(view, { mode: 'solo' }).data);
+    kit.close();
+    return r;
+  });
 }
 
 /** `count` copies of each value, in order: repeat([1, 5], 2) is [1, 1, 5, 5]. */

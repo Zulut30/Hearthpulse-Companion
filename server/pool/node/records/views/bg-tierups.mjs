@@ -67,7 +67,7 @@ export function finish(acc, ctx) {
     rows: stats.rows([...slice.tiers.values()].sort((a, b) => a.tier - b.tier), r => {
       const turn = stats.mean(r.turns, r);
       const placement = stats.mean(r.places, r, 'place');
-      return { tier: r.tier, games: r.games, installs: r.installs.size, turn, placement, quality: stats.quality(turn, placement) };
+      return { tier: r.tier, games: stats.count(r), installs: r.installs.size, turn, placement, quality: stats.quality(turn, placement) };
     }).rows,
   }));
 }

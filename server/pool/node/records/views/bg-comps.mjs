@@ -40,11 +40,12 @@ export function finish(acc, ctx) {
   const { stats } = ctx;
   return finishSlices(acc, ctx, slice => {
     const { rows, suppressed } = stats.rows(slice.comps.values(), r => {
-      const share = stats.rate(r.games, slice.withComp.games, slice.withComp);
+      // A share of a group's games in a wider group's: the published counts of both (A6 round 4, "Noise").
+      const share = stats.rate(r, slice.withComp, slice.withComp);
       const placement = stats.placement(r.places, r, lastPlace(slice.coords.mode));
       const top = stats.rate(r.top, r.games, r);
       const first = stats.rate(r.first, r.games, r);
-      return { comp: r.comp, games: r.games, installs: r.installs.size, share, placement, top, first, quality: stats.quality(share, placement, top, first) };
+      return { comp: r.comp, games: stats.count(r), installs: r.installs.size, share, placement, top, first, quality: stats.quality(share, placement, top, first) };
     });
     return { suppressed, rows: byPlacement(stats, rows, r => r.games, r => r.comp) };
   });

@@ -336,12 +336,17 @@ from the capture snapshot).
 Status: implemented (rules `bg-rec-trinket-1`).
 
 Battlegrounds game records; slices: mode, MMR range; a game without trinkets counts in the slice's totals only.
-`pick`: games that picked the trinket / games whose offers held it; `placement` and `top` among the games that picked
-it. A record keeps every trinket offered in the game as one list, so the lesser and the greater offer cannot be told
-apart, and a trinket offered twice counts once. Order: `placement`. Display: U3, the Trinkets tab. Known limit: a
-trinket's picks overlap and make no line; when every game with trinkets picks as many, all their picks are published
-and so are every hero's, the slice minus them can be the games without trinkets of fewer than 5 installations (the
-`todo` test of `view-bg-trinkets.test.mjs`).
+`pick`: games that picked the trinket / games whose offers held it, from 5 installations among both (its `num` is the
+picks' own count, A6 round 4: a trinket picked by fewer, or never, has no `pick`); `placement` and `top` among the
+games that picked it. A record keeps every trinket offered in the game as one list, so the lesser and the greater offer
+cannot be told apart, and a trinket offered twice counts once. Order: `placement`. Display: U3, the Trinkets tab.
+Known limit: a trinket's picks overlap and make no line. When every game with trinkets picks as many, all their picks
+are published and so are every hero's, the slice minus them can be the games without trinkets of fewer than 5
+installations; and as every game that reaches an offer picks one trinket of it, the heroes' picks minus the published
+trinkets' picks can be the places of a trinket hidden for its few installations (review round 2, m5). With the noise
+neither is exact: in the tests' scenes (two games of one installation) the count reads off by 1.1–1.3 games on average
+(6 at most), the sum of the places by 4–5 (19 at most) and the hidden trinket's place counts by 10 in all (the `todo`
+tests of `view-bg-trinkets.test.mjs`; 2,000 noise keys).
 
 ### `bg.comp.records`: Battlegrounds final comps from records
 
@@ -351,10 +356,14 @@ Battlegrounds game records; slices: mode, MMR range; the comp is `bg.comp`, the 
 of at least 4 minions, else `MIXED`), and a game without it counts in the slice's totals only. `share`: games with the
 comp / the slice's games with a comp; `placement`, `top` and `first` among the games with the comp. An association
 between ending with a comp and the place, not the comp's effect. Order: `placement`. Display: U3, the Comps tab. Known
-limit: the games with a comp are checked against the slice, not against another view's own games; when every game
-with a comp also has a whole list of tier-ups and the games with neither come from 5 installations, the tier-2 row of
-`bg.tierup.records` minus the comps can be an older app's games without `bg.comp` (the `todo` test of
-`view-bg-comps.test.mjs`).
+limit: the games with a comp are checked against the slice, not against another view's own games, and the two differ
+both ways. While an older app sends no `bg.comp`, the tier-2 row of `bg.tierup.records` minus the comps can be its
+games, when every game with a comp also has a whole list of tier-ups and the games with neither come from 5
+installations. And for as long as games come back from a reconnect (a comp, but no whole list), the comps minus the
+tier-2 row can be those games, when every game with a whole list has a comp (review round 2, M2): a lasting way, not
+one that ends once every app sends the comp. With the noise neither is exact: in the tests' scenes (two or three games
+of one installation) the count reads off by 1.6–2.1 games on average (6 at most) and the sum of the places by 8 (32
+at most; the `todo` tests of `view-bg-comps.test.mjs`, 2,000 noise keys).
 
 ### `bg.tierup.records`: tavern tier-up timing from records
 
@@ -365,7 +374,9 @@ tier-ups is whole: one step a tier, tier 2, 3, ... in that order. A game back fr
 after it and a list that skips a tier says nothing sure of the tiers below, so such a game, one whose tavern never
 left tier 1 and one without the list count in the slice's totals only. `turn`: the mean turn on which the tavern reached
 t, a Battlegrounds round (1 the first shop, 0 before it; never rankable); `placement`: the mean place of those games.
-The rows are different sets of games. Rows are the tiers in order. Display: U3, the Battlegrounds page.
+The rows are different sets of games. Rows are the tiers in order. Display: U3, the Battlegrounds page. Known limit:
+the tier-2 row and the comps of `bg.comp.records` differ by the games either leaves out, an older app's without a comp
+or the games back from a reconnect without a whole list (see there).
 
 ### `arena.class.runs`: Arena classes by finished runs
 

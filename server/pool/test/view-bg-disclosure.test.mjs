@@ -7,7 +7,7 @@ import * as comps from '../node/records/views/bg-comps.mjs';
 import * as heroes from '../node/records/views/bg-heroes.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';
 import * as trinkets from '../node/records/views/bg-trinkets.mjs';
-import { exactDisclosures } from './records-audit.mjs';
+import { exactDisclosures, steadyNumbers } from './records-audit.mjs';
 import { battlegrounds, recordsKit } from './records-kit.mjs';
 import { bgAuditPool, bgCells, bgPublished, tierReached } from './bg-records-kit.mjs';
 
@@ -66,4 +66,28 @@ test('random small pools: no combination of the four views\' numbers with places
     assert.deepEqual(exactDisclosures(pool.records, cells, groups, { label }), [], `seed ${seed}`);
     kit.close();
   }
+});
+
+test('A6 round 4: every count of the four views moves with the noise; the installations, suppressed and the tiers stay', () => {
+  // Installs 1-6, ten games each with whole lists to tier 3, H1 picked from H1 and H2: five MURLOC at places 1-5 with T1
+  // picked from T1 and T2, five DEMON at 4-8 with T2; installs 7-11 leave at the hero pick twice (H2; 8, 7). Every
+  // view lists rows. Round 2 published a comp's and a tier's games and a hero's and a trinket's offered as they are:
+  // the noise did not reach them, and a reader subtracted them exactly.
+  const build = key => {
+    const kit = recordsKit({ views: VIEWS, noise: key });
+    const H = n => HEROES[n - 1];
+    const T = n => TRINKETS[n - 1];
+    for (let n = 1; n <= 6; n++) {
+      for (let i = 0; i < 5; i++) {
+        const c = { offered: [H(1), H(2)], picked: H(1), tierups: [[2, 2], [4, 3]] };
+        kit.add(n, battlegrounds({ ...c, comp: 'MURLOC', placement: 1 + i, trinkets: { o: [T(1), T(2)], p: [T(1)] } }),
+          battlegrounds({ ...c, comp: 'DEMON', placement: 4 + i, trinkets: { o: [T(1), T(2)], p: [T(2)] } }));
+      }
+    }
+    for (let n = 7; n <= 11; n++) kit.add(n, ...[8, 7].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(2), placement, tierups: [] })));
+    kit.refresh();
+    return kit;
+  };
+  assert.deepEqual(steadyNumbers(build, kit => KEYS.map(key => kit.answer(key, { mode: 'solo' }).data)),
+    ['*.installs', '*.rows.*.installs', '*.rows.*.tier', '*.suppressed']);
 });

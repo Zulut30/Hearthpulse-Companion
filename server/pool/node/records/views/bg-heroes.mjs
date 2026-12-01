@@ -67,7 +67,7 @@ export function finish(acc, ctx) {
       const top = stats.rate(r.top, r.picks.games, r.picks);
       const first = stats.rate(r.first, r.picks.games, r.picks);
       // `offered` is the share's denominator: hidden with it (review m1).
-      return { hero: r.hero, offered: stats.enough(r.offer) ? r.offer.games : null, installs: r.installs.size, pick, placement, top, first,
+      return { hero: r.hero, offered: stats.count(r.offer), installs: r.installs.size, pick, placement, top, first,
         quality: stats.quality(pick, placement, top, first) };
     });
     return { suppressed, rows: byPlacement(stats, rows, r => r.offered ?? -1, r => r.hero) };

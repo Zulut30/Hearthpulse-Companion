@@ -154,10 +154,12 @@ test('nesting: a range whose picks all would tell one installation\'s places hid
 
 test('review m1: offered goes with the share when the nesting check hides the offers, and such a row comes last', () => {
   const kit = recordsKit({ views: [view] });
-  // Installs 1-5 at 6000: offered H1 and H2 twice, H1 picked (places 1, 2); offered H3 and H4 twice, H3 picked (5, 6).
-  // Without a rating: install 6 picks H1 from H1 and H2 twice (7, 8); installs 7-11 pick H1 twice with no offer (3, 4).
+  // Installs 1-5 at 6000: offered H1 and H2 twice, H1 picked (places 1, 2); H1 picked twice with no offer (3, 4); offered
+  // H3 and H4 twice, H3 picked (5, 6). Without a rating: install 6 picks H1 from H1 and H2 twice (7, 8); installs 7-11
+  // pick H1 twice with no offer (3, 4).
   for (let n = 1; n <= 5; n++) {
     kit.add(n, ...[1, 2].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement, mmr: 6000 })),
+      ...[3, 4].map(placement => battlegrounds({ offered: [], picked: H(1), placement, mmr: 6000 })),
       ...[5, 6].map(placement => battlegrounds({ offered: [H(3), H(4)], picked: H(3), placement, mmr: 6000 })));
   }
   kit.add(6, ...[7, 8].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement })));
@@ -165,14 +167,15 @@ test('review m1: offered goes with the share when the nesting check hides the of
   kit.refresh();
   // H1's offers: all 12 of 6, the range 10 of installs 1-5: all − range is install 6's two offers, so the range's offers
   // are hidden, its pick share and its offered with them (offered alone would give 12 − 10 = install 6's 2 games). H1's
-  // row (all 22 of 11, the range 10 of 5) and picks (the same) pass: the row stays with its places. H2's row in the
-  // range has install 6's difference too: hidden. Nothing ranks (places 1 and 2: half-width 0.327); by offered, the
-  // row without one last: H3 and H4 (10 each, then by id), then H1.
+  // row (all 32 of 11, the range 20 of 5) and picks (the same) pass: the row stays with its places. (Without the picks
+  // with no offer the range's row and picks would be the offers' records, and go with them: A6 round 4.) H2's row in
+  // the range has install 6's difference too: hidden. Nothing ranks (places 1-4: half-width 0.5); by offered, the row
+  // without one last: H3 and H4 (10 each, then by id), then H1.
   const range = kit.answer('bg-heroes', { mode: 'solo', mmr: '6000-7999' }).data;
-  assert.deepEqual([range.games, range.installs, range.suppressed], [20, 5, 1]);
+  assert.deepEqual([range.games, range.installs, range.suppressed], [30, 5, 1]);
   assert.deepEqual(range.rows.find(r => r.hero === H(1)), {
-    hero: H(1), offered: null, installs: 5, pick: null, placement: placementByHand(repeat([1, 2], 5)), top: rateByHand(10, 10), first: rateByHand(5, 10),
-    quality: 'small_sample',
+    hero: H(1), offered: null, installs: 5, pick: null, placement: placementByHand(repeat([1, 2, 3, 4], 5)), top: rateByHand(20, 20),
+    first: rateByHand(5, 20), quality: 'small_sample',
   });
   assert.deepEqual(range.rows.map(r => [r.hero, r.offered]), [[H(3), 10], [H(4), 10], [H(1), null]]);
   const all = kit.answer('bg-heroes', { mode: 'solo' }).data.rows.find(r => r.hero === H(1));

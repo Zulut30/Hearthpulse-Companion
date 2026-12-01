@@ -7,7 +7,7 @@ import * as heroes from '../node/records/views/bg-heroes.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';
 import * as trinkets from '../node/records/views/bg-trinkets.mjs';
 import { TODAY, battlegrounds, recordsKit } from './records-kit.mjs';
-import { bgAudit, bgAuditPool, bgPublished, golden, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
+import { bgAudit, bgAuditPool, bgPublished, golden, noiseKeys, noisyReads, placeSum, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
 
 const HIDDEN = { games: null, installs: null, quality: 'small_sample', suppressed: null, rows: [] };
 const VIEWS = [heroes, trinkets, view, tierups];
@@ -118,21 +118,102 @@ test('review M1: one slice of every Battlegrounds record in all four views, so n
   assert.deepEqual(bgAudit(pool, bgPublished(kit, KEYS, ALL)), []);
 });
 
+/** The known limit, the documented way: laggard, and installs 8-12 leave twice each at tier 1 with an empty board (8, 7). */
+function laggardAndLeavers(pool) {
+  laggard(pool);
+  for (let n = 8; n <= 12; n++) {
+    pool.add(n, ...[8, 7].map(placement => battlegrounds({ offered: ['TB_BaconShop_HERO_01', 'TB_BaconShop_HERO_02'], picked: 'TB_BaconShop_HERO_01', placement, tierups: [] })));
+  }
+}
+
+/**
+ * The known limit, the mirror way (review round 2, M2): installs 1-6 as in laggard, every game with a comp; install 7
+ * twice back from a reconnect, MURLOC at places 1 and 2, its list starting at tier 5 ([[10, 5]]); installs 8-12 leave at
+ * tier 1 twice each (8, 7). No older app at all.
+ */
+function reconnects(pool) {
+  const common = { offered: ['TB_BaconShop_HERO_01', 'TB_BaconShop_HERO_02'], picked: 'TB_BaconShop_HERO_01', tierups: [[2, 2], [4, 3]] };
+  for (let n = 1; n <= 6; n++) {
+    for (let i = 0; i < 5; i++) {
+      pool.add(n, battlegrounds({ ...common, comp: 'MURLOC', placement: 1 + i }), battlegrounds({ ...common, comp: 'DEMON', placement: 4 + i }));
+    }
+  }
+  pool.add(7, ...[1, 2].map(placement => battlegrounds({ offered: [], picked: 'TB_BaconShop_HERO_01', comp: 'MURLOC', placement, tierups: [[10, 5]] })));
+  for (let n = 8; n <= 12; n++) {
+    pool.add(n, ...[8, 7].map(placement => battlegrounds({ offered: ['TB_BaconShop_HERO_01', 'TB_BaconShop_HERO_02'], picked: 'TB_BaconShop_HERO_01', placement, tierups: [] })));
+  }
+}
+
 test('known limit: the timings minus the comps, when the games without either are 5 installations\' and every game with a comp has a whole list', {
   todo: 'docs/analytics-metrics.md, bg.comp.records: a combination of the bases of two views (the slice, the games with a comp, the games with a whole tier list)',
 }, () => {
   const kit = recordsKit({ views: VIEWS });
   const pool = bgAuditPool(kit);
-  laggard(pool);
-  // Installs 8-12 leave twice each before their tavern leaves tier 1, with an empty board (no comp): places 8 and 7.
-  for (let n = 8; n <= 12; n++) {
-    pool.add(n, ...[8, 7].map(placement => battlegrounds({ offered: ['TB_BaconShop_HERO_01', 'TB_BaconShop_HERO_02'], picked: 'TB_BaconShop_HERO_01', placement, tierups: [] })));
-  }
+  laggardAndLeavers(pool);
   kit.refresh();
   // The slice 73 games of 12 installations; the games with a comp 60 of 6 and those with a whole list 63 of 7 are each
   // 10 games of 5 installations short of it (installs 8-12, plus install 7 for the comps): both pairs pass, all
   // published. The tier-2 row minus the comps is install 7's three games, and every game with a comp is in the row.
   assert.deepEqual(bgAudit(pool, bgPublished(kit, KEYS, ALL)), []);
+});
+
+test('known limit, the mirror way: the comps minus the timings, when every game with a whole list has a comp and a reconnect keeps its comp', {
+  todo: 'docs/analytics-metrics.md, bg.comp.records: a combination of the bases of two views, both ways (review round 2, M2)',
+}, () => {
+  const kit = recordsKit({ views: VIEWS });
+  const pool = bgAuditPool(kit);
+  reconnects(pool);
+  kit.refresh();
+  // The slice 72 games of 12 installations; the games with a comp 62 of 7 and the tier-2 row 60 of 6 are each 10 or 12
+  // games of 5 or 6 installations short of it: both pairs pass, all published. The comps minus the tier-2 row are
+  // install 7's two games after a reconnect, places 1 and 2: it lasts as long as reconnects do, not only while older
+  // apps send no comp.
+  assert.deepEqual(bgAudit(pool, bgPublished(kit, KEYS, ALL)), []);
+});
+
+/** The comps (each with places) and the tier-2 row of a slice's answers, or null when one is not published. */
+function compsAndRow2(data) {
+  const comps = data('bg-comps');
+  const row2 = data('bg-tierups').rows.find(r => r.tier === 2)?.placement;
+  if (!row2 || comps.suppressed !== 0 || comps.rows.length !== 2 || !comps.rows.every(r => r.placement?.dist)) return null;
+  const sum = f => comps.rows.reduce((a, r) => a + f(r.placement), 0);
+  return { comps: { n: sum(p => p.n), places: sum(placeSum) }, row2: { n: row2.n, places: placeSum(row2) } };
+}
+
+test('A6 round 4: under noise both ways of the limit read install 7\'s games only roughly', () => {
+  // Without noise each subtraction is exact: the tier-2 row minus the comps is install 7's three games of an older app
+  // (places 8, 8, 7: sum 23), the comps minus the tier-2 row its two games after a reconnect (1, 2: sum 3). With it every
+  // count and sum takes its own shift: the same subtraction gives other numbers under other keys, and the reader
+  // cannot tell which is right. Measured over 2,000 keys (handover-D1): the games off by 2.1 and 1.6 on average (6 at
+  // most), the place sum by 8.2 and 8.3 (29 and 32 at most).
+  const ways = [
+    { build: laggardAndLeavers, read: x => ({ n: x.row2.n - x.comps.n, places: Math.round(x.row2.places - x.comps.places) }), truth: { n: 3, places: 23 } },
+    { build: reconnects, read: x => ({ n: x.comps.n - x.row2.n, places: Math.round(x.comps.places - x.row2.places) }), truth: { n: 2, places: 3 } },
+  ];
+  for (const { build, read, truth } of ways) {
+    const fill = kit => build({ add: (n, ...g) => kit.add(n, ...g) });
+    const [exact] = noisyReads(VIEWS, [null], fill, data => read(compsAndRow2(data)));
+    assert.deepEqual(exact, truth);
+    const reads = noisyReads(VIEWS, noiseKeys(), fill, compsAndRow2);
+    // The noise moves numbers, not what is published: every key publishes the numbers of the subtraction.
+    assert.equal(reads.includes(null), false);
+    const values = reads.map(read);
+    assert.ok(new Set(values.map(v => v.n)).size > 1 && new Set(values.map(v => v.places)).size > 1, JSON.stringify(values));
+  }
+});
+
+test('A6 round 4: a comp\'s share counts its own games, the number every other field of the row publishes', () => {
+  // Under noise the share's num is the comp's published games, its den the published games with a comp: a num counted
+  // as games of the games with a comp took their shift, a second reading of the comp's games (round 2).
+  for (const key of noiseKeys(8)) {
+    const kit = recordsKit({ views: [view], noise: key });
+    games(kit);
+    kit.refresh();
+    for (const row of kit.answer('bg-comps', { mode: 'solo' }).data.rows) {
+      assert.deepEqual([row.share.num, row.placement.n, row.top.den, row.first.den], Array(4).fill(row.games), `${key.slice(0, 2)} ${row.comp}`);
+    }
+    kit.close();
+  }
 });
 
 test('every window of the line: the last 7 days inside the last 30 inside the patch, and the unknown build apart', () => {
