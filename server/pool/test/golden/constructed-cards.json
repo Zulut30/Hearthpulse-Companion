@@ -1,0 +1,519 @@
+{
+  "v": 2,
+  "source": "game_records",
+  "view": "constructed-cards",
+  "metric": "constructed.card",
+  "rulesVersion": "cons-card-1",
+  "derivers": {
+    "deck": "deck-1"
+  },
+  "available": true,
+  "reason": null,
+  "published": 1795694400000,
+  "stale": false,
+  "thresholds": {
+    "minInstalls": 5,
+    "minGames": 10
+  },
+  "period": {
+    "line": "constructed",
+    "patch": "b255790",
+    "builds": [
+      255790,
+      255790
+    ],
+    "window": "patch",
+    "fromDay": 20773,
+    "toDay": 20783
+  },
+  "windows": [
+    {
+      "patch": "b255790",
+      "window": "patch"
+    },
+    {
+      "patch": "b255790",
+      "window": "7d"
+    },
+    {
+      "patch": "b255790",
+      "window": "30d"
+    },
+    {
+      "patch": "unknown",
+      "window": "30d"
+    }
+  ],
+  "data": {
+    "games": 50,
+    "installs": 11,
+    "quality": "ok",
+    "rows": [
+      {
+        "card": "CORE_YOP_001",
+        "dbf": 97377,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": {
+          "num": 29,
+          "den": 49,
+          "value": 0.592,
+          "low": 0.452,
+          "high": 0.718,
+          "rankable": false
+        },
+        "playedWinrate": {
+          "num": 17,
+          "den": 28,
+          "value": 0.607,
+          "low": 0.424,
+          "high": 0.764,
+          "rankable": false
+        },
+        "quality": "ok"
+      },
+      {
+        "card": "CORE_SCH_713",
+        "dbf": 102224,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "EDR_840",
+        "dbf": 114654,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "EDR_856",
+        "dbf": 115139,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "EDR_820",
+        "dbf": 115198,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "TLC_902",
+        "dbf": 117686,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "TIME_020",
+        "dbf": 120074,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "TIME_020t1",
+        "dbf": 120082,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "TIME_020t2",
+        "dbf": 120083,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "END_004",
+        "dbf": 121058,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "CATA_526",
+        "dbf": 122770,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "CATA_528",
+        "dbf": 122773,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "BE_204",
+        "dbf": 128215,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "BE_877",
+        "dbf": 130729,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "BE_771",
+        "dbf": 131262,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "BE_013",
+        "dbf": 132339,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "BE_014",
+        "dbf": 132347,
+        "decks": {
+          "num": 50,
+          "den": 50,
+          "value": 1,
+          "low": 0.929,
+          "high": 1,
+          "rankable": true
+        },
+        "deckWinrate": {
+          "num": 23,
+          "den": 49,
+          "value": 0.469,
+          "low": 0.337,
+          "high": 0.606,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      },
+      {
+        "card": "CORE_UNG_205",
+        "dbf": 102227,
+        "decks": {
+          "num": 30,
+          "den": 50,
+          "value": 0.6,
+          "low": 0.462,
+          "high": 0.724,
+          "rankable": false
+        },
+        "deckWinrate": {
+          "num": 18,
+          "den": 30,
+          "value": 0.6,
+          "low": 0.423,
+          "high": 0.754,
+          "rankable": false
+        },
+        "played": {
+          "num": 6,
+          "den": 29,
+          "value": 0.207,
+          "low": 0.098,
+          "high": 0.384,
+          "rankable": false
+        },
+        "playedWinrate": {
+          "num": 6,
+          "den": 6,
+          "value": null,
+          "low": null,
+          "high": null,
+          "rankable": false
+        },
+        "quality": "small_sample"
+      },
+      {
+        "card": "CAP_405",
+        "dbf": 127067,
+        "decks": {
+          "num": 20,
+          "den": 50,
+          "value": 0.4,
+          "low": 0.276,
+          "high": 0.538,
+          "rankable": false
+        },
+        "deckWinrate": {
+          "num": 5,
+          "den": 19,
+          "value": 0.263,
+          "low": 0.118,
+          "high": 0.488,
+          "rankable": false
+        },
+        "played": null,
+        "playedWinrate": null,
+        "quality": "small_sample"
+      }
+    ]
+  }
+}

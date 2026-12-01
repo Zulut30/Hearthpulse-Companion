@@ -291,26 +291,55 @@ marks the cells precise enough to compare. Display: U1, the meta page; the oppon
 
 ### `constructed.deck`: popular deck lists
 
-Status: defined.
+Status: implemented, rules `cons-deck-1` (`server/pool/node/records/views/constructed-decks.mjs`).
 
-Ranked game records with a readable deck code; slices: format, rank bucket, class. A list is its key (cards and
-copies; card order, hero skin and format ignored, the sideboard left out). It is published only from 50 games
-(`minDeckGames`) of 5 installations (the owner's Q5), with its canonical code: re-encoded with the class's default
-hero, never a code as a player sent it, never a deck name. `winrate`: games of the list won / its games with W or L;
-`vsClass`: the same against each opponent class, each cell with its own thresholds; `secs`, `turns`: mean length in
-seconds and in player turns (never rankable). Order: `winrate`. Display: U1, the meta page.
+Ranked game records with a readable deck code; slices: format, rank bucket, class (`cls` optional: every class). A
+list is its key (cards and copies; card order, hero skin and format ignored, the sideboard left out). It is published
+only from 50 games (`minDeckGames`) of 5 installations (the owner's Q5), with its canonical code: re-encoded with the
+class's default hero and the record's format, never a code as a player sent it, never a deck name, and with the
+sideboard (E.T.C.'s band, Zilliax's modules) the most installations of the list played, from 5 of them, so that it
+imports whole; no sideboard reaches 5, no sideboard. A code whose hero is of another class than the game's is a deck
+the client still held from an earlier game: that game counts in its class only. `winrate`: games of the list won / its
+games with W or L; `vsClass`: the same against each of the eleven classes, each cell with its own thresholds, `null`
+where it is not published; `secs`, `turns`: mean length in seconds and in player turns (never rankable). Every game of
+the class holds its lists through the server's archetype of each (every game of it, as `constructed.archetype` counts
+them), and a list's won or lost games, which its `winrate` stands on, are split by its `vsClass` cells (nested
+groups): a list, its win rate or a cell is hidden when the rest would come from fewer than 5 installations or 10
+games; a tie is no part of a difference. Order: `winrate`. Display: U1, the meta page.
 
 ### `constructed.card`: cards of a class
 
-Status: defined.
+Status: implemented, rules `cons-card-1` (`server/pool/node/records/views/constructed-cards.mjs`).
 
 Ranked game records with a class and a readable deck code (without the list a played card cannot be told from a
-created one); slices: format, rank bucket, class. `decks`: games whose list holds the card / the class's games;
-`deckWinrate`: those games won / those with W or L; `played`: games in which a deck copy was played / games whose list
-holds the card; `playedWinrate`: those games won / those with W or L. Shares are of games, not of distinct lists.
-A deck copy is a play whose card id is in the list, so a generated copy of a listed card counts as played and a
-listed card whose id changed in the hand does not: `played` and `playedWinrate` are approximate. Order: `decks`.
-Display: U5, the card page.
+created one; a code with a hero of another class is left out, as for `constructed.deck`); slices: format, rank
+bucket, class (`cls` required: a neutral card is asked for class by class). Only the lists that pass the thresholds by
+themselves in the slice and window count: 5 installations and 10 games, and as many won or lost (the coordinator's
+decision on M1 of the C3 review). The lists are chosen down the rank buckets and the windows of a patch (review M2 of
+C3 round 2): a list counts only when it counts in each bucket and window right around the slice's (`all` around the
+leagues and `d4-legend`, `d4-legend` around `legend`, `diamond` and `d4-legend` around `d4-1`; the patch around its 30
+days, those around its 7) and its games there beyond the slice's are none or pass the same thresholds, so a list a
+wider bucket or window leaves out is in no narrower one. And a list counts only while the other games of its
+archetype (the server's, as `constructed.archetype` counts them) are none or pass the same thresholds. The numbers
+describe the lists 5 installations played, not every list: a rare list, or one installation's variant of a popular
+one, is in no card.
+`decks`: games of the counted lists whose list holds the card / the class's games of the counted lists (the slice's
+`games` and `installs`); `deckWinrate`: those games won / those with W or L; `played`: games in which a deck copy was
+played / games whose list holds the card and whose record lists its plays (a game without a replay counts in `decks`
+and `deckWinrate` only); `playedWinrate`: those games won / those with W or L. Shares are of games, not of distinct
+lists. A deck copy is a play whose card id is in the list, so a generated copy of a listed card counts as played and a
+listed card whose id changed in the hand does not: `played` and `playedWinrate` are approximate. A card the server's
+card map does not know has `card: null` and no played numbers. Nested groups: the classes split the slice and every
+game of the class holds the counted lists, so a class hidden in `constructed.class`, or whose other games come from
+fewer than 5 installations or 10 games, lists no card; the games in which the card was played are a group inside the
+card's, so `played` and `playedWinrate` are hidden when the rest would come from fewer than 5 installations or 10
+games, and both need 5 installations among the games the card was played in (a share's `num` is its group's own count,
+A6 round 4). Each card row is whole counted lists: two cards, a card and a published list of `constructed.deck`, or a
+card and an archetype of `constructed.archetype`, of any rank bucket and window, differ by whole lists or games of 5
+installations; combinations of more groups across several coordinates are a known limit of the nesting check
+([rules for every record view](#rules-for-every-record-view)). The games in which two cards were played may still nest
+(a combo played together), and that difference is not compared. Order: `decks`.
+Display: U5, the card page, captioned as the lists 5 installations or more played.
 
 ### `constructed.choice`: choices from a source card
 
