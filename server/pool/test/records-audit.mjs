@@ -183,6 +183,34 @@ export function auditPool(kit) {
   };
 }
 
+/**
+ * The whole numbers of a view's answers that the noise does not move (A6 round 4): `build(key)` makes a kit with that
+ * noise key and the same records and runs the pass; `ask(kit)` gives the answers' data to compare. A count published
+ * through a helper (`totals`, `count`, `rate`, `mean`, `placement`) moves under some of the keys; one that never moves
+ * was published as it is, unless it is no count (installations, a coordinate, a threshold). Returns the paths of the
+ * steady numbers with every index as `*` ('rows.*.installs'), sorted.
+ */
+export function steadyNumbers(build, ask, keys = 8) {
+  const runs = Array.from({ length: keys }, (_, k) => {
+    const kit = build(`${(k + 1).toString(16)}`.repeat(64).slice(0, 64));
+    try { return leaves(ask(kit)); } finally { kit.close(); }
+  });
+  const steady = new Set();
+  for (const [path, value] of runs[0]) {
+    if (!Number.isSafeInteger(value)) continue;
+    if (runs.every(run => run.get(path) === value)) steady.add(path.replace(/(^|\.)\d+(?=\.|$)/g, '$1*'));
+  }
+  return [...steady].sort();
+}
+
+/** Every leaf of a JSON value by its path ('rows.0.games'). */
+function leaves(value, path = '', out = new Map()) {
+  if (value !== null && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) leaves(v, path === '' ? k : `${path}.${k}`, out);
+  } else out.set(path, value);
+  return out;
+}
+
 /** Whether a record of the pool is in a published Constructed window ({patch, window}) on the kit's day. */
 export function windowOf(kit, { patch, window }) {
   const w = windowsOf(kit.patches, 'constructed', kit.today).find(x => x.patch === patch && x.window === window);

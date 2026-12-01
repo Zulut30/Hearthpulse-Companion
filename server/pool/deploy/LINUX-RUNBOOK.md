@@ -210,6 +210,11 @@ The service computes Hearthpulse's own numbers from game records and serves them
 minute when due (new records wait 30 minutes after the last pass, views a deletion withdrew 10 minutes; a new day or a
 new version rebuild at once), in one transaction; no migration (`snap` rows `records` and `records:<view>`). Deletions
 can so make a pass every 10 minutes: a known limit (analytics-records.md, "Nested groups"), not a fault.
+
+Published counts carry the pool's noise (analytics-records.md, "Noise"). Its key is the `snap` row `records-key`, 32
+random bytes the first pass made: no host setting, nothing to configure. Keep it with the database (a backup and a
+restore carry it); never delete, edit or copy it elsewhere, never print it. Without the row the next pass makes a new
+key and every published count takes a new shift once, which gives anyone who saved the old numbers a second reading.
 `/healthz` shows `records: {built, views, published, withdrawn, failed, passMs}`: `passMs` is how long the last pass
 took, and the whole service waits that long (a pass is synchronous). Until the first view is merged (wave 2) no view
 is loaded and every `/v2/analytics/records/<view>` answers the service's 404 `{"ok":false,"error":"unknown_view"}`.
