@@ -169,11 +169,13 @@ npx wrangler d1 execute hearthpulse-pool --remote --file=migrations/0004_meta.sq
   kept, of 5 installs or more; a comparison cell under 5 installs or 10 games is `null`; at most 200 pairs. No
   install id, record id or deck in the answer. The window ends today (a record dated tomorrow waits a day). Built
   in the same rebuild as the summary into `snap` row `mull-pairs` (no migration), deleted with it by
-  `/v1/events/forget` and the clean-up in one batch, answered `Cache-Control: no-store`; `400` for a missing or
+  `/v1/events/forget`, and by the clean-up when it deletes a record or records came in since the build, in one batch,
+  answered `Cache-Control: no-store`; `400` for a missing or
   malformed parameter, `503` with `Retry-After` when deletions kept overtaking the build. The numbers are an
   observed association with a nominal interval, not a causal effect (see the catalogue).
 - Deletion fence for both views of the records: `snap` row `events-rev` counts deletions (`last_row`). A forget and
-  the clean-up raise it in the batch that deletes the records and the views; a build reads it first and publishes
+  the clean-up raise it in the batch that deletes the records and withdraws the views (the clean-up: only when it
+  deletes a record or records came in since the build); a build reads it first and publishes
   both views in one batch only while it is unchanged, else it counts again. No migration: the row appears on the
   first deletion. Behind nginx the route must be in the
   location's list (`deploy/nginx-source-capture.conf`).

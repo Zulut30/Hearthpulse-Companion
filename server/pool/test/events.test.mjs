@@ -611,14 +611,32 @@ test("forget withdraws the pair table with the summary, and the rebuilt table ha
   assert.deepEqual((await (await pairs(wide)).json()).pairs, [{ a: "CARD_A", b: "CARD_B", installs: 5, both: [200, 120], onlyA: null, onlyB: null, none: null }]);
 });
 
-test("the clean-up withdraws the pair table too, and an empty pool answers an empty list", async () => {
+test("the clean-up withdraws the summary and the pair table when it deletes a record or records came in, not otherwise", async () => {
   const env = sqlite();
+  const views = () => env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs')").get().n;
+  const old = (n) => env.db.prepare("INSERT INTO e (id, iid, day, mode, fmt, v, body) VALUES (?, ?, ?, 'ranked', 'standard', 1, '{}')")
+    .run(`old${n}`, install(2), TODAY - 181);
   const empty = await pairs(env);
   assert.equal(empty.status, 200);
   assert.deepEqual((await empty.json()).pairs, []);
-  assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode = 'mull-pairs'").get().n, 1);
+  assert.equal(views(), 2, "an empty pool publishes both");
+
   await pruneEvents(env);
-  assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode = 'mull-pairs'").get().n, 0);
+  assert.equal(views(), 2, "nothing deleted, nothing new: the next read builds nothing");
+  await send(env, install(1), 1, 1, {});
+  await pruneEvents(env);
+  assert.equal(views(), 0, "a record came in since the build");
+
+  old(1);
+  await rebuildEvents(env, true);
+  await pruneEvents(env);
+  assert.equal(views(), 0, "an old record deleted");
+  old(2);
+  await rebuildEvents(env, true);
+  await send(env, install(1), 1, 1, {});
+  await pruneEvents(env);
+  assert.equal(views(), 0, "an old record deleted and a new one in: the same count, other records");
+  assert.equal(env.db.prepare("SELECT COUNT(*) AS n FROM e").get().n, 2);
 });
 
 test("GET /v1/events/mulligan-pairs answers 400 to a missing or malformed format or class", async () => {

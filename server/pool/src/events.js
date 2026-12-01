@@ -9,8 +9,8 @@
 // per day and, for each mode, format and class of the Casual, Arena and Brawl games, the most picked Discover options
 // and the mulligan keep rate per card, each from MIN_CELL games of MIN_PLAYERS installs or more. The same build makes
 // the opening-hand pair table (/v1/events/mulligan-pairs, metric mulligan.pair_winrate of docs/analytics-metrics.md).
-// Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a forget or a
-// clean-up withdraws both published views with the records.
+// Records are pseudonymous personal data (ADR 0011): one install's records are never published, and a forget withdraws
+// both published views with the records (the clean-up: when it deletes one, or records came in since the build).
 // A finished Arena run is one record of its own (mode "arena_run", contract K1 of TASK-2026-11-26-pro-collection). The
 // Node service also builds the views of node/records from the records (docs/analytics-records.md): a deletion
 // withdraws them in its batch too, but only when it deletes a record.
@@ -257,13 +257,18 @@ export async function forgetEvents(body, env, reply) {
   return reply({ ok: true, deleted: changes(result) });
 }
 
-/** Deletes records older than KEEP_DAYS and the events' old daily counters. */
+// The clean-up withdraws the summary and the pair table only when they no longer count what is stored: it deletes a
+// record, or records came in since their build (a view's last_row is the number of records it read). Read before the
+// delete, in its batch: a deletion that only makes up for new records still withdraws them.
+const WITHDRAW_CHANGED = `${WITHDRAW} AND (EXISTS (SELECT 1 FROM e WHERE day < ?1) OR last_row <> (SELECT COUNT(*) FROM e))`;
+
+/** Deletes records older than KEEP_DAYS and the events' old daily counters, and withdraws what they change. */
 export async function pruneEvents(env, today = Math.floor(Date.now() / DAY)) {
   await env.DB.batch([
     env.DB.prepare(WITHDRAW_RECORDS + "day < ?1)").bind(today - KEEP_DAYS),
+    env.DB.prepare(WITHDRAW_CHANGED).bind(today - KEEP_DAYS),
     env.DB.prepare("DELETE FROM e WHERE day < ?1").bind(today - KEEP_DAYS),
     env.DB.prepare("DELETE FROM equota WHERE day < ?1").bind(today - 7),
-    env.DB.prepare(WITHDRAW),
     env.DB.prepare(DELETED).bind(Date.now()),
   ]);
 }
