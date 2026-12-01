@@ -12,8 +12,9 @@ export const modes = ['bg', 'duos'];
 export const query = battlegroundsQuery;
 
 const TIERS = Object.freeze([2, 3, 4, 5, 6, 7]);
-// Row t is inside row t - 1, and the two would tell the mean place of the games between them. The foundation knows no
-// ordered coordinate: row t carries tier2 ... tier<t>, each `overlap`, so it is checked against every row below it.
+// The slice is every record of the mode and MMR range, as in the other three views; row 2 is inside it and row t inside
+// row t - 1 (the two would tell the places between them). No ordered coordinate in the foundation: row t carries tier2
+// ... tier<t>, each `overlap`, so it is checked against every row below it.
 export const nesting = Object.fromEntries(TIERS.map(tier => [`tier${tier}`, 'overlap']));
 
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', rows: Object.freeze([]) });
@@ -26,15 +27,16 @@ function rowCoords(coords, tier) {
 }
 
 /**
- * Of a record's tier-up list: the first turn the tavern was at tier 2, 3, ... or higher, up to the highest it reached (a
- * tavern goes up one tier at a time, so that is the tier's own turn); empty when it never left tier 1.
+ * The turns of a whole tier-up list (tier 2, 3, ... in a row), tier 2 first; empty for any other list (QA Q1: after a
+ * reconnect a game lists only what followed it, [[10, 5]]), for an empty one (never left tier 1) and without one.
  */
-function firstTurns(list) {
+function turnsOf(list) {
   if (!Array.isArray(list)) return [];
-  const steps = list.filter(s => Array.isArray(s) && Number.isSafeInteger(s[0]) && s[0] >= 0 && TIERS.includes(s[1]));
-  const top = Math.max(1, ...steps.map(s => s[1]));
   const turns = [];
-  for (let tier = TIERS[0]; tier <= top; tier++) turns.push(Math.min(...steps.filter(s => s[1] >= tier).map(s => s[0])));
+  for (const step of list) {
+    if (!Array.isArray(step) || step[1] !== TIERS[turns.length] || !Number.isSafeInteger(step[0]) || step[0] < 0) return [];
+    turns.push(step[0]);
+  }
   return turns;
 }
 
@@ -43,8 +45,7 @@ export const start = () => new Map();
 export function add(acc, rec) {
   const game = gameOf(rec);
   if (!game) return;
-  const turns = firstTurns(rec.body.bg?.tierups);
-  if (turns.length === 0) return;
+  const turns = turnsOf(rec.body.bg.tierups);
   for (const slice of slicesOf(acc, rec, game.mode, coords => Object.assign(new Group(coords), { tiers: new Map() }))) {
     slice.add(rec.iid);
     turns.forEach((turn, i) => {

@@ -9,8 +9,9 @@ export const rules = 'bg-rec-comp-1';
 export const line = 'battlegrounds';
 export const modes = ['bg', 'duos'];
 export const query = battlegroundsQuery;
-// A record has one comp: the rows split the slice, and its rest after the published rows passes the thresholds too.
-export const nesting = { comp: 'split' };
+// The slice is every record of the mode and MMR range, as in the other three views (review M1); the records with a comp
+// (`has: 'comp'`, the share's denominator) are a group inside it, and the comps split that group.
+export const nesting = { has: 'split', comp: 'split' };
 
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', suppressed: null, rows: Object.freeze([]) });
 
@@ -18,12 +19,14 @@ export const start = () => new Map();
 
 export function add(acc, rec) {
   const game = gameOf(rec);
-  const comp = game && rec.body.bg.comp;
-  if (typeof comp !== 'string') return;
-  for (const slice of slicesOf(acc, rec, game.mode, coords => Object.assign(new Group(coords), { comps: new Map() }))) {
+  if (!game) return;
+  const comp = rec.body.bg.comp;
+  for (const slice of slicesOf(acc, rec, game.mode, coords => Object.assign(new Group(coords), { withComp: new Group({ ...coords, has: 'comp' }), comps: new Map() }))) {
     slice.add(rec.iid);
+    if (typeof comp !== 'string') continue;
+    slice.withComp.add(rec.iid);
     let r = slice.comps.get(comp);
-    if (!r) slice.comps.set(comp, r = Object.assign(new Group({ ...slice.coords, comp }), { comp, places: [], top: 0, first: 0 }));
+    if (!r) slice.comps.set(comp, r = Object.assign(new Group({ ...slice.withComp.coords, comp }), { comp, places: [], top: 0, first: 0 }));
     r.add(rec.iid);
     r.places.push(game.place);
     if (game.top) r.top++;
@@ -31,13 +34,13 @@ export function add(acc, rec) {
   }
 }
 
-export const groups = acc => [...acc.values()].flatMap(slice => [slice, ...slice.comps.values()]);
+export const groups = acc => [...acc.values()].flatMap(slice => [slice, slice.withComp, ...slice.comps.values()]);
 
 export function finish(acc, ctx) {
   const { stats } = ctx;
   return finishSlices(acc, ctx, slice => {
     const { rows, suppressed } = stats.rows(slice.comps.values(), r => {
-      const share = stats.rate(r.games, slice.games, slice);
+      const share = stats.rate(r.games, slice.withComp.games, slice.withComp);
       const placement = stats.placement(r.places, r, lastPlace(slice.coords.mode));
       const top = stats.rate(r.top, r.games, r);
       const first = stats.rate(r.first, r.games, r);

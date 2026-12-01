@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as view from '../node/records/views/bg-tierups.mjs';
 import { battlegrounds, recordsKit } from './records-kit.mjs';
-import { golden, meanByHand, repeat } from './bg-records-kit.mjs';
+import { bgAudit, bgAuditPool, bgPublished, golden, meanByHand, repeat } from './bg-records-kit.mjs';
 
 const HIDDEN = { games: null, installs: null, quality: 'small_sample', rows: [] };
 /** A tier row by hand: its games, installations, mean turn (never rankable) and mean place (rankable within 0.3). */
@@ -33,8 +33,9 @@ test('AC16: each tier\'s mean first turn and the mean place of the games that re
   games(kit);
   assert.equal(kit.refresh().built, true);
   const d = kit.answer('bg-tierups', { mode: 'solo' }).data;
-  // Games 1 and 2 of each installation: 20 of 10; games 3 and 4 count nowhere. No suppressed count (contract K5).
-  assert.deepEqual([d.games, d.installs, d.quality, 'suppressed' in d], [20, 10, 'ok', false]);
+  // The slice is every game, 40 of 10 installations; games 3 and 4 count in the totals only, in no row. No suppressed
+  // count (contract K5).
+  assert.deepEqual([d.games, d.installs, d.quality, 'suppressed' in d], [40, 10, 'ok', false]);
   const places = [...repeat([1], 10), ...repeat([5, 7], 5)];
   assert.deepEqual(d.rows, [
     // Tiers 2-4: both games, turns 2 and 3, 4 and 5, 6 and 7, ten times each; places 1 ten times, 5 and 7 five times (3.5).
@@ -49,13 +50,51 @@ test('AC16: each tier\'s mean first turn and the mean place of the games that re
   assert.deepEqual([d.rows[3].turn, d.rows[3].placement], [{ n: 10, mean: 8, low: 8, high: 8, rankable: false }, { n: 10, mean: 1, low: 1, high: 1, rankable: true }]);
 });
 
-test('a turn is a round, 0 before the first shop; a tier the tavern passed over counts with the turn of the tier above', () => {
+test('a turn is a round, 0 before the first shop', () => {
   const kit = recordsKit({ views: [view] });
-  // Tier 2 before the first shop (turn 0), tier 3 on turn 3, then tier 5 on turn 7 without tier 4.
-  for (let n = 1; n <= 5; n++) kit.add(n, ...[3, 6].map(placement => battlegrounds({ tierups: [[0, 2], [3, 3], [7, 5]], placement })));
+  // Tier 2 before the first shop (turn 0), tier 3 on turn 3, tier 4 on turn 5.
+  for (let n = 1; n <= 5; n++) kit.add(n, ...[3, 6].map(placement => battlegrounds({ tierups: [[0, 2], [3, 3], [5, 4]], placement })));
   kit.refresh();
   const d = kit.answer('bg-tierups', { mode: 'solo' }).data;
-  assert.deepEqual(d.rows.map(r => [r.tier, r.games, r.turn.mean]), [[2, 10, 0], [3, 10, 3], [4, 10, 7], [5, 10, 7]]);
+  assert.deepEqual(d.rows.map(r => [r.tier, r.games, r.turn.mean]), [[2, 10, 0], [3, 10, 3], [4, 10, 5]]);
+});
+
+test('QA Q1: only a whole list counts, tier 2, 3, ... in a row; a list after a reconnect or with a skipped tier is in no row', () => {
+  const kit = recordsKit({ views: [view] });
+  // Whole lists: installs 1-10, two games each reaching tier 5 on turns 2, 4, 6, 8, places 1 and 2 (installs 6-10: 3
+  // and 4). Not whole: installs 1-5 twice [[10, 5]] (back after a reconnect at tier 4), place 5; installs 6-10 once
+  // [[7, 3], [9, 4]] (back at tier 2), place 6, and once [[2, 2], [6, 4]] (tier 3 skipped), place 7.
+  for (let n = 1; n <= 10; n++) {
+    kit.add(n, ...(n <= 5 ? [1, 2] : [3, 4]).map(placement => battlegrounds({ tierups: [[2, 2], [4, 3], [6, 4], [8, 5]], placement })));
+  }
+  for (let n = 1; n <= 5; n++) kit.add(n, ...[5, 5].map(placement => battlegrounds({ tierups: [[10, 5]], placement })));
+  for (let n = 6; n <= 10; n++) kit.add(n, battlegrounds({ tierups: [[7, 3], [9, 4]], placement: 6 }), battlegrounds({ tierups: [[2, 2], [6, 4]], placement: 7 }));
+  kit.refresh();
+  // The slice is all 40 games of 10 installations; each tier row is the 20 whole games, turns 2, 4, 6 and 8 exactly.
+  // Read as "tier t or higher" (round 1), [[10, 5]] put turn 10 on tiers 2-4 too: 4.625, 6.125, 7.375 and 8.667.
+  const d = kit.answer('bg-tierups', { mode: 'solo' }).data;
+  assert.deepEqual([d.games, d.installs], [40, 10]);
+  const places = [...repeat([1, 2], 5), ...repeat([3, 4], 5)];
+  assert.deepEqual(d.rows, [2, 4, 6, 8].map((turn, i) => tier(i + 2, 20, 10, repeat([turn], 20), places)));
+});
+
+test('review m4: a tier row of an MMR range is no line\'s only hidden part (the path B of review A6 M1, in Battlegrounds)', () => {
+  const kit = recordsKit({ views: [view] });
+  const pool = bgAuditPool(kit);
+  // At 6000: installs 1-5 reach tier 3 twice (places 1, 3); install 6 stops at tier 2 three times (8, 8, 7). At 9000:
+  // installs 7-11 reach tier 3 twice (2, 4); installs 12-16 stop at tier 2 twice (5, 6).
+  for (let n = 1; n <= 5; n++) pool.add(n, ...[1, 3].map(placement => battlegrounds({ placement, mmr: 6000, tierups: [[2, 2], [4, 3]] })));
+  pool.add(6, ...[8, 8, 7].map(placement => battlegrounds({ placement, mmr: 6000, tierups: [[2, 2]] })));
+  for (let n = 7; n <= 11; n++) pool.add(n, ...[2, 4].map(placement => battlegrounds({ placement, mmr: 9000, tierups: [[2, 2], [4, 3]] })));
+  for (let n = 12; n <= 16; n++) pool.add(n, ...[5, 6].map(placement => battlegrounds({ placement, mmr: 9000, tierups: [[2, 2]] })));
+  kit.refresh();
+  // Tier 3 at 6000 is tier 2 there without install 6's three games: hidden. Tier 3 of all is that hidden row and tier 3
+  // at 8000+ exactly, so 8000+'s goes too; else all − 8000+ would give 6000's back, and tier 2 at 6000 minus it install
+  // 6's places, 23 (review: open on the foundation before A6 round 2). Left: tier 2 everywhere, tier 3 of all.
+  const rows = mmr => kit.answer('bg-tierups', { mode: 'solo', mmr }).data.rows.map(r => [r.tier, r.games, r.installs]);
+  assert.deepEqual([rows('all'), rows('6000-7999'), rows('8000+')], [[[2, 33, 16], [3, 20, 10]], [[2, 13, 6]], [[2, 20, 10]]]);
+  const queries = ['all', '6000-7999', '8000+'].map(mmr => ({ mode: 'solo', mmr }));
+  assert.deepEqual(bgAudit(pool, bgPublished(kit, ['bg-tierups'], queries)), []);
 });
 
 test('AC16: in Duos the places are 1 to 4, and a Duos record placed above 4 is not counted', () => {

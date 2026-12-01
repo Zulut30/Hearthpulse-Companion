@@ -25,6 +25,7 @@ server/pool/
     loader.mjs               finds derive/*.mjs and views/*.mjs, checks the contract and the catalogue
     derive/<name>.mjs        derivers (deck: B2, archetypes: B1)
     views/<key>.mjs          one view per file (wave 2)
+    battlegrounds.mjs        what the four Battlegrounds views share (D1): query, counted place, slices, order
   data/balance-patches.json  kept by hand (data/README.md)
   test/records-kit.mjs       the test kit for views and derivers
 ```

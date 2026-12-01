@@ -20,7 +20,7 @@
         "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
         "windows": [{"patch":"unknown","window":"30d"}],
         "data": {
-          "games": 35,
+          "games": 45,
           "installs": 10,
           "quality": "ok",
           "suppressed": 0,

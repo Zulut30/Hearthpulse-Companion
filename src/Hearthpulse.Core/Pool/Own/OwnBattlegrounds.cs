@@ -11,22 +11,27 @@ namespace Hearthpulse.Core.Pool.Own;
 public sealed record OwnBgQuery(string Mode, string Mmr = "all", string? Window = null, string? Patch = null);
 
 /// <summary>
-/// A slice of <c>bg-heroes</c>. <see cref="Games"/>, <see cref="Installs"/> and <see cref="Suppressed"/> are null in a
-/// slice of fewer than five installations, which publishes no rows either; <see cref="Quality"/> is <c>ok</c> or
+/// A slice of <c>bg-heroes</c>: every Battlegrounds game of the mode and MMR range, the same games as the slices of the
+/// other three views. <see cref="Games"/>, <see cref="Installs"/> and <see cref="Suppressed"/> are null in a slice of
+/// fewer than five installations, which publishes no rows either; <see cref="Quality"/> is <c>ok</c> or
 /// <c>small_sample</c>; <see cref="Suppressed"/> counts the heroes not listed. Rows come in the pool's order: the heroes
-/// whose placement is precise enough to rank by it, then the others by <see cref="OwnBgHeroRow.Offered"/>.
+/// whose placement is precise enough to rank by it, then the others by <see cref="OwnBgHeroRow.Offered"/>, a row without
+/// it last.
 /// </summary>
 public sealed record OwnBgHeroSlice(int? Games, int? Installs, string Quality, int? Suppressed, IReadOnlyList<OwnBgHeroRow> Rows);
 
 /// <summary>
 /// A hero (card id) of a slice: the games that offered it, the installations of the games it was offered or picked in,
 /// the share of the offers that picked it, and the placement, top (top 4 solo, top 2 in Duos) and first places of the
-/// games that picked it. A number is null below five installations among its own games; <see cref="Quality"/> is
-/// <c>small_sample</c> when any of them has no value.
+/// games that picked it. A number is null below five installations among its own games, <see cref="Offered"/> with the
+/// share it is the denominator of; <see cref="Quality"/> is <c>small_sample</c> when any of them has no value.
 /// </summary>
-public sealed record OwnBgHeroRow(string Hero, int Offered, int Installs, OwnRate? Pick, OwnPlacement? Placement, OwnRate? Top, OwnRate? First, string Quality);
+public sealed record OwnBgHeroRow(string Hero, int? Offered, int Installs, OwnRate? Pick, OwnPlacement? Placement, OwnRate? Top, OwnRate? First, string Quality);
 
-/// <summary>A slice of <c>bg-trinkets</c>, the games offered a trinket; totals and order as <see cref="OwnBgHeroSlice"/>.</summary>
+/// <summary>
+/// A slice of <c>bg-trinkets</c>, every game of the mode and MMR range (a game without trinkets counts in the totals
+/// only); totals and order as <see cref="OwnBgHeroSlice"/>.
+/// </summary>
 public sealed record OwnBgTrinketSlice(int? Games, int? Installs, string Quality, int? Suppressed, IReadOnlyList<OwnBgTrinketRow> Rows);
 
 /// <summary>
@@ -36,26 +41,29 @@ public sealed record OwnBgTrinketSlice(int? Games, int? Installs, string Quality
 public sealed record OwnBgTrinketRow(string Trinket, int Offered, OwnRate? Pick, OwnPlacement? Placement, OwnRate? Top, string Quality);
 
 /// <summary>
-/// A slice of <c>bg-comps</c>, the games with a main tribe of the final board; totals as <see cref="OwnBgHeroSlice"/>;
-/// the comps precise enough to rank by placement first, then the others by games.
+/// A slice of <c>bg-comps</c>, every game of the mode and MMR range (a game without a main tribe of the final board
+/// counts in the totals only); totals as <see cref="OwnBgHeroSlice"/>; the comps precise enough to rank by placement
+/// first, then the others by games.
 /// </summary>
 public sealed record OwnBgCompSlice(int? Games, int? Installs, string Quality, int? Suppressed, IReadOnlyList<OwnBgCompRow> Rows);
 
 /// <summary>
 /// A main tribe of the final board (a tribe id such as <c>MURLOC</c>, or <c>MIXED</c>): its games and installations,
-/// its share of the slice's games, and the placement, top and first places of its games.
+/// its share of the slice's games with a comp, and the placement, top and first places of its games.
 /// </summary>
 public sealed record OwnBgCompRow(string Comp, int Games, int Installs, OwnRate? Share, OwnPlacement? Placement, OwnRate? Top, OwnRate? First, string Quality);
 
 /// <summary>
-/// A slice of <c>bg-tierups</c>, the games whose tavern went up a tier: totals as <see cref="OwnBgHeroSlice"/>, no count
-/// of hidden rows (a tier under the threshold is just absent), the tiers in order.
+/// A slice of <c>bg-tierups</c>, every game of the mode and MMR range (a game whose tier-ups are not a whole list counts
+/// in the totals only): totals as <see cref="OwnBgHeroSlice"/>, no count of hidden rows (a tier under the threshold is
+/// just absent), the tiers in order.
 /// </summary>
 public sealed record OwnBgTierUpSlice(int? Games, int? Installs, string Quality, IReadOnlyList<OwnBgTierUpRow> Rows);
 
 /// <summary>
-/// A tavern tier (2 to 7) and the games that reached it: the mean first turn on which the tavern was at it (a round, 1 the
-/// first shop; never precise enough to rank) and the mean final place of those games.
+/// A tavern tier (2 to 7) and the games whose whole list of tier-ups (tier 2, 3, ... in a row) reached it: the mean turn
+/// on which the tavern got to it (a round, 1 the first shop, 0 before it; never precise enough to rank) and the mean final
+/// place of those games.
 /// </summary>
 public sealed record OwnBgTierUpRow(int Tier, int Games, int Installs, OwnMean? Turn, OwnMean? Placement, string Quality);
 
@@ -158,7 +166,7 @@ public static class OwnBattlegrounds
 
     private static OwnBgHeroSlice Heroes(JsonElement data, int last) =>
         new(Total(data, "games"), Total(data, "installs"), Text(data, "quality"), Total(data, "suppressed"), Rows(data, row => new OwnBgHeroRow(
-            Text(row, "hero"), Count(row, "offered"), Count(row, "installs"), OwnStatsClient.Rate(row.GetProperty("pick")),
+            Text(row, "hero"), Total(row, "offered"), Count(row, "installs"), OwnStatsClient.Rate(row.GetProperty("pick")),
             Places(row.GetProperty("placement"), last), OwnStatsClient.Rate(row.GetProperty("top")), OwnStatsClient.Rate(row.GetProperty("first")),
             Text(row, "quality"))));
 
@@ -194,7 +202,10 @@ public static class OwnBattlegrounds
 
     private static IReadOnlyList<T> Rows<T>(JsonElement data, Func<JsonElement, T> read) => [.. data.GetProperty("rows").EnumerateArray().Select(read)];
 
-    /// <summary>A total of the slice: null where the pool hid it; a missing key or anything but a whole count throws.</summary>
+    /// <summary>
+    /// A count the pool may hide (a slice's total, a hero's offered): null where it did; a missing key or anything but a
+    /// whole count throws.
+    /// </summary>
     private static int? Total(JsonElement x, string name) => x.GetProperty(name).ValueKind == JsonValueKind.Null ? null : Count(x, name);
 
     private static int Count(JsonElement x, string name) =>

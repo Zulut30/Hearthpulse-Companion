@@ -9,18 +9,17 @@ export const rules = 'bg-rec-hero-1';
 export const line = 'battlegrounds';
 export const modes = ['bg', 'duos'];
 export const query = battlegroundsQuery;
-// Hero rows overlap in their slice (a record offers up to four). A row's offers and picks nest only by MMR range and
-// window: what tells them from the row are counts without a place (offered and not picked, picked without an offer),
-// and declaring them inside it would hide the places of every hero picked in most of its offers.
-export const nesting = { hero: 'overlap' };
+// Every group is inside the slice, every record of the mode and MMR range in all four views (review M1); picks split it.
+// Not inside the row: offers and picks differ from it by counts without a place, and declaring them there would hide
+// the places of every hero picked in most of its offers.
+export const nesting = { hero: 'overlap', offer: 'overlap', pick: 'split' };
 
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', suppressed: null, rows: Object.freeze([]) });
 
 /** A hero's row in a slice: the games it was offered or picked in, the offers and picks among them, the picks' places. */
 function heroRow(coords, hero) {
-  const at = { ...coords, hero };
-  return Object.assign(new Group(at), {
-    hero, offer: new Group({ ...at, part: 'offered' }), picks: new Group({ ...at, part: 'picked' }),
+  return Object.assign(new Group({ ...coords, hero }), {
+    hero, offer: new Group({ ...coords, offer: hero }), picks: new Group({ ...coords, pick: hero }),
     chosen: 0, places: [], top: 0, first: 0,
   });
 }
@@ -67,9 +66,11 @@ export function finish(acc, ctx) {
       const placement = stats.placement(r.places, r.picks, lastPlace(slice.coords.mode));
       const top = stats.rate(r.top, r.picks.games, r.picks);
       const first = stats.rate(r.first, r.picks.games, r.picks);
-      return { hero: r.hero, offered: r.offer.games, installs: r.installs.size, pick, placement, top, first, quality: stats.quality(pick, placement, top, first) };
+      // `offered` is the share's denominator: hidden with it (review m1).
+      return { hero: r.hero, offered: stats.enough(r.offer) ? r.offer.games : null, installs: r.installs.size, pick, placement, top, first,
+        quality: stats.quality(pick, placement, top, first) };
     });
-    return { suppressed, rows: byPlacement(stats, rows, r => r.offered, r => r.hero) };
+    return { suppressed, rows: byPlacement(stats, rows, r => r.offered ?? -1, r => r.hero) };
   });
 }
 

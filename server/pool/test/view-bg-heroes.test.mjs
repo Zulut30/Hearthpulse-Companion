@@ -4,8 +4,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as view from '../node/records/views/bg-heroes.mjs';
+import * as tierups from '../node/records/views/bg-tierups.mjs';
 import { battlegrounds, install, recordsKit } from './records-kit.mjs';
-import { golden, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
+import { bgAudit, bgAuditPool, bgPublished, golden, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
 
 const H = n => `TB_BaconShop_HERO_0${n}`;
 const HIDDEN = { games: null, installs: null, quality: 'small_sample', suppressed: null, rows: [] };
@@ -127,21 +128,95 @@ test('AC16: a 6000 record is in all and 6000-7999, 9500 in 8000+, a record witho
 
 test('nesting: a range whose picks all would tell one installation\'s places hides them, and the row stays', () => {
   const kit = recordsKit({ views: [view] });
-  // Installs 1-5 at 6000 pick H1 from H1 and H2 twice, places 1 and 2. Installs 6-10 without a rating pick H2 twice,
-  // place 4. Install 11 without a rating picks H1 twice, places 8 and 8.
-  for (let n = 1; n <= 5; n++) kit.add(n, ...[1, 2].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement, mmr: 6000 })));
-  for (let n = 6; n <= 10; n++) kit.add(n, ...[4, 4].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(2), placement })));
+  // Installs 1-5 at 6000, offered H1 and H2 four times: H1 picked twice (places 1, 2), H2 twice (3, 4). Without a
+  // rating: installs 6-10 pick H3 from H1-H4 twice (5, 6); install 11 picks H1 from H1 and H2 twice (8, 8); install 12
+  // picks H2 from them twice (7, 7).
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n, ...[[H(1), 1], [H(1), 2], [H(2), 3], [H(2), 4]].map(([picked, placement]) => battlegrounds({ offered: [H(1), H(2)], picked, placement, mmr: 6000 })));
+  }
+  for (let n = 6; n <= 10; n++) kit.add(n, ...[5, 6].map(placement => battlegrounds({ offered: [H(1), H(2), H(3), H(4)], picked: H(3), placement })));
   kit.add(11, ...[8, 8].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement })));
+  kit.add(12, ...[7, 7].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(2), placement })));
   kit.refresh();
-  // all − 6000-7999: the slice 12 games of 6 installations, H1's row and its offers the same: published. H1's picks:
-  // all 12, the range 10 of installs 1-5; the difference is install 11's two games, whose places 8 and 8 the two means
-  // would give: the range's picks are hidden, so placement, top and first are null there, and only there.
+  // all 34 games of 12 installations, the range 20 of 5: all − range is 14 of 7. H1's picks: all 12 of 6, the range 10
+  // of installs 1-5; the difference is install 11's two games, whose places 8 and 8 the two means would give: the
+  // range's H1 picks are hidden, and H2's the same way (install 12). The range's picks are then two hidden parts of
+  // it: nothing else goes. H1's row and offers in the range are the range's 20 games: published, so is the share.
   const range = kit.answer('bg-heroes', { mode: 'solo', mmr: '6000-7999' }).data;
-  const h1 = range.rows.find(r => r.hero === H(1));
-  assert.deepEqual([range.games, range.installs], [10, 5]);
-  assert.deepEqual(h1, { hero: H(1), offered: 10, installs: 5, pick: rateByHand(10, 10), placement: null, top: null, first: null, quality: 'small_sample' });
+  assert.deepEqual([range.games, range.installs, range.suppressed], [20, 5, 0]);
+  for (const n of [1, 2]) {
+    assert.deepEqual(range.rows.find(r => r.hero === H(n)),
+      { hero: H(n), offered: 20, installs: 5, pick: rateByHand(10, 20), placement: null, top: null, first: null, quality: 'small_sample' }, `H${n}`);
+  }
   const all = kit.answer('bg-heroes', { mode: 'solo' }).data.rows.find(r => r.hero === H(1));
-  assert.deepEqual([all.offered, all.pick, all.placement], [22, rateByHand(12, 22), placementByHand([1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 8, 8])]);
+  assert.deepEqual([all.offered, all.pick, all.placement], [34, rateByHand(12, 34), placementByHand([...repeat([1, 2], 5), 8, 8])]);
+});
+
+test('review m1: offered goes with the share when the nesting check hides the offers, and such a row comes last', () => {
+  const kit = recordsKit({ views: [view] });
+  // Installs 1-5 at 6000: offered H1 and H2 twice, H1 picked (places 1, 2); offered H3 and H4 twice, H3 picked (5, 6).
+  // Without a rating: install 6 picks H1 from H1 and H2 twice (7, 8); installs 7-11 pick H1 twice with no offer (3, 4).
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n, ...[1, 2].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement, mmr: 6000 })),
+      ...[5, 6].map(placement => battlegrounds({ offered: [H(3), H(4)], picked: H(3), placement, mmr: 6000 })));
+  }
+  kit.add(6, ...[7, 8].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement })));
+  for (let n = 7; n <= 11; n++) kit.add(n, ...[3, 4].map(placement => battlegrounds({ offered: [], picked: H(1), placement })));
+  kit.refresh();
+  // H1's offers: all 12 of 6, the range 10 of installs 1-5: all − range is install 6's two offers, so the range's offers
+  // are hidden, its pick share and its offered with them (offered alone would give 12 − 10 = install 6's 2 games). H1's
+  // row (all 22 of 11, the range 10 of 5) and picks (the same) pass: the row stays with its places. H2's row in the
+  // range has install 6's difference too: hidden. Nothing ranks (places 1 and 2: half-width 0.327); by offered, the
+  // row without one last: H3 and H4 (10 each, then by id), then H1.
+  const range = kit.answer('bg-heroes', { mode: 'solo', mmr: '6000-7999' }).data;
+  assert.deepEqual([range.games, range.installs, range.suppressed], [20, 5, 1]);
+  assert.deepEqual(range.rows.find(r => r.hero === H(1)), {
+    hero: H(1), offered: null, installs: 5, pick: null, placement: placementByHand(repeat([1, 2], 5)), top: rateByHand(10, 10), first: rateByHand(5, 10),
+    quality: 'small_sample',
+  });
+  assert.deepEqual(range.rows.map(r => [r.hero, r.offered]), [[H(3), 10], [H(4), 10], [H(1), null]]);
+  const all = kit.answer('bg-heroes', { mode: 'solo' }).data.rows.find(r => r.hero === H(1));
+  assert.deepEqual([all.offered, all.pick], [12, rateByHand(12, 12)]);
+});
+
+test('QA Q3: heroes without a rankable place are ordered by offered, not by installations or picks', () => {
+  const kit = recordsKit({ views: [view] });
+  // Installs 1-6, five games each: H1 picked from H1 and H5, places 1, 8, 1, 8, 1. Installs 7-16, two games each,
+  // offered H1 and H4: H4 picked (place 2 for odd installs, 7 for even), then H1 picked (1 odd, 8 even).
+  for (let n = 1; n <= 6; n++) kit.add(n, ...[1, 8, 1, 8, 1].map(placement => battlegrounds({ offered: [H(1), H(5)], picked: H(1), placement })));
+  for (let n = 7; n <= 16; n++) {
+    kit.add(n, battlegrounds({ offered: [H(1), H(4)], picked: H(4), placement: n % 2 ? 2 : 7 }), battlegrounds({ offered: [H(1), H(4)], picked: H(1), placement: n % 2 ? 1 : 8 }));
+  }
+  kit.refresh();
+  // Offered: H1 50 (16 installations, 40 picks), H5 30 (6, never picked), H4 20 (10, 10 picks). No place ranks (H1
+  // 23 firsts and 17 eighths, H4 2 and 7). By offered: H1, H5, H4; by installations or picks it would be H1, H4, H5,
+  // and by id H1, H4, H5 too.
+  const d = kit.answer('bg-heroes', { mode: 'solo' }).data;
+  assert.deepEqual(d.rows.map(r => [r.hero, r.offered, r.installs, r.pick.num, r.placement?.rankable ?? null]),
+    [[H(1), 50, 16, 40, false], [H(5), 30, 6, 0, null], [H(4), 20, 10, 10, false]]);
+});
+
+test('the picks split the slice: the timings\' places minus the published picks never leave a rare hero\'s games', () => {
+  const kit = recordsKit({ views: [view, tierups] });
+  const pool = bgAuditPool(kit);
+  // Every game offers H1-H4 and reaches tier 3. Installs 1-5 pick H1 twice (places 1, 3), installs 6-10 H2 (2, 4),
+  // install 11 picks H3 twice (8, 8).
+  const to3 = [[2, 2], [4, 3]];
+  const offered = [H(1), H(2), H(3), H(4)];
+  for (let n = 1; n <= 5; n++) pool.add(n, ...[1, 3].map(placement => battlegrounds({ offered, picked: H(1), placement, tierups: to3 })));
+  for (let n = 6; n <= 10; n++) pool.add(n, ...[2, 4].map(placement => battlegrounds({ offered, picked: H(2), placement, tierups: to3 })));
+  pool.add(11, ...[8, 8].map(placement => battlegrounds({ offered, picked: H(3), placement, tierups: to3 })));
+  kit.refresh();
+  // The slice is 22 games of 11 installations, and so is the row of tier 2, whose mean place 3 gives their place sum,
+  // 66. H3's picks are one installation: hidden. Were H1's (20) and H2's (30) both shown, 66 − 20 − 30 would be
+  // install 11's 16. The picks split the slice: its rest after the shown picks would be H3's two games alone, so the
+  // smaller shown one goes too (H1 and H2 are 10 games of 5 each: the first met, H1), and the rest is 12 of 6. Nothing
+  // ranks and every hero was offered 22 times: by id.
+  const rows = kit.answer('bg-heroes', { mode: 'solo' }).data.rows;
+  assert.deepEqual(rows.map(r => [r.hero, r.placement?.n ?? null]), [[H(1), null], [H(2), 10], [H(3), null], [H(4), null]]);
+  assert.deepEqual(kit.answer('bg-tierups', { mode: 'solo' }).data.rows.map(r => [r.tier, r.games, r.placement.mean]), [[2, 22, 3], [3, 22, 3]]);
+  const queries = [{ mode: 'solo', mmr: 'all' }];
+  assert.deepEqual(bgAudit(pool, bgPublished(kit, ['bg-heroes', 'bg-tierups'], queries)), []);
 });
 
 test('nesting: a hero row is inside its slice, so a row that leaves out a few games of one installation is hidden', () => {
@@ -158,16 +233,16 @@ test('nesting: a hero row is inside its slice, so a row that leaves out a few ga
 
 test('the pick share needs 5 installations among the games that offered the hero, the places 5 among those that picked it', () => {
   const kit = recordsKit({ views: [view] });
-  // Installs 1-5 pick H1 twice with no offer, places 1 and 2; installs 1-3 are offered H1 once more and pick H2;
-  // installs 6-10 pick H3 from H3 and H4 twice.
+  // Installs 1-5 pick H1 twice with no offer, places 1 and 2; installs 1-3 are offered H1 and H2 once more, installs 4
+  // and 5 H2 and H3, and all five pick H2 (place 6); installs 6-10 pick H3 from H3 and H4 twice.
   for (let n = 1; n <= 5; n++) kit.add(n, ...[1, 2].map(placement => battlegrounds({ offered: [], picked: H(1), placement })));
-  for (let n = 1; n <= 3; n++) kit.add(n, battlegrounds({ offered: [H(1), H(2)], picked: H(2), placement: 6 }));
+  for (let n = 1; n <= 5; n++) kit.add(n, battlegrounds({ offered: n <= 3 ? [H(1), H(2)] : [H(2), H(3)], picked: H(2), placement: 6 }));
   for (let n = 6; n <= 10; n++) kit.add(n, ...[3, 4].map(placement => battlegrounds({ offered: [H(3), H(4)], picked: H(3), placement })));
   kit.refresh();
   // H1's row: 13 games of 5 installations, listed. Its offers: 3 games of 3 installations, so no share at all, not even
-  // its counts; its picks: 10 games of 5, so places.
+  // its counts, and no offered (review m1: it is the share's denominator); its picks: 10 games of 5, so places.
   const h1 = kit.answer('bg-heroes', { mode: 'solo' }).data.rows.find(r => r.hero === H(1));
-  assert.deepEqual(h1, { hero: H(1), offered: 3, installs: 5, pick: null, placement: placementByHand(repeat([1, 2], 5)), top: rateByHand(10, 10),
+  assert.deepEqual(h1, { hero: H(1), offered: null, installs: 5, pick: null, placement: placementByHand(repeat([1, 2], 5)), top: rateByHand(10, 10),
     first: rateByHand(5, 10), quality: 'small_sample' });
 });
 

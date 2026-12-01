@@ -9,9 +9,9 @@ export const rules = 'bg-rec-trinket-1';
 export const line = 'battlegrounds';
 export const modes = ['bg', 'duos'];
 export const query = battlegroundsQuery;
-// Trinket rows overlap in their slice. A row's picks nest only by MMR range and window: offered and not picked is the
-// share's own complement, a count without a place.
-export const nesting = { trinket: 'overlap' };
+// Every group is inside the slice, every record of the mode and MMR range in all four views (review M1). Rows and picks
+// overlap. Picks are not inside the row: offered and not picked is the share's own complement, a count without a place.
+export const nesting = { trinket: 'overlap', pick: 'overlap' };
 
 const HIDDEN = Object.freeze({ games: null, installs: null, quality: 'small_sample', suppressed: null, rows: Object.freeze([]) });
 
@@ -21,19 +21,19 @@ export const start = () => new Map();
 
 export function add(acc, rec) {
   const game = gameOf(rec);
-  const trinkets = game && rec.body.bg.trinkets;
-  if (!trinkets || typeof trinkets !== 'object') return;
+  if (!game) return;
+  const trinkets = rec.body.bg.trinkets ?? {};
   const picks = new Set(list(trinkets.p));
   // The list of offers holds the picks; a pick it lost to its cap of 12 comes back, so a share never passes 1.
   const offers = new Set([...list(trinkets.o), ...picks]);
-  if (offers.size === 0) return;
   for (const slice of slicesOf(acc, rec, game.mode, coords => Object.assign(new Group(coords), { trinkets: new Map() }))) {
     slice.add(rec.iid);
     for (const trinket of offers) {
       let r = slice.trinkets.get(trinket);
       if (!r) {
-        const at = { ...slice.coords, trinket };
-        slice.trinkets.set(trinket, r = Object.assign(new Group(at), { trinket, picks: new Group({ ...at, part: 'picked' }), places: [], top: 0 }));
+        slice.trinkets.set(trinket, r = Object.assign(new Group({ ...slice.coords, trinket }), {
+          trinket, picks: new Group({ ...slice.coords, pick: trinket }), places: [], top: 0,
+        }));
       }
       r.add(rec.iid);
       if (!picks.has(trinket)) continue;

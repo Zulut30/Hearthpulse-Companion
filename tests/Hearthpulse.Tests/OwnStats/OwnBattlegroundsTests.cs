@@ -33,7 +33,7 @@ public sealed class OwnBattlegroundsTests : IDisposable
             SameTotals(data, slice.Games, slice.Installs, slice.Quality, slice.Suppressed);
             SameRows(data, slice.Rows, (json, row) =>
             {
-                Assert.Equal((Text(json, "hero"), Int(json, "offered"), Int(json, "installs"), Text(json, "quality")), (row.Hero, row.Offered, row.Installs, row.Quality));
+                Assert.Equal((Text(json, "hero"), NullableInt(json, "offered"), Int(json, "installs"), Text(json, "quality")), (row.Hero, row.Offered, row.Installs, row.Quality));
                 SameRate(json.GetProperty("pick"), row.Pick);
                 SamePlacement(json.GetProperty("placement"), row.Placement);
                 SameRate(json.GetProperty("top"), row.Top);
@@ -135,9 +135,11 @@ public sealed class OwnBattlegroundsTests : IDisposable
     [Fact]
     public async Task The_trinket_comp_and_tier_up_numbers_are_the_hand_calculation_of_AC16()
     {
+        // Every view's slice is every game of the mode and MMR range (review M1): the trinkets' and the tier-ups' 40, the
+        // comps' 45; the games without trinkets, a comp or a whole list of tier-ups count in the totals only.
         using var trinkets = Golden("bg-trinkets");
         var t = Ok(await OwnBattlegrounds.LoadTrinketsAsync(Client(AnswerOf(trinkets, "solo", "all")), new OwnBgQuery("solo")));
-        Assert.Equal((20, 10, 1), (t.Games!.Value, t.Installs!.Value, t.Suppressed!.Value));
+        Assert.Equal((40, 10, 1), (t.Games!.Value, t.Installs!.Value, t.Suppressed!.Value));
         // T2: the five games whose list lost it still offered it: 10 of 20, not 10 of 15.
         var t2 = Assert.Single(t.Rows, r => r.Trinket == "BG30_MagicItem_402");
         Assert.Equal((20, new OwnRate(10, 20, 0.5, 0.299, 0.701, false), 7.0), (t2.Offered, t2.Pick, t2.Placement!.Mean!.Value));
@@ -145,6 +147,7 @@ public sealed class OwnBattlegroundsTests : IDisposable
 
         using var comps = Golden("bg-comps");
         var c = Ok(await OwnBattlegrounds.LoadCompsAsync(Client(AnswerOf(comps, "solo", "all")), new OwnBgQuery("solo")));
+        Assert.Equal((45, 10), (c.Games!.Value, c.Installs!.Value));
         Assert.Equal(["MECH", "MURLOC", "MIXED"], c.Rows.Select(r => r.Comp));
         var murloc = c.Rows[1];
         Assert.Equal((15, 5, new OwnRate(15, 35, 0.429, 0.28, 0.591, false)), (murloc.Games, murloc.Installs, murloc.Share));
@@ -154,7 +157,7 @@ public sealed class OwnBattlegroundsTests : IDisposable
 
         using var tiers = Golden("bg-tierups");
         var u = Ok(await OwnBattlegrounds.LoadTierUpsAsync(Client(AnswerOf(tiers, "solo", "all")), new OwnBgQuery("solo")));
-        Assert.Equal((20, 10), (u.Games!.Value, u.Installs!.Value));
+        Assert.Equal((40, 10), (u.Games!.Value, u.Installs!.Value));
         Assert.Equal([2, 3, 4, 5, 6], u.Rows.Select(r => r.Tier));
         Assert.Equal(new OwnMean(20, 2.5, 2.275, 2.725, false), u.Rows[0].Turn);
         Assert.Equal(new OwnMean(20, 3.5, 2.332, 4.668, false), u.Rows[0].Placement);
@@ -236,6 +239,28 @@ public sealed class OwnBattlegroundsTests : IDisposable
         var place = AnswerOf(tiers, "solo", "all").Replace("""{"n":20,"mean":3.5,"low":2.332,"high":4.668,"rankable":false}""",
             """{"n":20,"mean":0.5,"low":0,"high":1,"rankable":false}""", StringComparison.Ordinal);
         Assert.Null(Ok(await OwnBattlegrounds.LoadTierUpsAsync(Client(place), new OwnBgQuery("solo"))).Rows[0].Placement);
+
+        // QA Q3: a Duos mean place past 4th is hidden as well; 4th itself is a place of the mode and stays.
+        var duos = """{"n":10,"mean":2.5,"low":1.52,"high":3.48,"rankable":false}""";
+        foreach (var (mean, shown) in new[] { ("4.5", false), ("4", true) })
+        {
+            var text = ReplaceFirst(AnswerOf(tiers, "duos", "all"), duos, $$"""{"n":10,"mean":{{mean}},"low":4,"high":5,"rankable":false}""");
+            var rows = Ok(await OwnBattlegrounds.LoadTierUpsAsync(Client(text), new OwnBgQuery("duos"))).Rows;
+            Assert.Equal(shown, rows[0].Placement is not null);
+            Assert.Equal((new OwnMean(10, 2.5, 1.52, 3.48, false), new OwnMean(10, 2, 2, 2, false)), (rows[1].Placement, rows[0].Turn));
+        }
+    }
+
+    [Fact]
+    public async Task An_offered_count_the_pool_hid_with_its_share_reads_as_null_and_the_row_stays()
+    {
+        // Review m1: under five installations among the games that offered the hero, or hidden by the pool's nesting check,
+        // offered is null like the share it is the denominator of.
+        using var golden = Golden("bg-heroes");
+        var text = ReplaceFirst(AnswerOf(golden, "solo", "all"), "\"offered\":20,", "\"offered\":null,");
+        var rows = Ok(await OwnBattlegrounds.LoadHeroesAsync(Client(text), new OwnBgQuery("solo"))).Rows;
+        Assert.Equal(("TB_BaconShop_HERO_03", (int?)null, 10), (rows[0].Hero, rows[0].Offered, rows[0].Installs));
+        Assert.Equal((int?)20, rows[1].Offered);
     }
 
     public static TheoryData<string, string, string> NotTheViewsShape => new()
