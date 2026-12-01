@@ -86,7 +86,6 @@ public sealed class PoolSharingHostTests : IDisposable
             Key = "20261026120000|Player#1234|GT_RANKED",
             GameType = "GT_RANKED",
             Format = "FT_STANDARD",
-            ConstructedPicks = [new ConstructedPick(4, "CORE_YOP_001", ["CARD_A", "CARD_B", "CARD_C"], ["CARD_B"])],
         };
 
     [Theory]
@@ -131,7 +130,7 @@ public sealed class PoolSharingHostTests : IDisposable
     }
 
     [Fact]
-    public async Task A_constructed_game_with_picks_is_not_queued_its_choices_go_with_its_game_record()
+    public async Task A_constructed_game_is_not_queued_its_choices_go_with_its_game_record()
     {
         // AC15 (C4): POST /v1/constructed is out of use; the choices are in the game record (docs/game-stats.md).
         var settings = Noticed();

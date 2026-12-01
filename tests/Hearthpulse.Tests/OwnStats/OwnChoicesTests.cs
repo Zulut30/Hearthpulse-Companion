@@ -4,8 +4,10 @@ using Hearthpulse.Core.Api;
 using Hearthpulse.Core.CardPool;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
+using Hearthpulse.Core.Hosting;
 using Hearthpulse.Core.Memory;
 using Hearthpulse.Core.Pool.Own;
+using Hearthpulse.Core.Replay;
 using Hearthpulse.Core.Tracking;
 using Microsoft.Extensions.Time.Testing;
 using static Hearthpulse.Tests.EctoplasmListTests;
@@ -134,20 +136,19 @@ public sealed class OwnChoicesTests : IDisposable
 
     /// <summary>
     /// Decision 22 and AC19: an answer counts for six hours from the pool's answer and is never shown after, so a
-    /// deletion reaches the hint; then the table is asked for again. A table of another pool address is not used.
+    /// deletion reaches the hint; then the table is asked for again.
     /// </summary>
     [Fact]
-    public async Task The_own_table_counts_for_six_hours_and_only_for_the_pool_it_came_from()
+    public async Task The_own_table_counts_for_six_hours_then_a_deletion_reaches_the_hint()
     {
         var pool = new FakePool(Golden);
-        var address = Pool;
-        var choices = Choices(Client(pool, () => address));
+        var choices = Choices(Client(pool));
 
         Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_B", "OPT_A"]).Rows);
         await Loaded(1);
         var (rows, slice) = choices.TryGetOwn("standard", "SRC_1", ["OPT_B", "OPT_A"]);
         Assert.Equal(["OPT_B", "OPT_A"], rows.Select(r => r.CardId));
-        Assert.Equal(new OwnChoiceSlice("standard", "all", new OwnPeriod("constructed", "unknown", null, null, "30d", 20754, 20783), Published, false), slice);
+        Assert.Equal(new OwnChoiceSlice("standard", "all") { Period = new OwnPeriod("constructed", "unknown", null, null, "30d", 20754, 20783), Published = Published }, slice);
         // A source the table does not have: no rows, and nothing asked.
         Assert.Empty(choices.TryGetOwn("standard", "SRC_9", ["OPT_A"]).Rows);
         Assert.Single(pool.Requests);
@@ -158,14 +159,118 @@ public sealed class OwnChoicesTests : IDisposable
         await Loaded(2);
         Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
         Assert.Equal(2, pool.Requests.Count);
+    }
 
-        pool.Body = Golden;
-        address = "https://other.test";
-        _time.Advance(TimeSpan.FromMinutes(5));
+    /// <summary>
+    /// Review m4, QA Q1: the table is asked for again only when the hint shows nothing from it, so its numbers build the
+    /// hint again, also when the pool answers six hours on with the same snapshot (no new records in between).
+    /// </summary>
+    [Fact]
+    public async Task Numbers_asked_for_again_after_six_hours_build_the_hint_again_from_the_same_snapshot()
+    {
+        var pool = new FakePool(Golden);
+        var choices = Choices(Client(pool));
+        var changed = 0;
+        choices.Changed += () => Interlocked.Increment(ref changed);
+
         Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
-        await Loaded(3);
+        await Loaded(1);
+        Assert.Equal(1, changed);
+
+        _time.Advance(TimeSpan.FromHours(6) + TimeSpan.FromMinutes(1));
+        Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
+        await Loaded(2);
+
+        Assert.Equal(2, pool.Requests.Count);
+        Assert.Equal(2, Volatile.Read(ref changed));
+        var (rows, slice) = choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]);
+        Assert.Equal(["OPT_A"], rows.Select(r => r.CardId));
+        Assert.Equal(Published, slice?.Published);
+    }
+
+    /// <summary>QA Q2: a table of another pool address is never shown, and the new address is asked at once.</summary>
+    [Fact]
+    public async Task A_table_of_another_pool_address_is_not_shown_and_the_new_one_is_asked_at_once()
+    {
+        var pool = new FakePool(Golden);
+        var address = Pool;
+        var choices = Choices(Client(pool, () => address));
+        Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
+        await Loaded(1);
         Assert.Equal(["OPT_A"], choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows.Select(r => r.CardId));
-        Assert.StartsWith("GET https://other.test/", pool.Requests[^1], StringComparison.Ordinal);
+
+        address = "https://other.test";
+
+        Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
+        await Loaded(2);
+        Assert.StartsWith("GET https://other.test/v2/analytics/records/constructed-choices?", pool.Requests[^1], StringComparison.Ordinal);
+        Assert.Equal(["OPT_A"], choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows.Select(r => r.CardId));
+    }
+
+    /// <summary>QA Q2: an answer without numbers is asked for again after five minutes, not sooner.</summary>
+    [Fact]
+    public async Task An_answer_without_numbers_is_asked_for_again_after_five_minutes()
+    {
+        var pool = new FakePool(Golden.Replace("\"available\": true", "\"available\": false", StringComparison.Ordinal)
+            .Replace("\"reason\": null", "\"reason\": \"not_published\"", StringComparison.Ordinal)
+            .Replace("\"published\": " + Published, "\"published\": null", StringComparison.Ordinal));
+        var choices = Choices(Client(pool));
+        Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
+        await Loaded(1);
+
+        _time.Advance(TimeSpan.FromMinutes(4));
+        Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
+        lock (_loads)
+        {
+            Assert.Single(_loads);
+        }
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Assert.Empty(choices.TryGetOwn("standard", "SRC_1", ["OPT_A"]).Rows);
+        await Loaded(2);
+    }
+
+    /// <summary>
+    /// QA Q3: the app's services give the session's pick hint the reader of Hearthpulse's numbers at the pool address in
+    /// the settings, so an open Discover asks that pool for the table of its format, every rank, once.
+    /// </summary>
+    [Fact]
+    public async Task The_apps_services_ask_the_pool_in_the_settings_for_the_table_of_an_open_discover()
+    {
+        var pool = new ServicesPool();
+        var root = Directory.CreateDirectory(TestDataFolder.Scratch("own-choices-services")).FullName;
+        var replays = new ReplayStore(Path.Combine(root, "replays"));
+        var data = new AppData(root, replays, new ReplayLibrary(replays, Path.Combine(root, "saved"), Path.Combine(root, "imported")),
+            new ReplayUploads(Path.Combine(root, "uploads.json")));
+        using var http = new HttpClient(pool);
+        var services = new AppServices(new AppSettings { PoolEndpoint = Pool }, http, () => Cards, data, Path.Combine(root, "history.db"), Path.Combine(root, "usage.json"));
+        try
+        {
+            var now = new DateTime(2026, 11, 26, 12, 0, 0, DateTimeKind.Utc);
+            var session = services.Session;
+            session.Clock = () => now;
+            session.IsHearthstoneRunning = () => true;
+            session.ReadsMemory = false;
+            session.Cards = Cards;
+            session.SetCardPoolCatalog(Catalog);
+            session.OnSessionStarted("Hearthstone_2026_11_26_12_00_00", new DateTime(2026, 11, 26, 12, 0, 0), attachedMidSession: false);
+            session.ApplySettings(new AppSettings());
+            Feed(session, [.. Game(), .. Card(40, "TLC_464", "HAND", 1, "SPELL")]);
+            Feed(session, PlayAndDiscover("TLC_464", "Mountain Map"));
+            now += TimeSpan.FromSeconds(1);
+            session.OnTick();
+
+            await pool.Asked.Task.WaitAsync(TimeSpan.FromMinutes(1));
+            now += TimeSpan.FromSeconds(1);
+            session.OnTick();
+
+            Assert.Equal(["GET " + Pool + "/v2/analytics/records/constructed-choices?fmt=standard&rank=all"], pool.Requests);
+        }
+        finally
+        {
+            services.Memory.Dispose();
+            TestDataFolder.TryDelete(root);
+        }
     }
 
     [Fact]
@@ -245,7 +350,7 @@ public sealed class OwnChoicesTests : IDisposable
         Assert.Same(external, DiscoverPicks.WithOwn(external, "SRC", [], null));
         Assert.Null(DiscoverPicks.WithOwn(null, "SRC", [], null));
         var own = DiscoverPicks.WithOwn(null, "SRC", [new OwnChoiceRow("B", new OwnRate(5, 10, 0.5, 0.237, 0.763, false), null)],
-            new OwnChoiceSlice("standard", "all", new OwnPeriod("constructed", "unknown", null, null, "30d", 1, 30), 1, false))!;
+            new OwnChoiceSlice("standard", "all") { Period = new OwnPeriod("constructed", "unknown", null, null, "30d", 1, 30), Published = 1 })!;
         Assert.Equal(("SRC", 0), (own.SourceCardId, own.Rows.Count));
         Assert.False(own.HasNumbers);
         Assert.Equal(["B"], own.Own.Select(r => r.CardId));
@@ -344,6 +449,45 @@ public sealed class OwnChoicesTests : IDisposable
             }
 
             return Task.FromResult(new HttpResponseMessage(Status) { Content = new StringContent(Body) });
+        }
+    }
+
+    /// <summary>
+    /// The network of the app's services: the pool at <see cref="Pool"/> answers the golden table and keeps what was asked
+    /// of it, <see cref="Asked"/> completing at the first table asked for; every other request fails as offline.
+    /// </summary>
+    private sealed class ServicesPool : HttpMessageHandler
+    {
+        private readonly List<string> _requests = [];
+
+        public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IReadOnlyList<string> Requests
+        {
+            get
+            {
+                lock (_requests)
+                {
+                    return [.. _requests];
+                }
+            }
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.AbsoluteUri;
+            if (!url.StartsWith(Pool + "/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
+            }
+
+            lock (_requests)
+            {
+                _requests.Add($"{request.Method} {url}");
+            }
+
+            Asked.TrySetResult();
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Golden) });
         }
     }
 }

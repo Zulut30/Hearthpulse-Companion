@@ -215,14 +215,15 @@ public sealed class DiscoverChoiceSource(HearthpulseData data, OwnStatsClient? o
         var now = UtcNow();
         var address = own.Address;
         if (!_own.TryGetValue(format, out var table) || table.Address != address
-            || table.Answer is not { State: OwnStatsState.Ok, Period: { } period } answer || now - answer.FetchedAt > OwnStatsClient.MaxAge)
+            || table.Answer is not { State: OwnStatsState.Ok } answer || now - answer.FetchedAt > OwnStatsClient.MaxAge)
         {
             RequestOwn(own, address, format, now);
             return ([], null);
         }
 
         var rows = OwnChoices.RowsOf(table.BySource.GetValueOrDefault(sourceCardId), offered);
-        return rows.Count == 0 ? ([], null) : (rows, new OwnChoiceSlice(format, OwnChoices.AllRanks, period, answer.Published, answer.Stale));
+        return rows.Count == 0 ? ([], null)
+            : (rows, new OwnChoiceSlice(format, OwnChoices.AllRanks) { Period = answer.Period, Published = answer.Published, Stale = answer.Stale });
     }
 
     /// <summary>For tests and the render scenes: the list and a card's choices as if they had been loaded.</summary>
@@ -272,7 +273,11 @@ public sealed class DiscoverChoiceSource(HearthpulseData data, OwnStatsClient? o
         }, "Card choices");
     }
 
-    /// <summary>Loads the own table of <paramref name="format"/> from the pool at <paramref name="address"/>; the hint is built again when what it says changed.</summary>
+    /// <summary>
+    /// Loads the own table of <paramref name="format"/> from the pool at <paramref name="address"/>. It is asked for only
+    /// when the hint shows nothing from it (<see cref="TryGetOwn"/>), so an answer with numbers always builds the hint
+    /// again, even with the snapshot it showed six hours before.
+    /// </summary>
     private void RequestOwn(OwnStatsClient client, string address, string format, DateTime now)
     {
         if (!Ask("own|" + address + "|" + format, now))
@@ -289,9 +294,8 @@ public sealed class DiscoverChoiceSource(HearthpulseData data, OwnStatsClient? o
                 bySource.TryAdd(source.Source, source);
             }
 
-            var before = _own.TryGetValue(format, out var b) ? b : null;
             _own[format] = new OwnTable(address, answer, bySource);
-            if (before is null || before.Address != address || before.Answer.State != answer.State || before.Answer.Published != answer.Published)
+            if (answer.State == OwnStatsState.Ok)
             {
                 Changed?.Invoke();
             }

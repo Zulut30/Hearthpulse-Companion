@@ -56,7 +56,6 @@ public sealed partial class GameSession
         _parser.AddListener(_battlegrounds.Counters);
         _parser.AddListener(_facts);
         _parser.AddListener(_cardPool);
-        _parser.AddListener(_picks);
         _parser.AddListener(_secrets);
         _parser.AddListener(_replay);
         _parser.AddListener(_sourceCapture);

@@ -72,7 +72,8 @@ server rebuilds every record from known fields only, so anything else is dropped
   record, under its switch.
   - `AppSettings.PoolConsent`: `false` is the player's refusal and is always kept (the switch, «Выключить» on the
     notice earlier versions showed, or a "no" to the old question); `true` and `null` share.
-  - The switch, Settings → Data: «Делиться моими играми с пулом статистики» / "Share my games with the stats pool".
+  - The switch, Settings → Data: «Делиться играми Полей сражений с пулом статистики» / "Share my Battlegrounds games with
+    the stats pool".
     Off stops every later send, including the remaining batches of the one-time 30 days of earlier games
     (`Core/Hosting/PoolSharingHost.cs` asks before each batch), and empties the queue of shared games of every pool
     address ("Shared games: queue and sending"). These routes have **no deletion on request**: what was shared

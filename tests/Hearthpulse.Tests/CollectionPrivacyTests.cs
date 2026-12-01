@@ -150,7 +150,6 @@ public sealed partial class CollectionPrivacyTests
                 Key = ranked.Key,
                 GameType = "GT_RANKED",
                 Format = "FT_STANDARD",
-                ConstructedPicks = [new ConstructedPick(4, "C_RARE", ["C_COMMON", "C_RARE", "C_EPIC"], ["C_RARE"])],
             };
             services.PoolSharing.Delay = _ => Task.CompletedTask;
             services.PoolSharing.Outbox.Delay = TimeSpan.Zero;

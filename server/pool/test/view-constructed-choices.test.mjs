@@ -177,6 +177,20 @@ test('a tie counts in offered and picked, not in the win rate; the kind is the o
   assert.deepEqual(src.options, [option('OPT_A', 15, RATE(15, 15), RATE(5, 10)), option('OPT_B', 15, RATE(0, 15), null)]);
 });
 
+test('a tie of kinds goes to the first name, not to the kind the records had first', () => {
+  const kit = kitOf();
+  // Installations 1-5, two won games each taking A from SRC_1 offering A B: the first game's choice of kind discover,
+  // the second's adapt.
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n, ranked({ res: 'W', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A'], 'discover')] }),
+      ranked({ res: 'W', choices: [choice('SRC_1', ['OPT_A', 'OPT_B'], ['OPT_A'], 'adapt')] }));
+  }
+  kit.refresh();
+  // By hand: 10 choices, 5 discover and 5 adapt: adapt comes first by name.
+  const [src] = kit.answer(VIEW, { rank: 'gold' }).data.sources;
+  assert.deepEqual([src.kind, src.offers, src.installs], ['adapt', 10, 5]);
+});
+
 test('options whose picked share may order them come first, by that share; the rest below, by offers', () => {
   const kit = kitOf();
   // 430 won games of installations 1-5, one SRC_1 choice each:

@@ -22,10 +22,19 @@ public sealed record OwnChoiceTable(IReadOnlyList<OwnChoiceSource> Sources);
 public sealed record OwnChoiceRow(string CardId, OwnRate? Picked, OwnRate? WinRate);
 
 /// <summary>
-/// What the own rows of a pick hint are counted from, for their label: the format and rank bucket asked for, the pool's
-/// window, when the pool published the numbers (Unix milliseconds) and whether newer games wait for its next build.
+/// What the own rows of a pick hint are counted from, for their label: the format and rank bucket asked for; the
+/// pool's window, its publication and whether newer games wait, from the answer.
 /// </summary>
-public sealed record OwnChoiceSlice(string Format, string Rank, OwnPeriod Period, long? Published, bool Stale);
+public sealed record OwnChoiceSlice(string Format, string Rank)
+{
+    public OwnPeriod? Period { get; init; }
+
+    /// <summary>When the pool published these numbers (Unix milliseconds, UTC); null when it did not say.</summary>
+    public long? Published { get; init; }
+
+    /// <summary>Newer games wait for the pool's next build of these numbers.</summary>
+    public bool Stale { get; init; }
+}
 
 /// <summary>
 /// Hearthpulse's own numbers of choices from a source card, computed by the stats pool from Ranked game records
