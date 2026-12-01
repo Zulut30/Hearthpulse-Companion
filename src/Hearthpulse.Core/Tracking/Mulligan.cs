@@ -2,6 +2,7 @@ using Hearthpulse.Core.Arena;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Localization;
+using Hearthpulse.Core.Pool.Own;
 using Hearthpulse.Core.Power;
 
 namespace Hearthpulse.Core.Tracking;
@@ -110,6 +111,13 @@ public sealed record MulliganView(string Context, double BaseWinRate, IReadOnlyL
 
     /// <summary>Cards of the player's deck the matched list lacks (<see cref="MulliganScope.NearDeck"/>: 1-2); they have no numbers.</summary>
     public int DeckDifference { get; init; }
+
+    /// <summary>
+    /// Hearthpulse's own numbers for the deck's slice (<see cref="MulliganGuideSource.OwnFor"/>; the slice shown, the one
+    /// asked and the period with them), with or without the numbers above; null until the stats pool publishes a value.
+    /// Beside them, never mixed in: no call, estimate or delta of this panel reads them.
+    /// </summary>
+    public OwnMulliganSlice? Own { get; init; }
 }
 
 /// <summary>

@@ -205,7 +205,10 @@ public sealed partial class MulliganPairs(HttpClient http, Func<string> endpoint
         }
     }
 
-    /// <summary>The answer's text, or null on a network error, a timeout, a non-success status or an oversized body.</summary>
+    /// <summary>
+    /// The answer's text, or null on a network error, a timeout, a non-success status, an oversized body or one that
+    /// breaks as it is read. Only the caller's own cancellation is thrown.
+    /// </summary>
     private async Task<string?> FetchAsync(string url, CancellationToken cancellationToken)
     {
         using var timeout = new CancellationTokenSource(Timeout, Time);
@@ -237,8 +240,10 @@ public sealed partial class MulliganPairs(HttpClient http, Func<string> endpoint
 
             return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length);
         }
-        catch (Exception ex) when (ex is HttpRequestException or IOException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
+            // A broken compressed body (InvalidDataException, InvalidOperationException from brotli), a disposed client and
+            // the like fail the lookup as a network error does; the caller's own cancellation goes up to LoadAsync.
             Diag.Info($"Mulligan pairs: the pool did not answer ({ex.GetType().Name})");
             return null;
         }

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using Hearthpulse.Core.Api;
@@ -18,7 +19,8 @@ namespace Hearthpulse.Tests;
 public sealed class MulliganPairsTests : IDisposable
 {
     private const string Pool = "https://pool.test/stats";
-    private const string Warlock = "7X8Zqlb1wBPwkkaQVGT8ee";
+    /// <summary>A Standard Warlock deck the per-deck mulligan fixtures hold (<see cref="FixtureApi"/>).</summary>
+    internal const string Warlock = "7X8Zqlb1wBPwkkaQVGT8ee";
     private const string Rogue = "vqugUxEMufzPN9UNvcADrg";
 
     private static readonly DateTimeOffset Noon = new(2026, 11, 15, 12, 0, 0, TimeSpan.Zero);
@@ -242,6 +244,30 @@ public sealed class MulliganPairsTests : IDisposable
         Assert.Empty(await Pairs(pool, Noon - TimeSpan.FromHours(1)).LoadAsync("standard", "MAGE"));
         Assert.Empty(Files());
         Assert.Empty(await Pairs(pool).LoadAsync("standard", "MAGE"));
+    }
+
+    [Fact]
+    public async Task A_body_that_breaks_as_it_is_read_or_a_closed_client_is_no_pairs_and_throws_nothing()
+    {
+        // What the app's handler gives for a broken gzip or brotli body: a stream that throws as it is decompressed.
+        byte[] gzip = [0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 0xff, 0xff, 0xff];
+        var pool = new FakePool(Published()) { Content = () => new StreamContent(new GZipStream(new MemoryStream(gzip), CompressionMode.Decompress)) };
+        Assert.Empty(await Pairs(pool).LoadAsync("standard", "MAGE"));
+
+        pool.Content = () => new StreamContent(new BrotliStream(new MemoryStream("not brotli"u8.ToArray()), CompressionMode.Decompress));
+        Assert.Empty(await Pairs(pool).LoadAsync("standard", "MAGE"));
+
+        // The app is closing and its client is gone.
+        var closed = new HttpClient(pool, disposeHandler: false);
+        closed.Dispose();
+        Assert.Empty(await new MulliganPairs(closed, () => Pool, _cache) { Time = _time }.LoadAsync("standard", "MAGE"));
+        Assert.Empty(Files());
+
+        // Nothing is kept or left waiting: the next lookup of the same pairs is answered.
+        pool.Content = null;
+        Assert.Single(await Pairs(pool).LoadAsync("standard", "MAGE"));
+        Assert.Equal(3, pool.Requests.Count);
+        Assert.Contains("Mulligan pairs: the pool did not answer (InvalidDataException)", TestDataFolder.ReadLog(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -503,6 +529,9 @@ public sealed class MulliganPairsTests : IDisposable
 
         public string Body { get; set; }
 
+        /// <summary>Makes each answer's body in place of <see cref="Body"/>: one whose stream breaks as it is read.</summary>
+        public Func<HttpContent>? Content { get; set; }
+
         public TaskCompletionSource? Hold { get; set; }
 
         /// <summary>Only the first request waits for <see cref="Hold"/>.</summary>
@@ -515,7 +544,7 @@ public sealed class MulliganPairsTests : IDisposable
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var (status, body) = (Status, Body);
+            var (status, body, content) = (Status, Body, Content);
             int order;
             lock (Requests)
             {
@@ -530,13 +559,13 @@ public sealed class MulliganPairsTests : IDisposable
             }
 
             return status is { } code
-                ? new HttpResponseMessage(code) { Content = new StringContent(body, Encoding.UTF8, "application/json") }
+                ? new HttpResponseMessage(code) { Content = content is { } make ? make() : new StringContent(body, Encoding.UTF8, "application/json") }
                 : throw new HttpRequestException("No route to host");
         }
     }
 
     /// <summary>The data API of the per-deck mulligan fixtures: the list of Standard decks and two decks' all-games slices.</summary>
-    private sealed class FixtureApi : HttpMessageHandler
+    internal sealed class FixtureApi : HttpMessageHandler
     {
         private static string Text(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Mulligan", name));
 

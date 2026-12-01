@@ -424,6 +424,10 @@ Ranked Standard alone, `rankedCells`; QA Q8), and `records-noise.test.mjs` check
   With the noise two games of one installation read off by 1.9 games and 7 in the place sum on average in one
   snapshot, 10 and 32 at most (2,000 keys); read in every pass, by 1.6 and 7.5 on average, 5.2 and 26 at most (400
   keys, 48 passes; `view-bg-trinkets.test.mjs`).
+- **A card's kept and opening** (review C1 m7). `mulligan.card` does not compare them: where no copy of the card came
+  in the exchange, `opening` is inside `kept`, and `kept − opening`, the games that offered the card and threw it back
+  (and those without a deck code of their class), is a count without wins (`kept` publishes copies) that the review's
+  exact audit found under the thresholds in 3 pools of 400.
 - **A parameter in the coordinates.** A query parameter that only changes the kind of row (`by`) put into `coords`
   makes groups of an unknown coordinate, which are never compared. Bounded by: the rule above and the view's review;
   the foundation cannot tell.

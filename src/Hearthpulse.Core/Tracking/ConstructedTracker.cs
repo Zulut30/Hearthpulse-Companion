@@ -176,9 +176,12 @@ public sealed class ConstructedTracker : IPowerListener
         // Asked on every update so the lookup starts as soon as the deck is known, before the mulligan begins.
         // During the mulligan the coin and the opponent's class are known: their slices load then.
         var mulligan = Mulligan.InProgress(game);
-        var guide = Deck is not null && game.IsConstructedLike && !MulliganArena.IsArena(game)
-            ? Guide?.For(playerClass, Deck, game.FormatType, cards, mulligan ? cards.Get(game.OpponentHero?.CardId)?.CardClass : null, mulligan ? Mulligan.GoingFirst(game, cards) : null)
-            : null;
+        var guided = Deck is { } deck && game.IsConstructedLike && !MulliganArena.IsArena(game) ? deck : null;
+        var guide = guided is null ? null
+            : Guide?.For(playerClass, guided, game.FormatType, cards, mulligan ? cards.Get(game.OpponentHero?.CardId)?.CardClass : null, mulligan ? Mulligan.GoingFirst(game, cards) : null, meta);
+        // Hearthpulse's own numbers go on the strip with or without the external guide; nothing on the strip reads them.
+        var own = guided is null ? null : Guide?.OwnFor(guided, game.FormatType);
+        var strip = Mulligan.Build(game, cards, Deck, meta, playerClass, guide, Arena);
         var view = new ConstructedView(
             ToPlayerTurn(game.Turn),
             Deck?.Name,
@@ -199,7 +202,7 @@ public sealed class ConstructedTracker : IPowerListener
             LocalRank,
             OpponentRank)
         {
-            Mulligan = NoteMulligan(game, meta, Mulligan.Build(game, cards, Deck, meta, playerClass, guide, Arena), guide is not null),
+            Mulligan = NoteMulligan(game, meta, strip is not null && own is not null ? strip with { Own = own } : strip, guide is not null),
             Counters = Tracking.Counters.Counters.Build(game, Counters, cards, Deck),
             DeckId = Deck?.DeckId ?? 0,
             DeckCode = Deck?.Code,

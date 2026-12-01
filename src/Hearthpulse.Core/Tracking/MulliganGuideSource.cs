@@ -100,9 +100,12 @@ public sealed partial class MulliganGuideSource(HearthpulseData data, MulliganPa
     /// <summary>
     /// The guide for this deck if it is ready; otherwise starts loading it and returns null. Cheap to call on every
     /// update: the deck's key is computed once per deck. Once the coin or the opponent's class is known, their HSGuru
-    /// slices load in the background too (<see cref="Changed"/> again when they land).
+    /// slices load in the background too (<see cref="Changed"/> again when they land). Hearthpulse's own numbers for the
+    /// deck load beside it, guide or not (<see cref="OwnFor"/>); <paramref name="meta"/>, the stats of the game's format,
+    /// names the deck's archetype for them.
     /// </summary>
-    public GuideArchetype? For(string playerClass, DeckDefinition deck, string formatType, CardDb cards, string? opponentClass = null, bool? goingFirst = null)
+    public GuideArchetype? For(string playerClass, DeckDefinition deck, string formatType, CardDb cards, string? opponentClass = null, bool? goingFirst = null,
+        ConstructedMeta? meta = null)
     {
         var format = formatType switch { "FT_STANDARD" => "standard", "FT_WILD" => "wild", _ => null };
         if (format is null || playerClass.Length == 0 || deck.Cards.Count == 0)
@@ -128,6 +131,7 @@ public sealed partial class MulliganGuideSource(HearthpulseData data, MulliganPa
             }
 
             RefreshPairs(format, playerClass);
+            RefreshOwn(format, formatType, playerClass, deck, cards, meta, goingFirst);
             var context = $"{goingFirst}|{opponentClass}";
             if (_result is { } ready && (ready.HsguruArchetype is not null || ready.DeckId is not null) && (goingFirst is not null || opponentClass is { Length: > 0 })
                 && DateTime.UtcNow >= _contexts.GetValueOrDefault(context, DateTime.MinValue))
@@ -277,9 +281,13 @@ public sealed partial class MulliganGuideSource(HearthpulseData data, MulliganPa
                     return;
                 }
 
-                // The external guide goes out at once, with whatever pairs of this deck and pool are already in; a
-                // lookup still on its way adds its pairs when it lands.
+                // The external guide goes out at once, with whatever pairs and own numbers of this deck and pool are
+                // already in; a lookup still on its way adds them when it lands.
                 _result = _pairsKey is not null && _pairsKey.StartsWith(key + "|", StringComparison.Ordinal) ? guide with { Pairs = _pairs } : guide;
+                if (_ownKey is not null && _ownKey.StartsWith(key + "|", StringComparison.Ordinal))
+                {
+                    _result = _result with { Own = _own };
+                }
             }
 
             Changed?.Invoke();

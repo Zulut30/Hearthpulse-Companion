@@ -188,7 +188,7 @@ public static class GameRecords
     /// False when the deck's hero is of another class than the game's hero: the client did not announce a deck for this
     /// game (some modes, a reconnect) and the one queued for an earlier game is still held. Unknown classes pass.
     /// </summary>
-    private static bool DeckFits(DeckDefinition deck, string? playerClass, CardDb cards)
+    internal static bool DeckFits(DeckDefinition deck, string? playerClass, CardDb cards)
     {
         var deckClass = deck.HeroDbfIds.Select(cards.Get).FirstOrDefault(c => c is not null)?.CardClass;
         return string.IsNullOrEmpty(deckClass) || string.IsNullOrEmpty(playerClass)

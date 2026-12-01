@@ -51,9 +51,14 @@ public sealed class AppServices
         // Hearthpulse's own numbers from game records: one reader of the stats pool for every view, at the address the
         // settings name right now; copies for six hours at most, beside the mulligan pairs.
         OwnStats = new Pool.Own.OwnStatsClient(http, () => Pool.PoolClient.Endpoint(settings), Path.Combine(data.Root, "cache", "pool"));
-        // Card pairs come from the stats pool (our own statistics), read at the address the settings name right now.
+        // Card pairs and the own mulligan numbers come from the stats pool (our own statistics), read at the address the
+        // settings name right now.
         MulliganGuide = new MulliganGuideSource(new HearthpulseData(Api),
-            new Pool.MulliganPairs(http, () => Pool.PoolClient.Endpoint(settings), Path.Combine(data.Root, "cache", "pool"))) { Rank = settings.MulliganRank };
+            new Pool.MulliganPairs(http, () => Pool.PoolClient.Endpoint(settings), Path.Combine(data.Root, "cache", "pool")))
+        {
+            Rank = settings.MulliganRank,
+            Own = OwnStats,
+        };
         Session.SetMulliganGuide(MulliganGuide);
         Session.SetCardPoolWiki(new WikiPoolSource(new HearthpulseData(Api)));
         Session.SetDiscoverPicks(new DiscoverChoiceSource(new HearthpulseData(Api), OwnStats));
