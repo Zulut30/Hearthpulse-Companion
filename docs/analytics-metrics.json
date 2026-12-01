@@ -383,6 +383,7 @@
     {
       "id": "mulligan.card",
       "version": 1,
+      "rulesVersion": "mull-card-1",
       "area": "mulligan",
       "title": "Mulligan guide per card: kept rate, win rate in the opening hand, when drawn and when played, turns held, turn played, and their deviation from the slice",
       "view": "constructed-mulligan",
@@ -401,8 +402,9 @@
       "statistics": "kept, opening, drawn, played and base: Wilson interval, z = 1.96 (kept is nominal: two copies in one hand are not independent); turnsHeld and turnPlayed: mean +/- 1.96 s / sqrt(n), null when n < 2; delta = value - base.value with no interval of its own: an observed difference from the slice's win rate, not the effect of keeping, drawing or playing the card",
       "rankable": "cards are ordered by opening (the mulligan win rate) among the cards whose opening is rankable (half-width at most 5 points); the rest are listed below them by games; turnsHeld and turnPlayed are never rankable",
       "withdrawal": "as every record view (records.withdrawal): a forget or a clean-up that deleted records withdraws it in the same transaction",
+      "api": "GET /stats/v2/analytics/records/constructed-mulligan?fmt=standard|wild&rank=<bucket>&cls=<CLASS>&arch=<archetype>&coin=any|first|coin&window=patch|7d|30d&patch=<id>|unknown",
       "display": "U1: the archetype card of the Constructed meta page, a Hearthpulse statistics block beside the external guide; U2: the overlay's mulligan card tooltip and summary, only for cards with a value. Neither changes the keep/replace call or the estimate of the hand",
-      "status": "defined"
+      "status": "implemented"
     },
     {
       "id": "constructed.archetype",

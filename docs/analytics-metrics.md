@@ -218,7 +218,7 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 
 ### `mulligan.card`: the mulligan guide per card
 
-Status: defined.
+Status: implemented.
 
 Ranked game records with a class and a mulligan; slices: format, rank bucket, class or the server's archetype, coin.
 `kept` and `turnsHeld` count the copies of a card one by one; the win rates and `turnPlayed` count games.

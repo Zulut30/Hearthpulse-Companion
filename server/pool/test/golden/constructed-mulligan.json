@@ -1,0 +1,1215 @@
+{
+  "v": 1,
+  "view": "constructed-mulligan",
+  "rules": "mull-card-1",
+  "about": "view-constructed-mulligan.test.mjs: thirty Ranked Standard MAGE games of six installations",
+  "answers": [
+    {
+      "query": {
+        "cls": "MAGE"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-mulligan",
+        "metric": "mulligan.card",
+        "rulesVersion": "mull-card-1",
+        "derivers": {
+          "deck": "deck-1",
+          "archetypes": "arch-test"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "unknown",
+          "builds": null,
+          "window": "30d",
+          "fromDay": 20754,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "games": 30,
+          "installs": 6,
+          "quality": "ok",
+          "base": {
+            "num": 15,
+            "den": 29,
+            "value": 0.517,
+            "low": 0.344,
+            "high": 0.686,
+            "rankable": false
+          },
+          "suppressed": 1,
+          "cards": [
+            {
+              "card": "CARD_A",
+              "installs": 6,
+              "kept": {
+                "num": 18,
+                "den": 30,
+                "value": 0.6,
+                "low": 0.423,
+                "high": 0.754,
+                "rankable": false
+              },
+              "opening": {
+                "num": 8,
+                "den": 18,
+                "value": 0.444,
+                "low": 0.246,
+                "high": 0.663,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 15,
+                "den": 29,
+                "value": 0.517,
+                "low": 0.344,
+                "high": 0.686,
+                "rankable": false
+              },
+              "played": {
+                "num": 10,
+                "den": 18,
+                "value": 0.556,
+                "low": 0.337,
+                "high": 0.754,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 30,
+                "mean": 3.2,
+                "low": 2.665,
+                "high": 3.735,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 18,
+                "mean": 3,
+                "low": 2.612,
+                "high": 3.388,
+                "rankable": false
+              },
+              "delta": {
+                "opening": -0.073,
+                "drawn": 0,
+                "played": 0.039
+              },
+              "quality": "ok"
+            },
+            {
+              "card": "CARD_S",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": {
+                "num": 15,
+                "den": 29,
+                "value": 0.517,
+                "low": 0.344,
+                "high": 0.686,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q1",
+              "installs": 6,
+              "kept": {
+                "num": 11,
+                "den": 11,
+                "value": 1,
+                "low": 0.741,
+                "high": 1,
+                "rankable": false
+              },
+              "opening": {
+                "num": 11,
+                "den": 17,
+                "value": 0.647,
+                "low": 0.413,
+                "high": 0.827,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 11,
+                "den": 17,
+                "value": 0.647,
+                "low": 0.413,
+                "high": 0.827,
+                "rankable": false
+              },
+              "played": {
+                "num": 3,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 5,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 5,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "delta": {
+                "opening": 0.13,
+                "drawn": 0.13,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q2",
+              "installs": 6,
+              "kept": {
+                "num": 12,
+                "den": 17,
+                "value": 0.706,
+                "low": 0.469,
+                "high": 0.867,
+                "rankable": false
+              },
+              "opening": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": -0.017,
+                "drawn": -0.017,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q3",
+              "installs": 6,
+              "kept": {
+                "num": 0,
+                "den": 17,
+                "value": 0,
+                "low": 0,
+                "high": 0.184,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q4",
+              "installs": 6,
+              "kept": null,
+              "opening": {
+                "num": 7,
+                "den": 17,
+                "value": 0.412,
+                "low": 0.216,
+                "high": 0.64,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 7,
+                "den": 17,
+                "value": 0.412,
+                "low": 0.216,
+                "high": 0.64,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": -0.105,
+                "drawn": -0.105,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q5",
+              "installs": 6,
+              "kept": null,
+              "opening": {
+                "num": 7,
+                "den": 17,
+                "value": 0.412,
+                "low": 0.216,
+                "high": 0.64,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 7,
+                "den": 17,
+                "value": 0.412,
+                "low": 0.216,
+                "high": 0.64,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": -0.105,
+                "drawn": -0.105,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_X1",
+              "installs": 6,
+              "kept": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "opening": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "played": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 12,
+                "mean": 1.5,
+                "low": 1.205,
+                "high": 1.795,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 12,
+                "mean": 2.5,
+                "low": 2.205,
+                "high": 2.795,
+                "rankable": false
+              },
+              "delta": {
+                "opening": null,
+                "drawn": -0.017,
+                "played": -0.017
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Y1",
+              "installs": 6,
+              "kept": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "opening": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "played": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 6,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 6,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_E",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "played": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 6,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 6,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "cls": "MAGE",
+        "coin": "first"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-mulligan",
+        "metric": "mulligan.card",
+        "rulesVersion": "mull-card-1",
+        "derivers": {
+          "deck": "deck-1",
+          "archetypes": "arch-test"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "unknown",
+          "builds": null,
+          "window": "30d",
+          "fromDay": 20754,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "games": 18,
+          "installs": 6,
+          "quality": "ok",
+          "base": {
+            "num": 11,
+            "den": 17,
+            "value": 0.647,
+            "low": 0.413,
+            "high": 0.827,
+            "rankable": false
+          },
+          "suppressed": 4,
+          "cards": [
+            {
+              "card": "CARD_A",
+              "installs": 6,
+              "kept": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "opening": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 11,
+                "den": 17,
+                "value": 0.647,
+                "low": 0.413,
+                "high": 0.827,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": {
+                "n": 18,
+                "mean": 2.667,
+                "low": 2.443,
+                "high": 2.891,
+                "rankable": false
+              },
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q1",
+              "installs": 6,
+              "kept": {
+                "num": 11,
+                "den": 11,
+                "value": 1,
+                "low": 0.741,
+                "high": 1,
+                "rankable": false
+              },
+              "opening": {
+                "num": 11,
+                "den": 17,
+                "value": 0.647,
+                "low": 0.413,
+                "high": 0.827,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 11,
+                "den": 17,
+                "value": 0.647,
+                "low": 0.413,
+                "high": 0.827,
+                "rankable": false
+              },
+              "played": {
+                "num": 3,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 5,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 5,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "delta": {
+                "opening": 0,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_S",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": {
+                "num": 11,
+                "den": 17,
+                "value": 0.647,
+                "low": 0.413,
+                "high": 0.827,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_E",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "played": {
+                "num": 4,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 6,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 6,
+                "mean": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q3",
+              "installs": 5,
+              "kept": {
+                "num": 0,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q4",
+              "installs": 5,
+              "kept": null,
+              "opening": {
+                "num": 3,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 3,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q5",
+              "installs": 5,
+              "kept": null,
+              "opening": {
+                "num": 3,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "drawn": {
+                "num": 3,
+                "den": 5,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "cls": "MAGE",
+        "coin": "coin"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-mulligan",
+        "metric": "mulligan.card",
+        "rulesVersion": "mull-card-1",
+        "derivers": {
+          "deck": "deck-1",
+          "archetypes": "arch-test"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "unknown",
+          "builds": null,
+          "window": "30d",
+          "fromDay": 20754,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "games": 12,
+          "installs": 6,
+          "quality": "ok",
+          "base": {
+            "num": 4,
+            "den": 12,
+            "value": 0.333,
+            "low": 0.138,
+            "high": 0.609,
+            "rankable": false
+          },
+          "suppressed": 5,
+          "cards": [
+            {
+              "card": "CARD_A",
+              "installs": 6,
+              "kept": {
+                "num": 12,
+                "den": 18,
+                "value": 0.667,
+                "low": 0.437,
+                "high": 0.837,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": {
+                "num": 4,
+                "den": 12,
+                "value": 0.333,
+                "low": 0.138,
+                "high": 0.609,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": {
+                "n": 12,
+                "mean": 4,
+                "low": 2.818,
+                "high": 5.182,
+                "rankable": false
+              },
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_S",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": {
+                "num": 4,
+                "den": 12,
+                "value": 0.333,
+                "low": 0.138,
+                "high": 0.609,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q2",
+              "installs": 6,
+              "kept": {
+                "num": 6,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "cls": "MAGE",
+        "arch": "Spell Mage"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-mulligan",
+        "metric": "mulligan.card",
+        "rulesVersion": "mull-card-1",
+        "derivers": {
+          "deck": "deck-1",
+          "archetypes": "arch-test"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "unknown",
+          "builds": null,
+          "window": "30d",
+          "fromDay": 20754,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "games": 12,
+          "installs": 6,
+          "quality": "ok",
+          "base": {
+            "num": 6,
+            "den": 12,
+            "value": 0.5,
+            "low": 0.254,
+            "high": 0.746,
+            "rankable": false
+          },
+          "suppressed": 0,
+          "cards": [
+            {
+              "card": "CARD_A",
+              "installs": 6,
+              "kept": {
+                "num": 6,
+                "den": 18,
+                "value": 0.333,
+                "low": 0.163,
+                "high": 0.563,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": {
+                "n": 12,
+                "mean": 3,
+                "low": 3,
+                "high": 3,
+                "rankable": false
+              },
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_S",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_X1",
+              "installs": 6,
+              "kept": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "played": {
+                "num": 6,
+                "den": 12,
+                "value": 0.5,
+                "low": 0.254,
+                "high": 0.746,
+                "rankable": false
+              },
+              "turnsHeld": {
+                "n": 12,
+                "mean": 1.5,
+                "low": 1.205,
+                "high": 1.795,
+                "rankable": false
+              },
+              "turnPlayed": {
+                "n": 12,
+                "mean": 2.5,
+                "low": 2.205,
+                "high": 2.795,
+                "rankable": false
+              },
+              "delta": {
+                "opening": null,
+                "drawn": 0,
+                "played": 0
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q1",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q2",
+              "installs": 6,
+              "kept": {
+                "num": 6,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q3",
+              "installs": 6,
+              "kept": {
+                "num": 0,
+                "den": 6,
+                "value": null,
+                "low": null,
+                "high": null,
+                "rankable": false
+              },
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q4",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            },
+            {
+              "card": "CARD_Q5",
+              "installs": 6,
+              "kept": null,
+              "opening": null,
+              "drawn": null,
+              "played": null,
+              "turnsHeld": null,
+              "turnPlayed": null,
+              "delta": {
+                "opening": null,
+                "drawn": null,
+                "played": null
+              },
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {
+        "cls": "MAGE",
+        "arch": "Spell Mage",
+        "coin": "first"
+      },
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "constructed-mulligan",
+        "metric": "mulligan.card",
+        "rulesVersion": "mull-card-1",
+        "derivers": {
+          "deck": "deck-1",
+          "archetypes": "arch-test"
+        },
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {
+          "minInstalls": 5,
+          "minGames": 10
+        },
+        "period": {
+          "line": "constructed",
+          "patch": "unknown",
+          "builds": null,
+          "window": "30d",
+          "fromDay": 20754,
+          "toDay": 20783
+        },
+        "windows": [
+          {
+            "patch": "unknown",
+            "window": "30d"
+          }
+        ],
+        "data": {
+          "games": null,
+          "installs": null,
+          "quality": "small_sample",
+          "base": null,
+          "suppressed": null,
+          "cards": []
+        }
+      }
+    }
+  ]
+}
