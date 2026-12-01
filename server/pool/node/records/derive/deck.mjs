@@ -217,6 +217,9 @@ export const CACHED_CODES = 10_000;
 // review m2: about 18 µs a record).
 const passes = new WeakMap();
 
+/** How many read codes the cache of the pass `ctx` holds (for its tests: never more than CACHED_CODES). */
+export const cachedCodes = ctx => passes.get(ctx)?.size ?? 0;
+
 /** The read code of `code` (null when broken or not a string), through the cache of the pass `ctx` when there is one. */
 function readOnce(code, ctx) {
   if (typeof code !== 'string') return null;
