@@ -29,7 +29,8 @@ test('Node HTTP preserves games constructed events reads and durable SQLite rest
   f.pool.store.sqlite.prepare('INSERT INTO meta(seq,body) VALUES(0,?)').run('{"synthetic":true}');
   for (const [route, property, expected] of [
     ['/v1/stats?mode=solo', 'games', 1], ['/v1/heroes', 'games', 1], ['/v1/choices', 'games', 1],
-    ['/v1/events/summary', 'games', 1], ['/v1/meta', 'synthetic', true],
+    // One install's games: the summary publishes its count from 5 installs (rule K3).
+    ['/v1/events/summary', 'games', null], ['/v1/meta', 'synthetic', true],
     ['/v1/events/mulligan-pairs?fmt=standard&cls=MAGE', 'metric', 'mulligan.pair_winrate'],
   ]) {
     const answer = await fetch(`${f.pool.url}${route}`);
@@ -76,17 +77,19 @@ test('events deletion insertion replacement and day rollover cannot serve stale 
     assert.equal(answer.headers.get('cache-control'), 'no-store');
     return answer.json();
   };
-  await post(f.pool, '/v1/events', { v: 1, iid: ID.iid, games: [event(1)] });
-  assert.equal((await read()).games, 1);
+  // The count is published from 5 installs (rule K3): six installs, a game each.
+  const installs = [ID.iid, ...Array.from({ length: 5 }, (_, i) => (0xe1 + i).toString(16).padStart(32, '0'))];
+  for (const [i, iid] of installs.entries()) await post(f.pool, '/v1/events', { v: 1, iid, games: [event(10 + i)] });
+  assert.equal((await read()).games, 6);
   const deletion = await post(f.pool, '/v1/events/forget', { iid: ID.iid });
   assert.equal((await deletion.json()).deleted, 1);
-  assert.equal((await read()).games, 0);
+  assert.equal((await read()).games, 5);
   await post(f.pool, '/v1/events', { v: 1, iid: 'f'.repeat(32), games: [event(2)] });
-  assert.equal((await read()).games, 1);
+  assert.equal((await read()).games, 6);
   f.pool.store.sqlite.prepare("UPDATE snap SET built=?,body=? WHERE mode='events'").run(Date.now() - 86400000, '{"games":999}');
-  assert.equal((await read()).games, 1, 'a previous day snapshot is rebuilt even with the same row count');
+  assert.equal((await read()).games, 6, 'a previous day snapshot is rebuilt even with the same row count');
   f.pool.store.sqlite.prepare('DELETE FROM e').run();
-  assert.equal((await read()).games, 0, 'direct retention or operator deletion invalidates transactionally');
+  assert.equal((await read()).games, null, 'direct retention or operator deletion invalidates transactionally');
   for (const [mode, route] of [['solo', '/v1/stats'], ['choices-standard', '/v1/choices']]) {
     f.pool.store.sqlite.prepare('INSERT INTO snap(mode,last_row,built,body) VALUES(?,?,?,?)').run(mode, 0, Date.now() - 86400000, '{"games":999}');
     assert.equal((await (await fetch(`${f.pool.url}${route}`)).json()).games, 0, 'legacy day-based windows also expire without new intake');

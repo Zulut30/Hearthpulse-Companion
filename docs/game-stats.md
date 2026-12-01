@@ -228,28 +228,67 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
 - `POST /v1/events` `{"v":1,"iid":"<32 hex>","games":[…]}`, 1-20 records, body up to 512 KB, one record up to 24 KB
   after validation; 8,000 records a day in all (`EVENTS_DAILY`, then `503`), plus the Worker's rate limiter.
 - `POST /v1/events/forget` `{"iid":"…"}` → `{"ok":true,"deleted":n}`.
-- `GET /v1/events/summary` → `{window, updated, games, days:[{day, mode, fmt, games}], discover:[{kind, card, offered,
-  picked, rate}], mulligan:[{card, offered, kept, rate}]}` over the last 30 days, each cell from 10 games and 5
-  installs or more. A mulligan row's `offered` and `kept` count copies: two copies in one opening hand are two offers,
-  and a game counts at most as many kept copies as it was offered (min of the two), so a longer kept list adds
-  nothing; the floor counts games, not copies;
-  rebuilt by the 6-hourly cron job when new records came in (the Node service builds it on a read), never cached
-  (`no-store`): a forget must not leave totals behind.
+- `GET /v1/events/summary` → `{rules, window, updated, games, days:[{day, mode, fmt, games}], discover:[{mode, fmt,
+  cls, kind, source, card, offered, picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}`, rules
+  `events-summary-2`. The window is `day ≥ today − 30` with no upper end: 31 days, and a record dated tomorrow (a
+  clock running ahead, which the intake accepts) counts at once. A body without `rules` is the earlier summary, which
+  summed every mode, format and class into one cell a card.
+  - **Cells.** Nothing is summed across modes, formats or classes: a mulligan cell is one mode, format, class and
+    card; a choice cell (kinds discover, adapt, chooseone, dredge of the records outside Battlegrounds) is one mode,
+    format, class, kind, source card and option, since a neutral source offers each class cards of its own. A record
+    without a format, class or source is a cell of its own (`null`), never merged into a named one. So is a class the
+    game does not have (a made-up one, or one newer than `GAME_CLASSES` in `events.js`): it counts in the cell
+    without a class, and a sender opens no group of its own.
+  - **Modes.** The cells and the days are Casual, Arena and Brawl games. Ranked and Battlegrounds games count only in
+    `games`: their numbers are record views (`/v2/analytics/records/<view>`,
+    [analytics-metrics.md](analytics-metrics.md)), Ranked's keep rates and choices by rank (`constructed-mulligan`,
+    `constructed-choices`) and the games of both by rank or rating, which hide a group whose difference from a
+    published one falls under the floor ([analytics-records.md](analytics-records.md)). A summary cell or day of the
+    same games would stand outside that check.
+  - **Floors.** A cell is published from 10 games and 5 installs of its own, a day from 10 games and 5 installs of
+    that day, mode and format. `games` counts every game of the window and is `null` under 5 installs, as in rule K3
+    of the record views. `games` and `days` count games: a finished Arena run (`arena_run`) is not one.
+  - **Size.** At most 200 cards (most offered first) and 200 options (most picked first) a mode, format and class, cut
+    in the query itself: a build holds no more rows than that, however many cells above the floor a sender's records
+    open. 3 modes × 5 formats × 12 classes (both counting none) make at most 180 groups a list. The body stays under
+    1,000,000 bytes, half of the 2,000,000 D1 keeps in a row: past it every group of both lists keeps its first k
+    rows, the largest k that fits. The summary is written in one batch with the pair table, and a body D1 refused
+    would take the pairs down.
+  - **Copies.** A mulligan row's `offered` and `kept` count copies: two copies in one opening hand are two offers,
+    and a game counts at most as many kept copies as it was offered (min of the two), so a longer kept list adds
+    nothing; the floor counts games, not copies.
+  - **Build.** Rebuilt by the 6-hourly cron job when new records came in. The Node service builds it in the read
+    that finds it missing (withdrawn, or built on an earlier day), inside its request queue: intake waits meanwhile.
+    Never cached (`no-store`): a forget must not leave totals behind. The cost is a known limit (A3, QA Q2). Measured
+    2026-12-01 on a shared Windows 11 machine, Node 24.19, the service's SQLite adapter: 46,500 synthetic records of
+    1.6 KB in the window, half of them Ranked, build 12.8-13.9 s (days 2.4-2.7 s, pair table 2.2-2.6 s, choices and
+    mulligan 3.8-4.2 s each); one sender posing as five installs, 1,000 records of 120 choices of 8 options,
+    4.3-5.2 s and a 27 KB body. The choice query grows with the options offered in the window, about 4-5 s a million.
 - `GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>` → `{v, metric, rules, fmt, cls, window, updated,
   minGames, minInstalls, pairs:[{a, b, installs, both:[games, wins], onlyA, onlyB, none}]}`: opening-hand pairs of
   Ranked games over the last 30 days (metric `mulligan.pair_winrate`, [analytics-metrics.md](analytics-metrics.md)).
   The window is `day` in [today − 30, today]: a record dated tomorrow (a clock running ahead) waits a day.
   A pair needs 200 games with both cards kept, of 5 installs or more; a comparison cell under 5 installs or 10 games
-  is `null`. Built with the summary, withdrawn with it by a forget or the clean-up, answered `no-store`; a missing or
-  malformed `fmt` / `cls` is a `400`. It reads the fields a record already holds: nothing new is sent, and the
-  notice does not change. The app reads it in `Core/Pool/MulliganPairs.cs` for the mulligan panel's pair lines
-  (an observed association, shown with an approximate interval; the advice does not count it).
-- **Deletion fence.** A forget and the clean-up delete the records, both published views (`snap` rows `events` and
-  `mull-pairs`) and raise row `events-rev` of `snap` in one batch. A build reads that row before the records and
+  is `null`. A group is a format and one of the game's classes: a record naming any other word (a made-up one,
+  `NEUTRAL`, a class newer than `GAME_CLASSES`) is left out. So the table holds at most 2 × 11 × 200 pairs, 1.21 MB
+  with 64-character ids and eight-digit counts, under the 2,000,000 bytes D1 keeps in a row: unlike the summary, it
+  needs no ceiling of its own. Built with the summary, withdrawn with it by a forget or a clean-up, answered
+  `no-store`; a missing or malformed `fmt` / `cls` is a `400`. It reads the fields a record already holds: nothing new
+  is sent, and the notice does not change. The app reads it in `Core/Pool/MulliganPairs.cs` for the mulligan panel's
+  pair lines (an observed association, shown with an approximate interval; the advice does not count it).
+- **Deletion fence.** A forget deletes the records and both published views (`snap` rows `events` and `mull-pairs`)
+  and raises row `events-rev` of `snap`, in one batch. The clean-up (each minute on the Node service, every 6 hours on
+  the Worker) does the same in its batch, but withdraws the views only when it deletes a record or records came in
+  since their build (a view's `last_row` is the number of records it read; both read before the delete): a clean-up
+  that changes nothing leaves the next read nothing to build. A build reads that row before the records and
   writes both views in one batch, each on the condition that the row has not moved; if it has, nothing is written
   and the build counts again (three times, then the read answers `503` with `Retry-After`). A forget between a
   build's reads and its write is therefore never published by that build; D1 has no transaction across the reads,
-  the Node service's request queue alone would not cover the Worker.
+  the Node service's request queue alone would not cover the Worker. An operator's deletion by SQL past `forget`
+  withdraws the pair table at the next clean-up, not at once (one the intake made up for in number: after the next
+  record, or the next day); `DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')` withdraws both at once. The
+  triggers of `migrations/0008_captures.sql` (the Node service always applies it) withdraw the summary, not the pair
+  table, on every write to `e`.
 - The app keeps a pair answer 6 hours on disk and keeps no older copy for the time the pool is down: a withdrawn
   pair is not shown from an old file.
 - Table `e` (`WITHOUT ROWID`, indexes by day and install), migration `migrations/0007_events.sql`; kept 180 days.
@@ -260,4 +299,6 @@ busy, over its budget of the day or offline loses none of them (`Core/Pool/PoolO
 1. A copy of the data folder (`HEARTHPULSE_DATA`), `"PoolEndpoint": "https://<pool>"` in its `settings.json`
    (game records are on by default).
 2. Play or finish a game; the log has `Game stats: sent 1 game(s)`.
-3. `GET <pool>/v1/events/summary` (after the next cron run, or `npx wrangler dev --test-scheduled`) counts it.
+3. The Node service's `GET <pool>/healthz` counts it at once (`intake.records`, `stored.records`). `GET
+   <pool>/v1/events/summary` (after the next cron run, or `npx wrangler dev --test-scheduled`) counts it in `games` once
+   5 installs have sent records in the window; before that `games` is `null`.

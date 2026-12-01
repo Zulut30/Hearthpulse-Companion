@@ -156,21 +156,28 @@ npx wrangler d1 execute hearthpulse-pool --remote --file=migrations/0004_meta.sq
 - Game records of every mode (`src/events.js`, [docs/game-stats.md](../../docs/game-stats.md), ADR 0011; needs
   `migrations/0007_events.sql` on an existing pool): `POST /v1/events` with `{"v":1,"iid":"<32 hex>","games":[...]}`
   (1 to 20 records, each rebuilt from known fields only, at most 24 KB; 8,000 a day), `POST /v1/events/forget` with
-  `{"iid":...}` deletes every record of that install, `GET /v1/events/summary` returns games per day, the most picked
-  Discover options and the mulligan keep rate per card (10 games or more a card). The keep rate's `offered` and `kept`
-  count copies, a game keeping at most the copies it was offered; the floor counts games. Records are kept 180 days.
+  `{"iid":...}` deletes every record of that install, `GET /v1/events/summary` (rules `events-summary-2`) returns
+  the games (from 5 installs) and, of the Casual, Arena and Brawl games (Ranked's and Battlegrounds' numbers are the
+  record views'), the games per day and for each mode, format and class the most picked Discover options (a cell per
+  kind and source card) and the mulligan keep rate per card, each cell from 10 games and 5 installs of its own, at
+  most 200 a group, in a body under 1,000,000 bytes; a finished Arena run is not a game. The keep rate's `offered`
+  and `kept` count copies, a game keeping at most the copies it was offered; the floor counts games. Records are
+  kept 180 days.
 - `GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>` (metric `mulligan.pair_winrate`, rules
   `mull-pairs-1`, [docs/analytics-metrics.md](../../docs/analytics-metrics.md)): pairs of different cards offered
   together in the opening hand of Ranked games of that format and class over the last 30 days, each as
-  `{a, b, installs, both, onlyA, onlyB, none}` with `[games, wins]` per keep cell. A pair needs 200 games with both
-  kept, of 5 installs or more; a comparison cell under 5 installs or 10 games is `null`; at most 200 pairs. No
-  install id, record id or deck in the answer. The window ends today (a record dated tomorrow waits a day). Built
-  in the same rebuild as the summary into `snap` row `mull-pairs` (no migration), deleted with it by
-  `/v1/events/forget` and the clean-up in one batch, answered `Cache-Control: no-store`; `400` for a missing or
+  `{a, b, installs, both, onlyA, onlyB, none}` with `[games, wins]` per keep cell. Only the game's classes have a
+  group (`GAME_CLASSES`): a record naming any other word is left out. A pair needs 200 games with both kept, of 5
+  installs or more; a comparison cell under 5 installs or 10 games is `null`; at most 200 pairs. No install id,
+  record id or deck in the answer. The window ends today (a record dated tomorrow waits a day). Built in the same
+  rebuild as the summary into `snap` row `mull-pairs` (no migration), deleted with it by
+  `/v1/events/forget`, and by the clean-up when it deletes a record or records came in since the build, in one batch,
+  answered `Cache-Control: no-store`; `400` for a missing or
   malformed parameter, `503` with `Retry-After` when deletions kept overtaking the build. The numbers are an
   observed association with a nominal interval, not a causal effect (see the catalogue).
 - Deletion fence for both views of the records: `snap` row `events-rev` counts deletions (`last_row`). A forget and
-  the clean-up raise it in the batch that deletes the records and the views; a build reads it first and publishes
+  the clean-up raise it in the batch that deletes the records and withdraws the views (the clean-up: only when it
+  deletes a record or records came in since the build); a build reads it first and publishes
   both views in one batch only while it is unchanged, else it counts again. No migration: the row appears on the
   first deletion. Behind nginx the route must be in the
   location's list (`deploy/nginx-source-capture.conf`).
