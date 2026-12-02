@@ -1,5 +1,6 @@
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Battlegrounds.Effects.Attack;
+using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 using static Hearthpulse.Tests.Sim.SimTestKit;
 
 namespace Hearthpulse.Tests.Sim.Attack;
@@ -64,6 +65,19 @@ public sealed class RallyKeywordTests
         var target = Assert.Single(result.Theirs);
         Assert.Equal(Keyword.Poisonous, target.Keywords);
         Assert.False(target.Resilient);
+    }
+
+    [Fact]
+    public void A_shield_sindorei_removes_is_not_lost_for_shield_loss_triggers()
+    {
+        // Assumption (no Sin'dorei fought in the log of 2026-12-02): the Rally takes T's shield without "loses Divine Shield",
+        // so their Hammer Hero gives nothing and T keeps 0 Attack (the Hero later trades with our Straight Shot).
+        var result = Fight(
+            Side(Minion(3, 4, Keyword.DivineShield | Keyword.Windfury, "BG25_016")),
+            Side(Minion(0, 100, Keyword.DivineShield, "T"), Minion(4, 4, cardId: "BG37_019", tribes: Tribe.Mech)),
+            true, Effects(typeof(SindoreiStraightShot), typeof(HammerHero)));
+
+        Assert.Equal(0, result.Theirs.Single(m => m.CardId == "T").Attack);
     }
 
     // ------------------------------------------------------------------------------------------- Bile Spitter

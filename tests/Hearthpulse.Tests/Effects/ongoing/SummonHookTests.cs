@@ -69,7 +69,7 @@ public sealed class SummonHookTests
     }
 
     [Fact]
-    public void Golden_lurking_leviathan_gives_six_attack_and_improves_by_two()
+    public void Golden_lurking_leviathan_reads_its_captured_bonus_and_improves_by_two()
     {
         // Golden Leviathan 6/18 with a bonus of +6: first Beast 2/3 -> 8/3, improved to +8, second -> 10/3.
         var leviathan = Minion(6, 18, cardId: "BG35_602", tribes: Tribe.Beast, golden: true) with { ScriptData2 = 6 };
@@ -77,6 +77,16 @@ public sealed class SummonHookTests
         var result = Fight(ours, Side(Minion(1, 1)), oursFirst: false, Effects(typeof(LurkingLeviathan), typeof(DrSummonTwoBeasts)), 1);
 
         Assert.Equal([(6, 18), (8, 3), (10, 3), (0, 9)], Stats(result.Ours));
+    }
+
+    [Fact]
+    public void Golden_lurking_leviathan_starts_at_its_printed_four()
+    {
+        // No script data: the golden text's +4 (patch 37.2) for the first Beast (6/3), improved by 2 to +6 for the second (8/3).
+        var ours = Side(Minion(6, 16, cardId: "BG35_602", tribes: Tribe.Beast, golden: true), Summoner("TEST_DR_TWO_BEASTS"), Minion(0, 9));
+        var result = Fight(ours, Side(Minion(1, 1)), oursFirst: false, Effects(typeof(LurkingLeviathan), typeof(DrSummonTwoBeasts)), 1);
+
+        Assert.Equal([(6, 16), (6, 3), (8, 3), (0, 9)], Stats(result.Ours));
     }
 
     [Fact]

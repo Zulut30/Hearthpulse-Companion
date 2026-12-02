@@ -15,6 +15,10 @@ internal static class Pool37Test
     public const string CastAtStart = "TEST_START_TAVERN_SPELL";
     public const string CastOtherAtStart = "TEST_START_OTHER_SPELL";
     public const string RallySummon = "TEST_RALLY_SUMMON";
+    public const string CastOnBystander = "TEST_RALLY_CAST_ON_BYSTANDER";
+    public const string Bystander = "BYSTANDER";
+    public const string DrSummonUcha = "TEST_DR_UCHA";
+    public const string StartSummonTormentor = "TEST_START_TORMENTOR";
     public const string Spell = "TEST_SPELL";
 
     /// <summary>The minion <see cref="CastOnTarget"/> casts on: the left-most living friendly one with this card id.</summary>
@@ -66,4 +70,36 @@ internal sealed class CastOtherSpellAtStart : CombatEffect
 internal sealed class RallySummonToken : CombatEffect
 {
     public override void OnAttack(Fight fight, Unit self, Unit target) => fight.SummonAt(self, Tokens.Make("TEST_TOKEN", 1, 1, Tribe.None));
+}
+
+/// <summary>Rally: cast a spell on the left-most friendly <see cref="Pool37Test.Bystander"/>, never on the minion under test.</summary>
+[CardEffect(Pool37Test.CastOnBystander)]
+internal sealed class RallyCastOnBystander : CombatEffect
+{
+    public override void OnAttack(Fight fight, Unit self, Unit target)
+    {
+        var bystander = fight.Alive(self.Side).FirstOrDefault(u => u.CardId == Pool37Test.Bystander);
+        if (bystander is not null)
+        {
+            fight.CastSpell(new SpellCast(self.Side, Pool37Test.Spell, bystander, self, null));
+        }
+    }
+}
+
+/// <summary>Deathrattle: summon a plain U'cha the Mighty 4/4 (no script data, as a minion summoned in combat).</summary>
+[CardEffect(Pool37Test.DrSummonUcha)]
+internal sealed class DrSummonUcha : CombatEffect
+{
+    public override void Deathrattle(Fight fight, Unit self) => fight.SummonAt(self, Tokens.Make("BG37_330", 4, 4, Tribe.Beast));
+}
+
+/// <summary>When the fight starts: summon a plain Tainted Tormentor 4/9 (no script data), then a 1/1 Aberration.</summary>
+[CardEffect(Pool37Test.StartSummonTormentor)]
+internal sealed class StartSummonTormentorThenAberration : CombatEffect
+{
+    public override void OnFightStart(Fight fight, Unit self)
+    {
+        fight.Summon(self.Side, Tokens.Make("BG37_049", 4, 9, Tribe.Aberration), self.Side.Minions.Count);
+        fight.Summon(self.Side, Tokens.Make("TEST_ABERRATION", 1, 1, Tribe.Aberration), self.Side.Minions.Count);
+    }
 }

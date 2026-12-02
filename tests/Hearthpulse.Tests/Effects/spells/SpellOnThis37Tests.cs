@@ -1,4 +1,5 @@
 using Hearthpulse.Core.Battlegrounds;
+using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 using Hearthpulse.Core.Battlegrounds.Effects.Spells;
 using Hearthpulse.Tests.Sim.Ongoing;
 using static Hearthpulse.Tests.Sim.SimTestKit;
@@ -33,6 +34,32 @@ public sealed class SpellOnThis37Tests
         Assert.Equal(skeletons, result.Lines("summoned our BG_ICC_026t").Count);
     }
 
+    [Fact]
+    public void A_captured_ossifier_with_no_trigger_left_summons_nothing()
+    {
+        // A captured Ossifier (entity id) brings what the turn left: NUM_1 = 0 means none.
+        var ossifier = Minion(4, 4, cardId: "BG37_110", tribes: Tribe.Undead) with { EntityId = 7, ScriptData1 = 0 };
+        var result = Fight(Side(Caster, ossifier), Side(Minion(0, 1000, cardId: "W")), oursFirst: true, Effects(typeof(Ossifier), typeof(RallyCastOnTarget)));
+
+        Assert.Empty(result.Lines("summoned our BG_ICC_026t"));
+    }
+
+    [Fact]
+    public void Spell_triggers_on_this_ignore_spells_cast_on_another_minion()
+    {
+        // Every Rally casts on the bystander: no Skeleton, no Sanctify, no Beast buff.
+        var bystanderCaster = Minion(1, 100, cardId: Pool37Test.CastOnBystander);
+        var ours = Side(bystanderCaster, Minion(4, 4, cardId: "BG37_110", tribes: Tribe.Undead), Minion(4, 8, cardId: "BG37_173", tribes: Tribe.Mech),
+                        Minion(9, 9, cardId: "BG37_328", tribes: Tribe.Beast), Minion(1, 1, Keyword.DivineShield, "D", Tribe.Beast),
+                        Minion(1, 1, cardId: Pool37Test.Bystander));
+        var result = Fight(ours, Side(Minion(0, 1000, cardId: "W")), oursFirst: true,
+                           Effects(typeof(Ossifier), typeof(SurgingSanctifier), typeof(ElderMoonbeast), typeof(RallyCastOnBystander)));
+
+        Assert.Empty(result.Lines("summoned our BG_ICC_026t"));
+        Assert.Empty(result.Lines("we cast BG33_817"));
+        Assert.Equal([(9, 9), (1, 1)], Stats(result.Ours.Where(m => m.CardId is "BG37_328" or "D")));
+    }
+
     // ------------------------------------------------------------------------------------------- Surging Sanctifier
 
     [Theory]
@@ -63,6 +90,34 @@ public sealed class SpellOnThis37Tests
         var result = Fight(ours, Side(Minion(0, 5, cardId: "W")), oursFirst: true, Effects(typeof(SurgingSanctifier), typeof(RallyCastOnTarget)));
 
         Assert.Equal((6, 2), Stats(result.Ours)[2]);
+    }
+
+    [Fact]
+    public void Light_generator_raises_only_the_attack_part_of_tavern_spells()
+    {
+        // Their 1/2 hits S's shield (S has Taunt): +1 Attack to Tavern spells. The caster's Rally casts on the Sanctifier,
+        // Sanctify gives D (Divine Shield) +4+1 Attack and +0 Health: 6/1. The caster's hit then kills their 1/1.
+        var ours = Side(Caster, Minion(6, 6, cardId: "BG37_178", tribes: Tribe.Mech), Minion(4, 8, cardId: "BG37_173", tribes: Tribe.Mech),
+                        Minion(1, 5, Keyword.DivineShield | Keyword.Taunt, "S"), Minion(1, 1, Keyword.DivineShield, "D"));
+        var result = Fight(ours, Side(Minion(1, 2, cardId: "A")), oursFirst: false,
+                           Effects(typeof(LightGenerator), typeof(SurgingSanctifier), typeof(RallyCastOnTarget)));
+
+        Assert.Equal(1, result.Outcome);
+        Assert.Equal((6, 1), Stats(result.Ours)[4]);
+    }
+
+    [Fact]
+    public void Ribbiting_magician_raises_both_parts_of_tavern_spells()
+    {
+        // F (Taunt) dies to their 1/2: the fourth death for Avenge (4), Tavern spells +1/+2. Sanctify then gives D +5/+2: 6/3.
+        var magician = Minion(4, 8, cardId: "BG37_323", tribes: Tribe.Beast) with { FriendlyDeathsBeforeCapture = 3 };
+        var ours = Side(Minion(1, 1, Keyword.Taunt, "F"), Caster, magician, Minion(4, 8, cardId: "BG37_173", tribes: Tribe.Mech),
+                        Minion(1, 1, Keyword.DivineShield, "D"));
+        var result = Fight(ours, Side(Minion(1, 2, cardId: "A")), oursFirst: false,
+                           Effects(typeof(RibbitingMagician), typeof(SurgingSanctifier), typeof(RallyCastOnTarget)));
+
+        Assert.Equal(1, result.Outcome);
+        Assert.Equal((6, 3), Stats(result.Ours.Where(m => m.CardId == "D"))[0]);
     }
 
     // ------------------------------------------------------------------------------------------- Elder Moonbeast

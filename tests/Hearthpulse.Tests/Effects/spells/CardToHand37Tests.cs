@@ -38,6 +38,16 @@ public sealed class CardToHand37Tests
     }
 
     [Fact]
+    public void Nonchalant_napper_gets_nothing_when_another_minion_is_attacked()
+    {
+        // Their 1/1000 can only attack the Taunt neighbour.
+        var ours = Side(Minion(0, 1000, Keyword.Taunt, "N"), Minion(6, 5, cardId: "BG37_006", tribes: Tribe.Demon));
+        var result = Fight(ours, Side(Minion(1, 1000, cardId: "A")), oursFirst: false, Effects(typeof(NonchalantNapper)));
+
+        Assert.Empty(result.Lines("we get"));
+    }
+
+    [Fact]
     public void The_opponents_napper_gets_its_card_too()
     {
         var result = Fight(Side(Minion(1, 1, cardId: "A")), Side(Minion(6, 5, cardId: "BG37_006", tribes: Tribe.Demon)), oursFirst: true,

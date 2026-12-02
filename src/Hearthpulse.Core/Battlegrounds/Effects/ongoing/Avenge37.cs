@@ -43,7 +43,7 @@ internal sealed class RibbitingMagician : AvengeEffect
 
 /// <summary>
 /// Merciless Warden (BG37_510): "Avenge (4): Deal damage equal to this minion's Attack to the highest-Health enemy minion."
-/// Golden: "..., twice". Each time the living enemy minion with the most Health (a tie is a random pick) takes damage equal
+/// Golden: "..., twice". Each time the living enemy minion with the most Health (a tie is a random pick: assumption) takes damage equal
 /// to the Warden's Attack then; the golden one picks again for the second hit. A minion the first hit kills dies at the
 /// next death phase and is not picked again.
 /// </summary>

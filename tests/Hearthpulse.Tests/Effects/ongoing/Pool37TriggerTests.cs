@@ -103,6 +103,22 @@ public sealed class Pool37TriggerTests
         Assert.Contains(deity, result.Log);
     }
 
+    [Theory]
+    [InlineData(false, 11)]
+    [InlineData(true, 14)]
+    public void A_tormentor_summoned_in_combat_takes_the_number_of_a_tormentor_of_its_version(bool goldenNeighbour, int tokenAttack)
+    {
+        // The captured Tormentor shows +5 (golden: +10). At fight start a plain Tormentor without script data is summoned,
+        // then a 1/1 Aberration. A plain neighbour lends its 5: 1 + 5 + 5 = 11. A golden one's doubled 10 is not lent: the copy
+        // gives the printed 3, 1 + 10 + 3 = 14.
+        var tormentor = Minion(goldenNeighbour ? 8 : 4, goldenNeighbour ? 18 : 9, cardId: "BG37_049", tribes: Tribe.Aberration, golden: goldenNeighbour)
+            with { ScriptData1 = goldenNeighbour ? 10 : 5 };
+        var result = Fight(Side(tormentor, Minion(0, 5, cardId: Pool37Test.StartSummonTormentor)), Side(Wall), oursFirst: true,
+                           Effects(typeof(TaintedTormentor), typeof(StartSummonTormentorThenAberration)));
+
+        Assert.Equal(tokenAttack, result.Ours.Single(m => m.CardId == "TEST_ABERRATION").Attack);
+    }
+
     // ------------------------------------------------------------------------------------------- Avenge
 
     private static FightResult AvengeFight(SimSide ours, params Type[] effects) =>
@@ -144,6 +160,19 @@ public sealed class Pool37TriggerTests
         var hits = result.Log.Where(l => l.Contains(" from our BG37_510", StringComparison.Ordinal)).ToList();
         Assert.True(hits.Count > 0 && hits[0].StartsWith("their H ", StringComparison.Ordinal) && hits[0].Contains("takes 5", StringComparison.Ordinal),
                     string.Join(" | ", hits));
+    }
+
+    [Fact]
+    public void Merciless_warden_deals_its_current_attack()
+    {
+        // A Warden buffed to 9 Attack hits H for 9, not the printed 5.
+        var warden = Minion(5, 11, cardId: "BG37_510", tribes: Tribe.Aberration) with { Attack = 9, FriendlyDeathsBeforeCapture = 3 };
+        var result = Fight(Side(Minion(1, 1, cardId: "F"), warden), Side(Minion(1, 1, cardId: "K"), Minion(0, 15, cardId: "L"), Minion(0, 20, cardId: "H")),
+                           oursFirst: false, Effects(typeof(MercilessWarden)));
+
+        var hit = result.Log.First(l => l.Contains(" from our BG37_510", StringComparison.Ordinal));
+        Assert.StartsWith("their H ", hit, StringComparison.Ordinal);
+        Assert.Contains("takes 9", hit, StringComparison.Ordinal);
     }
 
     [Fact]

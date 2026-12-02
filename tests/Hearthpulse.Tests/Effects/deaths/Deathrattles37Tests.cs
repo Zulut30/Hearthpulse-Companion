@@ -97,6 +97,21 @@ public sealed class Deathrattles37Tests
         Assert.Equal([monkey, $"{caster} 0/5"], Board(result.Ours));
     }
 
+    [Theory]
+    [InlineData(false, 10, "BG37_330t 10/10", "BG37_330 4/4")]
+    [InlineData(true, 20, "BG37_330t 2/2", "BG37_330(G) 8/8")]
+    public void A_ucha_summoned_in_combat_takes_the_number_of_a_ucha_of_its_version(bool goldenNeighbour, int shown, string monkey, string neighbour)
+    {
+        // D's Deathrattle summons a plain U'cha without script data; it trades with their 4/4 and summons its Monkey. Next to a
+        // plain U'cha showing 10/10 it shows 10/10 too; a golden one's doubled 20/20 is not lent: the printed 2/2.
+        var ucha = Minion(goldenNeighbour ? 8 : 4, goldenNeighbour ? 8 : 4, cardId: "BG37_330", tribes: Tribe.Beast, golden: goldenNeighbour)
+            with { ScriptData1 = shown, ScriptData2 = shown };
+        var result = Fight(Side(Minion(1, 1, cardId: Pool37Test.DrSummonUcha), ucha), Side(Killer(1, 1), Killer(4, 4), Wall), false,
+                           Only(typeof(UchaTheMighty), typeof(DrSummonUcha)));
+
+        Assert.Equal([monkey, neighbour], Board(result.Ours));
+    }
+
     // ------------------------------------------------------------------------------------------- Unholy Ritual
 
     [Theory]

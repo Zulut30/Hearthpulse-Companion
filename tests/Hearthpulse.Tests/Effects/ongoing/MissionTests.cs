@@ -73,6 +73,17 @@ public sealed class MissionTests
         Assert.Equal(["U 11/1", "BG37_042 15/6"], result.Theirs.Select(Describe));
     }
 
+    [Theory]
+    [InlineData(7, "BG_ICC_026t 8/1", "BG37_042 12/6")]
+    [InlineData(0, "BG_ICC_026t 11/1", "BG37_042 15/6")]
+    public void Crypt_crawler_reads_its_reward_from_num_2_else_the_text(int reward, string skeleton, string crawler)
+    {
+        // NUM_2 is the reward on Crypt Crawler (log 2026-12-02: 10). A captured 7 gives +7; none falls back to the text's +10.
+        var result = CrawlerFight(Left(Minion(5, 6, cardId: "BG37_042", tribes: Tribe.Undead), 2) with { ScriptData2 = reward });
+
+        Assert.Equal([skeleton, skeleton, crawler], result.Ours.Select(Describe));
+    }
+
     // ------------------------------------------------------------------------------------------- Tenacious Thorn-witch
 
     [Theory]
@@ -86,6 +97,16 @@ public sealed class MissionTests
                            Effects(typeof(TenaciousThornWitch), typeof(RallyCastOnTarget)));
 
         Assert.Equal([line], result.Lines("our Blood Gems"));
+    }
+
+    [Fact]
+    public void Thorn_witch_does_not_count_spells_cast_on_another_minion()
+    {
+        // Every Rally casts on the bystander next to it: 1 left stays 1.
+        var ours = Side(Minion(1, 100, cardId: Pool37Test.CastOnBystander), Left(Minion(3, 3, cardId: "BG37_037"), 1), Minion(1, 1, cardId: Pool37Test.Bystander));
+        var result = Fight(ours, Side(Wall), oursFirst: true, Effects(typeof(TenaciousThornWitch), typeof(RallyCastOnBystander)));
+
+        Assert.Empty(result.Lines("our Blood Gems"));
     }
 
     [Fact]
@@ -111,6 +132,16 @@ public sealed class MissionTests
                            Effects(typeof(Imperial)));
 
         Assert.Equal(cards, result.Lines("we get a random card").Count);
+    }
+
+    [Fact]
+    public void Imperial_does_not_count_attacks_on_another_minion()
+    {
+        // Their 1/1000 can only attack the Taunt neighbour; the Imp-erial (no Taunt here) with 1 left gets nothing.
+        var ours = Side(Minion(0, 1000, Keyword.Taunt, "N"), Left(Minion(4, 6, cardId: "BG37_008", tribes: Tribe.Demon), 1));
+        var result = Fight(ours, Side(Minion(1, 1000, cardId: "A")), oursFirst: false, Effects(typeof(Imperial)));
+
+        Assert.Empty(result.Lines("we get"));
     }
 
     // ------------------------------------------------------------------------------------------- Bot Launcher
@@ -175,6 +206,18 @@ public sealed class MissionTests
         var result = Fight(Side(loti), Side(Wall), oursFirst: true, Effects(typeof(LotiDevilsaurForm)));
 
         Assert.Equal(cards, result.Lines("we get a random card").Count);
+    }
+
+    [Theory]
+    [InlineData("BG37_324")]
+    [InlineData("BG36_763")]
+    public void Loti_and_treasure_parrot_do_not_count_damage_a_neighbour_deals(string cardId)
+    {
+        // The 10/100 neighbour hits their wall again and again; the 0-Attack mission minion with 15 left deals nothing.
+        var ours = Side(Minion(10, 100, cardId: "N"), Left(Minion(0, 10, cardId: cardId, tribes: Tribe.Beast), 15));
+        var result = Fight(ours, Side(Wall), oursFirst: true, Effects(typeof(LotiDevilsaurForm), typeof(TreasureParrot)));
+
+        Assert.Empty(result.Lines("we get"));
     }
 
     [Theory]

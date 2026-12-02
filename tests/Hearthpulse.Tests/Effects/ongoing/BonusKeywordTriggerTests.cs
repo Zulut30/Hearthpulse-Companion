@@ -92,6 +92,18 @@ public sealed class BonusKeywordTriggerTests
     }
 
     [Fact]
+    public void Defense_mechanism_gives_nothing_when_another_minion_is_attacked()
+    {
+        // Their 1/1000 can only attack the Taunt neighbour (shielded, so X would be the only candidate); the Mechanism (no
+        // Taunt here) is never attacked, X keeps no shield.
+        var ours = Side(Minion(0, 1000, Keyword.Taunt | Keyword.DivineShield, "N"), Minion(3, 10, cardId: "BG37_182", tribes: Tribe.Mech),
+                        Minion(0, 5, cardId: "X"));
+        var result = Fight(ours, Side(Minion(1, 1000, cardId: "A")), oursFirst: false, Effects(typeof(DefenseMechanism)));
+
+        Assert.False(result.Ours.Single(m => m.CardId == "X").DivineShield);
+    }
+
+    [Fact]
     public void Golden_defense_mechanism_shields_two_minions_that_have_none()
     {
         // Golden: two different friendly minions; Z already has a shield, so X and Y get one without a random pick.

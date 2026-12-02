@@ -57,17 +57,24 @@ internal sealed class SurgingSanctifier : CombatEffect
 /// 1/1 Skeletons". The Skeletons come to its right before the spell resolves.
 /// </summary>
 /// <remarks>
-/// The triggers left are <see cref="Unit.Counter"/>: the captured TAG_SCRIPT_DATA_NUM_1 (3 on every Ossifier of the log of
-/// 2026-12-02, never lower), else 3. Combat is its own turn for the count (assumption).
+/// The triggers left this turn are <see cref="Unit.Counter"/>. A captured Ossifier (one with an entity id) brings its
+/// TAG_SCRIPT_DATA_NUM_1 as it is, 0 included: combat goes on with what the turn left (assumption; 3 on every Ossifier of
+/// the log of 2026-12-02). A copy summoned in combat, or a board without capture data, has 3.
 /// </remarks>
 [CardEffect("BG37_110")]
 internal sealed class Ossifier : CombatEffect
 {
     private const int TimesPerTurn = 3;
 
-    public override void OnFightStart(Fight fight, Unit self) => Reset(self);
+    public override void OnFightStart(Fight fight, Unit self)
+    {
+        if (self.Spec.EntityId <= 0 && self.Counter <= 0)
+        {
+            self.Counter = TimesPerTurn;
+        }
+    }
 
-    public override void OnSummoned(Fight fight, Unit self) => Reset(self);
+    public override void OnSummoned(Fight fight, Unit self) => self.Counter = TimesPerTurn;
 
     public override void OnFriendlySpellCast(Fight fight, Unit self, in SpellCast spell)
     {
@@ -78,14 +85,6 @@ internal sealed class Ossifier : CombatEffect
 
         self.Counter--;
         fight.SummonAt(self, Tokens.Skeleton(), self.Pick(1, 2));
-    }
-
-    private static void Reset(Unit self)
-    {
-        if (self.Counter <= 0)
-        {
-            self.Counter = TimesPerTurn;
-        }
     }
 }
 

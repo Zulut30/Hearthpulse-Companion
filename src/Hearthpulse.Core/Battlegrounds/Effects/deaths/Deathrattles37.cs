@@ -11,16 +11,21 @@ internal static class PlayerCount
 {
     /// <summary>
     /// A copy without script data takes <see cref="Unit.Counter"/> / <see cref="Unit.Counter2"/> of the minion it came back
-    /// from, else of a friendly minion of its card (alive or dead this fight) that shows them.
+    /// from, else of a friendly minion of its card (alive or dead this fight) that shows them. With
+    /// <paramref name="sameGolden"/> only a minion of its own version counts: cards whose golden number is doubled (U'cha's
+    /// 4/4 Monkey, Tormentor's +6), unlike "twice" cards whose golden shows the normal number (Land Upheaver; BG37_883_G
+    /// "+3/+3 twice" carries 3/3 in the same log).
     /// </summary>
-    public static void Inherit(Unit self)
+    public static void Inherit(Unit self, bool sameGolden = false)
     {
         if (self.Counter > 0 || self.Counter2 > 0)
         {
             return;
         }
 
-        var source = self.RebornFrom is { } old && old.CardId == self.CardId ? old : Showing(self.Side.Minions, self) ?? Showing(self.Side.DeadThisFight, self);
+        var source = self.RebornFrom is { } old && old.CardId == self.CardId && (!sameGolden || old.Golden == self.Golden)
+            ? old
+            : Showing(self.Side.Minions, self, sameGolden) ?? Showing(self.Side.DeadThisFight, self, sameGolden);
         if (source is not null)
         {
             self.Counter = source.Counter;
@@ -28,11 +33,11 @@ internal static class PlayerCount
         }
     }
 
-    private static Unit? Showing(UnitList units, Unit self)
+    private static Unit? Showing(UnitList units, Unit self, bool sameGolden)
     {
         foreach (var unit in units)
         {
-            if (unit != self && unit.CardId == self.CardId && (unit.Counter > 0 || unit.Counter2 > 0))
+            if (unit != self && unit.CardId == self.CardId && (!sameGolden || unit.Golden == self.Golden) && (unit.Counter > 0 || unit.Counter2 > 0))
             {
                 return unit;
             }
@@ -89,12 +94,13 @@ internal sealed class UnderrotInfestor : CombatEffect
 /// The Monkey's stats are the captured TAG_SCRIPT_DATA_NUM_1/2, kept in <see cref="Unit.Counter"/> /
 /// <see cref="Unit.Counter2"/>, else the text. The log of 2026-12-02 shows them growing by +2/+2 with each Tavern spell
 /// the player casts (entity 11733: 62, 64, 66, 68 after three spells, L1097065 to L1097614), so each Tavern spell its side
-/// casts in combat adds +2/+2 (golden +4/+4: assumption, doubled). A copy takes the number over (<see cref="PlayerCount"/>).
+/// casts in combat adds +2/+2 (golden +4/+4: assumption, doubled). A copy takes the number over from a U'cha of its own
+/// version (<see cref="PlayerCount"/>; assumption by Land Upheaver's reborn copy, no U'cha copy in the log).
 /// </remarks>
 [CardEffect("BG37_330")]
 internal sealed class UchaTheMighty : CombatEffect
 {
-    public override void OnSummoned(Fight fight, Unit self) => PlayerCount.Inherit(self);
+    public override void OnSummoned(Fight fight, Unit self) => PlayerCount.Inherit(self, sameGolden: true);
 
     public override void AfterFriendlySpellCast(Fight fight, Unit self, string spellCardId, Unit? target)
     {

@@ -7,6 +7,10 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Attack;
 /// captured keywords; the keywords are removed before damage, so this attack is not absorbed by the target's Divine Shield
 /// and a target killed by it does not come back.
 /// </summary>
+/// <remarks>
+/// A shield removed this way is not "lost" for "after a friendly minion loses Divine Shield" (Hammer Hero, Light
+/// Generator, Bot Launcher): assumption, no Sin'dorei fought in the log of 2026-12-02 (docs/bg-combat-sim.md, season 15).
+/// </remarks>
 [CardEffect("BG25_016")]
 internal sealed class SindoreiStraightShot : CombatEffect
 {

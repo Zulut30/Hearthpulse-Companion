@@ -8,13 +8,14 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 /// <summary>
 /// Tainted Tormentor (BG37_049): "Whenever you summon an Aberration, give it +3 Attack. (Improved by each card you've
 /// discarded this game!)" Golden: "+6 Attack". The improved value is the captured TAG_SCRIPT_DATA_NUM_1 (kept in
-/// <see cref="Unit.Counter"/>; a copy takes it over, <see cref="PlayerCount"/>), else the text; discards happen only in
-/// the Tavern, so it does not grow in combat.
+/// <see cref="Unit.Counter"/>; a copy takes it over from a Tormentor of its own version, <see cref="PlayerCount"/>:
+/// assumption by Land Upheaver's reborn copy), else the text; discards happen only in the Tavern, so it does not grow in
+/// combat.
 /// </summary>
 [CardEffect("BG37_049")]
 internal sealed class TaintedTormentor : CombatEffect
 {
-    public override void OnSummoned(Fight fight, Unit self) => PlayerCount.Inherit(self);
+    public override void OnSummoned(Fight fight, Unit self) => PlayerCount.Inherit(self, sameGolden: true);
 
     public override void WheneverFriendlySummoned(Fight fight, Unit self, Unit summoned)
     {
