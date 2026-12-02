@@ -10,7 +10,7 @@
 
 | Вид | no_effect | resolved | implemented | missing_effect | missing_input | unknown | всего |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Существа | 434 | 30 | 254 | 33 | 0 | 0 | 751 |
+| Существа | 420 | 30 | 299 | 2 | 0 | 0 | 751 |
 | Силы героя | 134 | 12 | 10 | 0 | 0 | 0 | 156 |
 | Тринкеты | 307 | 35 | 78 | 0 | 0 | 0 | 420 |
 | Тёмные дары | 31 | 5 | 11 | 0 | 0 | 0 | 47 |
@@ -20,7 +20,7 @@
 | Аномалии | 109 | 2 | 1 | 0 | 0 | 0 | 112 |
 | Заклинания таверны | 232 | 10 | 23 | 0 | 0 | 0 | 265 |
 | Только Duos | 33 | 1 | 3 | 0 | 0 | 0 | 37 |
-| **Без «вне пула»** | 1113 | 75 | 364 | 33 | 3 | 0 | 1588 |
+| **Без «вне пула»** | 1099 | 75 | 409 | 2 | 3 | 0 | 1588 |
 
 ## Существа
 
@@ -62,7 +62,6 @@
 | BG28_HERO_400_Buddy | Box Cars | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG36_099 | Brain Rotter | no_effect | да | ACTIVATE |
 | BG26_137 | Bream Counter | no_effect | да | PLAY_BUY_TRIGGER |
-| BG35_432 | Bristleback Bully | no_effect | да | DR_TAVERN |
 | BG31_HERO_811_Buddy | Broken Horn | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG34_637t | Bronze Chromadrake | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; BATTLECRY |
 | BGS_034 | Bronze Warden | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; KEYWORDS |
@@ -92,11 +91,9 @@
 | BGS_131 | Deadly Spore | no_effect | да | KEYWORDS |
 | BG20_HERO_103_Buddy | Death's Head Sage | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG36_354 | Decoy Conjurer | no_effect | да | ACTIVATE |
-| BG35_143 | Deepwater Chieftain | no_effect | да | DR_TAVERN |
 | BG36_621 | Deft Deserter | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; ACTIVATE |
 | BG35_150t | Demon Fodder | no_effect | да | hsbg.cards: token; TAVERN |
 | BG36_762 | Devilish Distractor | no_effect | да | SPELL_CAST_TAVERN |
-| BG33_809 | Divine Sparkbot | no_effect | да | DR_TAVERN |
 | BG31_826 | Doubloon Grifter | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; TAVERN |
 | BG26_ICC_901 | Drakkari Enchanter | no_effect | да | AURA_TAVERN |
 | BG20_HERO_102_Buddy | Dranosh Saurfang | no_effect | да | hsbg.cards: buddy; TAVERN |
@@ -133,7 +130,6 @@
 | BG34_145 | Futurefin | no_effect | да | END_OF_TURN |
 | BG36_764 | Gearfin | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; END_OF_TURN |
 | BG31_326 | Gem Rat | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; END_OF_TURN |
-| BGS_121 | Gentle Djinni | no_effect | да | DR_TAVERN |
 | BG37_022 | Gorloc Gardener | no_effect | да | PLAY_BUY_TRIGGER |
 | BG37_870 | Graveyard Skulker | no_effect | да | ACTIVATE |
 | BG37_322 | Great Wolf Cub | no_effect | да | BATTLECRY |
@@ -245,11 +241,9 @@
 | BG31_171t | Satellite | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; TOKEN |
 | BG37_011 | Scaled Sovereign | no_effect | да | ACTIVATE |
 | BG37_871 | Scaretaker | no_effect | да | ACTIVATE |
-| BG26_148 | Scrap Scraper | no_effect | да | DR_TAVERN |
 | BGS_115 | Sellemental | no_effect | да | SELL |
 | BG36_700 | Sewer Escapee | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; ACTIVATE |
 | TB_BaconShop_HERO_62_Buddy | Shadow Warden | no_effect | да | hsbg.cards: buddy; TAVERN |
-| BG32_891 | Shadowdancer | no_effect | да | DR_TAVERN |
 | BG24_HERO_100_Buddy | Shady Aristocrat | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG37_052 | Shambling Shadowfiend | no_effect | да | ACTIVATE |
 | TB_BaconShop_HERO_68_Buddy | Sharkbait | no_effect | да | hsbg.cards: buddy; TAVERN |
@@ -312,7 +306,6 @@
 | BG34_Giant_777 | Timewarped Behemoth | no_effect | да | Timewarped; TIMEWARPED_PLAY_BUY_TRIGGER |
 | BG34_PreMadeChamp_076 | Timewarped Bloodbinder | no_effect | да | Timewarped; TIMEWARPED_START_OF_TURN |
 | BG34_Giant_594 | Timewarped Botani | no_effect | да | Timewarped; TIMEWARPED_END_OF_TURN |
-| BG37_Giant_230 | Timewarped Breakout | no_effect | да | Timewarped; DR_TAVERN |
 | BG37_Giant_532 | Timewarped Bronze Gatekeeper | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_PreMadeChamp_200 | Timewarped Centurion | no_effect | да | Timewarped; TIMEWARPED_SPELL_CAST_TAVERN |
 | BG37_Giant_891 | Timewarped Clan Trainer | no_effect | да | Timewarped; TIMEWARPED_OTHER |
@@ -320,9 +313,7 @@
 | BG37_Giant_533 | Timewarped Clunker | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_Giant_210 | Timewarped Commander | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_SPELLCRAFT |
 | BG37_Giant_231 | Timewarped Concierge | no_effect | да | Timewarped; TIMEWARPED_OTHER |
-| BG37_Giant_302 | Timewarped Cub | no_effect | да | Timewarped; DR_TAVERN |
 | BG34_Giant_012 | Timewarped Cyclone | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
-| BG34_Giant_376 | Timewarped Deios | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG37_Giant_232 | Timewarped Deliverer | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_Giant_583 | Timewarped Devourer | no_effect | да | Timewarped; TIMEWARPED_START_OF_TURN |
 | BG37_Giant_523 | Timewarped Duke | no_effect | да | Timewarped; TIMEWARPED_OTHER |
@@ -357,7 +348,6 @@
 | BG34_Giant_006 | Timewarped Molten Rock | no_effect | да | Timewarped; TIMEWARPED_PLAY_BUY_TRIGGER |
 | BG37_Giant_899 | Timewarped Morchie | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG37_Giant_502 | Timewarped Mosher | no_effect | да | Timewarped; TIMEWARPED_OTHER |
-| BG37_Giant_400 | Timewarped Mount | no_effect | да | Timewarped; DR_TAVERN |
 | BG34_Giant_318 | Timewarped Murk-Eye | no_effect | да | Timewarped; TIMEWARPED_END_OF_TURN |
 | BG34_Giant_206 | Timewarped Murky | no_effect | да | Timewarped; TIMEWARPED_END_OF_TURN |
 | BG37_Giant_893 | Timewarped Murozond | no_effect | да | Timewarped; TIMEWARPED_OTHER |
@@ -377,6 +367,7 @@
 | BG34_Giant_322 | Timewarped Pioneer | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_PLAY_BUY_TRIGGER |
 | BG34_PreMadeChamp_067 | Timewarped Plunderer | no_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_314 | Timewarped Poet | no_effect | да | Timewarped; TIMEWARPED_COMBAT_OTHER |
+| BG34_PreMadeChamp_022 | Timewarped Prismscale | no_effect | да | Timewarped; TIMEWARPED_AVENGE |
 | BG34_Giant_121 | Timewarped Probius | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_MAGNETIC_TAVERN |
 | BG37_Giant_815 | Timewarped Prophet of the Boar | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_PreMadeChamp_065 | Timewarped Raider | no_effect | да | Timewarped; TIMEWARPED_PLAY_BUY_TRIGGER |
@@ -385,11 +376,9 @@
 | BG34_Giant_002 | Timewarped Relaxer | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
 | BG37_Giant_306 | Timewarped Reverber Drake | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_Giant_300 | Timewarped Rewinder | no_effect | да | Timewarped; TIMEWARPED_HERO_DAMAGE_TRIGGER |
-| BG37_Giant_524 | Timewarped Rot | no_effect | да | Timewarped; SPELL_CAST_TAVERN |
 | BG34_Giant_589 | Timewarped Sailor | no_effect | да | Timewarped; TIMEWARPED_PLAY_BUY_TRIGGER |
 | BG37_Giant_171 | Timewarped Sanctifier | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_Giant_333 | Timewarped Scout | no_effect | да | Timewarped; TIMEWARPED_SELL |
-| BG37_Giant_816 | Timewarped Scrapsmith | no_effect | да | Timewarped; DR_TAVERN |
 | BG34_Giant_323 | Timewarped Secretary | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_SPELL_CAST_TAVERN |
 | BG34_Giant_008 | Timewarped Seer | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_TAVERN_OTHER |
 | BG34_Giant_067 | Timewarped Sellemental | no_effect | да | Timewarped; TIMEWARPED_END_OF_TURN |
@@ -406,14 +395,12 @@
 | BG34_PreMadeChamp_038 | Timewarped Steamer | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_END_OF_TURN |
 | BG34_PreMadeChamp_032 | Timewarped Substrate | no_effect | да | Timewarped; TIMEWARPED_END_OF_TURN |
 | BG34_Giant_324 | Timewarped Summoner | no_effect | да | Timewarped; TIMEWARPED_SPELLCRAFT |
-| BG37_Giant_535 | Timewarped Sweet Tooth | no_effect | да | Timewarped; DR_TAVERN |
 | BG34_Giant_686 | Timewarped Swirler | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
 | BG34_Giant_021 | Timewarped Sylvar | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_END_OF_TURN |
 | BG34_Giant_603 | Timewarped Tender | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_END_OF_TURN |
 | BG37_Giant_503 | Timewarped Terrorguard | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_Giant_335 | Timewarped Theotar | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_PLAY_BUY_TRIGGER |
 | BG34_Giant_078 | Timewarped Thorncaller | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_Giant_830 | Timewarped Thunder Knight | no_effect | да | Timewarped; DR_TAVERN |
 | BG37_Giant_897 | Timewarped Tickatus | no_effect | да | Timewarped; TIMEWARPED_OTHER |
 | BG34_Giant_604 | Timewarped Tipper | no_effect | да | Timewarped; TIMEWARPED_TAVERN_OTHER |
 | BG34_Giant_326 | Timewarped Tony | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
@@ -455,7 +442,6 @@
 | BG34_856 | Waveling | no_effect | да | DR_TAVERN |
 | BG23_HERO_305_Buddy | Waxadred, the Drippy | no_effect | да | hsbg.cards: buddy; TAVERN |
 | TB_BaconShop_HERO_34_Buddy | Weebomination | no_effect | да | hsbg.cards: buddy; TAVERN |
-| BG34_694 | Wintergrasp Ghoul | no_effect | да | DR_TAVERN |
 | BGS_004 | Wrath Weaver | no_effect | да | PLAY_BUY_TRIGGER |
 | BG37_325 | Young Mukla | no_effect | да | BATTLECRY |
 | BG22_403 | Young Murk-Eye | no_effect | да | END_OF_TURN |
@@ -501,12 +487,14 @@
 | BG33_822 | Bigwig Bandit | implemented | да | RALLY_TAVERN |
 | BG33_318 | Bile Spitter | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_KEYWORD |
 | BG26_817 | Blade Collector | implemented | да | CLEAVE |
+| BG33_884 | Bloodsnout Warlord | implemented | да | ON_FRIENDLY_ATTACK |
 | BG33_924 | Blue Whelp | implemented | да | RALLY_TAVERN |
 | BG20_104 | Bonker | implemented | да | RALLY_BUFF |
 | BG37_180 | Bot Launcher | implemented | да | MISSION_TAVERN |
 | BG36_331 | Bramble Tunneler | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_TAVERN |
 | BG_LOE_077 | Brann Bronzebeard | implemented | да | MULTIPLIER |
 | TB_BaconShop_HERO_43_Buddy | Brann's Epic Egg | implemented | да | hsbg.cards: buddy; DR_SUMMON |
+| BG35_432 | Bristleback Bully | implemented | да | DR_TAVERN |
 | BG36_242 | Bronze Timewalker | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_TAVERN |
 | BG31_149 | Bubble Gunner | implemented | да | BATTLECRY |
 | BG31_803 | Buzzing Vermin | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_SUMMON |
@@ -515,6 +503,7 @@
 | BG36_211 | Cage Gnawer | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
 | BG25_034 | Captain Sanders | implemented | да | BATTLECRY |
 | BG31_HERO_802pt1 | Carrier | implemented | да | hsbg.cards: heroPower; AVENGE_SUMMON; величина: размер Interceptor (TAG_SCRIPT_DATA_NUM_1/2 Carrier); прирост за срабатывание в бою не известен, без неё missing_input |
+| BG30_129 | Catacomb Crasher | implemented | да | SUMMON_EXCESS_BUFF |
 | BG28_741 | Charging Czarina | implemented | да | на досках этого патча (статистика API), не в пуле таверны; SPELL_TRIGGER |
 | BG31_HERO_802pt | Colossus | implemented | да | hsbg.cards: heroPower; RALLY_DAMAGE |
 | BG34_171 | Conveyor Construct | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
@@ -529,12 +518,16 @@
 | BG36_102 | De-volition-ist | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AFTER_ATTACK |
 | BG31_835 | Deathly Striker | implemented | да | AVENGE_COMBAT; у соперника missing_input (рука скрыта) |
 | BG36_208 | Deathstrider | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
+| BG35_143 | Deepwater Chieftain | implemented | да | DR_TAVERN |
 | BG37_182 | Defense Mechanism | implemented | да | ATTACKED_KEYWORD |
+| BGS_071 | Deflect-o-Bot | implemented | да | ON_SUMMON |
 | BG37_888 | Desert Duelist | implemented | да | BONUS_KEYWORD_TRIGGER |
 | BG33_155 | Devout Hellcaller | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_DAMAGE_DEALT |
 | BG27_556 | Diremuck Forager | implemented | да | SOC_PERSISTENT; у соперника missing_input (рука скрыта) |
 | BG28_303 | Disguised Graverobber | implemented | да | BATTLECRY |
+| BG33_809 | Divine Sparkbot | implemented | да | DR_TAVERN |
 | BG34_633 | Draconic Warden | implemented | да | DR_TAVERN |
+| BG32_892 | Dream Inquisitor | implemented | да | SPELL_TRIGGER_BUFF |
 | BG37_887 | Driftaway Djinni | implemented | да | BONUS_KEYWORD_TRIGGER |
 | BG36_113 | Drifting Sacrifice | implemented | да | DR_DEITY |
 | BG32_324 | Drustfallen Butcher | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AVENGE_TAVERN |
@@ -557,6 +550,7 @@
 | BG34_692 | Forsaken Weaver | implemented | да | SPELL_TRIGGER |
 | BG32_880 | Friendly Geist | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
 | BG36_640 | Gatekeeper Amalgam | implemented | да | SPELL_TRIGGER |
+| BGS_121 | Gentle Djinni | implemented | да | DR_TAVERN |
 | BG28_583 | Geomagus Roogug | implemented | да | ON_BLOOD_GEM |
 | BGS_008 | Ghastcoiler | implemented | да | DR_SUMMON |
 | BG36_853 | Glambot | implemented | да | на досках этого патча (статистика API), не в пуле таверны; SPELL_TRIGGER |
@@ -582,6 +576,7 @@
 | BG36_333 | Jailbird Juggernaut | implemented | да | RALLY_SUMMON |
 | BG36_110 | Joyous | implemented | да | BATTLECRY |
 | BGS_041 | Kalecgos, Arcane Aspect | implemented | да | BATTLECRY_TRIGGER |
+| BGS_012 | Kangor's Apprentice | implemented | да | DR_SUMMON |
 | TB_BaconShop_HERO_37_Buddy | Kil'rek | implemented | да | hsbg.cards: buddy; TAVERN |
 | BG37_014 | Land Upheaver | implemented | да | DR_BUFF |
 | BG23_318 | Leeroy the Reckless | implemented | да | DR_DESTROY |
@@ -593,12 +588,14 @@
 | TB_BaconShop_HERO_45_Buddy | Loyal Henchman | implemented | да | hsbg.cards: buddy; TAVERN |
 | BG31_HERO_811t7 | Lurker | implemented | да | hsbg.cards: heroPower; AVENGE_BUFF |
 | BG35_602 | Lurking Leviathan | implemented | да | ON_SUMMON |
+| BG26_800 | Manasaber | implemented | да | DR_SUMMON |
 | BG22_HERO_305_Buddy | Many Whelps | implemented | да | hsbg.cards: buddy; SUMMON_BUFF |
 | BG32_340 | Maw Caster | implemented | да | BATTLECRY |
 | TB_BaconShop_HERO_702_Buddy | Mawsworn Soulkeeper | implemented | да | hsbg.cards: buddy; DR_SUMMON |
 | BG37_510 | Merciless Warden | implemented | да | AVENGE_DAMAGE |
 | TB_BaconShop_HERO_33_Buddy | Mishmash | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AMALGAM_MIRROR |
 | BG20_HERO_282_Buddy | Monstrosity | implemented | да | hsbg.cards: buddy; DEATH_BUFF |
+| BGS_078 | Monstrous Macaw | implemented | да | RALLY_DEATHRATTLE |
 | BG28_309 | Mummifier | implemented | да | DR_KEYWORD |
 | BG27_023 | Murcules | implemented | да | на досках этого патча (статистика API), не в пуле таверны; KILL_HAND_BUFF; у соперника missing_input (рука скрыта) |
 | BG31_HERO_811t6 | Mutalisk | implemented | да | hsbg.cards: heroPower; KILL_BUFF |
@@ -611,7 +608,9 @@
 | BG27_017 | Obsidian Ravager | implemented | да | RALLY_DAMAGE |
 | BG37_514 | Ominous Ooze | implemented | да | DR_TAVERN |
 | BG37_110 | Ossifier | implemented | да | SPELL_TRIGGER_SUMMON |
+| BG25_032 | Peggy Sturdybone | implemented | да | CARD_TO_HAND_BUFF |
 | BG34_690 | Plaguerunner | implemented | да | DR_BUFF |
+| BG26_160 | Prickly Piper | implemented | да | DR_BLOOD_GEM_BONUS |
 | BG33_430 | Prodigious Tusker | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
 | BG37_018 | Prototype Builder | implemented | да | SOC_PERSISTENT; величина: число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1), без неё missing_input |
 | BG36_209 | Ravaging Scorpid | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
@@ -628,10 +627,12 @@
 | BG37_039 | Saronite Colossus | implemented | да | SUMMON_EXCESS_BUFF |
 | BG25_022 | Scarlet Skull | implemented | да | DR_BUFF |
 | BG35_814 | Scarlet Survivor | implemented | да | THRESHOLD |
+| BG26_148 | Scrap Scraper | implemented | да | DR_TAVERN |
 | BG35_604 | Sewer Lord | implemented | да | DR_SUMMON |
 | BG19_010 | Sewer Rat | implemented | да | TOKEN |
 | BG36_111 | Sha of Fear | implemented | да | SPELL_TRIGGER |
 | BG37_876 | Shackled Shade | implemented | да | DEATH_BUFF |
+| BG32_891 | Shadowdancer | implemented | да | DR_TAVERN |
 | BG25_HERO_103_Buddy | Shadowy Construct | implemented | да | hsbg.cards: buddy; DEATH_BUFF |
 | BG36_704 | Shamanic Tidecaller | implemented | да | SPELL_TRIGGER |
 | BG33_828 | Ship Master Eudora | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_BUFF |
@@ -655,23 +656,35 @@
 | TB_BaconShop_HERO_29_Buddy | Tentacle of C'Thun | implemented | да | hsbg.cards: buddy; STATS_GAINED_BUFF |
 | BG34_320 | The Last One Standing | implemented | да | RALLY_BUFF |
 | BG36_109 | The Shadow of Doubt | implemented | да | CARD_TO_HAND_TRIGGER |
+| BG26_867 | Three Lil' Quilboar | implemented | да | DR_BUFF |
+| BG30_124 | Thundering Abomination | implemented | да | ON_SUMMON |
 | BG27_513 | Tide Oracle Morgl | implemented | да | на досках этого патча (статистика API), не в пуле таверны; KILL_HAND_BUFF; у соперника missing_input (рука скрыта) |
 | BG27_005 | Timecap'n Hooktail | implemented | да | SPELL_TRIGGER |
 | BG37_304 | Timeless Mount | implemented | да | DR_TAVERN |
+| BG37_Giant_900 | Timewarped Amalgadon | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_027 | Timewarped Arm | implemented | пул не подтверждён | Timewarped; TIMEWARPED_ON_ATTACK |
 | BG34_Giant_071 | Timewarped Bassgill | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE; у соперника missing_input (рука скрыта) |
 | BG34_Giant_201 | Timewarped Boar | implemented | да | Timewarped; ON_DEATH_GET |
 | BG34_Giant_102 | Timewarped Bonker | implemented | да | Timewarped; RALLY_BUFF |
+| BG37_Giant_230 | Timewarped Breakout | implemented | да | Timewarped; DR_TAVERN |
 | BG34_Giant_104 | Timewarped Bristler | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_172 | Timewarped Bubblebot | implemented | да | Timewarped; SOC_SHIELD_HITS |
 | BG34_Giant_001 | Timewarped Busker | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_303 | Timewarped Cage Gnawer | implemented | да | Timewarped; TIMEWARPED_ON_ATTACK |
 | BG34_PreMadeChamp_091 | Timewarped Calligrapher | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_618 | Timewarped Caretaker | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_679 | Timewarped Chimera | implemented | да | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
 | BG34_Giant_680 | Timewarped Collector | implemented | да | Timewarped; TIMEWARPED_RALLY |
+| BG37_Giant_806 | Timewarped Contortionist | implemented | да | Timewarped; RALLY_SPELL_BONUS |
+| BG37_Giant_528 | Timewarped Converter | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_302 | Timewarped Copter | implemented | да | Timewarped; TIMEWARPED_AVENGE |
+| BG37_Giant_302 | Timewarped Cub | implemented | да | Timewarped; DR_TAVERN |
+| BG37_516 | Timewarped Cutlassier | implemented | да | Timewarped; MISSION_HAND |
 | BG34_Giant_654 | Timewarped Deadstomper | implemented | пул не подтверждён | Timewarped; TIMEWARPED_ON_SUMMON |
 | BG34_Giant_081 | Timewarped Deathswarmer | implemented | да | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
+| BG34_Giant_376 | Timewarped Deios | implemented | пул не подтверждён | Timewarped; MULTIPLIER |
 | BG34_PreMadeChamp_020 | Timewarped Duskmaw | implemented | пул не подтверждён | Timewarped; TIMEWARPED_AVENGE |
+| BG37_Giant_811 | Timewarped Endurer | implemented | да | Timewarped; BLOOD_GEM_KEYWORD |
 | BG34_Giant_034 | Timewarped Geist | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_644 | Timewarped Gemsplitter | implemented | да | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
 | BG34_Giant_305 | Timewarped Geomancer | implemented | да | Timewarped; TIMEWARPED_AVENGE |
@@ -681,7 +694,9 @@
 | BG34_Giant_041 | Timewarped Greenskeeper | implemented | да | Timewarped; TIMEWARPED_RALLY |
 | BG34_Giant_068 | Timewarped Guard | implemented | пул не подтверждён | Timewarped; TIMEWARPED_RALLY |
 | BG34_Giant_342 | Timewarped Hag | implemented | да | Timewarped; TIMEWARPED_SOC |
+| BG37_176 | Timewarped Hardlight | implemented | да | Timewarped; SHIELD_PREVENTED_BUFF |
 | BG34_Giant_593 | Timewarped Henchman | implemented | да | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
+| BG34_Giant_015 | Timewarped Hooktail | implemented | пул не подтверждён | Timewarped; SPELL_TRIGGER_BUFF |
 | BG34_Giant_581 | Timewarped Hyena | implemented | да | Timewarped; TIMEWARPED_ON_DEATH |
 | BG34_Giant_674 | Timewarped Icky Imp | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_306 | Timewarped Jazzer | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
@@ -692,26 +707,40 @@
 | BG34_Giant_031 | Timewarped Leapfrogger | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_608 | Timewarped Lil' Quilboar | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_619 | Timewarped Magnanimoose | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_181 | Timewarped Mecherel | implemented | да | Timewarped; TIMEWARPED_COMBAT_TRIGGER |
 | BG34_Giant_598 | Timewarped Mothership | implemented | да | Timewarped; TIMEWARPED_AVENGE |
+| BG37_Giant_400 | Timewarped Mount | implemented | да | Timewarped; DR_TAVERN |
 | BG34_Giant_207 | Timewarped Murcules | implemented | да | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER; у соперника missing_input (рука скрыта) |
 | BG34_Giant_074t | Timewarped Nellie's Ship | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_687 | Timewarped Nest Swarmer | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_822 | Timewarped Nightmare | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_208 | Timewarped Pagle | implemented | да | Timewarped; TIMEWARPED_ON_ATTACK |
 | BG34_Giant_211 | Timewarped Pashmar | implemented | пул не подтверждён | Timewarped; TIMEWARPED_AVENGE |
 | BG34_Giant_327 | Timewarped Peggy | implemented | да | Timewarped; CARD_TO_HAND_TRIGGER |
+| BG37_Giant_894 | Timewarped Phalanx | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_204 | Timewarped Pillager | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_069 | Timewarped Piper | implemented | да | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
-| BG34_PreMadeChamp_022 | Timewarped Prismscale | implemented | да | Timewarped; TIMEWARPED_AVENGE |
 | BG34_Giant_330 | Timewarped Radio Star | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_896 | Timewarped Reflector | implemented | да | Timewarped; SPELL_TRIGGER_CAST |
+| BG37_515 | Timewarped Replicator | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE; у соперника missing_input (рука скрыта) |
 | BG34_Giant_325 | Timewarped Riplash | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_524 | Timewarped Rot | implemented | да | Timewarped; SPELL_CAST_TAVERN |
+| BG37_Giant_300 | Timewarped Rylak | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_823 | Timewarped Sabercat | implemented | да | Timewarped; TIMEWARPED_COMBAT_TRIGGER |
 | BG34_Giant_304 | Timewarped Sapper | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_202 | Timewarped Saurolisk | implemented | да | Timewarped; DR_TRIGGER_BUFF |
 | BG34_Giant_017 | Timewarped Scourfin | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE; у соперника missing_input (рука скрыта) |
+| BG37_Giant_816 | Timewarped Scrapsmith | implemented | да | Timewarped; DR_TAVERN |
 | BG34_Giant_110 | Timewarped Sea Glass | implemented | да | Timewarped; RALLY_BUFF |
+| BG37_Giant_820 | Timewarped Sergeant | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_521 | Timewarped Soldier | implemented | да | Timewarped; STATS_GAINED_DEITY |
+| BG37_Giant_531 | Timewarped Spawn of N'Zoth | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_592 | Timewarped Spirit of Air | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_582 | Timewarped Sporebat | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_PreMadeChamp_031 | Timewarped Stormcloud | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
+| BG37_Giant_535 | Timewarped Sweet Tooth | implemented | да | Timewarped; DR_TAVERN |
 | BG34_Giant_595 | Timewarped Tamuzo | implemented | да | Timewarped; TIMEWARPED_ON_SUMMON |
+| BG37_Giant_830 | Timewarped Thunder Knight | implemented | да | Timewarped; DR_TAVERN |
 | BG34_Giant_328 | Timewarped Tide Razor | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG34_Giant_605 | Timewarped Traveler | implemented | да | Timewarped; TIMEWARPED_AVENGE |
 | BG34_Giant_010 | Timewarped Trickster | implemented | пул не подтверждён | Timewarped; TIMEWARPED_DEATHRATTLE |
@@ -741,42 +770,13 @@
 | BG37_034 | Voidtouched Geopriestess | implemented | да | BONUS_KEYWORD_TRIGGER |
 | TB_BaconShop_HERO_95_Buddy | Wandering Treant | implemented | да | hsbg.cards: buddy; ATTACKED_BUFF |
 | BGS_126 | Wildfire Elemental | implemented | да | AFTER_ATTACK |
+| BG34_694 | Wintergrasp Ghoul | implemented | да | DR_TAVERN |
+| BG33_826 | Wizened Captain | implemented | да | SPELL_TRIGGER_BUFF |
 | BG36_207 | Wolf Pup | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_BUFF |
 | BGFYM_011 | Y'Shaarj | implemented | да | hsbg.cards: tavern; TOKEN |
 | BG32_HERO_002_Buddy | Zippers | implemented | да | hsbg.cards: buddy; TAVERN |
-| BG33_884 | Bloodsnout Warlord | missing_effect | да | ON_FRIENDLY_ATTACK |
-| BG30_129 | Catacomb Crasher | missing_effect | да | SUMMON_EXCESS_BUFF |
-| BGS_071 | Deflect-o-Bot | missing_effect | да | ON_SUMMON |
-| BG32_892 | Dream Inquisitor | missing_effect | да | SPELL_TRIGGER_BUFF |
 | BG25_HERO_100_Buddy | Festergut | missing_effect | да | hsbg.cards: buddy; DR_SUMMON |
-| BGS_012 | Kangor's Apprentice | missing_effect | да | DR_SUMMON |
-| BG26_800 | Manasaber | missing_effect | да | DR_SUMMON |
-| BGS_078 | Monstrous Macaw | missing_effect | да | RALLY_DEATHRATTLE |
-| BG25_032 | Peggy Sturdybone | missing_effect | да | CARD_TO_HAND_BUFF |
-| BG26_160 | Prickly Piper | missing_effect | да | DR_BLOOD_GEM_BONUS |
-| BG26_867 | Three Lil' Quilboar | missing_effect | да | DR_BUFF |
-| BG30_124 | Thundering Abomination | missing_effect | да | ON_SUMMON |
-| BG37_Giant_900 | Timewarped Amalgadon | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_Giant_172 | Timewarped Bubblebot | missing_effect | да | Timewarped; SOC_SHIELD_HITS |
-| BG37_Giant_303 | Timewarped Cage Gnawer | missing_effect | да | Timewarped; TIMEWARPED_ON_ATTACK |
-| BG37_Giant_806 | Timewarped Contortionist | missing_effect | да | Timewarped; RALLY_SPELL_BONUS |
-| BG37_Giant_528 | Timewarped Converter | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_516 | Timewarped Cutlassier | missing_effect | да | Timewarped; MISSION_HAND |
-| BG37_Giant_811 | Timewarped Endurer | missing_effect | да | Timewarped; BLOOD_GEM_KEYWORD |
 | BG34_Giant_590 | Timewarped Festergut | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_176 | Timewarped Hardlight | missing_effect | да | Timewarped; SHIELD_PREVENTED_BUFF |
-| BG34_Giant_015 | Timewarped Hooktail | missing_effect | пул не подтверждён | Timewarped; SPELL_TRIGGER_BUFF |
-| BG37_181 | Timewarped Mecherel | missing_effect | да | Timewarped; TIMEWARPED_COMBAT_TRIGGER |
-| BG37_Giant_822 | Timewarped Nightmare | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_Giant_894 | Timewarped Phalanx | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_Giant_896 | Timewarped Reflector | missing_effect | да | Timewarped; SPELL_TRIGGER_CAST |
-| BG37_515 | Timewarped Replicator | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_Giant_300 | Timewarped Rylak | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_Giant_823 | Timewarped Sabercat | missing_effect | да | Timewarped; TIMEWARPED_COMBAT_TRIGGER |
-| BG37_Giant_820 | Timewarped Sergeant | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_Giant_521 | Timewarped Soldier | missing_effect | да | Timewarped; STATS_GAINED_DEITY |
-| BG37_Giant_531 | Timewarped Spawn of N'Zoth | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG33_826 | Wizened Captain | missing_effect | да | SPELL_TRIGGER_BUFF |
 
 ## Силы героя
 

@@ -181,6 +181,11 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // 2026-12-02 (TASK-2026-12-02 P3, patch 37.2): 35 new effect ids of the BG37 pool change the boards and fights; with a
         // registry without those classes (checked) the fingerprint is C1F6E62C4EF1A36C, the rest being the new numbers of
         // Goldrinn, Sanguine Champion, Lurking Leviathan, Underrot Spawn's 1/1 Tentacle, Sin'dorei Straight Shot and Hackerfin.
-        Assert.Equal("fights 441879F3DDFBA19A", actual);
+        // 2026-12-02 (TASK-2026-12-02 P4, patch 37.2): 46 new effect ids (the season's Timewarped minions, Timewarped Deios and
+        // Hooktail, the minions back in the pool) change the boards and fights, and changed Timewarped numbers on purpose:
+        // Goldrinn casts Goldrinn's Blessing, Hyena +2/+3, Saurolisk +4/+3, Collector's "another Golden minion", golden
+        // Geomancer, Prismscale without its old Avenge, Thundering Abomination's "doesn't fit" only for an Undead. Before P4
+        // (integration 15e2616a with P1, P2, P3) the fingerprint is 441879F3DDFBA19A.
+        Assert.Equal("fights 378D083F27EA7AC6", actual);
     }
 }
