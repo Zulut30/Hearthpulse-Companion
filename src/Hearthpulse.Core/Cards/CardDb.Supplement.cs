@@ -116,6 +116,7 @@ public sealed partial class CardDb
             IsBattlegroundsPoolSpell = poolSpell,
             IsBattlegroundsHero = hero,
             IsBattlegroundsDuosExclusive = duos,
+            IsTimewarp = card.IsTimewarp,
             BattlegroundsPremiumDbfId = premium,
             BattlegroundsNormalDbfId = normal,
             BattlegroundsSkinParentId = skinParent,
