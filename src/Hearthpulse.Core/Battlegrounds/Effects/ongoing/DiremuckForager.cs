@@ -12,12 +12,14 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 /// itself died. Where: right of the Forager while it stands (Power.log 2026-12-02, build 258741, nine delayed summons: the
 /// Forager at 3 and the Murloc at 4 at L55043, L288217, L326060, L360294, L406451; 4 and 5 at L103587, L242328; 5 and 6 at
 /// L507084); the build 255790 of 15.11 put it at the right end instead (lines 349140, 387154, 426591). Assumption: with the
-/// Forager gone it goes to the right end, as before; a golden Forager's second Murloc goes right of the first. Needs the
+/// Forager gone it goes to the right end, as before; a golden Forager's second Murloc goes right of the first while that one
+/// stands, else right of the Forager. Needs the
 /// hand, which only the local player's is known: the opponent's Forager stays "not simulated". The Murlocs still to summon:
 /// the player enchantment's count (<see cref="SimInputs.PendingForagerSummons"/>, build 255790 of 15.11); build 258741 has
 /// no such enchantment and keeps it in the Forager's own TAG_SCRIPT_DATA_NUM_1 (1 while owed, 0 once summoned this combat:
 /// 0 with a full board and no Murloc later at L83130, L173390, L205854; 1 and a Murloc later at L54717, L102980, L241355).
-/// A Forager the sim made itself (no entity) owes all of them.
+/// It is read as the number of Murlocs still owed, so a golden Forager's NUM_1 of 1 owes one (assumption: no golden Forager
+/// in that log; its fresh value may be 2). A Forager the sim made itself (no entity) owes all of them.
 /// </para>
 /// </summary>
 [CardEffect("BG27_556")]
@@ -70,7 +72,7 @@ internal sealed class PendingMurlocs : CombatEffect
             }
 
             var murloc = hand[best];
-            if (fight.Summon(side, murloc, SpaceSummon.RightOf(state.Last ?? state.Source, side)) is not { } summoned)
+            if (fight.Summon(side, murloc, SpaceSummon.RightOf(state.Last is { IsOnBoard: true } last ? last : state.Source, side)) is not { } summoned)
             {
                 return;
             }

@@ -20,6 +20,10 @@ internal sealed class PrototypeBuilder : CombatEffect
 {
     public const string Id = "BG37_018";
 
+    public override string? CapturedInput => AncestralAutomaton.CapturedCount;
+
+    public override bool LacksOpponentInput(SimSide side) => AncestralAutomaton.CountHidden(side);
+
     public override void OnFightStart(Fight fight, Unit self)
     {
         var info = self.Side.Info;

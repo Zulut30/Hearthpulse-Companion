@@ -389,7 +389,7 @@ public sealed partial class Fight
     {
         if (SimInputs.UndeadAttackBonus(side.Info) is > 0 and var bonus)
         {
-            side.AddSummonBuff(Tribe.Undead, bonus, 0);
+            side.AddBeforeFightSummonBuff(Tribe.Undead, bonus, 0);
         }
     }
 
@@ -401,7 +401,7 @@ public sealed partial class Fight
     {
         if (SimInputs.BeastBonus(side.Info) is var (attack, health) && (attack > 0 || health > 0))
         {
-            side.AddSummonBuff(Tribe.Beast, attack, health);
+            side.AddBeforeFightSummonBuff(Tribe.Beast, attack, health);
         }
     }
 

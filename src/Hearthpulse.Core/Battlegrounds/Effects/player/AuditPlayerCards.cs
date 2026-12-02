@@ -33,6 +33,8 @@ internal sealed class AutomatonPortrait : CombatEffect
 {
     public override string? CapturedInput => Ongoing.AncestralAutomaton.CapturedCount;
 
+    public override bool LacksOpponentInput(SimSide side) => Ongoing.AncestralAutomaton.CountHidden(side);
+
     public override void OnFightStart(Fight fight, Unit self) =>
         self.Counter = self.Side.IsFull && !PlayerCards.AnyCreatedBy(self.Side.Info, self.CardId) ? 1 : 0;
 

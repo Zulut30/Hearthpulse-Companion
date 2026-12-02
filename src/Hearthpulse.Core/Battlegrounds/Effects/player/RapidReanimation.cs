@@ -14,8 +14,9 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Player;
 /// <para>
 /// Power.log 2026-12-02: the destroy is in the hero power's TRIGGER block at Start of Combat (L1003534, the copy made then
 /// and kept aside), the late copy in another TRIGGER block of the power after a death phase (L1004058). That copy went to
-/// position 2 of 7, not to the right end; one case does not show the rule (the destroyed minion stood at 1 and its slot was
-/// taken), so the right end stays an assumption. Both sides: the destroyed minion stood on the board the player saw.
+/// position 2 of 7. Assumption: one case, the rule cannot be told from it, so the copy goes to the right end. Checked and
+/// not matching: the slot the destroyed minion had before Start of Combat (1: the copy would stand at 1, left of the
+/// Reborn copy that took slot 2 at L1003917). Both sides: the destroyed minion stood on the board the player saw.
 /// </para>
 /// </summary>
 [CardEffect("BG25_HERO_103p")]

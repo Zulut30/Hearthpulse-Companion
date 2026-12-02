@@ -95,6 +95,43 @@ public sealed class HandTests
     }
 
     [Fact]
+    public void A_golden_foragers_second_murloc_goes_right_of_the_forager_once_the_first_died()
+    {
+        // Review m4. Golden Forager 0/50 owes two. Their 1/50 kills the bystander at 1 (pick 1): the 5/1 comes right of the
+        // Forager, attacks and dies; the next room brings the 4/4, right of the Forager again, not at the right end.
+        var ours = FullBoardWithForager(golden: true, foragerAttack: 0, foragerHealth: 50, hand: [Murloc("MUR_A", 5, 1), Murloc("MUR_B", 4, 4)]);
+        var result = Fight(ours, Side(Minion(1, 50)), oursFirst: false, Effects(typeof(DiremuckForager)), 1, 1, 1);
+
+        Assert.Equal(["summoned our MUR_A 5/1 at 1", "summoned our MUR_B 4/4 at 1"], result.Lines("summoned"));
+    }
+
+    [Fact]
+    public void A_captured_golden_forager_owes_as_many_murlocs_as_its_script_number_says()
+    {
+        // QA Q2, assumption: NUM_1 is the number of Murlocs still owed (no golden Forager in the log of 2026-12-02). Their 1/50
+        // always hits slot 1: the bystander there, then each Murloc in turn.
+        SimSide Board(int owed) => FullBoardWithForager(golden: true, foragerAttack: 0, foragerHealth: 50, hand: [Murloc("MUR_A", 5, 1), Murloc("MUR_B", 4, 1)])
+            is var side ? side with { Minions = [side.Minions[0] with { EntityId = 40, ScriptData1 = owed }, .. side.Minions.Skip(1)] } : side;
+
+        Assert.Single(Fight(Board(1), Side(Minion(1, 50)), oursFirst: false, Effects(typeof(DiremuckForager)), 1, 1, 1, 1).Lines("summoned"));
+        Assert.Equal(2, Fight(Board(2), Side(Minion(1, 50)), oursFirst: false, Effects(typeof(DiremuckForager)), 1, 1, 1, 1).Lines("summoned").Count);
+    }
+
+    [Fact]
+    public void A_murloc_beast_from_the_hand_does_not_get_the_beast_bonus_again()
+    {
+        // Review m1: the hand card shows the player's +21/+17 for Beasts already ("wherever they are"; assumption).
+        var ours = FullBoardWithForager(hand: [Minion(26, 19, cardId: "MUR_BEAST", tribes: Tribe.Murloc | Tribe.Beast)]) with
+        {
+            PlayerEnchantments = [new SimEnchantment(SimInputs.BeastArmyPlayerEnchantment) { ScriptData1 = 21, ScriptData2 = 17 }],
+        };
+
+        var result = Fight(ours, Side(Minion(1, 3)), oursFirst: false, Effects(typeof(DiremuckForager)), 1);
+
+        Assert.Equal(["summoned our MUR_BEAST 26/19 at 1"], result.Lines("summoned"));
+    }
+
+    [Fact]
     public void Diremuck_forager_needs_a_murloc_in_the_hand()
     {
         var ours = FullBoardWithForager(hand: [Minion(9, 9, cardId: "BEAST", tribes: Tribe.Beast)]);

@@ -85,16 +85,16 @@ internal static class Deity
             return;
         }
 
-        if (!IsAwake(holder))
-        {
-            side.SetCounter(AttackTag, Attack(side) + attack);
-            side.SetCounter(HealthTag, Health(side) + health);
-            if (fight.Tracing) fight.Trace($"{(side.IsOpponent ? "their" : "our")} Deity gets +{attack}/+{health} ({Attack(side)}/{Health(side)})");
-        }
-        else if (Awakened(side, holder) is { } deity)
+        // The Deity standing on the board gets it (awakened in this fight or before the capture); else the sleeping one.
+        if (Awakened(side, holder) is { } deity)
         {
             fight.Buff(deity, attack, health);
+            return;
         }
+
+        side.SetCounter(AttackTag, Attack(side) + attack);
+        side.SetCounter(HealthTag, Health(side) + health);
+        if (fight.Tracing) fight.Trace($"{(side.IsOpponent ? "their" : "our")} Deity gets +{attack}/+{health} ({Attack(side)}/{Health(side)})");
     }
 
     private static int Read(Side side, string name, string number)

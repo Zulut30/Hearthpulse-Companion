@@ -29,16 +29,23 @@ internal sealed class AncestralAutomaton : CombatEffect
     public const string BonusEnchantment = "BG_TTN_401e";
 
     /// <summary>Automatons the player of <paramref name="side"/> has summoned this game so far.</summary>
-    public static int Summoned(Side side) => SummonedBefore(side.Info) + side.Counter(SummonedKey);
+    public static int Summoned(Side side) => (KnownCount(side.Info) ?? 0) + side.Counter(SummonedKey);
 
-    private static int SummonedBefore(SimSide info)
+    /// <summary>
+    /// The opponent's count is hidden unless one of their Automatons shows it: their Automaton summoners are then "not
+    /// simulated" (missing_input) instead of using a silent 0. Our own side has the player enchantment once there is a count.
+    /// </summary>
+    public static bool CountHidden(SimSide side) => KnownCount(side) is null;
+
+    /// <summary>The count at capture: the player enchantment, else what an Automaton on the board shows; null when neither.</summary>
+    private static int? KnownCount(SimSide info)
     {
         if (info.PlayerEnchantment(CountEnchantment) is { } count)
         {
             return Math.Max(0, count.ScriptData1);
         }
 
-        var seen = 0;
+        int? seen = null;
         foreach (var minion in info.Minions)
         {
             if (minion.CardId != Id)
@@ -55,7 +62,7 @@ internal sealed class AncestralAutomaton : CombatEffect
                 }
             }
 
-            seen = Math.Max(seen, others + 1);
+            seen = Math.Max(seen ?? 0, others + 1);
         }
 
         return seen;
@@ -89,6 +96,10 @@ internal sealed class AutoAssembler : CombatEffect
 {
     public const string Id = "BG32_172";
 
+    public override string? CapturedInput => AncestralAutomaton.CapturedCount;
+
+    public override bool LacksOpponentInput(SimSide side) => AncestralAutomaton.CountHidden(side);
+
     public override void Deathrattle(Fight fight, Unit self) =>
         fight.SummonAt(self, AncestralAutomaton.Make(self.Side, self.CardId == Id && self.Golden, Id));
 }
@@ -97,6 +108,10 @@ internal sealed class AutoAssembler : CombatEffect
 [CardEffect("BG32_172_Ge")]
 internal sealed class AutoAssemblerGolden : CombatEffect
 {
+    public override string? CapturedInput => AncestralAutomaton.CapturedCount;
+
+    public override bool LacksOpponentInput(SimSide side) => AncestralAutomaton.CountHidden(side);
+
     public override void Deathrattle(Fight fight, Unit self) =>
         fight.SummonAt(self, AncestralAutomaton.Make(self.Side, golden: true, AutoAssembler.Id));
 }

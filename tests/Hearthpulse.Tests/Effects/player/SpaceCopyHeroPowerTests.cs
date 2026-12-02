@@ -58,6 +58,21 @@ public sealed class SpaceCopyHeroPowerTests
     }
 
     [Fact]
+    public void Tentaculars_tentacle_also_waits_for_the_reborn_copy()
+    {
+        // QA Q5, Tentacular (BG23_HERO_201p, captured 3/3): the Taunt 1/1 with Reborn dies first and its copy fills the
+        // board; the Tentacle comes only once that copy died.
+        var side = WithCard(Side([Minion(1, 1, Keyword.Taunt | Keyword.Reborn, "R"), .. Enumerable.Range(0, 6).Select(i => Minion(1, 1, cardId: $"M{i}"))]),
+            "BG23_HERO_201p", Numbers(3, 3));
+
+        var result = Fight(side, Side(Minion(1, 100, cardId: "WALL")), oursFirst: false, Effects(typeof(Tentacular)));
+
+        Assert.True(result.IndexOf("reborn our R") >= 0, string.Join(Environment.NewLine, result.Log));
+        Assert.True(result.IndexOf("summoned our BG23_HERO_201pt 3/3") > result.IndexOf("our R 1/0 Taunt dies"), string.Join(Environment.NewLine, result.Log));
+        Assert.Single(result.Lines("summoned our "));
+    }
+
+    [Fact]
     public void A_cleared_flag_means_the_copy_already_came()
     {
         // Turn 7, flag 0: the copy came at Start of Combat (it then stood on the board), nothing more this fight.

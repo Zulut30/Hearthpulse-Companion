@@ -93,6 +93,37 @@ public sealed class PrototypeBuilderTests
     }
 
     [Fact]
+    public void A_golden_builder_summons_a_golden_automaton()
+    {
+        var result = Fight(Full(Minion(0, 50, cardId: PrototypeBuilder.Id, tribes: Tribe.Mech, golden: true)), Side(Minion(1, 1, cardId: "E")), oursFirst: false, Rules);
+
+        Assert.Equal(["summoned our BG_TTN_401(G) 6/8 at 1"], result.Lines("summoned our BG_TTN_401"));
+    }
+
+    [Fact]
+    public void The_opponents_automaton_summoners_are_missing_input_while_their_count_is_hidden()
+    {
+        // Review m2: the opponent's count is their player enchantment, never captured. Without one of their Automatons showing
+        // it, their Builder and Auto Assembler (also as a Magnetic enchantment) are "not simulated" with missing_input; with
+        // one showing it they are simulated. Our own side reads the enchantment, and its absence means none summoned yet.
+        var hidden = Side(Builder(), Minion(0, 1, cardId: AutoAssembler.Id, tribes: Tribe.Mech), Minion(0, 1, cardId: "HOST") with { Enchantments = ["BG32_172e"] });
+        var shown = hidden with
+        {
+            Minions = [.. hidden.Minions, Minion(6, 6, cardId: AncestralAutomaton.Id, tribes: Tribe.Mech) with
+            {
+                EnchantmentValues = [new SimEnchantment(AncestralAutomaton.BonusEnchantment) { ScriptData1 = 3 }],
+            }],
+        };
+
+        var theirs = CombatSimulator.Explain(hidden, isOpponent: true, Rules);
+        Assert.Equal(3, theirs.Count);
+        Assert.All(theirs, item => Assert.Equal(UnsimulatedReason.MissingInput, item.Reason));
+        Assert.Empty(CombatSimulator.Explain(shown, isOpponent: true, Rules));
+        Assert.Empty(CombatSimulator.Explain(hidden, isOpponent: false, Rules));
+        Assert.Equal(3, CombatSimulator.Run(Side(Minion(1, 1)), hidden, true, new SimOptions { Runs = 10, Effects = Rules }).Unsimulated);
+    }
+
+    [Fact]
     public void Auto_assembler_summons_an_automaton_in_its_slot_golden_and_magnetized_too()
     {
         // Their 1/1 kills the Taunt Assembler 0/1 first: the Automaton takes its slot.

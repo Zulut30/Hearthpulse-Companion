@@ -11,7 +11,7 @@ public sealed partial class Side
     private readonly List<Unit> _extras = new();
     private readonly List<Unit> _dead = new(MaxMinions);
     private Dictionary<string, int>? _counters;
-    private List<(Func<Unit, bool> Applies, int Attack, int Health)>? _summonBuffs;
+    private List<(Func<Unit, bool> Applies, int Attack, int Health, bool BeforeFight)>? _summonBuffs;
     private List<SimMinion>? _hand;
     private Hook _hooks;
     private bool _hooksDirty;
@@ -82,7 +82,7 @@ public sealed partial class Side
     /// <summary>
     /// The local player's hand (a copy effects may change); always empty for the opponent, whose hand is hidden.
     /// </summary>
-    public List<SimMinion> Hand => _hand ??= IsOpponent ? new List<SimMinion>() : Info.Hand.ToList();
+    public List<SimMinion> Hand => _hand ??= IsOpponent ? new List<SimMinion>() : Info.Hand.Select(m => m with { ShowsGameBonuses = true }).ToList();
 
     /// <summary>
     /// Attack order: the next attacker is the first minion at or right of this index (wrapping). It sits just right of the
@@ -159,7 +159,15 @@ public sealed partial class Side
 
     /// <summary>Stats every minion summoned later this fight gets if <paramref name="applies"/> (e.g. "your Beasts have +7/+7").</summary>
     public void AddSummonBuff(Func<Unit, bool> applies, int attack, int health) =>
-        (_summonBuffs ??= new()).Add((applies, attack, health));
+        (_summonBuffs ??= new()).Add((applies, attack, health, false));
+
+    /// <summary>
+    /// A "this game" bonus of <paramref name="tribe"/> made before the fight (Your Undead/Beasts have ...): minions summoned
+    /// in the fight get it, except one whose stats come from the capture and show it already
+    /// (<see cref="SimMinion.ShowsGameBonuses"/>: a hand card, an exact copy of a removed minion).
+    /// </summary>
+    internal void AddBeforeFightSummonBuff(Tribe tribe, int attack, int health) =>
+        (_summonBuffs ??= new()).Add((u => u.Is(tribe), attack, health, true));
 
     /// <summary>Stats every minion of <paramref name="tribe"/> (<see cref="Tribe.All"/>: every minion) summoned later this fight gets.</summary>
     public void AddSummonBuff(Tribe tribe, int attack, int health) => AddSummonBuff(u => u.Is(tribe), attack, health);
@@ -171,7 +179,7 @@ public sealed partial class Side
     internal (int Attack, int Health) SummonBuffsFor(Unit unit)
     {
         var (attack, health) = (0, 0);
-        foreach (var (applies, a, h) in _summonBuffs ?? [])
+        foreach (var (applies, a, h, _) in _summonBuffs ?? [])
         {
             if (applies(unit))
             {
@@ -189,9 +197,9 @@ public sealed partial class Side
             return;
         }
 
-        foreach (var (applies, attack, health) in _summonBuffs)
+        foreach (var (applies, attack, health, beforeFight) in _summonBuffs)
         {
-            if (applies(unit))
+            if (applies(unit) && !(beforeFight && unit.Spec.ShowsGameBonuses))
             {
                 unit.Attack = (int)Math.Clamp((long)unit.Attack + attack, 0, int.MaxValue);
                 unit.Health = (int)Math.Clamp((long)unit.Health + health, -1_000_000_000, int.MaxValue);

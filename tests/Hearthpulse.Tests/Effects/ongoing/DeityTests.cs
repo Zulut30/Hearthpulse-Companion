@@ -77,6 +77,69 @@ public sealed class DeityTests
     }
 
     [Fact]
+    public void A_deity_on_the_captured_board_is_awake_and_gets_the_deity_buffs()
+    {
+        // Review m3 (a): N'Zoth awakened before the capture stands on the board; "Give your Deity +5/+5" buffs it there.
+        var nzoth = Minion(10, 12, Keyword.Taunt, Deity.NZothId, Tribe.Aberration, mechanics: CardMechanic.Deathrattle);
+        var ours = DeitySide(Deity.NZothId, 10, 12, Minion(0, 50, cardId: "GIVE_DEITY"), nzoth);
+
+        var result = Fight(ours, Side(Minion(0, 50)), oursFirst: true, Effects(typeof(NZoth), typeof(GiveDeity)));
+
+        Assert.Contains(result.Ours, m => m.CardId == Deity.NZothId && (m.Attack, m.Health) == (15, 17));
+    }
+
+    [Fact]
+    public void Nzoth_that_died_at_start_of_combat_reawakens_after_three_aberrations()
+    {
+        // Review m3 (b), QA Q4: N'Zoth died during Start of Combat (the capture's deaths); three Aberration deaths awaken it.
+        var ours = DeitySide(
+            Deity.NZothId, 10, 12,
+            Minion(0, 1, Keyword.Taunt, "AB1", Tribe.Aberration),
+            Minion(0, 1, Keyword.Taunt, "AB2", Tribe.Aberration),
+            Minion(0, 1, Keyword.Taunt, "AB3", Tribe.Aberration),
+            Minion(0, 50, cardId: "N")) with
+        {
+            DeathsBeforeCapture = [Minion(10, 12, Keyword.Taunt, Deity.NZothId, Tribe.Aberration)],
+            DeityAwakening = new DeityAwakening(0, 3),
+        };
+
+        var result = Fight(ours, Side(Minion(1, 50)), oursFirst: false, Effects(typeof(NZoth)));
+
+        Assert.Equal("summoned our BGFYM_009 10/12 Taunt at 0", result.Lines("summoned our BGFYM_009")[0]);
+    }
+
+    [Fact]
+    public void On_a_full_board_the_deity_comes_after_the_next_aberration_death_in_its_slot()
+    {
+        // QA Q1 (AC7): each of the four Taunt Aberrations leaves a 0/50 token in its slot, so the board is full at the fourth
+        // death; the fifth Aberration's death leaves room and Y'Shaarj takes its slot (4).
+        var ours = DeitySide(
+            Tokens.YShaarjId, 3, 2,
+            [.. Enumerable.Range(1, 4).Select(i => Minion(0, 1, Keyword.Taunt, "ABD" + i, Tribe.Aberration)),
+             Minion(0, 1, Keyword.Taunt, "AB5", Tribe.Aberration), Minion(0, 50, cardId: "N1"), Minion(0, 50, cardId: "N2")]);
+
+        var result = Fight(ours, Side(Minion(1, 50)), oursFirst: false, Effects(typeof(YShaarj), typeof(TokenDeathrattle)));
+
+        Assert.Equal(5, result.Log.Take(result.IndexOf("summoned our BGFYM_011")).Count(l => l.StartsWith("our AB", StringComparison.Ordinal) && l.EndsWith(" dies", StringComparison.Ordinal)));
+        Assert.Contains("summoned our BGFYM_011 3/2 at 4", result.Log);
+    }
+
+    [CardEffect("GIVE_DEITY")]
+    private sealed class GiveDeity : CombatEffect
+    {
+        public override void OnFightStart(Fight fight, Unit self) => Deity.Give(fight, self.Side, 5, 5);
+    }
+
+    [CardEffect("ABD1")]
+    [CardEffect("ABD2")]
+    [CardEffect("ABD3")]
+    [CardEffect("ABD4")]
+    private sealed class TokenDeathrattle : CombatEffect
+    {
+        public override void Deathrattle(Fight fight, Unit self) => fight.SummonAt(self, Minion(0, 50, cardId: "TK"));
+    }
+
+    [Fact]
     public void Nzoth_without_a_captured_objective_needs_three_and_the_others_four()
     {
         static FightResult Run(string deity, Type effect) => Fight(

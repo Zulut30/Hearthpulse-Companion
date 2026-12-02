@@ -23,6 +23,30 @@ internal abstract class DeityEffect : CombatEffect
     /// <summary>Keywords the awakened Deity has.</summary>
     protected virtual Keyword Keywords => Keyword.None;
 
+    /// <summary>It goes back to sleep and awakens again in the same combat (N'Zoth).</summary>
+    protected virtual bool Reawakens => false;
+
+    /// <summary>
+    /// The holder starts awake when the Deity stands on the captured board ("Give your Deity" then buffs that minion), and
+    /// a Deity that <see cref="Reawakens"/> starts asleep again when it died during Start of Combat (it counts the next X).
+    /// </summary>
+    public override void OnFightStart(Fight fight, Unit self)
+    {
+        if (!self.IsExtra)
+        {
+            return;
+        }
+
+        if (Deity.Awakened(self.Side, self) is not null)
+        {
+            self.Counter2 = Deity.Awake;
+        }
+        else if (Reawakens && self.Side.Info.DeathsBeforeCapture.Any(dead => dead.CardId == self.CardId))
+        {
+            self.Counter2 = Deity.AsleepAgain;
+        }
+    }
+
     public override void AfterFriendlyDeath(Fight fight, Unit self, Unit dead)
     {
         // Only the sleeping holder counts deaths; Deities themselves do not count towards awakening.

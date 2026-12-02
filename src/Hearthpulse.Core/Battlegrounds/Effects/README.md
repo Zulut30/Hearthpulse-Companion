@@ -117,7 +117,8 @@ returns to 0 when Avenge fires).
   in the attack (rounded up, twice for a golden minion that prints it); `DealDamage` is never halved.
 - "Once you have space each combat": owed only when the captured board is full and nothing on it came from the source;
   summon it in `AfterDeathPhase` (after the Reborn copies), once, at `SpaceSummon.RightOf(source, side)` for a minion
-  source (right of it while it stands, else the right end), at the right end for a player-level card. Ancestral
+  source (right of it while it stands, else the right end), at the right end for a player-level card, except copies of a
+  minion (Stormpike Strength, Frostwolf Fervor: right of the copied minion). Ancestral
   Automatons: `AncestralAutomaton.Make(side, golden, creator)` counts the ones summoned this game.
 - Attacks: `GiveImmuneForThisAttack(attacker)` ("Immune while Attacking" for one attack only: Eclipsion Illidari),
   `AttackNow(attacker, target)` (synchronous, out of turn: "summon X to attack the target first"),
