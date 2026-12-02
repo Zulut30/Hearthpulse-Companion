@@ -1,16 +1,18 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="using:Hearthpulse.UI.Overlay"
-             xmlns:i="using:Hearthpulse.UI.Infrastructure"
              x:Class="Hearthpulse.UI.Overlay.BgBadgesLayer"
              x:DataType="o:OverlayViewModel"
              IsHitTestVisible="False" Focusable="False">
-    <!-- Labels beside the leaderboard tiles ("bg-badges", DataContext: the overlay view model), in words: "Tavern 5", then the
-         main tribe of the board last seen ("Quilboar: 4 of 7"). No glyphs. Each item fills the strip right of its tile and
-         centres on it; the whole layer hides while the mouse is on the leaderboard (the game's popup sits there). -->
-    <UserControl.Resources>
-        <i:Truthy x:Key="Truthy" />
-    </UserControl.Resources>
+    <!-- Badges beside the leaderboard tiles ("bg-badges", DataContext: the overlay view model; design section 3): every player's
+         tavern tier on a shield, the player's own tile too, then the main tribe of the board last seen as a medallion (faded
+         when that board is three turns old). Each item fills the strip right of its tile and centres on it; the whole layer
+         hides while the mouse is on the leaderboard (the game's popup sits there). Same tree as BgBadgesLayer.xaml. -->
+    <UserControl.Styles>
+        <Style Selector="o|TribeMedallion.stale">
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+    </UserControl.Styles>
     <ItemsControl Name="Badges" ItemsSource="{Binding BgBadges}" IsVisible="{Binding ShowBgBadges}">
         <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
@@ -26,19 +28,14 @@
         </ItemsControl.ItemContainerTheme>
         <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="o:BgBadge">
-                <!-- The label in words, two lines: "Tavern 5", then "Quilboar: 4 of 7" once a fight showed the board -->
+                <!-- The tier shield 26 x 31, then 4 apart the tribe medallion 28 once a fight showed a tribe: 58 x 31 -->
                 <Grid Classes="bgBadge" VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <Border Name="Label" MinWidth="72" MaxWidth="{x:Static o:OverlayViewModel.BgBadgeLabelWidth}" CornerRadius="4" Padding="6,2" Background="{DynamicResource OverlayBadgeShade}"
-                            BorderBrush="{StaticResource AccentDeep}" BorderThickness="1" VerticalAlignment="Center">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{i:Loc Overlay.LeaderboardBadge.Tier}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}"
-                                           VerticalAlignment="Center" Margin="0,0,4,0" />
-                                <TextBlock Text="{Binding Tier}" FontFamily="{DynamicResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
-                                           Foreground="{StaticResource Text}" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <!-- Empty until a board was seen and a tribe has two minions on it -->
-                            <TextBlock Text="{Binding Tribe}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Text}" TextWrapping="Wrap" IsVisible="{Binding HasTribe}" />
+                    <Border Name="Label" MaxWidth="{x:Static o:OverlayViewModel.BgBadgeLabelWidth}" MaxHeight="{x:Static o:OverlayViewModel.BgBadgeLabelHeight}"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <o:BgIcon Name="Tier" Tier="{Binding Tier}" Size="31" VerticalAlignment="Center" />
+                            <o:TribeMedallion Name="Medallion" Classes.stale="{Binding Stale}" Tribe="{Binding TribeKey}" Size="28" Margin="4,0,0,0" VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding Tribe}" IsVisible="{Binding HasTribe}" />
                         </StackPanel>
                     </Border>
                 </Grid>

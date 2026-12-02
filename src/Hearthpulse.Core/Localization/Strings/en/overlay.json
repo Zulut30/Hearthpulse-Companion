@@ -179,7 +179,6 @@
   "Overlay.LobbyPopup.BoardAgo": "Board seen {0} turn ago|Board seen {0} turns ago",
   "Overlay.LobbyPopup.EmptyBoard": "No minions on the board",
 
-  "Overlay.LeaderboardBadge.Tier": "Tavern",
   "Overlay.LeaderboardBadge.TribeCount": "{0}: {1} of {2}",
   "Overlay.LeaderboardBadge.Tribe.BEAST": "Beasts",
   "Overlay.LeaderboardBadge.Tribe.DEMON": "Demons",

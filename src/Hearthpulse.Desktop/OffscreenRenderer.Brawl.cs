@@ -48,6 +48,13 @@ internal static partial class OffscreenRenderer
         if (RenderOnly("bgtabs")) await RenderBgTabsAsync(main, view, host, folder);
         if (RenderOnly("bgown")) await RenderBgOwnAsync(main, view, host, folder);
         if (RenderOnly("bgicons")) await RenderBgIconsAsync(folder);
+        if (RenderOnly("bgleaderboard"))
+        {
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderBgLeaderboardAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
         if (RenderOnly("collection")) await RenderCollectionAsync(main, view, host, folder);
         if (RenderOnly("collectionpage")) await RenderCollectionPageAsync(main, view, host, folder);
         if (RenderOnly("narrow")) await RenderNarrowPagesAsync(main, view, host, folder);

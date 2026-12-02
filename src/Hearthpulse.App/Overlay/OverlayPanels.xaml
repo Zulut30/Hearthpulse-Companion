@@ -329,7 +329,7 @@
     </DataTemplate>
 
     <DataTemplate x:Key="CombatTemplate" DataType="{x:Type o:CombatDot}">
-        <Border x:Name="Dot" Width="8" Height="8" CornerRadius="4" Margin="0,0,4,0" Background="{StaticResource Faint}" />
+        <Border x:Name="Dot" Width="10" Height="10" CornerRadius="5" Margin="0,0,4,0" Background="{StaticResource Faint}" />
         <DataTemplate.Triggers>
             <DataTrigger Binding="{Binding Result}" Value="Win">
                 <Setter TargetName="Dot" Property="Background" Value="{StaticResource Positive}" />

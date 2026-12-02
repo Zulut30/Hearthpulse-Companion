@@ -86,12 +86,43 @@ public sealed record BrowserGroup(string Title, IReadOnlyList<BrowserCard> Cards
 public sealed record BrowserCard(string CardId, string Name) : IImmutableView;
 
 /// <summary>
-/// One minion of an opponent's last seen board in the leaderboard popup: a round portrait with its attack and health,
-/// the gold ring when golden and its tavern tier (the card's, 0 when unknown). No card text.
+/// One minion of an opponent's last seen board in the leaderboard popup, drawn as a token (design 1.4): a portrait with its
+/// attack and health, the gold rim when golden, its tavern tier (the card's, 0 when unknown) and each keyword it had when
+/// the board was seen as that keyword's own effect. No card text.
 /// </summary>
 public sealed record LobbyMinion(string CardId, string Name, int Attack, int Health, bool Golden, int Tier) : IImmutableView
 {
+    /// <summary>The keywords the minion had when its board was seen, GameTag names of <see cref="BgIconSet.Keywords"/>.</summary>
+    public IReadOnlyList<string> Keywords { get; init; } = [];
+
     public bool HasTier => Tier > 0;
+
+    public bool Taunt => Has("TAUNT");
+
+    public bool DivineShield => Has("DIVINE_SHIELD");
+
+    /// <summary>Three swirls a side; <see cref="Windfury"/>'s two give way to them.</summary>
+    public bool MegaWindfury => Has("MEGA_WINDFURY");
+
+    public bool Windfury => !MegaWindfury && Has("WINDFURY");
+
+    public bool Reborn => Has("REBORN");
+
+    public bool Poisonous => Has("POISONOUS");
+
+    /// <summary>The hollow drop; a minion that is Poisonous as well shows the full one.</summary>
+    public bool Venomous => !Poisonous && Has("VENOMOUS");
+
+    public bool Stealth => Has("STEALTH");
+
+    /// <summary>The token in words for UI Automation: "Golden Murloc, 4/4, Taunt, Divine Shield".</summary>
+    public string Spoken => string.Join(", ", new[]
+    {
+        Golden ? Hearthpulse.Core.Localization.Loc.F("Overlay.BgLeaderboard.Golden", Name) : Name,
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Attack}/{Health}"),
+    }.Concat(Keywords.Select(k => BgIconSet.Name("keyword", k))));
+
+    private bool Has(string keyword) => Keywords.Contains(keyword, StringComparer.Ordinal);
 }
 
 /// <summary>A lobby tribe on the tavern bar; <see cref="Selected"/> when the tier list shows only this tribe.</summary>
@@ -106,7 +137,9 @@ public sealed record TribeIcon(string Key, string Name, string Plural) : IImmuta
 /// <summary>
 /// The opponent under the mouse on the leaderboard ("lobby-popup"): what the game's leaderboard shows (place, health,
 /// next opponent, out) and what the player's own fights with them revealed - the last one, the board last seen and how
-/// long ago, its main tribe. The tavern tier and triples are left to the game's own popup.
+/// long ago, its main tribe. The tavern tier and triples are left to the game's own popup. <see cref="Summary"/> is the
+/// header in words ("Place 4 · 32 HP") for UI Automation; the popup draws <see cref="Place"/>, <see cref="Health"/> and
+/// <see cref="Armor"/> as numbers.
 /// </summary>
 public sealed record LobbyPopup(
     string HeroCardId,
@@ -116,6 +149,29 @@ public sealed record LobbyPopup(
     bool Dead,
     IReadOnlyList<LobbyMinion> Board) : IImmutableView
 {
+    /// <summary>The leaderboard place, 0 when not known.</summary>
+    public int Place { get; init; }
+
+    public int Health { get; init; }
+
+    public int Armor { get; init; }
+
+    public bool HasPlace => Place > 0;
+
+    /// <summary>First place: its circle has the gold of the first.</summary>
+    public bool FirstPlace => Place == 1;
+
+    public bool HasArmor => Armor > 0;
+
+    /// <summary>Ten health or less while still in: drawn in the danger colour, as on the lobby panels.</summary>
+    public bool LowHealth => !Dead && Health <= 10;
+
+    /// <summary>The main tribe of the board last seen (a <c>Races.ById</c> name) for its icon; empty with <see cref="Tribe"/>.</summary>
+    public string TribeKey { get; init; } = string.Empty;
+
+    /// <summary>The board was seen three turns ago or earlier: its tokens fade.</summary>
+    public bool Stale { get; init; }
+
     /// <summary>The player's last fight with this opponent, from the player's side ("won, dealt 6"); empty before the first one.</summary>
     public string LastResult { get; init; } = string.Empty;
 
@@ -169,14 +225,15 @@ public sealed record LobbyRow(
 }
 
 /// <summary>
-/// The label beside one leaderboard tile: "Tavern 5" and, once a fight showed the board and a tribe has two minions on
-/// it, "Quilboar: 4 of 7", from that player's <see cref="LobbyRow"/>. <see cref="Left"/>, <see cref="Top"/> and
-/// <see cref="Height"/> are the strip beside the tile in overlay units (<see cref="LeaderboardGeometry"/>); the label
-/// centres on it.
+/// The badge beside one leaderboard tile (design section 3), from that player's <see cref="LobbyRow"/>: the tavern tier
+/// shield and, once a board was seen and a tribe has two minions on it, that tribe's medallion (<see cref="TribeKey"/>;
+/// <see cref="Tribe"/> says it in words, "Quilboar: 4 of 7", for UI Automation). <see cref="Stale"/>: that board was seen
+/// three turns ago or earlier. <see cref="Left"/>, <see cref="Top"/> and <see cref="Height"/> are the strip beside the tile
+/// in overlay units (<see cref="LeaderboardGeometry"/>); the badge centres on it.
 /// </summary>
-public sealed record BgBadge(int Place, double Left, double Top, double Height, int Tier, string Tribe) : IImmutableView
+public sealed record BgBadge(int Place, double Left, double Top, double Height, int Tier, string TribeKey, string Tribe, bool Stale) : IImmutableView
 {
-    public bool HasTribe => Tribe.Length > 0;
+    public bool HasTribe => TribeKey.Length > 0;
 }
 
 public sealed record PlaceChip(int Place, bool Top) : IImmutableView;
