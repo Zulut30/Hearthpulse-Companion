@@ -2983,6 +2983,17 @@
       "origin": "heuristic"
     },
     {
+      "id": "BG34_Giant_376",
+      "golden_id": "BG34_Giant_376_G",
+      "name": "Timewarped Deios",
+      "category": "MULTIPLIER",
+      "combat_relevant": "y",
+      "text": "Your Battlecries, Deathrattles, and Rallies trigger twice.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 (R11): Deathrattles and Rallies trigger twice in combat, and Battlecries an effect triggers there; the text heuristic called it a Deathrattle card with no effect",
+      "origin": "heuristic"
+    },
+    {
       "id": "BG37_Giant_230",
       "golden_id": "BG37_Giant_230_G",
       "name": "Timewarped Breakout",

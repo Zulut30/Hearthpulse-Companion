@@ -12,7 +12,6 @@ internal static class Get37
 {
     public const string EchoingRoar = "BG28_814";
     public const string TavernDishBanana = "BG28_897";
-    public const string GoldrinnsBlessing = "BG37_320";
     public const string GrowingOoze = "BG36_305";
 
     public static void Cards(Fight fight, Unit self, string cardId, int count)
@@ -76,7 +75,7 @@ internal sealed class FlyingMonkey : CombatEffect
 [CardEffect("BG37_327")]
 internal sealed class GreatDirewolf : CombatEffect
 {
-    public override void OnAttack(Fight fight, Unit self, Unit target) => Get37.Cards(fight, self, Get37.GoldrinnsBlessing, self.Pick(1, 2));
+    public override void OnAttack(Fight fight, Unit self, Unit target) => Get37.Cards(fight, self, GoldrinnsBlessing.Id, self.Pick(1, 2));
 }
 
 /// <summary>

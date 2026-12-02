@@ -63,8 +63,6 @@ internal sealed class TimewarpedBreakout : CombatEffect
 [CardEffect("BG37_Giant_524")]
 internal sealed class TimewarpedRot : CombatEffect
 {
-    private const string GrowingOozeId = "BG36_305";
-
     public override void OnFightStart(Fight fight, Unit self) => self.Counter = 0;
 
     public override void AfterFriendlySpellCast(Fight fight, Unit self, string spellCardId, Unit? target)
@@ -77,7 +75,7 @@ internal sealed class TimewarpedRot : CombatEffect
         self.Counter++;
         for (var i = self.Pick(1, 2); i > 0; i--)
         {
-            fight.AddToHand(self.Side, GrowingOozeId);
+            fight.AddToHand(self.Side, Get37.GrowingOoze);
         }
     }
 }
