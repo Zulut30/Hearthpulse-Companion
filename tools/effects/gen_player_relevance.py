@@ -19,7 +19,7 @@ Quests (QU): Conditional when their task can progress during a fight (minions at
   None for Tavern tasks (buy, sell, spend Gold, Refresh, add cards, lose or tie combats, order the board).
 Tavern spells (SP): Relevant when a combat effect of another card in today's game casts it (a Rally, Deathrattle, Avenge
   or combat trigger that says "cast <spell>" or "plays a Blood Gem"): the simulator must resolve the spell in the fight; else the
-  sentence labels above (a spell that leaves a combat trigger behind, "When you have space in combat", is Relevant).
+  sentence labels above (a spell that leaves a combat trigger behind, "Once you have space in combat", is Relevant).
 
 Prints how the text labels compare with the hand table, the trinkets the text calls Relevant that the hand research
 (meant to hold every combat trinket) misses, and the spells cast in combat with their casters.
@@ -41,7 +41,7 @@ TYPES = {'HERO_POWER': 'HP', 'BATTLEGROUND_TRINKET': 'TR', 'BATTLEGROUND_QUEST_R
 BLOOD_GEM = 'BG20_GEM'
 
 TRIGGER = re.compile(
-    r"\b(Whenever|After|When)\b[^,.:]*\b(attacks?|dies|die|takes damage|kills|loses|is Reborn|summons?|"
+    r"\b(Whenever|After|When|Once)\b[^,.:]*\b(attacks?|dies|die|takes damage|kills|loses|is Reborn|summons?|"
     r"trigger a (Deathrattle|Rally)|awakens|space)\b|\bAvenge \(\d+\)|\b(each|in|this|during) combat\b|"
     r"^Your (minions|[A-Z][a-z]+s) have \+|^Your first Deathrattle|\bYour [A-Za-z' ]*(Deathrattles|Rallies)\b|^Give .* during combat",
     re.IGNORECASE)
@@ -55,7 +55,8 @@ TAVERN_QUEST = re.compile(r"^Quest: (Buy|Spend|Sell|Add|Play|End your turn|Have 
 CAST = re.compile(r"\b[Cc]asts? ((?:[A-Z][A-Za-z'-]*)(?: (?:[A-Z][A-Za-z'-]*|of|the|a|in))*)")
 PLAYS_GEM = re.compile(r"\bplays? (\d+ |a |an |two |three )?(extra )?Blood Gems?\b", re.IGNORECASE)
 SECRET_IN_COMBAT = re.compile(r"\b(is attacked|dies|deals \d+ or more damage|fatal damage)\b", re.IGNORECASE)
-SPELL_ON_THIS = re.compile(r"^Whenever you cast a spell on (this|a [A-Za-z]+), it casts", re.IGNORECASE)
+# "After you cast a spell on this, cast Sanctify." (Surging Sanctifier, 37.2) reads the same way.
+SPELL_ON_THIS = re.compile(r"^(Whenever|After) you cast a spell on (this|a [A-Za-z]+), (it )?casts?\b", re.IGNORECASE)
 
 
 def sentences(text):

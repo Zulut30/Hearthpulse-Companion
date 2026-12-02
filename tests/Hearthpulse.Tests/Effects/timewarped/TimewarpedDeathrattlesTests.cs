@@ -156,15 +156,15 @@ public sealed class TimewarpedDeathrattlesTests
     [Fact]
     public void Tide_razor_summons_four_random_pirates_up_to_the_tavern_tier()
     {
-        // Tavern tier 1: the pool's Tier 1 Pirates are Southsea Busker and Aureate Laureate. The Killer's target is the
-        // first pick; then Busker, Laureate, Laureate, Busker, left to right in the Razor's slot.
-        var busker = PiratePool.IndexOf("BG26_135", 1);
+        // Tavern tier 1: the pool's Tier 1 Pirates (37.2) are Aureate Laureate and Cut-rate Crewman. The Killer's target is
+        // the first pick; then Laureate, Crewman, Crewman, Laureate, left to right in the Razor's slot.
         var laureate = PiratePool.IndexOf("BG32_236", 1);
+        var crewman = PiratePool.IndexOf("BG37_238", 1);
         var result = Fight(Side(Dr(12, 8, "BG34_Giant_328", Tribe.None)) with { TavernTier = 1 }, Side(Killer(12, 1), Wall), oursFirst: false,
-                           Only(typeof(TimewarpedTideRazor)), 0, busker, laureate, laureate, busker);
+                           Only(typeof(TimewarpedTideRazor)), 0, laureate, crewman, crewman, laureate);
 
-        Assert.Equal(["BG26_135 3/1", "BG32_236 2/2 DivineShield", "BG32_236 2/2 DivineShield", "BG26_135 3/1"], Board(result.Ours));
-        Assert.Equal(["we get BG26_135", "we get BG32_236", "we get BG32_236", "we get BG26_135"], result.Lines("we get "));
+        Assert.Equal(["BG32_236 2/2 DivineShield", "BG37_238 2/2 Taunt", "BG37_238 2/2 Taunt", "BG32_236 2/2 DivineShield"], Board(result.Ours));
+        Assert.Equal(["we get BG32_236", "we get BG37_238", "we get BG37_238", "we get BG32_236"], result.Lines("we get "));
         Assert.Equal(2, PiratePool.Minions.Count(m => m.TechLevel <= 1));
     }
 

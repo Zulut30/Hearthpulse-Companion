@@ -163,8 +163,9 @@ public static partial class CombatRelevance
 
     /// <summary>
     /// Text heuristic for "needs combat simulation" (English card text). Mirrors needs_sim() in
-    /// tools/effects/gen_combat_relevance.py; on the hand-labelled pool of patch 37.0.2 it finds 64 of the 66
-    /// combat-relevant cards with 5 false alarms. Tuned on that pool, so expect it to be weaker on a new patch.
+    /// tools/effects/gen_combat_relevance.py; on the hand-labelled pool of patch 37.0.2 it found 64 of the 66
+    /// combat-relevant cards with 5 false alarms, on that of 37.2 (season 15: "Once you have space", missions, Bonus
+    /// Keywords added) 60 of 72 with 9. Tuned on those pools, so expect it to be weaker on a new patch.
     /// </summary>
     public static bool TextSuggestsCombatEffect(string? text)
     {
@@ -192,7 +193,8 @@ public static partial class CombatRelevance
             || OnSummonRegex().IsMatch(t)
             || DynamicRegex().IsMatch(t)
             || PersistentRegex().IsMatch(t)
-            || CombatTriggerRegex().IsMatch(t);
+            || CombatTriggerRegex().IsMatch(t)
+            || MissionRegex().IsMatch(t);
     }
 
     internal static string NormalizeText(string? text)
@@ -255,11 +257,15 @@ public static partial class CombatRelevance
     [GeneratedRegex(@"is Reborn|deals damage, gain|that died this (game|combat)|Deathrattle you've triggered|Deathrattles trigger|while this has Divine Shield|Once this reaches")]
     private static partial Regex DynamicRegex();
 
-    [GeneratedRegex(@"rest of this combat|When you have space|attack immediately")]
+    [GeneratedRegex(@"rest of this combat|(When|Once) you have space|attack immediately")]
     private static partial Regex PersistentRegex();
 
-    [GeneratedRegex(@"(Whenever|After) this takes damage|(Whenever|After) this kills|attacks and kills|(Whenever|After) a friendly [A-Za-z ]*dies|loses Divine Shield")]
+    [GeneratedRegex(@"(Whenever|After) this takes damage|(Whenever|After) this kills|attacks and kills|(Whenever|After) a friendly [A-Za-z ]*dies|loses Divine Shield|friendly minions? gains? (a )?Bonus Keywords?")]
     private static partial Regex CombatTriggerRegex();
+
+    // Season 15 missions whose progress moves in combat (patch 37.2); a Tavern mission or "survives combat" is not one.
+    [GeneratedRegex(@"Mission: Once (\d+ friendly [A-Za-z ]+ (die|lose Divine Shield)|this is attacked|this (deals|takes) \d+ damage|\d+ spells are cast on this|friendly minions gain Bonus Keywords)")]
+    private static partial Regex MissionRegex();
 
     [GeneratedRegex(@"<[^>]+>")]
     private static partial Regex TagRegex();

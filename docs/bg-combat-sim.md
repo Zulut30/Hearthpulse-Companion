@@ -537,6 +537,72 @@ Bassgill (S2, с обновлением таблицы релевантност�
   дамп состояния после переподключения, остаётся без шансов и без записи — `BOARD_VISUAL_STATE=2` из дампа не начинает бой
   (`BeginCombat`); следующие бои идут как обычно.
 
+## Патч 37.2 (02.12.2026): данные и пул
+
+Сезон 15 «Warped Empire», вышел 01.12.2026. Карточка — `reference/tasks/TASK-2026-12-02-bgsim-37-2/task.md` (вне
+репозитория), пакет P2 (данные); правила движка — подраздел сезона 15 в «Допущениях», эффекты карт — пакеты P1, P3, P4.
+
+- **Метка `37.2.0.258741`.** Снимок `fetch_bg_data.py` от 02.12: HearthstoneJSON enUS 258741 (01.12) и библиотеки API
+  данных v1. API `api/patches` ещё не знает 37.2, поэтому метку записали в `snapshot.json` руками (то же, что дал бы
+  `--patch`). Её несут `CombatRelevance.Patch` и все пять `*Pool.g.cs` (Battlecry, Ghastcoiler, Undead, Minion, Pirate).
+- **Timewarped.** Новые Timewarped сезона API называет только по dbfId (`blizzard:<dbfId>`, 81 карта: 70 существ и
+  11 заклинаний), генераторы и матрица раньше их теряли. Теперь `bgdata.Snapshot.library` и `SimMatrix` переводят такие id
+  в id HearthstoneJSON. После этого библиотека API и флаг HearthstoneJSON `battlegroundsTimewarpCard` совпадают:
+  228 существ обеих волн (BG34 и BG37). Строки таблиц и матрицы — их объединение. Флаг помечает и Timewarped прошлого
+  сезона, поэтому пул в матрице берётся из hsbg.cards: его свежий список 02.12 — 71 BG37_Giant и 81 BG34_Giant.
+- **Resilient.** У Resilient-существ в HearthstoneJSON 258741 нет механики `RESILIENT` (у Hardy Felhound `mechanics` =
+  null). Генераторы берут печатный Resilient из строки ключевых слов английского текста (`bgdata.printed_resilient`):
+  Hardy Felhound, Nonchalant Napper, Imp-erial, Timewarped Mosher, Timewarped Bronze Gatekeeper — тот же список, что
+  `Traits.PrintsResilient`. «Give it Resilient until next turn» строкой ключевых слов не считается. В пулах это
+  `Keyword.Resilient` (`MinionPool`: три существа пула; `GeneratedPoolsTests`).
+- **Эвристика** (`needs_sim` и `CombatRelevance.TextSuggestsCombatEffect`, синхронно): «Once you have space», «a friendly
+  minion gains a Bonus Keyword», миссии с прогрессом в бою («Mission: Once N friendly minions die / lose Divine Shield»,
+  «this is attacked», «this takes/deals N damage», «N spells are cast on this», «friendly minions gain Bonus Keywords»).
+  Миссии таверны (покупка, розыгрыш, конец хода) и «survives combat» сюда не входят. На размеченном пуле 37.2 эвристика
+  находит 60 боевых карт из 72 при 9 ложных.
+- **Разметка существ** (`relevance_additions.json`, `added` 2026-12-02; правило R10 карточки). Вручную размечены
+  107 новых и вернувшихся существ пула:
+  - 36 `Relevant` — списки `[бой]` пакетов P1, P3, P4;
+  - 20 `None` с категорией `*_TAVERN` — списки `[рука]`: в бою только карта в руку, эффект пишется как фидер «card
+    added to hand»;
+  - 47 `None` — таверна, Activate, Battlecry;
+  - 2 `Resolved` — Mantid Queen, Fire-forged Evoker;
+  - 2 `Keywords` — Hardy Felhound, Cut-rate Crewman.
+
+  Ещё три токена: N'Zoth (`Relevant`), Doubloon Grifter, Monkey U'cha. И 16 ручных меток Timewarped поверх эвристики:
+  8 `[бой]`, 7 `[рука]`, Timewarped Graverobber. `gen_combat_relevance.py` не печатает ни одного `UNLABELLED`.
+  `CombatRelevance.g.cs` — 813 строк (`Relevant` 207, `None` 535, `Keywords` 21, `Conditional` 19, `Resolved` 31), из них
+  строк пула 412 (`Relevant` 106).
+- **Карты игрока** (`PlayerCardRelevance.g.cs`, 1264 строки). Генератор теперь видит «Once you have space» (Rapid
+  Reanimation снова `Relevant`) и «After you cast a spell on this, cast X»: Sanctify (BG33_817) — заклинание, которое
+  кастует в бою Surging Sanctifier. В ручной таблице появились Rapid Reanimation, Boom Controller, Twin Sky Lanterns (обе) и
+  Crocheted Sungill (`HP_/TR_SPACE_SUMMON`). Силы новых героев — Strategic Edge (Vanessa the Ringleader) и Dawn of the
+  Infinite (Eternus) — и заклинания «Power of …» (`BG37_HeroPowerSpell_*`) действуют только в таверне. В матрице у всех сил
+  героя и аномалий статус не `unknown` и не `missing_effect`.
+- **Заклинания, разрешаемые кастером** (`SimCoverage.ResolvedInline`): Sanctify ← Surging Sanctifier; Goldrinn's Blessing ←
+  Timewarped Goldrinn, Timewarped Cage Gnawer. `InlineResolution` засчитывает такое разрешение, только пока у кастера есть
+  эффект: до слияния P3 Sanctify — `missing_effect`.
+- **Тринкеты.** Тринкеты больше не предлагают (их место занял Timewarped Tavern на 6-м и 9-м ходу), но API ещё помечает
+  241 тринкет `in_pool`. В матрице у них «пул не подтверждён». Строки таблиц и эффекты остаются: они есть в старых логах и
+  захватах, а в логе 02.12 — 4 id. Тёмные дары — по API, как есть.
+- **Скопированные Deathrattle без источника** (R11). Зачарования Cunning (`BG37_321e`, Activate у Cunning Chameleon) и
+  Fading Reflection (`BG37_Giant_825e`, `BG37_Giant_825_Ge`, Activate у Timewarped Graverobber) не называют существо, чей
+  Deathrattle копируют или призывают. В захвате есть только id зачарования, а в логе 02.12 их нет. Поэтому они стоят в
+  `SimCoverage.InputGaps` и в ручной таблице: существо с таким зачарованием даёт бою `missing_input`, а не
+  `missing_effect`. Эффект не регистрируется: с ним бой считался бы просчитанным, хотя Deathrattle ничего не призывает.
+- **Матрица** (`simmatrix` 02.12, hsbg.cards обновлён в копии данных): 1892 строки, «Без «вне пула»» — 1520: `no_effect` 1090,
+  `resolved` 69, `implemented` 300, `missing_effect` 58, `missing_input` 3 (зачарования выше), `unknown` 0.
+  Все `missing_effect` с «Пул = да» ждут пакетов:
+  - P1, 4: Prototype Builder, Auto Assembler, Ancestral Automaton, N'Zoth;
+  - P3, 22: 21 существо и Sanctify;
+  - P4, 30 с «Пул = да» (ещё Timewarped Hooktail — «вне пула» по hsbg.cards);
+  - вне списков пакетов — прежний пробел Festergut и Timewarped Festergut: частей Undead Creation нет и в 258741.
+    Timewarped Festergut записан в `KnownGaps`.
+- **Аудит** (`RelevanceAuditReasons`). Карты `[рука]` с боевым признаком (Deathrattle/Rally/«is attacked»: 8 у P3, 13 у
+  P4) записаны в `KnownGaps` с владельцем; написав эффект, владелец убирает строку. Free Travel Winner, Timewarped
+  Assistant, Timewarped Graverobber и Unholy Ritual получили обоснование в `ByCard`. Признак «space» читает и «Once you have
+  space».
+
 ## Что покрыто
 
 - **Существа пула**: 302 существа патча 37.0 и два добавленных вручную (S2: Murcules, Bassgill —

@@ -6,6 +6,7 @@ the Hearthpulse data API v1 libraries (api-<library>.json, with the current pool
 """
 import json
 import pathlib
+import re
 
 TRIBES = {
     "BEAST": "Tribe.Beast",
@@ -31,7 +32,12 @@ KEYWORDS = {
     "WINDFURY": "Keyword.Windfury",
     "MEGA_WINDFURY": "Keyword.MegaWindfury",
     "STEALTH": "Keyword.Stealth",
+    "RESILIENT": "Keyword.Resilient",
 }
+
+# Words of a keyword line ("<b>Taunt</b>, <b>Resilient</b>"): a line holding only these prints its keywords.
+KEYWORD_WORDS = {"Taunt", "Divine Shield", "Poisonous", "Venomous", "Reborn", "Windfury", "Mega-Windfury", "Stealth",
+                 "Magnetic", "Resilient", "Cleave"}
 
 MECHANICS = {
     "DEATHRATTLE": "CardMechanic.Deathrattle",
@@ -41,6 +47,28 @@ MECHANICS = {
     "START_OF_COMBAT": "CardMechanic.StartOfCombat",
     "MAGNETIC": "CardMechanic.Magnetic",
 }
+
+
+def printed_resilient(card):
+    """Resilient printed on the card: HearthstoneJSON 258741 has no RESILIENT mechanic (Hardy Felhound's mechanics are
+    null), so a keyword line of the English text decides - a line holding only keywords, one of them Resilient. "Give it
+    Resilient until next turn" is not a keyword line."""
+    if "RESILIENT" in (card.get("mechanics") or []):
+        return True
+    text = (card.get("text") or "").split("@")[0].replace("[x]", "")
+    for line in text.split("\n"):
+        words = [w.strip() for w in re.sub(r"<[^>]+>", "", line).replace("\u00a0", " ").split(",")]
+        if "Resilient" in words and all(w in KEYWORD_WORDS for w in words):
+            return True
+    return False
+
+
+def mechanics(card):
+    """The card's HearthstoneJSON mechanics, plus RESILIENT when the text prints it (see printed_resilient)."""
+    values = list(card.get("mechanics") or [])
+    if "RESILIENT" not in values and printed_resilient(card):
+        values.append("RESILIENT")
+    return values
 
 
 def flags(values, table, none):
@@ -72,9 +100,16 @@ class Snapshot:
                 f"(in_pool, fetched {self.meta['fetched_at']}); patch {self.patch}")
 
     def library(self, name):
+        """An API v1 library's items. An item the API names "blizzard:<dbfId>" (the season's new Timewarped at 258741)
+        gets its HearthstoneJSON card id through the dbfId."""
         if name not in self._libraries:
             path = self.folder / f"api-{name}.json"
-            self._libraries[name] = json.loads(path.read_text(encoding="utf-8"))["data"] if path.exists() else []
+            items = json.loads(path.read_text(encoding="utf-8"))["data"] if path.exists() else []
+            for item in items:
+                prefix, _, dbf = str(item.get("card_id", "")).partition(":")
+                if prefix == "blizzard" and dbf.isdigit() and int(dbf) in self.by_dbf:
+                    item["card_id"] = self.by_dbf[int(dbf)]["id"]
+            self._libraries[name] = items
         return self._libraries[name]
 
     def golden_id(self, card_id):
@@ -94,12 +129,14 @@ class Snapshot:
 
     def in_game(self):
         """Card ids in today's game by the API (pool cards, Timewarped cards, minions seen on boards this patch, library
-        items with `in_pool`, every hero and its hero power; golden versions too), or None when the snapshot has no API
+        items with `in_pool`, every hero and its hero power; golden versions too) and HearthstoneJSON's Timewarped flag
+        (R12 of patch 37.2: Timewarped = the API's library and the flag together), or None when the snapshot has no API
         libraries."""
         if not self.library("cards"):
             return None
         ids = {a["card_id"] for a in self.library("cards") if a.get("in_pool")}
         ids |= {t["card_id"] for t in self.library("timewarped-cards")}
+        ids |= {c["id"] for c in self.cards if c.get("battlegroundsTimewarpCard")}
         ids |= {m["card_id"] for m in self.library("minions-seen") if m.get("card_id")}
         for name in ("trinkets", "rewards", "anomalies", "quests", "dark-gifts"):
             ids |= {x["card_id"] for x in self.library(name) if x.get("in_pool")}
@@ -109,9 +146,10 @@ class Snapshot:
         return ids | {g for g in (self.golden_id(i) for i in ids) if g}
 
     def timewarped_minions(self):
-        """Timewarped minions (normal cards): the API's Timewarped library, else HearthstoneJSON's flag."""
+        """Timewarped minions (normal cards): the API's Timewarped library and HearthstoneJSON's flag together (at 258741
+        the API named the season's new ones only by dbfId, and HearthstoneJSON still flags the earlier BG34_Giant ones)."""
         api = [t["card_id"] for t in self.library("timewarped-cards") if (t.get("card_type") or {}).get("slug") == "minion"]
-        if not api:
-            api = [c["id"] for c in self.cards if c.get("battlegroundsTimewarpCard") and c.get("type") == "MINION"
+        flagged = [c["id"] for c in self.cards if c.get("battlegroundsTimewarpCard") and c.get("type") == "MINION"
                    and not c.get("battlegroundsNormalDbfId")]
-        return [self.by_id[i] for i in api if i in self.by_id]
+        ids = list(dict.fromkeys(api + flagged))
+        return [self.by_id[i] for i in ids if i in self.by_id]

@@ -173,6 +173,7 @@ public sealed class RelevanceAuditTests
     [InlineData("<b>Start of Combat:</b> When you have space, summon an Ancestral Automaton.", "start_of_combat_grant")]
     [InlineData("Your Battlecries, Deathrattles, and Rallies trigger twice.", "extra_triggers")]
     [InlineData("After a friendly minion loses <b>Divine Shield</b>, get a random Tavern spell.", "divine_shield_lost")]
+    [InlineData("Once you have space, resummon an exact copy.", "space")]
     public void The_audit_reads_combat_signs(string text, string sign) =>
         Assert.Contains(RelevanceAudit.TextSigns(text), s => s.StartsWith(sign + ":", StringComparison.Ordinal));
 

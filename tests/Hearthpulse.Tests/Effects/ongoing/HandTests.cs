@@ -154,12 +154,12 @@ public sealed class HandTests
     [Fact]
     public void Deathly_striker_only_gets_undead_from_the_pool_up_to_the_tavern_tier()
     {
-        // Tier 2 pool: Risen Rider, Harmless Bonehead, Eternal Knight, Nerubian Deathswarmer, Scarlet Skull. A pick past the end
-        // takes the last one, the 2/1 Scarlet Skull with Reborn (a tier 7 minion cannot come out).
+        // Tier 2 pool (37.2): Risen Rider, Rot Hide Gnoll, Harmless Bonehead, Nerubian Deathswarmer, Scarlet Skull, Patrolling
+        // Gargoyle. A pick past the end takes the last one, the 3/3 Patrolling Gargoyle (a tier 7 minion cannot come out).
         var ours = StrikerBoard(tavernTier: 2);
         var result = Fight(ours, Side(Minion(3, 200)), oursFirst: false, Effects(typeof(DeathlyStriker)), Picks(99));
 
-        Assert.Equal(["summoned our BG25_022 2/1 Reborn at 0"], result.Lines("summoned"));
+        Assert.Equal(["summoned our BG37_041 3/3 at 0"], result.Lines("summoned"));
         Assert.Equal(-1, UndeadPool.IndexOf("BG31_999", 5));
         Assert.True(UndeadPool.IndexOf("BG31_999", 7) > 0);
     }

@@ -1801,6 +1801,1285 @@
       "added": "2026-11-20",
       "why": "E7b: the reward is got in combat, so it feeds \"whenever a card is added to your hand\" (The Shadow of Doubt, Timewarped Peggy); the count is the player's (BG34_Giant_201pe)",
       "origin": "heuristic"
+    },
+    {
+      "id": "BG22_402",
+      "golden_id": "BG22_402_G",
+      "name": "Mantid Queen",
+      "category": "SOC",
+      "combat_relevant": "resolved",
+      "text": "Venomous. Start of Combat: For each of your minion types, gain +5/+5 and a random Bonus Keyword.",
+      "added": "2026-12-02",
+      "why": "back in the pool at 37.2; Start of Combat only, resolved before the capture"
+    },
+    {
+      "id": "BG23_016",
+      "golden_id": "BG23_016_G",
+      "name": "Reef Explorer",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Discover a minion of a type you don't control.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG24_003",
+      "golden_id": "BG24_003_G",
+      "name": "Nether Drake",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, give your Dragons +2/+2 and improve this.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG25_032",
+      "golden_id": "BG25_032_G",
+      "name": "Peggy Sturdybone",
+      "category": "CARD_TO_HAND_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever a card is added to your hand, give another friendly Pirate +2/+2.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool): a card added to the hand in combat buffs a Pirate"
+    },
+    {
+      "id": "BG26_148",
+      "golden_id": "BG26_148_G",
+      "name": "Scrap Scraper",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Deathrattle: Get a random Magnetic Mech.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [рука] (back in the pool): in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG26_159",
+      "golden_id": "BG26_159_G",
+      "name": "Moon-Bacon Jazzer",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Your Blood Gems give an extra +1 Health this game.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG26_160",
+      "golden_id": "BG26_160_G",
+      "name": "Prickly Piper",
+      "category": "DR_BLOOD_GEM_BONUS",
+      "combat_relevant": "y",
+      "text": "Deathrattle: Your Blood Gems give an extra +1 Attack this game.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool): the Blood Gem bonus is spent later in the fight"
+    },
+    {
+      "id": "BG26_800",
+      "golden_id": "BG26_800_G",
+      "name": "Manasaber",
+      "category": "DR_SUMMON",
+      "combat_relevant": "y",
+      "text": "Deathrattle: Summon two 0/1 Cublings with Taunt.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool)"
+    },
+    {
+      "id": "BG26_867",
+      "golden_id": "BG26_867_G",
+      "name": "Three Lil' Quilboar",
+      "category": "DR_BUFF",
+      "combat_relevant": "y",
+      "text": "Deathrattle: This plays 3 Blood Gems on all your Quilboar.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool): the deathrattle plays Blood Gems"
+    },
+    {
+      "id": "BG28_590",
+      "golden_id": "BG28_590_G",
+      "name": "Emerald Proto-Whelp",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, gain +1/+1.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG28_595",
+      "golden_id": "BG28_595_G",
+      "name": "Ignition Specialist",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, get 2 random Tavern spells.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG29_503",
+      "golden_id": "BG29_503_G",
+      "name": "Clunker Junker",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Choose a friendly Mech. Discover a Mech to Magnetize to it.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG30_103",
+      "golden_id": "BG30_103_G",
+      "name": "Free Travel Winner",
+      "category": "TAVERN",
+      "combat_relevant": "n",
+      "text": "Mission: Once this minion survives combat, get a Triple Reward.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): the reward comes once the combat is over"
+    },
+    {
+      "id": "BG30_124",
+      "golden_id": "BG30_124_G",
+      "name": "Thundering Abomination",
+      "category": "ON_SUMMON",
+      "combat_relevant": "y",
+      "text": "Whenever you summon an Undead, gain +2/+2 permanently. (+6/+6 if it doesn't fit!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool)"
+    },
+    {
+      "id": "BG30_129",
+      "golden_id": "BG30_129_G",
+      "name": "Catacomb Crasher",
+      "category": "SUMMON_EXCESS_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever you would summon an excess minion, give your minions +2/+2 permanently.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool)"
+    },
+    {
+      "id": "BG31_300",
+      "golden_id": "BG31_300_G",
+      "name": "Reverber Drake",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Cast Echoing Roar on a friendly Dragon.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG31_301",
+      "golden_id": "BG31_301_G",
+      "name": "Efficient Engineer",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (1): Trigger another friendly minion's end of turn effects.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG31_871",
+      "golden_id": "BG31_871_G",
+      "name": "Batty Terrorguard",
+      "category": "SPELL_CAST_TAVERN",
+      "combat_relevant": "n",
+      "text": "After you cast a Tavern spell, another friendly Demon consumes a minion in the Tavern to gain its stats.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only: it consumes a minion in the Tavern"
+    },
+    {
+      "id": "BG32_172",
+      "golden_id": "BG32_172_G",
+      "name": "Auto Assembler",
+      "category": "DR_SUMMON",
+      "combat_relevant": "y",
+      "text": "Magnetic Deathrattle: Summon an Ancestral Automaton.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P1 [бой] (Ancestral Automaton family)"
+    },
+    {
+      "id": "BG32_332",
+      "golden_id": "BG32_332_G",
+      "name": "Apprentice of Sefin",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, gain +2/+2 and a random Bonus Keyword.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG32_822",
+      "golden_id": "BG32_822_G",
+      "name": "Fire-forged Evoker",
+      "category": "SOC",
+      "combat_relevant": "resolved",
+      "text": "Start of Combat: Give your Dragons +2/+2. Improves permanently after you cast a Tavern spell.",
+      "added": "2026-12-02",
+      "why": "back in the pool at 37.2; Start of Combat only, resolved before the capture"
+    },
+    {
+      "id": "BG32_891",
+      "golden_id": "BG32_891_G",
+      "name": "Shadowdancer",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Taunt Deathrattle: Get a Staff of Enrichment.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [рука] (back in the pool): in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG32_892",
+      "golden_id": "BG32_892_G",
+      "name": "Dream Inquisitor",
+      "category": "SPELL_TRIGGER_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever you cast a Tavern spell, deal 1 damage to your hero and give your Demons +1/+1.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool): a Tavern spell cast in combat buffs the Demons"
+    },
+    {
+      "id": "BG33_809",
+      "golden_id": "BG33_809_G",
+      "name": "Divine Sparkbot",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Taunt, Divine Shield Deathrattle: Get a Sanctify.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [рука] (back in the pool): in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG33_826",
+      "golden_id": "BG33_826_G",
+      "name": "Wizened Captain",
+      "category": "SPELL_TRIGGER_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever you cast a Tavern spell, give your Pirates +3/+2.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool): a Tavern spell cast in combat buffs the Pirates"
+    },
+    {
+      "id": "BG33_884",
+      "golden_id": "BG33_884_G",
+      "name": "Bloodsnout Warlord",
+      "category": "ON_FRIENDLY_ATTACK",
+      "combat_relevant": "y",
+      "text": "Whenever a friendly Rally minion attacks, this plays 3 Blood Gems on all your minions.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool)"
+    },
+    {
+      "id": "BG33_888",
+      "golden_id": "BG33_888_G",
+      "name": "Hog Watcher",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Get a Blood Gem that also gives a Quilboar Divine Shield.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG33_893",
+      "golden_id": "BG33_893_G",
+      "name": "Primitive Painter",
+      "category": "PLAY_BUY_TRIGGER",
+      "combat_relevant": "n",
+      "text": "After you play a card from Tier 3 or below, give your Murlocs +4/+4.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG34_175",
+      "golden_id": "BG34_175_G",
+      "name": "Junk Jouster",
+      "category": "TAVERN",
+      "combat_relevant": "n",
+      "text": "After you Magnetize a minion, give your minions +5/+5.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only: Magnetize happens in the Tavern"
+    },
+    {
+      "id": "BG34_694",
+      "golden_id": "BG34_694_G",
+      "name": "Wintergrasp Ghoul",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Deathrattle: Get a Tomb Turning.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [рука] (back in the pool): in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG35_143",
+      "golden_id": "BG35_143_G",
+      "name": "Deepwater Chieftain",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry and Deathrattle: Get a Deepwater Clan.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [рука] (back in the pool): in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG35_152",
+      "golden_id": "BG35_152_G",
+      "name": "Void Pup Trainer",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Give minions in the Tavern from Tier 3 and below +3/+3 this game.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG35_431",
+      "golden_id": "BG35_431_G",
+      "name": "Earthsong Shaman",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "Windfury. At the end of your turn, this plays a Blood Gem on your minions. Repeat for each Bonus Keyword this has.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only; Windfury is applied by the engine"
+    },
+    {
+      "id": "BG35_432",
+      "golden_id": "BG35_432_G",
+      "name": "Bristleback Bully",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Taunt Deathrattle: Get a Blood Gem that also gives a Quilboar Taunt.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [рука] (back in the pool): in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG35_433",
+      "golden_id": "BG35_433_G",
+      "name": "Redtusk Thornraiser",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, get a Blood Gem that also gives a Quilboar Reborn.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_001",
+      "golden_id": "BG37_001_G",
+      "name": "Obsessive Artisan",
+      "category": "TAVERN",
+      "combat_relevant": "n",
+      "text": "Mission: Buy 5 cards to Discover a Tier 4 minion. (5 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only (a Tavern mission)"
+    },
+    {
+      "id": "BG37_005",
+      "golden_id": "BG37_005_G",
+      "name": "Hardy Felhound",
+      "category": "KEYWORDS",
+      "combat_relevant": "simulated",
+      "text": "Resilient",
+      "added": "2026-12-02",
+      "why": "patch 37.2: Resilient only, applied by the engine"
+    },
+    {
+      "id": "BG37_006",
+      "golden_id": "BG37_006_G",
+      "name": "Nonchalant Napper",
+      "category": "ATTACKED_TAVERN",
+      "combat_relevant": "n",
+      "text": "Resilient Whenever this is attacked, get a random Tavern spell.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG37_007",
+      "golden_id": "BG37_007_G",
+      "name": "Pain Promoter",
+      "category": "AURA_STATIC",
+      "combat_relevant": "n",
+      "text": "Has +1/+2 for each damage your hero has taken this game (wherever this is).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): the hero's damage does not change in combat; the captured stats hold it"
+    },
+    {
+      "id": "BG37_008",
+      "golden_id": "BG37_008_G",
+      "name": "Imp-erial",
+      "category": "MISSION_TAVERN",
+      "combat_relevant": "n",
+      "text": "Taunt, Resilient Mission: Once this is attacked 5 times, get a random Golden Demon. (5 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10) (mission: attacked 5 times)"
+    },
+    {
+      "id": "BG37_009",
+      "golden_id": "BG37_009_G",
+      "name": "Future Fighter",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, reduce the cost of the next Battlecry minion you buy by (1).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_011",
+      "golden_id": "BG37_011_G",
+      "name": "Scaled Sovereign",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (2): Cast Dragonstorm. After you play a Dragon, refresh this.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_012",
+      "golden_id": "BG37_012_G",
+      "name": "Twilight Traverser",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, get a random Chromadrake.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_013",
+      "golden_id": "BG37_013_G",
+      "name": "Thunder Knight",
+      "category": "SELL",
+      "combat_relevant": "n",
+      "text": "When you sell this, get a Command the Elements.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_014",
+      "golden_id": "BG37_014_G",
+      "name": "Land Upheaver",
+      "category": "DR_BUFF",
+      "combat_relevant": "y",
+      "text": "Deathrattle: Give your Elementals +2/+2. (Improved by each Elemental you played this game!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_015",
+      "golden_id": "BG37_015_G",
+      "name": "Tsunami Surfer",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, get a random Elemental Invocation.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_016",
+      "golden_id": "BG37_016_G",
+      "name": "Effusive Dancer",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry and Deathrattle: Get a random Elemental Invocation.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG37_018",
+      "golden_id": "BG37_018_G",
+      "name": "Prototype Builder",
+      "category": "SOC_PERSISTENT",
+      "combat_relevant": "y",
+      "text": "Once you have space each combat, summon an Ancestral Automaton. Give it this minion's Bonus Keywords.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P1 [бой]: once you have space each combat"
+    },
+    {
+      "id": "BG37_019",
+      "golden_id": "BG37_019_G",
+      "name": "Hammer Hero",
+      "category": "SHIELD_LOST_BUFF",
+      "combat_relevant": "y",
+      "text": "After a friendly minion loses Divine Shield, give your minions +1/+1. After you Magnetize, improve this.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_022",
+      "golden_id": "BG37_022_G",
+      "name": "Gorloc Gardener",
+      "category": "PLAY_BUY_TRIGGER",
+      "combat_relevant": "n",
+      "text": "After you play 3 minions, get a random Tier 3 Tavern spell. (3 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_023",
+      "golden_id": "BG37_023_G",
+      "name": "Bloodfin Scholar",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, cast a copy of the left-most Tavern spell in your hand (targets this if possible).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_031",
+      "golden_id": "BG37_031_G",
+      "name": "Hostile Haggler",
+      "category": "START_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the start of your turn, reduce the cost of two random cards in the Tavern by (1).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_033",
+      "golden_id": "BG37_033_G",
+      "name": "Freedom Fighter",
+      "category": "PLAY_BUY_TRIGGER",
+      "combat_relevant": "n",
+      "text": "Whenever you buy a card that costs (2) or less, give your Pirates +4/+4.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_034",
+      "golden_id": "BG37_034_G",
+      "name": "Voidtouched Geopriestess",
+      "category": "BONUS_KEYWORD_TRIGGER",
+      "combat_relevant": "y",
+      "text": "Whenever a friendly minion gains a Bonus Keyword, this plays 2 Blood Gems on all your minions.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_035",
+      "golden_id": "BG37_035_G",
+      "name": "Dauntless Adventurer",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: This plays 2 Blood Gems on a friendly Quilboar. (Improved by each different Bonus Keyword in your warband!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG37_037",
+      "golden_id": "BG37_037_G",
+      "name": "Tenacious Thorn-witch",
+      "category": "MISSION_SPELL",
+      "combat_relevant": "y",
+      "text": "Mission: Once 8 spells are cast on this, your Blood Gems give an extra +2/+3 this game. (8 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]: the Blood Gem bonus is spent later in the fight"
+    },
+    {
+      "id": "BG37_038",
+      "golden_id": "BG37_038_G",
+      "name": "Brutal Bristlethorn",
+      "category": "TAVERN",
+      "combat_relevant": "n",
+      "text": "After you spend 5 Gold, gain a random Bonus Keyword until next turn. (5 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only: gold is spent in the Tavern"
+    },
+    {
+      "id": "BG37_039",
+      "golden_id": "BG37_039_G",
+      "name": "Saronite Colossus",
+      "category": "SUMMON_EXCESS_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever you would summon an excess minion, give your highest-Health minion +10/+10.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_041",
+      "golden_id": "BG37_041_G",
+      "name": "Patrolling Gargoyle",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Get an Unholy Ritual.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG37_042",
+      "golden_id": "BG37_042_G",
+      "name": "Crypt Crawler",
+      "category": "MISSION_DEATHS",
+      "combat_relevant": "y",
+      "text": "Mission: Once 18 friendly minions die, your Undead have +10 Attack this game, wherever they are. (18 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_049",
+      "golden_id": "BG37_049_G",
+      "name": "Tainted Tormentor",
+      "category": "ON_SUMMON",
+      "combat_relevant": "y",
+      "text": "Whenever you summon an Aberration, give it +3 Attack. (Improved by each card you've discarded this game!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_050",
+      "golden_id": "BG37_050_G",
+      "name": "Erupting Eyestalk",
+      "category": "ON_SUMMON",
+      "combat_relevant": "y",
+      "text": "Whenever you summon an Aberration, give this and your Deity +2/+1.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_051",
+      "golden_id": "BG37_051_G",
+      "name": "Underrot Infestor",
+      "category": "DR_SUMMON",
+      "combat_relevant": "y",
+      "text": "Deathrattle: Summon two 1/1 Tentacles. Give them this minion's Attack.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_052",
+      "golden_id": "BG37_052_G",
+      "name": "Shambling Shadowfiend",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (0): Discard a card and its neighbors. Gain 1 Gold for each discarded.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_054",
+      "golden_id": "BG37_054_G",
+      "name": "Vindictive Preacher",
+      "category": "AVENGE_BUFF",
+      "combat_relevant": "y",
+      "text": "Avenge (3): Give your Deity +7/+7.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]: Avenge buffs the Deity"
+    },
+    {
+      "id": "BG37_110",
+      "golden_id": "BG37_110_G",
+      "name": "Ossifier",
+      "category": "SPELL_TRIGGER_SUMMON",
+      "combat_relevant": "y",
+      "text": "Whenever you cast a spell on this, summon a 1/1 Skeleton. (3 times per turn.)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_173",
+      "golden_id": "BG37_173_G",
+      "name": "Surging Sanctifier",
+      "category": "SPELL_TRIGGER_CAST",
+      "combat_relevant": "y",
+      "text": "After you cast a spell on this, cast Sanctify.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]: casts Sanctify"
+    },
+    {
+      "id": "BG37_178",
+      "golden_id": "BG37_178_G",
+      "name": "Light Generator",
+      "category": "SHIELD_LOST_SPELL_BONUS",
+      "combat_relevant": "y",
+      "text": "After a friendly minion loses Divine Shield, your Tavern spells give an extra +1 Attack this game.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]: the Tavern spell bonus is spent later in the fight"
+    },
+    {
+      "id": "BG37_180",
+      "golden_id": "BG37_180_G",
+      "name": "Bot Launcher",
+      "category": "MISSION_TAVERN",
+      "combat_relevant": "n",
+      "text": "Divine Shield. Mission: Once 5 friendly minions lose Divine Shield, get two random Magnetic Mechs. (5 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10) (mission: lost Divine Shields)"
+    },
+    {
+      "id": "BG37_182",
+      "golden_id": "BG37_182_G",
+      "name": "Defense Mechanism",
+      "category": "ATTACKED_KEYWORD",
+      "combat_relevant": "y",
+      "text": "Taunt Whenever this is attacked, give a different friendly minion Divine Shield.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_231",
+      "golden_id": "BG37_231_G",
+      "name": "Crooked Banker",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (1): Reduce the cost of cards in the Tavern by (1).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_232",
+      "golden_id": "BG37_232_G",
+      "name": "Ruthless Pursuer",
+      "category": "SELL",
+      "combat_relevant": "n",
+      "text": "When you sell this, Refresh the Tavern with two extra Bounties that cost (1).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_238",
+      "golden_id": "BG37_238_G",
+      "name": "Cut-rate Crewman",
+      "category": "KEYWORDS",
+      "combat_relevant": "simulated",
+      "text": "Taunt This costs (2).",
+      "added": "2026-12-02",
+      "why": "patch 37.2: Taunt only (its cost is a Tavern rule)"
+    },
+    {
+      "id": "BG37_304",
+      "golden_id": "BG37_304_G",
+      "name": "Timeless Mount",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Deathrattle and Rally: Get an Echoing Roar.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10) (Deathrattle and Rally)"
+    },
+    {
+      "id": "BG37_312",
+      "golden_id": "BG37_312_G",
+      "name": "Temple Keeper",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (0): Give another minion 2 random Bonus Keywords until next turn.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_314",
+      "golden_id": "BG37_314_G",
+      "name": "Ambitious Cannoneer",
+      "category": "TAVERN",
+      "combat_relevant": "n",
+      "text": "Mission: End your turn with this at 7 Attack or higher to increase your maximum Gold by 1.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only (a Tavern mission)"
+    },
+    {
+      "id": "BG37_318",
+      "golden_id": "BG37_318_G",
+      "name": "Eclectic Musician",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, give a friendly minion of each type +3/+3 and improve this.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_321",
+      "golden_id": "BG37_321_G",
+      "name": "Cunning Chameleon",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (2): Discover a Deathrattle minion. Copy its Deathrattle until next turn.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only; the copied Deathrattle sits on its enchantment Cunning (BG37_321e): missing_input, its source is not in the capture (R11, SimCoverage.InputGaps)"
+    },
+    {
+      "id": "BG37_322",
+      "golden_id": "BG37_322_G",
+      "name": "Great Wolf Cub",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Get a Goldrinn's Blessing.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG37_323",
+      "golden_id": "BG37_323_G",
+      "name": "Ribbiting Magician",
+      "category": "AVENGE_SPELL_BONUS",
+      "combat_relevant": "y",
+      "text": "Avenge (4): Your Tavern spells give an extra +1/+2 this game.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]: the Tavern spell bonus is spent later in the fight"
+    },
+    {
+      "id": "BG37_324",
+      "golden_id": "BG37_324_G",
+      "name": "Loti, Devilsaur Form",
+      "category": "MISSION_TAVERN",
+      "combat_relevant": "n",
+      "text": "Mission: Once this deals 60 damage, get a random Tier 7 minion. (60 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10) (mission: damage dealt)"
+    },
+    {
+      "id": "BG37_325",
+      "golden_id": "BG37_325_G",
+      "name": "Young Mukla",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Get 2 Tavern Dish Bananas.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG37_326",
+      "golden_id": "BG37_326_G",
+      "name": "Flying Monkey",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Deathrattle: Get 2 Tavern Dish Bananas.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG37_327",
+      "golden_id": "BG37_327_G",
+      "name": "Great Direwolf",
+      "category": "RALLY_TAVERN",
+      "combat_relevant": "n",
+      "text": "Rally: Get a Goldrinn's Blessing.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG37_328",
+      "golden_id": "BG37_328_G",
+      "name": "Elder Moonbeast",
+      "category": "SPELL_TRIGGER_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever you cast a spell on this, give your Beasts +2/+2 this game (wherever they are).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]: your Beasts have +X/+Y this game"
+    },
+    {
+      "id": "BG37_330",
+      "golden_id": "BG37_330_G",
+      "name": "U'cha the Mighty",
+      "category": "DR_SUMMON",
+      "combat_relevant": "y",
+      "text": "Deathrattle: Summon a 2/2 Monkey. (Improved by each Tavern spell you've cast this game!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_400",
+      "golden_id": "BG37_400_G",
+      "name": "Patron Gatherer",
+      "category": "TAVERN",
+      "combat_relevant": "n",
+      "text": "Mission: Fill your warband to give your minions +2/+1 permanently.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only (a Tavern mission)"
+    },
+    {
+      "id": "BG37_510",
+      "golden_id": "BG37_510_G",
+      "name": "Merciless Warden",
+      "category": "AVENGE_DAMAGE",
+      "combat_relevant": "y",
+      "text": "Avenge (4): Deal damage equal to this minion's Attack to the highest-Health enemy minion.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_512",
+      "golden_id": "BG37_512_G",
+      "name": "Faceless Necromancer",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Reborn Activate (0): Discard a card to give your left-most Aberration Reborn until next turn.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only; Reborn is applied by the engine"
+    },
+    {
+      "id": "BG37_514",
+      "golden_id": "BG37_514_G",
+      "name": "Ominous Ooze",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry and Deathrattle: Get a Growing Ooze.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG37_521",
+      "golden_id": "BG37_521_G",
+      "name": "Sickly Ooze",
+      "category": "RALLY_TAVERN",
+      "combat_relevant": "n",
+      "text": "Rally: Get a Growing Ooze.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG37_862",
+      "golden_id": "BG37_862_G",
+      "name": "Squirky",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (0): Choose a Tavern spell in your hand that gives stats. It gives an extra +3/+3.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_863",
+      "golden_id": "BG37_863_G",
+      "name": "Greymist Infiltrator",
+      "category": "MISSION_TAVERN",
+      "combat_relevant": "n",
+      "text": "Mission: Once this takes 20 damage, get a Big Brann Play. (20 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10) (mission: damage taken)"
+    },
+    {
+      "id": "BG37_864",
+      "golden_id": "BG37_864_G",
+      "name": "Ambitious Recruit",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Give a minion in your hand +6/+6. (Improved by Tavern spells you've cast this turn!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG37_870",
+      "golden_id": "BG37_870_G",
+      "name": "Graveyard Skulker",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (0): Destroy another friendly Undead to gain 2 Gold.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_871",
+      "golden_id": "BG37_871_G",
+      "name": "Scaretaker",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (1): Cast Unholy Ritual on another Undead.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_876",
+      "golden_id": "BG37_876_G",
+      "name": "Shackled Shade",
+      "category": "DEATH_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever a friendly Deathrattle minion dies, your Undead have +2 Attack this game (wherever they are).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]: your Undead have +X Attack this game"
+    },
+    {
+      "id": "BG37_883",
+      "golden_id": "BG37_883_G",
+      "name": "Wave Watcher",
+      "category": "END_OF_TURN",
+      "combat_relevant": "n",
+      "text": "At the end of your turn, give your Elementals +3/+3. Repeat for each different Bonus Keyword in your warband.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only"
+    },
+    {
+      "id": "BG37_886",
+      "golden_id": "BG37_886_G",
+      "name": "Crafty Cookfire",
+      "category": "MISSION_TAVERN",
+      "combat_relevant": "n",
+      "text": "Mission: Once friendly minions gain Bonus Keywords 8 times, get an Elemental of Surprise. (8 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [рука]: in combat it only puts a card in the hand (R10) (mission: gained Bonus Keywords)"
+    },
+    {
+      "id": "BG37_887",
+      "golden_id": "BG37_887_G",
+      "name": "Driftaway Djinni",
+      "category": "BONUS_KEYWORD_TRIGGER",
+      "combat_relevant": "y",
+      "text": "Whenever a friendly minion gains a Bonus Keyword, gain +3/+4.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BG37_888",
+      "golden_id": "BG37_888_G",
+      "name": "Desert Duelist",
+      "category": "BONUS_KEYWORD_TRIGGER",
+      "combat_relevant": "y",
+      "text": "Whenever a friendly minion gains a Bonus Keyword, give your minions +6/+6.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P3 [бой]"
+    },
+    {
+      "id": "BGS_012",
+      "golden_id": "TB_BaconUps_087",
+      "name": "Kangor's Apprentice",
+      "category": "DR_SUMMON",
+      "combat_relevant": "y",
+      "text": "Deathrattle: Summon plain copies of your first 2 Mechs that died this combat.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool)"
+    },
+    {
+      "id": "BGS_071",
+      "golden_id": "TB_BaconUps_123",
+      "name": "Deflect-o-Bot",
+      "category": "ON_SUMMON",
+      "combat_relevant": "y",
+      "text": "Divine Shield Whenever you summon a Mech during combat, gain +2 Attack and Divine Shield.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool)"
+    },
+    {
+      "id": "BGS_078",
+      "golden_id": "TB_BaconUps_135",
+      "name": "Monstrous Macaw",
+      "category": "RALLY_DEATHRATTLE",
+      "combat_relevant": "y",
+      "text": "Rally: Trigger your left-most Deathrattle (except this minion's).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [бой] (back in the pool)"
+    },
+    {
+      "id": "BGS_121",
+      "golden_id": "TB_BaconUps_165",
+      "name": "Gentle Djinni",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Taunt Deathrattle: Get a random Elemental.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 [рука] (back in the pool): in combat it only puts a card in the hand (R10)"
+    },
+    {
+      "id": "BG_CFM_315",
+      "golden_id": "TB_BaconUps_093",
+      "name": "Alleycat",
+      "category": "BATTLECRY",
+      "combat_relevant": "n",
+      "text": "Battlecry: Summon a 1/1 Cat.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Battlecry only, out of scope of the card"
+    },
+    {
+      "id": "BG_TTN_401",
+      "golden_id": "BG_TTN_401_G",
+      "name": "Ancestral Automaton",
+      "category": "AURA_DYNAMIC",
+      "combat_relevant": "y",
+      "text": "Has +3/+2 for each other Ancestral Automaton you've summoned this game (wherever this is).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P1 [бой]: grows with each Ancestral Automaton summoned in combat"
+    },
+    {
+      "id": "BGFYM_009",
+      "golden_id": "BGFYM_009_G",
+      "name": "N'Zoth",
+      "category": "TOKEN",
+      "combat_relevant": "y",
+      "text": "Deity (3), Taunt. Deathrattle: Return to sleep. Reawakens after 3 friendly Aberrations die (except Deities).",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P1 [бой]: the Deity N'Zoth (Deity (3); Deathrattle: return to sleep)",
+      "origin": "token"
+    },
+    {
+      "id": "BG31_826",
+      "golden_id": "BG31_826_G",
+      "name": "Doubloon Grifter",
+      "category": "TAVERN",
+      "combat_relevant": "n",
+      "text": "Whenever you get 4 Pirates, increase your maximum Gold by 1. (4 left!)",
+      "added": "2026-12-02",
+      "why": "seen on boards at 37.2 (API minions-seen); Tavern only",
+      "origin": "token"
+    },
+    {
+      "id": "BG37_Giant_172",
+      "golden_id": "BG37_Giant_172_G",
+      "name": "Timewarped Bubblebot",
+      "category": "SOC_SHIELD_HITS",
+      "combat_relevant": "y",
+      "text": "Start of Combat: Give adjacent minions Divine Shield. If any already have it, it takes 2 more hits to break.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]; the text heuristic misses it (Start of Combat, but the extra hits live on the neighbours' shields in combat)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_521",
+      "golden_id": "BG37_Giant_521_G",
+      "name": "Timewarped Soldier",
+      "category": "STATS_GAINED_DEITY",
+      "combat_relevant": "y",
+      "text": "Whenever this gains stats, also give the stats to your Deity.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]; the text heuristic misses it",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_806",
+      "golden_id": "BG37_Giant_806_G",
+      "name": "Timewarped Contortionist",
+      "category": "RALLY_SPELL_BONUS",
+      "combat_relevant": "y",
+      "text": "Rally: Your Tavern spells give an extra +1/+1 this game.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]; the text heuristic misses it (the Tavern spell bonus is spent later in the fight)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_811",
+      "golden_id": "BG37_Giant_811_G",
+      "name": "Timewarped Endurer",
+      "category": "BLOOD_GEM_KEYWORD",
+      "combat_relevant": "y",
+      "text": "After you play a Blood Gem on a minion, give it Resilient until next turn. (3 times per turn.)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]; the text heuristic misses it",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_896",
+      "golden_id": "BG37_Giant_896_G",
+      "name": "Timewarped Reflector",
+      "category": "SPELL_TRIGGER_CAST",
+      "combat_relevant": "y",
+      "text": "After you cast a Tavern spell on a friendly minion, this casts it on the minion to the left of it.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]; the text heuristic misses it",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_176",
+      "golden_id": "BG37_176_G",
+      "name": "Timewarped Hardlight",
+      "category": "SHIELD_PREVENTED_BUFF",
+      "combat_relevant": "y",
+      "text": "Divine Shield. After a friendly Divine Shield prevents damage, gain that much Attack.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]; the text heuristic misses it",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_516",
+      "golden_id": "BG37_516_G",
+      "name": "Timewarped Cutlassier",
+      "category": "MISSION_HAND",
+      "combat_relevant": "y",
+      "text": "Mission: Add 15 cards to your hand for your Tavern spells to give an extra +5/+5 this game. (15 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]; the text heuristic misses it (cards added to the hand in combat move the mission)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG34_Giant_015",
+      "golden_id": "BG34_Giant_015_G",
+      "name": "Timewarped Hooktail",
+      "category": "SPELL_TRIGGER_BUFF",
+      "combat_relevant": "y",
+      "text": "Whenever you cast a Tavern spell, give your minions +3/+3.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [бой]: a Tavern spell cast in combat buffs the minions",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_230",
+      "golden_id": "BG37_Giant_230_G",
+      "name": "Timewarped Breakout",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry, Deathrattle, and Rally: Get a Lockbox. If you already have one, it opens 1 turn sooner instead.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [рука]: in combat it only puts a card in the hand (R10)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_302",
+      "golden_id": "BG37_Giant_302_G",
+      "name": "Timewarped Cub",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Deathrattle: Get a Goldrinn's Blessing.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [рука]: in combat it only puts a card in the hand (R10)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_400",
+      "golden_id": "BG37_Giant_400_G",
+      "name": "Timewarped Mount",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry, Deathrattle, and Rally: Get a Dragonstorm.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [рука]: in combat it only puts a card in the hand (R10)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_524",
+      "golden_id": "BG37_Giant_524_G",
+      "name": "Timewarped Rot",
+      "category": "SPELL_CAST_TAVERN",
+      "combat_relevant": "n",
+      "text": "After you cast a spell on this, get a Growing Ooze. (2 times per turn.)2After you cast a spell on this, get a Growing Ooze. (2 left!)",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [рука]: in combat it only puts a card in the hand (R10)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_535",
+      "golden_id": "BG37_Giant_535_G",
+      "name": "Timewarped Sweet Tooth",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry and Deathrattle: Get a Corrupted Coin.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [рука]: in combat it only puts a card in the hand (R10)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_816",
+      "golden_id": "BG37_Giant_816_G",
+      "name": "Timewarped Scrapsmith",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry and Deathrattle: Get a Blood Gem that gives a Quilboar Taunt, Divine Shield, or Reborn.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [рука]: in combat it only puts a card in the hand (R10)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_830",
+      "golden_id": "BG37_Giant_830_G",
+      "name": "Timewarped Thunder Knight",
+      "category": "DR_TAVERN",
+      "combat_relevant": "n",
+      "text": "Battlecry and Deathrattle: Get a Command the Elements.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 card P4 Timewarped [рука]: in combat it only puts a card in the hand (R10)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_Giant_825",
+      "golden_id": "BG37_Giant_825_G",
+      "name": "Timewarped Graverobber",
+      "category": "ACTIVATE",
+      "combat_relevant": "n",
+      "text": "Activate (0): Destroy another friendly minion to gain \"Deathrattle: Summon that minion\" until next turn.",
+      "added": "2026-12-02",
+      "why": "patch 37.2 (R10): Tavern only; the deathrattle it gains sits on its enchantment Fading Reflection (BG37_Giant_825e, R11)",
+      "origin": "heuristic"
+    },
+    {
+      "id": "BG37_330t",
+      "golden_id": "BG37_330_Gt",
+      "name": "Monkey",
+      "category": "TOKEN",
+      "combat_relevant": "n",
+      "text": "",
+      "added": "2026-12-02",
+      "why": "patch 37.2: U'cha the Mighty's token (1/1, golden 2/2), no text; hsbg.cards lists it, so the matrix needs a row",
+      "origin": "token"
     }
   ]
 }

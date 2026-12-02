@@ -164,6 +164,9 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // 2026-11-20 (E7b sim-buddies-and-gaps): 17 new effect ids (six buddies, two Battlecruiser upgrades, Dragon's Eye, five
         // "after N" cards, I'll Take That!, Lock and Load, Timewarped Boar) change the boards; with a registry without those
         // classes (checked) the fingerprint is still 43FD0B665D26A503.
-        Assert.Equal("fights B02ADDE88B459D12", actual);
+        // 2026-12-02 (bgsim-37-2 P2): the Battlecry, Ghastcoiler, Undead, Minion and Pirate pools regenerated from patch 37.2
+        // card data (new and returning minions, printed Resilient) change the random summons; with the pool files of 37.0.2
+        // (checked) the fingerprint is still B02ADDE88B459D12.
+        Assert.Equal("fights 62B66DD7FA4AD876", actual);
     }
 }
