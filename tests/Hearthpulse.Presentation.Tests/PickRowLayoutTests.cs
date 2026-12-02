@@ -58,7 +58,7 @@ public sealed class PickRowLayoutTests
 
         foreach (var (pitch, card, shift, slot, zoom, row, badges) in new[]
                  {
-                     (340.0, 232.0, 7.0, (double)model.HeroPickSlot, (double)model.HeroPickZoom, (double)model.HeroRowWidth,
+                     (340.0, 156.0, 7.0, (double)model.HeroPickSlot, (double)model.HeroPickZoom, (double)model.HeroRowWidth,
                          wpf ? WpfRow.Heroes.OnScreen(count, 1920, 1080, scale) : AvaRow.Heroes.OnScreen(count, 1920, 1080, scale)),
                      (277.0, 196.0, 10.0, (double)model.TrinketPickSlot, (double)model.TrinketPickZoom, (double)model.TrinketRowWidth,
                          wpf ? WpfRow.Trinkets.OnScreen(count, 1920, 1080, scale) : AvaRow.Trinkets.OnScreen(count, 1920, 1080, scale)),
@@ -78,6 +78,34 @@ public sealed class PickRowLayoutTests
                 // Never wider than its step, and as wide as the scale asks while that fits.
                 Assert.Equal(Math.Min(card * scale, pitch * card / (card + WpfRow.Gap)), right - left, 6);
                 Assert.True(i == 0 || left - badges[i - 1].Right >= WpfRow.Gap * zoom * scale - 1e-6);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The hero medal (task AC1) on 16:9, 16:10 and 4:3 screens at overlay scales 0.8 to 1.5: whole on the screen,
+    /// centred over its hero and never wider than the game's step between two heroes.
+    /// </summary>
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(1920, 1200)]
+    [InlineData(1440, 1080)]
+    public void Hero_medals_fit_the_heroes_step_on_every_screen_shape(int width, int height)
+    {
+        foreach (var scale in new[] { 0.8, 1.0, 1.2, 1.5 })
+        {
+            foreach (var count in new[] { 2, 3, 4 })
+            {
+                var unit = height / 1080.0;
+                var medals = WpfRow.Heroes.OnScreen(count, width, height, scale);
+                Assert.Equal(medals, AvaRow.Heroes.OnScreen(count, width, height, scale));
+                for (var i = 0; i < count; i++)
+                {
+                    var (left, right, centre) = medals[i];
+                    Assert.True(left >= 0 && right <= width, $"{width}x{height}, scale {scale}: medal {i} at {left:0.#}..{right:0.#}");
+                    Assert.True(right - left <= (WpfRow.Heroes.Pitch * unit) + GeometryEpsilon, $"{width}x{height}, scale {scale}: medal {i} is {right - left:0.#} wide");
+                    Assert.Equal((width / 2.0) + (7 * unit) + ((i - ((count - 1) / 2.0)) * 340 * unit), centre, 6);
+                }
             }
         }
     }
@@ -174,14 +202,14 @@ public sealed class PickRowLayoutTests
                     foreach (var count in new[] { 2, 4 })
                     {
                         var (root, _) = Overlay(scale, HeroPick(count));
-                        var cards = Named<Border>(Panel(root, "hero-row"), "Card").Select(c => Bounds(c, root)).OrderBy(b => b.Left).ToList();
+                        var cards = Named<TierMark>(Panel(root, "hero-row"), "Card").Select(c => Bounds(c, root)).OrderBy(b => b.Left).ToList();
                         var expected = WpfRow.Heroes.OnScreen(count, 1920, 1080, scale);
                         var tested = $"{language}, scale {scale}, {count} heroes";
                         Assert.Equal(count, cards.Count);
                         for (var i = 0; i < count; i++)
                         {
                             Assert.True(cards[i].Left >= 0 && cards[i].Right <= 1920, $"{tested}: badge {i} at {cards[i].Left:0.#}..{cards[i].Right:0.#}");
-                            Assert.True(Math.Abs(((cards[i].Left + cards[i].Right) / 2) - expected[i].Centre) <= 1.5 + GeometryEpsilon, $"{tested}: badge {i} is centred at {(cards[i].Left + cards[i].Right) / 2:R}, its hero at {expected[i].Centre:R}");
+                            Assert.True(Math.Abs(((cards[i].Left + cards[i].Right) / 2) - expected[i].Centre) <= 1.5 + GeometryEpsilon, $"{tested}: badge {i} at {cards[i].Left:R}..{cards[i].Right:R} is centred at {(cards[i].Left + cards[i].Right) / 2:R}, its hero at {expected[i].Centre:R} ({expected[i].Left:R}..{expected[i].Right:R})");
                             Assert.InRange(cards[i].Width - (expected[i].Right - expected[i].Left), -1.5 - GeometryEpsilon, 1.5 + GeometryEpsilon);
                             // From the row's top (212 of 1080) down no further than the bound the labels' rule relies on.
                             Assert.InRange(cards[i].Top, 212, 212 + (10 * scale));
@@ -316,7 +344,77 @@ public sealed class PickRowLayoutTests
         LeaderboardGeometry.Tile(index, surfaceHeight, settings, duos: false);
 
     /// <summary>The WPF overlay window with this Battlegrounds view, laid out for a 1920 x 1080 game at the overlay scale.</summary>
-    private static (FrameworkElement Root, FrameworkElement Surface) Overlay(double scale, BattlegroundsView view, Hearthpulse.Core.Api.DataHealthReport? health = null)
+    /// <summary>Screens of the tavern row's tests: 16:9, 16:10, 4:3 and 21:9.</summary>
+    internal static readonly (int Width, int Height)[] TavernScreens = [(1920, 1080), (1920, 1200), (1600, 1200), (2560, 1080)];
+
+    /// <summary>The centre of card <paramref name="slot"/> of <paramref name="count"/> of the game's tavern on a screen, in pixels.</summary>
+    internal static double TavernSlot(int slot, int count, int width, int height) => (width / 2.0) + ((slot - ((count - 1) / 2.0)) * 138 * height / 1080);
+
+    /// <summary>
+    /// The WPF tavern row on 16:9, 16:10, 4:3 and 21:9 screens at overlay scales 70%, 100% and 140% (QA U1 Q1): the triple
+    /// ring stays round its minion (centre within 6 px, top at the minion's 324 of 1080) and keeps the minion's size; each
+    /// capsule and each medal of the Timewarped tavern stays centred over its card (1.5 px) and ends above the cards
+    /// (314 of 1080), at most a step of the game wide. The row undoes the overlay scale, as the hero row's step does.
+    /// </summary>
+    [Fact]
+    public void Wpf_tavern_marks_stay_on_the_games_cards_at_every_scale_and_screen() => WpfThread.RunThemed(() =>
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        foreach (var (width, height) in TavernScreens)
+        {
+            var unit = height / 1080.0;
+            foreach (var scale in new[] { 0.7, 1.0, 1.4 })
+            {
+                var tested = $"{width}x{height}, scale {scale}";
+                var (root, _) = Overlay(scale, TavernShop(7), width, height);
+                var row = Panel(root, "tavern-row");
+                var capsules = Descendants<System.Windows.Controls.Border>(row).Where(b => b.Name == "Bd" && Shown(b)).Select(b => Bounds(b, root)).OrderBy(b => b.Left).ToList();
+                Assert.Equal(2, capsules.Count);
+                Assert.True(Math.Abs(((capsules[0].Left + capsules[0].Right) / 2) - TavernSlot(0, 7, width, height)) <= 1.5, $"{tested}: the first capsule at {capsules[0]}");
+                Assert.True(Math.Abs(((capsules[1].Left + capsules[1].Right) / 2) - TavernSlot(6, 7, width, height)) <= 1.5, $"{tested}: the last capsule at {capsules[1]}");
+                Assert.All(capsules, c => Assert.True(c.Width <= (138 * unit) + 0.5 && c.Bottom <= (314 * unit) + 0.5, $"{tested}: a capsule at {c}"));
+
+                var ring = Bounds(Assert.Single(Descendants<System.Windows.Controls.Grid>(Named<System.Windows.Controls.ItemsControl>(row, "ShopGlows").Single()), g => g.Width == WpfOverlay.TripleGlowWidth), root);
+                Assert.True(Math.Abs(((ring.Left + ring.Right) / 2) - TavernSlot(6, 7, width, height)) <= 6, $"{tested}: the ring is centred at {(ring.Left + ring.Right) / 2:0.#}");
+                Assert.True(Math.Abs(ring.Top - ((274 + WpfOverlay.TripleGlowTop) * unit)) <= 6, $"{tested}: the ring's top at {ring.Top:0.#}");
+                Assert.Equal(WpfOverlay.TripleGlowWidth * unit, ring.Width, 1);
+
+                (root, _) = Overlay(scale, TavernTimewarp(5), width, height);
+                var medals = Descendants<TierMark>(Panel(root, "tavern-row")).Where(Shown).Select(m => Bounds(m, root)).OrderBy(b => b.Left).ToList();
+                Assert.Equal(5, medals.Count);
+                for (var i = 0; i < 5; i++)
+                {
+                    Assert.True(Math.Abs(((medals[i].Left + medals[i].Right) / 2) - TavernSlot(i, 5, width, height)) <= 1.5, $"{tested}: medal {i} at {medals[i]}");
+                    Assert.True(medals[i].Width <= (138 * unit) + 0.5 && medals[i].Bottom <= (314 * unit) + 0.5, $"{tested}: medal {i} at {medals[i]}");
+                }
+            }
+        }
+    });
+
+    /// <summary>A recruit turn with <paramref name="shop"/> minions: a capsule over the first and a triple (capsule and ring) over the last.</summary>
+    internal static BattlegroundsView TavernShop(int shop) =>
+        new(6, 3, 6, "HERO_ME", 30, 0, 1, false, false, false, [], ["DEMON", "BEAST", "MURLOC", "QUILBOAR", "ELEMENTAL"], true,
+            [], [], [], [], null, 0, [.. Enumerable.Range(0, shop).Select(i => new BgMinion($"BG_SHOP_{i}", $"Minion {i}", 2, 2, false, 2, []))], [])
+        {
+            ShopAdvice = [new ShopPick("BG_SHOP_0", "Minion 0", 2, 50, "Pair", false, 0) { Placement = 4.12 }, new ShopPick($"BG_SHOP_{shop - 1}", "Last", 2, 50, "Triple", false, shop - 1)],
+        };
+
+    /// <summary>The Timewarped tavern open on <paramref name="count"/> options, each with a letter.</summary>
+    internal static BattlegroundsView TavernTimewarp(int count) => TavernShop(5) with
+    {
+        DiscoverOptions = [.. Enumerable.Range(0, count).Select(i => new BgDiscoverOption($"BG_TW_{i}", $"Timewarped {i}", 3, null))],
+        DiscoverAdvice = [.. Enumerable.Range(0, count).Select(i => new ShopPick($"BG_TW_{i}", $"Timewarped {i}", 3, 50, string.Empty, false, i))],
+        DiscoverSourceCardId = Hearthpulse.Core.Battlegrounds.BgTimewarp.TavernSource,
+        Timewarp = new BgTimewarpView(null, [.. Enumerable.Range(0, count).Select(i => new BgTimewarpCard($"BG_TW_{i}", $"Timewarped {i}", 3, i, "A", 3.9, 0.3, 120, i != 1, i == 2))], [])
+        {
+            State = Hearthpulse.Core.Pool.Own.OwnStatsState.Ok,
+        },
+    };
+
+    private static (FrameworkElement Root, FrameworkElement Surface) Overlay(double scale, BattlegroundsView view, Hearthpulse.Core.Api.DataHealthReport? health = null) =>
+        Overlay(scale, view, 1920, 1080, health);
+
+    private static (FrameworkElement Root, FrameworkElement Surface) Overlay(double scale, BattlegroundsView view, int width, int height, Hearthpulse.Core.Api.DataHealthReport? health = null)
     {
         var settings = new AppSettings { OverlayScale = scale };
         var model = new WpfOverlay();
@@ -330,11 +428,11 @@ public sealed class PickRowLayoutTests
         // The window is never put on screen: it learns its panels when loaded, so it is told it was.
         window.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
         model.Update(Live(view), Cards, settings, null);
-        Assert.Equal(scale, window.LayOutFor(1920, 1080), 6);
+        Assert.Equal(scale * height / 1080, window.LayOutFor(width, height), 6);
         for (var pass = 0; pass < 2; pass++)
         {
-            root.Measure(new Size(1920, 1080));
-            root.Arrange(new Rect(0, 0, 1920, 1080));
+            root.Measure(new Size(width, height));
+            root.Arrange(new Rect(0, 0, width, height));
             Idle();
             root.UpdateLayout();
         }

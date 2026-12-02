@@ -145,6 +145,7 @@ internal static partial class OffscreenRenderer
         await RenderCountersAsync(folder, host, settings, overlay, overlayView);
         await RenderCombatOddsAsync(folder, host, settings, overlay, overlayView);
         await RenderBgIconsAsync(folder);
+        await RenderBgShopAsync(folder, host, settings, overlay, overlayView);
         await RenderBgLeaderboardAsync(folder, host, settings, overlay, overlayView);
         await RenderBgBarAsync(folder, host, settings, overlay, overlayView);
         // The mulligan guide over the newest kept Standard game's opening hand (the meta's archetypes as the app's fallback).

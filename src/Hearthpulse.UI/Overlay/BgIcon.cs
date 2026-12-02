@@ -323,6 +323,11 @@ public sealed class TierMark : Decorator
 
     public static readonly StyledProperty<bool> BestProperty = AvaloniaProperty.Register<TierMark, bool>(nameof(Best));
 
+    public static readonly StyledProperty<bool> DimmedProperty = AvaloniaProperty.Register<TierMark, bool>(nameof(Dimmed));
+
+    /// <summary>The opacity of a <see cref="Dimmed"/> letter's circle.</summary>
+    public const double DimmedOpacity = 0.6;
+
     private string _ownName = string.Empty;
 
     public TierMark() => Build();
@@ -337,6 +342,9 @@ public sealed class TierMark : Decorator
 
     /// <summary>The best pick of "Mark the best".</summary>
     public bool Best { get => GetValue(BestProperty); set => SetValue(BestProperty, value); }
+
+    /// <summary>A rough letter: the letter's circle at 60 %, the capsule and its number left whole so the number still reads.</summary>
+    public bool Dimmed { get => GetValue(DimmedProperty); set => SetValue(DimmedProperty, value); }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
 
@@ -356,7 +364,7 @@ public sealed class TierMark : Decorator
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == SizeProperty || change.Property == LetterProperty || change.Property == ValueProperty || change.Property == BestProperty)
+        if (change.Property == SizeProperty || change.Property == LetterProperty || change.Property == ValueProperty || change.Property == BestProperty || change.Property == DimmedProperty)
         {
             Build();
         }
@@ -387,7 +395,24 @@ public sealed class TierMark : Decorator
             root.Children.Add(Capsule(size, graded));
         }
 
-        root.Children.Add(Medal(size, graded));
+        var medal = Medal(size, graded);
+        if (Dimmed)
+        {
+            // An opaque disc of the capsule's own fill under the faded circle: the capsule's edge must not show through it.
+            root.Children.Add(new Scallop
+            {
+                Lobes = 9,
+                Depth = 0.1,
+                Width = size.Medal,
+                Height = size.Medal,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Fill = ThemeBrushes.Get("OverlayPanelSolid"),
+            });
+            medal.Opacity = DimmedOpacity;
+        }
+
+        root.Children.Add(medal);
         Child = root;
         var name = graded ? Loc.F("Overlay.BgIcon.Mark", Letter, Value ?? string.Empty)
             : string.IsNullOrEmpty(Value) ? string.Empty : Loc.F("Overlay.BgIcon.MarkNoData", Value);

@@ -306,6 +306,11 @@ public sealed class TierMark : Decorator
 
     public static readonly DependencyProperty BestProperty = Register(nameof(Best), typeof(bool), false);
 
+    public static readonly DependencyProperty DimmedProperty = Register(nameof(Dimmed), typeof(bool), false);
+
+    /// <summary>The opacity of a <see cref="Dimmed"/> letter's circle.</summary>
+    public const double DimmedOpacity = 0.6;
+
     private string _ownName = string.Empty;
 
     public TierMark()
@@ -324,6 +329,9 @@ public sealed class TierMark : Decorator
 
     /// <summary>The best pick of "Mark the best".</summary>
     public bool Best { get => (bool)GetValue(BestProperty); set => SetValue(BestProperty, value); }
+
+    /// <summary>A rough letter: the letter's circle at 60 %, the capsule and its number left whole so the number still reads.</summary>
+    public bool Dimmed { get => (bool)GetValue(DimmedProperty); set => SetValue(DimmedProperty, value); }
 
     private static DependencyProperty Register(string name, Type type, object? fallback) =>
         DependencyProperty.Register(name, type, typeof(TierMark), new FrameworkPropertyMetadata(fallback, (d, _) => ((TierMark)d).Build()));
@@ -356,7 +364,25 @@ public sealed class TierMark : Decorator
             root.Children.Add(Capsule(size, graded));
         }
 
-        root.Children.Add(Medal(size, graded));
+        var medal = Medal(size, graded);
+        if (Dimmed)
+        {
+            // An opaque disc of the capsule's own fill under the faded circle: the capsule's edge must not show through it.
+            var backing = new Scallop
+            {
+                Lobes = 9,
+                Depth = 0.1,
+                Width = size.Medal,
+                Height = size.Medal,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
+            backing.SetResourceReference(Scallop.FillProperty, "OverlayPanelSolid");
+            root.Children.Add(backing);
+            medal.Opacity = DimmedOpacity;
+        }
+
+        root.Children.Add(medal);
         Child = root;
         var name = graded ? Loc.F("Overlay.BgIcon.Mark", Letter, Value ?? string.Empty)
             : string.IsNullOrEmpty(Value) ? string.Empty : Loc.F("Overlay.BgIcon.MarkNoData", Value);

@@ -195,8 +195,11 @@
             <o:MovablePanel Id="hero-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.HeroPick}" GameAnchored="True" MinWidth="{Binding HeroRowWidth}" Shown="{Binding ShowHeroPick}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="14,212,0,0">
                 <!-- Where the numbers come from and what the tier letters mean: the tier badge's tooltip -->
                 <StackPanel>
-                    <!-- One slot per hero of the game: the step undoes the overlay scale, and the badges stop growing at their step (PickRowLayout) -->
-                    <ItemsControl x:Name="HeroPickRow" ItemsSource="{Binding HeroPicks}" ItemTemplate="{StaticResource HeroPickTemplate}" ItemsPanel="{StaticResource HRow}" HorizontalAlignment="Center">
+                    <!-- One slot per hero of the game: the step undoes the overlay scale, and the badges stop growing at their step (PickRowLayout).
+                         No layout rounding: a slot is often a fraction of a unit wide (212.5 at 160%), and rounding each one
+                         walked the medals off their heroes by up to two units. -->
+                    <ItemsControl x:Name="HeroPickRow" ItemsSource="{Binding HeroPicks}" ItemTemplate="{StaticResource HeroPickTemplate}" ItemsPanel="{StaticResource HRow}" HorizontalAlignment="Center"
+                                  UseLayoutRounding="False">
                         <ItemsControl.LayoutTransform>
                             <ScaleTransform ScaleX="{Binding HeroPickZoom}" ScaleY="{Binding HeroPickZoom}" />
                         </ItemsControl.LayoutTransform>
@@ -238,10 +241,29 @@
                 </StackPanel>
             </o:MovablePanel>
 
-            <!-- ============ Battlegrounds: buy hints over the tavern row (HDT: row top 0.297H, pitch 138) ============ -->
-            <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" MinWidth="966" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
-                <StackPanel>
-                    <ItemsControl ItemsSource="{Binding ShopBadges}" ItemTemplate="{StaticResource ShopBadgeTemplate}" Width="966" Height="40">
+            <!-- ============ Battlegrounds: buy hints over the tavern row (HDT: row top 0.297H, pitch 138): capsules on the top 40,
+                 the triple rings around the minions under them (50…238), and while the Timewarped tavern is open its medals
+                 or one line of why there are none, in the capsules' place ============ -->
+            <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" GameAnchored="True" MinWidth="{Binding TavernRowWidth}" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
+                <!-- In screen units: the row undoes the overlay scale, so its slots and rings stay on the game's cards at any scale -->
+                <Grid Width="{x:Static o:OverlayViewModel.ShopRowWidth}" Height="238">
+                    <Grid.LayoutTransform>
+                        <ScaleTransform ScaleX="{Binding TavernRowZoom}" ScaleY="{Binding TavernRowZoom}" />
+                    </Grid.LayoutTransform>
+                    <ItemsControl x:Name="ShopGlows" ItemsSource="{Binding ShopGlows}" ItemTemplate="{StaticResource ShopGlowTemplate}" IsHitTestVisible="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                                <Setter Property="Canvas.Top" Value="{x:Static o:OverlayViewModel.TripleGlowTop}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding ShopBadges}" ItemTemplate="{StaticResource ShopBadgeTemplate}" Height="40" VerticalAlignment="Top">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <Canvas />
@@ -253,7 +275,24 @@
                             </Style>
                         </ItemsControl.ItemContainerStyle>
                     </ItemsControl>
-                </StackPanel>
+                    <ItemsControl x:Name="TimewarpMarks" ItemsSource="{Binding TimewarpMarks}" ItemTemplate="{StaticResource TimewarpMarkTemplate}" Height="40" VerticalAlignment="Top">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding Left}" />
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                    </ItemsControl>
+                    <Border x:Name="TimewarpOfferState" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Style="{StaticResource OverlayNoteChip}"
+                            RenderTransformOrigin="0.5,0" RenderTransform="{Binding TavernMarkZoom, Converter={StaticResource ZoomTransform}}"
+                            Visibility="{Binding TimewarpOfferState, Converter={StaticResource Vis}}">
+                        <TextBlock Text="{Binding TimewarpOfferState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" />
+                    </Border>
+                </Grid>
             </o:MovablePanel>
 
             <!-- ============ Battlegrounds: simulated combat odds (top centre, during combat) ============ -->

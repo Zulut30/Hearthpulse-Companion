@@ -17,7 +17,6 @@
   "Overlay.Panel.Toast": "Game summary",
 
   "Overlay.Common.Opponent": "Opponent",
-  "Overlay.Common.TavernTier": "Tavern tier",
 
   "Overlay.Layout.Title": "Layout mode",
   "Overlay.Layout.Hint": "Drag panels · corner or scroll to resize · Shift+scroll to dim · right-click to reset",
@@ -97,10 +96,7 @@
   "Overlay.Browser.TavernSpells": "Tavern spells",
 
   "Overlay.Badge.BestPick": "BEST PICK",
-  "Overlay.Badge.Buy": "BUY",
   "Overlay.Badge.AvgPlace": "avg place",
-  "Overlay.Badge.AvgPlaceLobby": "avg place, this lobby",
-  "Overlay.Badge.AvgPlaceValue": "{0} avg place",
   "Overlay.Badge.NoData": "no data",
   "Overlay.Badge.NoDataYet": "no data yet",
   "Overlay.Badge.PickRate": "{0} pick",
