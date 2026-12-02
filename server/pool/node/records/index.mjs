@@ -12,24 +12,14 @@
 // publication took ("records-in:<view>": their keys, hashes of the install ids) and the deletions that withdrew it since
 // ("records-out:<view>": their count), each with the snapshot's `built`.
 import { createHash, randomBytes } from 'node:crypto';
-import { RECORD_VIEWS } from '../../src/events.js';
+import { RECORD_VIEWS, publicationOf, publicationTime } from '../../src/events.js';
 import { thresholds as analyticsThresholds } from '../analytics.mjs';
 import { PATCH_ID, UNKNOWN, WINDOWS, latestPatch, windowsOf } from './periods.mjs';
 import { scan } from './scan.mjs';
 import { THRESHOLDS, createStats } from './stats.mjs';
 
-const DAY = 86_400_000;
-const HOUR = 3_600_000;
-/**
- * The hour (UTC) of the daily publication (owner, 2026-12-01: one snapshot a day, at a fixed hour, so a reader gets one
- * reading a day): 07:00 in Moscow, before the evening's games of most of the pool's players, and after midnight UTC, so
- * the day a publication counts up to is the day it is made.
- */
-export const PUBLISH_HOUR = 4;
-/** The publication day of a time: a day runs from PUBLISH_HOUR UTC to the next. */
-export const publicationOf = now => Math.floor((now - PUBLISH_HOUR * HOUR) / DAY);
-/** When the publication of publication day `p` is due. */
-export const publicationTime = p => p * DAY + PUBLISH_HOUR * HOUR;
+// Kept with the summary and the pair table (src/events.js, which the Cloudflare Worker runs too): one publication hour.
+export { PUBLISH_HOUR, publicationOf, publicationTime } from '../../src/events.js';
 /** An answer is `stale` when the day's publication is this late (a pass of a minute is not late). */
 const LATE = 15 * 60_000;
 /** A pass longer than this logs records_pass_slow: the whole service waits for it. */

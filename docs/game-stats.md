@@ -287,69 +287,100 @@ budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent
 - `POST /v1/events` `{"v":1,"iid":"<32 hex>","games":[…]}`, 1-20 records, body up to 512 KB, one record up to 24 KB
   after validation; 8,000 records a day in all (`EVENTS_DAILY`, then `503`), plus the Worker's rate limiter.
 - `POST /v1/events/forget` `{"iid":"…"}` → `{"ok":true,"deleted":n}`.
-- `GET /v1/events/summary` → `{rules, window, updated, games, days:[{day, mode, fmt, games}], discover:[{mode, fmt,
-  cls, kind, source, card, offered, picked, rate}], mulligan:[{mode, fmt, cls, card, offered, kept, rate}]}`, rules
-  `events-summary-2`. The window is `day ≥ today − 30` with no upper end: 31 days, and a record dated tomorrow (a
-  clock running ahead, which the intake accepts) counts at once. A body without `rules` is the earlier summary, which
-  summed every mode, format and class into one cell a card.
-  - **Cells.** Nothing is summed across modes, formats or classes: a mulligan cell is one mode, format, class and
-    card; a choice cell (kinds discover, adapt, chooseone, dredge of the records outside Battlegrounds) is one mode,
-    format, class, kind, source card and option, since a neutral source offers each class cards of its own. A record
-    without a format, class or source is a cell of its own (`null`), never merged into a named one. So is a class the
-    game does not have (a made-up one, or one newer than `GAME_CLASSES` in `events.js`): it counts in the cell
-    without a class, and a sender opens no group of its own.
-  - **Modes.** The cells and the days are Casual, Arena and Brawl games. Ranked and Battlegrounds games count only in
-    `games`: their numbers are record views (`/v2/analytics/records/<view>`,
-    [analytics-metrics.md](analytics-metrics.md)), Ranked's keep rates and choices by rank (`constructed-mulligan`,
-    `constructed-choices`) and the games of both by rank or rating, which hide a group whose difference from a
-    published one falls under the floor ([analytics-records.md](analytics-records.md)). A summary cell or day of the
-    same games would stand outside that check.
-  - **Floors.** A cell is published from 10 games and 5 installs of its own, a day from 10 games and 5 installs of
-    that day, mode and format. `games` counts every game of the window and is `null` under 5 installs, as in rule K3
-    of the record views. `games` and `days` count games: a finished Arena run (`arena_run`) is not one.
-  - **Size.** At most 200 cards (most offered first) and 200 options (most picked first) a mode, format and class, cut
-    in the query itself: a build holds no more rows than that, however many cells above the floor a sender's records
-    open. 3 modes × 5 formats × 12 classes (both counting none) make at most 180 groups a list. The body stays under
-    1,000,000 bytes, half of the 2,000,000 D1 keeps in a row: past it every group of both lists keeps its first k
-    rows, the largest k that fits. The summary is written in one batch with the pair table, and a body D1 refused
-    would take the pairs down.
-  - **Copies.** A mulligan row's `offered` and `kept` count copies: two copies in one opening hand are two offers,
-    and a game counts at most as many kept copies as it was offered (min of the two), so a longer kept list adds
-    nothing; the floor counts games, not copies.
-  - **Build.** Rebuilt by the 6-hourly cron job when new records came in. The Node service builds it in the read
-    that finds it missing (withdrawn, or built on an earlier day), inside its request queue: intake waits meanwhile.
-    Never cached (`no-store`): a forget must not leave totals behind. The cost is a known limit (A3, QA Q2). Measured
-    2026-12-01 on a shared Windows 11 machine, Node 24.19, the service's SQLite adapter: 46,500 synthetic records of
-    1.6 KB in the window, half of them Ranked, build 12.8-13.9 s (days 2.4-2.7 s, pair table 2.2-2.6 s, choices and
-    mulligan 3.8-4.2 s each); one sender posing as five installs, 1,000 records of 120 choices of 8 options,
-    4.3-5.2 s and a 27 KB body. The choice query grows with the options offered in the window, about 4-5 s a million.
+- `GET /v1/events/summary` → `{rules, window, updated, games}`, rules `events-summary-2`: the games of the window,
+  `day ≥ T − 30`, T the publication day ("Publication" below), with no upper end: 31 days, and a record dated tomorrow
+  (a clock running ahead, which the intake accepts) counts at once. `games` counts every game of every mode (a finished
+  Arena run, `arena_run`, is not a game) and is `null` under 5 installs, as in rule K3 of the record views. A body
+  without `rules` is the earlier summary, which summed every mode, format and class into one cell a card. With nothing
+  to serve, before the first publication or withdrawn by a deletion until the next, the same shape without the number:
+  `updated: null`, `games: null`, and `reason` `not_published` or `rebuilding` (the words of the record views'
+  envelope, [analytics-records.md](analytics-records.md)).
+  - **Nothing else** (A12 rounds 2 and 3). No count of a day and no list: until round 3 the body also had, of the
+    Casual, Arena and Brawl games, the most picked Discover options and the mulligan keep rate per card of each mode,
+    format and class (`discover`, `mulligan`). Nothing read them, not the app, the site or the Twitch extension, and a
+    quiet cell gave a forget's offers and keeps in it exactly ("Known limit: publications in time" below). Ranked's keep
+    rates and choices are record views (`constructed-mulligan`, `constructed-choices`,
+    [analytics-metrics.md](analytics-metrics.md)), with noise and the nesting check. `rules` stayed `events-summary-2`,
+    which no production pool had published (deploy 1 runs the code before A3).
+  - **Publication** (TASK-2026-11-26-pro-collection A12). Once a day, with the pair table, at the hour of the record
+    views (`PUBLISH_HOUR` in `events.js`, 04:00 UTC; [analytics-records.md](analytics-records.md), "The pass"): the
+    Worker's cron run at 04:00 UTC (`wrangler.toml`), the Node service's record-pass timer, which looks every minute
+    and builds in its queue; the whole service waits meanwhile (`node:sqlite` is synchronous). The publication day T
+    runs from 04:00 UTC to the next (`publicationOf`): a build before 04:00, the first of a pool or after a day without
+    one, publishes the day before, and 04:00 publishes the day. Nothing else builds it: not a read, not the records
+    that come in (they wait for the next day), not a deletion ("Deletion" below). A failed build publishes nothing and
+    is tried again by the next run; the Node service logs `events_publish_failed` and, while it keeps failing, tries
+    again after 1, 2, 4 … minutes, at most an hour (a restart tries at once). `updated` is the publication time. Never
+    cached (`no-store`): a withdrawal must reach every reader. The Node service's `/healthz` has `events: {built,
+    published, ms}`: the last publication, whether it is served now, and how long the last build that published took
+    (`null` until one has since the start); a build of 5 s or more logs `events_publish_slow`. The cost, a known limit (A3, QA Q2): measured
+    2026-12-01 on a shared Windows 11 machine, Node 24.19, the service's SQLite adapter, 46,500 synthetic records of
+    1.6 KB in the window, half of them Ranked: a build took 12.8-13.9 s, the pair table 2.2-2.6 s of it; queries removed
+    since took 2.4-2.7 s (the days, round 2) and 3.8-4.2 s each (choices and mulligan, round 3). The build without them
+    is not measured.
 - `GET /v1/events/mulligan-pairs?fmt=standard|wild&cls=<CLASS>` → `{v, metric, rules, fmt, cls, window, updated,
   minGames, minInstalls, pairs:[{a, b, installs, both:[games, wins], onlyA, onlyB, none}]}`: opening-hand pairs of
   Ranked games over the last 30 days (metric `mulligan.pair_winrate`, [analytics-metrics.md](analytics-metrics.md)).
-  The window is `day` in [today − 30, today]: a record dated tomorrow (a clock running ahead) waits a day.
+  The window is `day` in [T − 30, T], T the publication day: a record dated tomorrow (a clock running ahead) waits a day.
   A pair needs 200 games with both cards kept, of 5 installs or more; a comparison cell under 5 installs or 10 games
   is `null`. A group is a format and one of the game's classes: a record naming any other word (a made-up one,
   `NEUTRAL`, a class newer than `GAME_CLASSES`) is left out. So the table holds at most 2 × 11 × 200 pairs, 1.21 MB
-  with 64-character ids and eight-digit counts, under the 2,000,000 bytes D1 keeps in a row: unlike the summary, it
-  needs no ceiling of its own. Built with the summary, withdrawn with it by a forget or a clean-up, answered
-  `no-store`; a missing or malformed `fmt` / `cls` is a `400`. It reads the fields a record already holds: nothing new
-  is sent, and the notice does not change. The app reads it in `Core/Pool/MulliganPairs.cs` for the mulligan panel's
-  pair lines (an observed association, shown with an approximate interval; the advice does not count it).
-- **Deletion fence.** A forget deletes the records and both published views (`snap` rows `events` and `mull-pairs`)
-  and raises row `events-rev` of `snap`, in one batch. The clean-up (each minute on the Node service, every 6 hours on
-  the Worker) does the same in its batch, but withdraws the views only when it deletes a record or records came in
-  since their build (a view's `last_row` is the number of records it read; both read before the delete): a clean-up
-  that changes nothing leaves the next read nothing to build. A build reads that row before the records and
-  writes both views in one batch, each on the condition that the row has not moved; if it has, nothing is written
-  and the build counts again (three times, then the read answers `503` with `Retry-After`). A forget between a
-  build's reads and its write is therefore never published by that build; D1 has no transaction across the reads,
-  the Node service's request queue alone would not cover the Worker. An operator's deletion by SQL past `forget`
-  withdraws the pair table at the next clean-up, not at once (one the intake made up for in number: after the next
-  record, or the next day); `DELETE FROM snap WHERE mode IN ('events', 'mull-pairs')` withdraws both at once. The
-  triggers of `migrations/0008_captures.sql` (the Node service always applies it) withdraw the summary, not the pair
-  table, on every write to `e`.
-- The app keeps a pair answer 6 hours on disk and keeps no older copy for the time the pool is down: a withdrawn
-  pair is not shown from an old file.
+  with 64-character ids and eight-digit counts, under the 2,000,000 bytes D1 keeps in a row: it needs no ceiling.
+  Published with the summary and withdrawn with it; with nothing to serve the answer has `updated: null`, `reason` and
+  no pairs, which the app reads as a group without pairs, not as an error
+  (`MulliganPairsTests`, on the server's own answers in `server/pool/test/fixtures/mulligan-pairs-unpublished.json`).
+  Answered `no-store`; a missing or malformed `fmt` / `cls` is a `400`. It reads the fields a record already holds:
+  nothing new is sent, and the notice does not change. The app reads it in `Core/Pool/MulliganPairs.cs` for the
+  mulligan panel's pair lines (an observed association, shown with an approximate interval; the advice does not count
+  it).
+- **Deletion** (A12, the rule the owner set for the record views on 2026-12-01). Built again right after each forget,
+  as before A12, the two views set against the ones before gave exactly the deleted installation's games. Now a
+  deletion withdraws both, as a whole (`snap` rows `events` and `mull-pairs` keep their `built` and lose their body),
+  until the next day's publication, which counts without the deleted records; nothing is built before it.
+  - A forget withdraws them in its batch when the installation has a record of the days they read, taken as from 31
+    days before the day of their `built` (30 before the publication day, which for a build before 04:00 is the day
+    before). A record of those days sent after the publication withdraws them as well (the row keeps no list of what
+    it read); an installation with no record there withdraws nothing. Once such a forget commits, the Node service logs
+    `{"ok":true,"status":"events_withdrawn"}` (also when an earlier forget had withdrawn them already) and `/healthz`
+    says `events.published: false`.
+  - The clean-up deletes records older than 180 days, which no publication of the last five months read: it
+    withdraws them only for a publication that read a record it deletes, with no line of its own. Records that come in
+    withdraw nothing.
+  - An operator's deletion by SQL past `forget` withdraws nothing by itself: the triggers `migrations/0008_captures.sql`
+    put on `e` are dropped by `migrations/0011_events_daily.sql`, since they took the summary away at every record and
+    the next run built it again. `UPDATE snap SET body = '' WHERE mode IN ('events', 'mull-pairs')` withdraws both
+    until the next publication; deleting the rows instead makes the next run publish them again.
+  - **Known limit: publications in time.** The rule stops a second reading within a day, not the difference of two
+    days' publications, and neither view has noise; the record views add it to every count
+    ([analytics-records.md](analytics-records.md), "Noise", "Differences in time").
+    - No count of a day (A12 round 2). A past day's count changes between two publications only by records deleted or
+      sent late, so one publication against the next gives what a forget deleted of that day. The body had one until
+      then, `days` (the games of each Casual, Arena or Brawl day, mode and format), which nothing read.
+    - No list (A12 round 3). The cells of `discover` and `mulligan` moved like `games` below, each with its own records,
+      far fewer: a quiet group (a Brawl class, a rare card or option) often took in and lost no game in a day, and its
+      cells then gave the deleted installation's offers and picks or keeps in them exactly, as a count of a day did.
+    - `games` (checked in round 2; `events.test.mjs`, "yesterday's publication minus today's"). From one publication
+      to the next it gains the records that came in for the window and loses the day that left it and the records
+      deleted; a reader sees only the sum. Nothing published gives either of the first two exactly: no count of a day;
+      `/healthz`, with the exact stored and daily counts, answers on the host only (nginx `allow 127.0.0.1`); the
+      record views publish Ranked and Battlegrounds by group, with noise, over windows of their own. The records that
+      came in are a day of every installation's games of every mode, and a forget's games are read only within them:
+      the fewer a day, the closer the difference comes to them. It is exact on a day when no record came in and none
+      left, as on a day without a game in a pool's first 31 days.
+    - The pair table, not closed (round 3). Each cell of a pair moves the same way with the Ranked games of its format,
+      class and pair: it gains the games that came in and loses those of the day that left the window. `both` holds 200
+      games or more in its 31 days and takes in new ones almost every day; `onlyA`, `onlyB` and `none` are published
+      from 10. On a day a cell takes in and loses no game, yesterday's publication against today's gives the deleted
+      installation's games and wins in it exactly (and, for `both`, `installs` one less). The app reads the table:
+      noise on it, or another rule, is the owner's decision.
+- **Deletion fence.** A forget and the clean-up raise row `events-rev` of `snap` in the batch that deletes records. A
+  build reads that row before the records and writes both views in one batch, each on the condition that the row has
+  not moved; if it has, nothing is written and the build counts again from the records that are left (three times,
+  then it fails and the next run tries again). A forget between a build's reads and its write is therefore never
+  published by that build; D1 has no transaction across the reads, the Node service's request queue alone would not
+  cover the Worker.
+- The app keeps a pair answer 6 hours on disk, an answer without a table as well, and keeps no older copy for the time
+  the pool is down: a withdrawn pair is not shown from an old file.
 - Table `e` (`WITHOUT ROWID`, indexes by day and install), migration `migrations/0007_events.sql`; kept 180 days.
 - Tests: `node --test server/pool/test/events.test.mjs`.
 
@@ -359,5 +390,6 @@ budget of the day or offline loses none of them (`Core/Pool/PoolOutbox.cs`, sent
    (game records are on by default).
 2. Play or finish a game; the log has `Game stats: sent 1 game(s)`.
 3. The Node service's `GET <pool>/healthz` counts it at once (`intake.records`, `stored.records`). `GET
-   <pool>/v1/events/summary` (after the next cron run, or `npx wrangler dev --test-scheduled`) counts it in `games` once
-   5 installs have sent records in the window; before that `games` is `null`.
+   <pool>/v1/events/summary` counts it in `games` from the next publication (04:00 UTC; a test pool with none
+   publishes at its first run, `npx wrangler dev --test-scheduled` on the Worker) once 5 installs have sent records in
+   the window; before that `games` is `null`.

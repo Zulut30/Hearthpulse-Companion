@@ -63,6 +63,7 @@ export default {
     ctx.waitUntil(Promise.all([
       prune(env),
       pruneEvents(env),
+      // Once a day: the first run from PUBLISH_HOUR UTC publishes the summary and the pair table (wrangler.toml).
       rebuildEvents(env, false),
       ...["solo", "duos"].map((mode) => rebuild(env, mode, false)),
       ...[...FORMATS].map((format) => rebuildChoices(env, format, false)),

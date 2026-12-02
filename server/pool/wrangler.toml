@@ -20,6 +20,8 @@ simple = { limit = 6, period = 60 }
 [observability]
 enabled = false
 
-# Totals are rebuilt every 6 hours, and only when new games came in.
+# Totals are rebuilt every 6 hours, and only when new games came in. The run at 04:00 UTC (PUBLISH_HOUR in src/events.js)
+# also publishes the summary and the pair table of the game records, once a day; a later run publishes them only when
+# that one did not.
 [triggers]
-crons = ["23 */6 * * *"]
+crons = ["0 4,10,16,22 * * *"]

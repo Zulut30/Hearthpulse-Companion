@@ -77,8 +77,8 @@ Opening-hand card pairs (plan 2.4.2). Unlike the metrics above it is computed fr
 
 Unit: one game record of one installation. Sample: Ranked, Standard or Wild, with one of the game's classes
 (`GAME_CLASSES` in `server/pool/src/events.js`; a record naming any other word is left out), a result `W` or `L`
-and a mulligan; `day` in [today − 30, today], both ends included (a record dated tomorrow by a clock that runs ahead
-is stored and waits a day). Group: format × class.
+and a mulligan; `day` in [T − 30, T], T the publication day (from 04:00 UTC to the next), both ends included (a record
+dated tomorrow by a clock that runs ahead is stored and waits a day). Group: format × class.
 
 **What it is.** An observed association: how the games went in which players kept both cards, against the games in
 which they kept one or neither. It is not a causal effect of keeping them and not a proven gain, and the texts say
@@ -105,13 +105,16 @@ which they kept one or neither. It is not a causal effect of keeping them and no
   30-day window (the rules do not read the game build, which older records lack); the selection by the keep decision (who keeps both, and against
   what, is the player's choice); and the many pairs looked at with no correction. The app marks it "approximate".
   A pair everybody keeps has no comparison cells and therefore no value.
-- **Deletion and withdrawal.** `POST /v1/events/forget` and the clean-up delete the published table in the same batch
-  as the records and raise the deletion fence: row `events-rev` of `snap` counts deletions, a build notes it before
-  it reads the records and publishes (one batch, summary and pair table together) only if it has not moved;
-  otherwise it publishes nothing and counts again from the records that are left, three times at most, then the
-  read answers `503`. So a forget that lands between a build's reads and its write is never published by that build,
-  on D1 as in the Node service. The app keeps an answer for 6 hours and keeps **no older copy** for the time the
-  pool is down (a known withdrawal cannot be promised and an older answer shown); an expired copy, or one dated in
+- **Deletion and withdrawal.** The table is published once a day at 04:00 UTC with the summary and is never built by
+  a read (A12; game-stats.md, "Deletion"). `POST /v1/events/forget` of an installation with a record of the 31 days it
+  read, and the clean-up when it deletes a record its publication read, withdraw it in the same batch as the records
+  until the next day's publication (the route answers `updated: null`, `reason: "rebuilding"`, no pairs) and raise the
+  deletion fence: row `events-rev` of `snap` counts deletions, a build notes it before it reads the records and
+  publishes (one batch, summary and pair table together) only if it has not moved; otherwise it publishes nothing and
+  counts again from the records that are left, three times at most, then fails until the next run. So a forget that
+  lands between a build's reads and its write is never published by that build, on D1 as in the Node service. The
+  app reads an answer without a table as no pairs, keeps an answer for 6 hours and keeps **no older copy** for the time
+  the pool is down (a known withdrawal cannot be promised and an older answer shown); an expired copy, or one dated in
   the future after a clock change, is deleted before the pool is asked. Pairs in memory are looked up again every
   5 minutes of a mulligan, and dropped when the pool no longer publishes them or its address changes.
 - **Display.** The mulligan panel of both apps: the flag on both cards, and in the card tooltip and the summary

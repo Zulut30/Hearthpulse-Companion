@@ -60,6 +60,12 @@ one reading a day, not dozens):
   (`"replaced"` when a view row was there before: the key was lost and every count takes a new shift; passes that ran
   with no view, as production's from deploy 1 on, published nothing, so their pool's first key is `made`, review m13).
 
+The same timer job then publishes the summary and the pair table of the records (`/v1/events/summary`,
+`/v1/events/mulligan-pairs`, `src/events.js`, which the Cloudflare Worker runs too) by the same rule, with the same
+`PUBLISH_HOUR` and `publicationOf` (A12): due once a publication day, built by nothing else, withdrawn by a deletion of
+records they read until the next publication ([game-stats.md](game-stats.md), "Server"). Its failure is a line of its
+own, `events_publish_failed`, and does not stop the pass.
+
 The whole service waits while a pass runs (`node:sqlite` is synchronous). `passMs` is how long the last pass that built
 took, from its first read to its last write, in `/healthz`; a pass over 5 seconds also logs one line
 `{"ok":true,"status":"records_pass_slow","passMs":…,"records":…,"views":…}` (counts only, not a failure).
@@ -770,6 +776,13 @@ the installation played.
 
 `withdraw(db)` withdraws every view as a whole (`body = ''`), for an operator or a test: they answer `rebuilding` until
 the next publication. None of it touches the noise key (`records-key`): it belongs to no record.
+
+The summary and the pair table of `src/events.js` follow the same rule since A12 (before it, a read built them again
+after each forget, and the two readings gave the deleted records exactly). They keep no index: a forget withdraws both
+when the installation has a record of the 31 days they read, and the clean-up when it deletes a record their
+publication read; they answer `"updated":null,"reason":"rebuilding"` until the next publication. Their numbers have no
+noise, so the difference of two days' publications reads more of a deletion than a view's does ([game-stats.md](game-stats.md),
+"Known limit: publications in time").
 
 ## Fields the pool accepts for these views (K1)
 

@@ -70,26 +70,133 @@ test('legacy quota reservation is atomic and rolls back with a failed insert', a
   assert.equal((await post(rollback.pool, '/v1/events', { v: 1, iid: ID.iid, games: [event(1)] })).status, 200);
 });
 
-test('events deletion insertion replacement and day rollover cannot serve stale snapshots or caches', async t => {
+test('A12: the record pass timer publishes the summary and the pair table once a day; reads, records, the upkeep and SQL deletes build nothing; a forget withdraws them until the next publication', async t => {
   const f = await setup(t);
-  const read = async () => {
-    const answer = await fetch(`${f.pool.url}/v1/events/summary`);
+  const read = async route => {
+    const answer = await fetch(`${f.pool.url}${route}`);
     assert.equal(answer.headers.get('cache-control'), 'no-store');
     return answer.json();
   };
-  // The count is published from 5 installs (rule K3): six installs, a game each.
+  const both = () => Promise.all([read('/v1/events/summary'), read('/v1/events/mulligan-pairs?fmt=standard&cls=MAGE')]);
+  const hour = h => DAY * 86_400_000 + h * 3_600_000;
+  // The count is published from 5 installs (rule K3): six installs, two games each.
   const installs = [ID.iid, ...Array.from({ length: 5 }, (_, i) => (0xe1 + i).toString(16).padStart(32, '0'))];
-  for (const [i, iid] of installs.entries()) await post(f.pool, '/v1/events', { v: 1, iid, games: [event(10 + i)] });
-  assert.equal((await read()).games, 6);
-  const deletion = await post(f.pool, '/v1/events/forget', { iid: ID.iid });
-  assert.equal((await deletion.json()).deleted, 1);
-  assert.equal((await read()).games, 5);
+  for (const [i, iid] of installs.entries()) await post(f.pool, '/v1/events', { v: 1, iid, games: [event(10 + 2 * i), event(11 + 2 * i)] });
+  const [none, noPairs] = await both();
+  assert.deepEqual([none.updated, none.reason, none.games, noPairs.reason, noPairs.pairs], [null, 'not_published', null, 'not_published', []], 'a read builds nothing');
+
+  await f.pool.refreshRecords({ now: hour(4) });
+  const published = await both();
+  assert.deepEqual([published[0].updated, published[0].games, published[1].updated, published[1].reason], [hour(4), 12, hour(4), undefined]);
+  // A record that comes in, the minute's upkeep, a later pass of the day and a row an operator deletes by SQL leave the
+  // day's publication as it is: no trigger on `e` withdraws it, and nothing builds it again.
   await post(f.pool, '/v1/events', { v: 1, iid: 'f'.repeat(32), games: [event(2)] });
-  assert.equal((await read()).games, 6);
-  f.pool.store.sqlite.prepare("UPDATE snap SET built=?,body=? WHERE mode='events'").run(Date.now() - 86400000, '{"games":999}');
-  assert.equal((await read()).games, 6, 'a previous day snapshot is rebuilt even with the same row count');
-  f.pool.store.sqlite.prepare('DELETE FROM e').run();
-  assert.equal((await read()).games, null, 'direct retention or operator deletion invalidates transactionally');
+  await f.pool.maintenance();
+  await f.pool.refreshRecords({ now: hour(18) });
+  f.pool.store.sqlite.prepare('DELETE FROM e WHERE id = ?').run(event(10).id);
+  assert.deepEqual(await both(), published);
+
+  // A forget withdraws both until the next publication, which counts without that install.
+  assert.equal((await (await post(f.pool, '/v1/events/forget', { iid: installs[1] })).json()).deleted, 2);
+  const [gone, gonePairs] = await both();
+  assert.deepEqual([gone.updated, gone.reason, gone.games, gonePairs.updated, gonePairs.reason, gonePairs.pairs], [null, 'rebuilding', null, null, 'rebuilding', []]);
+  await f.pool.maintenance();
+  await f.pool.refreshRecords({ now: hour(23) });
+  assert.deepEqual((await both()).map(a => a.reason), ['rebuilding', 'rebuilding']);
+  await f.pool.refreshRecords({ now: hour(28) });
+  const next = await read('/v1/events/summary');
+  assert.deepEqual([next.updated, next.games], [hour(28), 10], '12 - 2 forgotten - 1 deleted by SQL + 1 come in');
+});
+
+test('A12: a failed publication of the summary is a line of its own, the record pass publishes all the same, and the next minute tries again', async t => {
+  const lines = [];
+  const f = await setup(t, { records: { log: line => lines.push(JSON.parse(line)) } });
+  const at4 = DAY * 86_400_000 + 4 * 3_600_000;
+  f.pool.store.sqlite.exec("CREATE TRIGGER forced_publish_error BEFORE INSERT ON snap WHEN NEW.mode = 'events' BEGIN SELECT RAISE(ABORT, 'synthetic'); END");
+  assert.equal((await f.pool.refreshRecords({ now: at4 })).built, true, 'the views were published');
+  assert.deepEqual(lines.filter(l => !l.ok).map(l => l.error), ['events_publish_failed']);
+  assert.equal((await (await fetch(`${f.pool.url}/v1/events/summary`)).json()).reason, 'not_published');
+  f.pool.store.sqlite.exec('DROP TRIGGER forced_publish_error');
+  assert.equal((await f.pool.refreshRecords({ now: at4 + 60_000 })).built, false, 'the views wait for the next day');
+  assert.equal((await (await fetch(`${f.pool.url}/v1/events/summary`)).json()).updated, at4 + 60_000, 'the summary is published the next minute');
+});
+
+test('A12 round 3: a publication of the summary that keeps failing is tried after 1, 2, 4 ... minutes, at most an hour; after one that goes through, a failure waits a minute again', async t => {
+  const lines = [];
+  const f = await setup(t, { records: { log: line => lines.push(JSON.parse(line)) } });
+  const at4 = DAY * 86_400_000 + 4 * 3_600_000;
+  const failed = () => lines.filter(l => l.error === 'events_publish_failed');
+  const fault = "CREATE TRIGGER forced_publish_error BEFORE INSERT ON snap WHEN NEW.mode = 'events' BEGIN SELECT RAISE(ABORT, 'synthetic'); END";
+  f.pool.store.sqlite.exec(fault);
+  // The timer's ticks, a minute apart, and the ones that tried the build.
+  const tried = [];
+  for (let minute = 0; minute <= 123; minute++) {
+    const before = failed().length;
+    await f.pool.refreshRecords({ now: at4 + minute * 60_000 });
+    if (failed().length > before) tried.push(minute);
+  }
+  assert.deepEqual(tried, [0, 1, 3, 7, 15, 31, 63, 123]);
+  assert.deepEqual(failed().map(l => [l.failures, l.retryMinutes, l.cause]), [[1, 1], [2, 2], [3, 4], [4, 8], [5, 16], [6, 32], [7, 60], [8, 60]]
+    .map(([failures, minutes]) => [failures, minutes, 'synthetic']));
+
+  // The fault is gone: the wait still runs out first, an hour after the last try.
+  f.pool.store.sqlite.exec('DROP TRIGGER forced_publish_error');
+  for (let minute = 124; minute <= 183; minute++) await f.pool.refreshRecords({ now: at4 + minute * 60_000 });
+  assert.equal((await (await fetch(`${f.pool.url}/v1/events/summary`)).json()).updated, at4 + 183 * 60_000);
+  f.pool.store.sqlite.exec(fault);
+  await f.pool.refreshRecords({ now: at4 + 86_400_000 });
+  assert.deepEqual([failed().at(-1).failures, failed().at(-1).retryMinutes], [1, 1]);
+});
+
+test('A12 round 3: /healthz shows the summary\'s last publication, whether it is served, and how long it took; a build of 5 s or more logs events_publish_slow', async t => {
+  const lines = [];
+  const f = await setup(t, { records: { log: line => lines.push(JSON.parse(line)) } });
+  const hour = h => DAY * 86_400_000 + h * 3_600_000;
+  const health = async () => (await (await fetch(`${f.pool.url}/healthz`)).json()).events;
+  const slow = () => lines.filter(l => l.status === 'events_publish_slow');
+  // A stopwatch that moves one step between any two readings: the record pass and the build take a step each.
+  const stopwatch = step => {
+    let clock = 0;
+    return () => (clock += step);
+  };
+  assert.deepEqual(await health(), { built: null, published: false, ms: null });
+  await post(f.pool, '/v1/events', { v: 1, iid: ID.iid, games: [event(1)] });
+
+  await f.pool.refreshRecords({ now: hour(4), timer: stopwatch(4999) });
+  assert.deepEqual(await health(), { built: hour(4), published: true, ms: 4999 });
+  assert.deepEqual(slow(), []);
+  await f.pool.refreshRecords({ now: hour(28), timer: stopwatch(5000) });
+  assert.deepEqual(await health(), { built: hour(28), published: true, ms: 5000 });
+  assert.deepEqual(slow(), [{ ok: true, status: 'events_publish_slow', ms: 5000, stored: 1 }]);
+  // A forget of a record it read withdraws it; the time of the publication stays.
+  await post(f.pool, '/v1/events/forget', { iid: ID.iid });
+  assert.deepEqual(await health(), { built: hour(28), published: false, ms: 5000 });
+});
+
+test('A12 round 3: a forget that withdraws the summary and the pair table logs events_withdrawn once it commits; one that withdraws nothing, or rolls back, logs nothing', async t => {
+  const lines = [];
+  const f = await setup(t, { records: { log: line => lines.push(JSON.parse(line)) } });
+  const withdrawn = () => lines.filter(l => l.status === 'events_withdrawn');
+  const forget = iid => post(f.pool, '/v1/events/forget', { iid });
+  await post(f.pool, '/v1/events', { v: 1, iid: ID.iid, games: [event(1)] });
+  // An installation whose only record is older than the 31 days the publication reads.
+  f.pool.store.sqlite.prepare("INSERT INTO e (id, iid, day, mode, fmt, v, body) VALUES ('old', ?, ?, 'ranked', 'standard', 1, '{}')").run('e'.repeat(32), DAY - 40);
+  await f.pool.refreshRecords({ now: DAY * 86_400_000 + 4 * 3_600_000 });
+
+  assert.equal((await (await forget('d'.repeat(32))).json()).deleted, 0, 'no record');
+  assert.equal((await (await forget('e'.repeat(32))).json()).deleted, 1, 'none of the days read');
+  f.pool.store.sqlite.exec("CREATE TRIGGER forced_forget_error BEFORE DELETE ON e BEGIN SELECT RAISE(ABORT, 'synthetic'); END");
+  assert.equal((await forget(ID.iid)).status, 503, 'rolled back with its withdrawal');
+  f.pool.store.sqlite.exec('DROP TRIGGER forced_forget_error');
+  assert.deepEqual(withdrawn(), []);
+  assert.equal(f.pool.store.sqlite.prepare("SELECT COUNT(*) AS n FROM snap WHERE mode IN ('events', 'mull-pairs') AND body <> ''").get().n, 2);
+
+  assert.equal((await (await forget(ID.iid)).json()).deleted, 1);
+  assert.deepEqual(withdrawn(), [{ ok: true, status: 'events_withdrawn' }]);
+});
+
+test('the shared games and picks of a previous day are built again on the next read', async t => {
+  const f = await setup(t);
   for (const [mode, route] of [['solo', '/v1/stats'], ['choices-standard', '/v1/choices']]) {
     f.pool.store.sqlite.prepare('INSERT INTO snap(mode,last_row,built,body) VALUES(?,?,?,?)').run(mode, 0, Date.now() - 86400000, '{"games":999}');
     assert.equal((await (await fetch(`${f.pool.url}${route}`)).json()).games, 0, 'legacy day-based windows also expire without new intake');

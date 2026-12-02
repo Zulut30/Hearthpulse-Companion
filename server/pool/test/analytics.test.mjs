@@ -455,7 +455,9 @@ test('AC16 migration 0009 on a 0008 database is additive and idempotent; a faile
   for (let i = 0; i < 2; i++) {
     pool = await startPool(config);
     const now = tables(pool.store.sqlite);
-    assert.ok(before.every(name => now.includes(name)));
+    // Everything of the 0008 database stays but the triggers on `e`, which 0011 drops (A12: the summary of the records
+    // publishes once a day, and a write to `e` no longer takes it away).
+    assert.deepEqual(before.filter(name => !now.includes(name)).sort(), ['e_snap_delete', 'e_snap_insert', 'e_snap_update']);
     // 0009, then 0010 (bg_combats) on the same start.
     assert.deepEqual(now.filter(name => !before.includes(name)).sort(),
       ['analytics_snap', 'bg_combats', 'bg_combats_by_generation', 'source_fact_game', 'source_fact_game_by_generation', 'source_fact_game_by_mode_day',

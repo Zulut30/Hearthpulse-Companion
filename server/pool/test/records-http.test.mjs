@@ -117,9 +117,10 @@ test('AC6 on the service: the minute upkeep that deletes nothing keeps the views
     const a = await (await get(f.pool, `/v2/analytics/records/${path}`)).json();
     assert.deepEqual([a.available, a.reason, a.data], [false, 'rebuilding', null], path);
   }
+  // The forget withdrew the summary and the pair table of the day as well (A12 round 3).
   assert.deepEqual(recordLines, [{ ok: true, status: 'records_noise_key', change: 'made' },
-    { ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }],
-    'a line a view, after the forget committed');
+    { ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 },
+    { ok: true, status: 'events_withdrawn' }], 'a line a view, after the forget committed');
   assert.deepEqual((await (await get(f.pool, '/healthz')).json()).records.withdrawals, { 'test-trace': 1, 'test-winrate': 1 });
   assert.equal((await f.pool.refreshRecords({ now: at + 3_600_000 })).built, false, 'nothing is rebuilt in the day');
   assert.equal((await f.pool.refreshRecords({ now: publicationTime(publicationOf(at) + 1) })).built, true, 'the next publication');
@@ -152,9 +153,10 @@ test('N5: a malformed balance-patches.json switches the views off with its own l
 
     const stored = await post(pool, '/v1/events', { v: 1, iid: iid(20), games: [game(20), game(21)] });
     assert.deepEqual([stored.status, await stored.json()], [200, { ok: true, stored: 2 }], 'the intake works');
-    assert.equal((await (await get(pool, '/v1/events/summary')).json()).games, 14);
+    assert.equal((await (await get(pool, '/v1/events/summary')).json()).games, 12, 'the summary of the day, as it was published');
     const next = publicationTime(publicationOf(Date.now()) + 1);
     assert.deepEqual(await pool.refreshRecords({ now: next }), { built: true, views: 0, failed: [], records: 0 }, 'the next publication reads nothing');
+    assert.equal((await (await get(pool, '/v1/events/summary')).json()).games, 14, 'and publishes the summary, the views off or not');
     // A passing outage, not an unknown view: the app shows "offline" and asks again (A5 review m5), every view alike.
     for (const view of ['test-winrate', 'test-trace', 'not-a-view']) {
       const off = await get(pool, `/v2/analytics/records/${view}`);
