@@ -168,14 +168,27 @@
                     <o:MulliganSummary />
                 </o:MovablePanel>
 
+                <!-- ============ Battlegrounds: the minion pool, opened by the bar's "Pool" button: under the bar, 48 right
+                     of the game's centre, so it stays right of the leaderboard and its badges on every screen at overlay scales up
+                     to 1.4. The Timewarped cards at the left edge above the counters (GameSpot: below the leaderboard's last tile
+                     at any overlay scale); open, the list grows up to the bar, and where it would lie on the leaderboard (narrower
+                     than 16:9, a large overlay scale) it starts folded to its tab. Both hold to the screen (FitsHeight): only
+                     their lists scroll. Before "lobby-popup", which draws over them ============ -->
+                <o:MovablePanel Id="bg-minion-pool" Title="{i:Loc Overlay.BgPool.Title}" CanCompact="True" FitsHeight="True" Shown="{Binding ShowMinionPool}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="96,120,0,0">
+                    <o:BgMinionPoolPanel />
+                </o:MovablePanel>
+                <o:MovablePanel Id="bg-timewarp-pool" Title="{i:Loc Overlay.Timewarp.Title}" CanCompact="True" FitsHeight="True" StaysBelow="bgbar" GameSpot="True" Shown="{Binding ShowTimewarpPool}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,112">
+                    <o:BgTimewarpPanel />
+                </o:MovablePanel>
+
                 <!-- ============ Battlegrounds: lobby tribes, tavern tiers and main tribes (top-right: clear of the leaderboard on 16:9,
                      16:10 and 4:3; declared before the bar, so the bar's tier list draws over it) ============ -->
                 <o:MovablePanel Id="bg-lobby" Title="{i:Loc Overlay.BgLobby.Title}" Shown="{Binding ShowBgLobby}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,124,12,0">
                     <o:BgLobbyPanel />
                 </o:MovablePanel>
 
-                <!-- ============ Battlegrounds: slim top bar + minion browser (top-left) ============ -->
-                <o:MovablePanel Id="bgbar" Title="{i:Loc Overlay.Panel.BgBar}" Shown="{Binding ShowBattlegrounds}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10,0,0">
+                <!-- ============ Battlegrounds: slim top bar (top-left); its "Pool" button opens "bg-minion-pool" ============ -->
+                <o:MovablePanel Id="bgbar" Title="{i:Loc Overlay.Panel.BgBar}" CanCompact="True" Shown="{Binding ShowBattlegrounds}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10,0,0">
                     <o:BattlegroundsBarPanel />
                 </o:MovablePanel>
 
