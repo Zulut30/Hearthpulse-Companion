@@ -9,7 +9,8 @@ namespace Hearthpulse.Desktop;
 
 /// <summary>
 /// Render-check scenes of the combat odds panel (win/tie/loss, hero damage and lethal on a made-up fight; the compact
-/// panel with its top row only) and of the Battlegrounds bar over it: five lobby tribes, four fights, then the tier 3 list
+/// panel with its top row only), the counters card with its move grip on two made-up counters (<c>overlay-bg-counters-grip</c>)
+/// and the Battlegrounds bar over it: five lobby tribes, four fights, then the tier 3 list
 /// with its tribe filter (<c>overlay-bar-browser</c>). Then the Battlegrounds card preview (OffscreenRenderer.CardZoom.cs).
 /// </summary>
 internal static partial class OffscreenRenderer
@@ -58,6 +59,15 @@ internal static partial class OffscreenRenderer
                 }
             }
 
+            // The counters card between fights on made-up counters, for its move grip (AC14).
+            host.Overlay.Update(snapshot with { Battlegrounds = BarScene() with { InCombat = false, CombatOdds = null, Counters = GripCounters(host.Cards) } }, host.Cards, settings, null);
+            overlayView.Fit(1920, 1080);
+            await Save(overlay, Path.Combine(folder, "overlay-bg-counters-grip.png"));
+            if (overlayView.FindControl<Control>("BgCountersGrip") is { Parent: Control { Parent: Control counters } })
+            {
+                SaveCrop(overlay, counters, Path.Combine(folder, "overlay-bg-counters-grip-panel.png"));
+            }
+
             // The bar between fights with the tier 3 list open and one tribe chosen in its head.
             host.Overlay.Update(snapshot with { Battlegrounds = BarScene() with { InCombat = false, CombatOdds = null } }, host.Cards, settings, null);
             host.Overlay.SelectTier.Execute(3);
@@ -86,6 +96,13 @@ internal static partial class OffscreenRenderer
         DamageDealt = new Core.Battlegrounds.DamageSpread(13, 10, 15, 15, [1]),
         DamageTaken = new Core.Battlegrounds.DamageSpread(14, 12, 15, 15, [1]),
     };
+
+    /// <summary>Two made-up Battlegrounds counters, named after their cards, both shown in the Auto mode.</summary>
+    private static List<Core.Tracking.Counters.CounterView> GripCounters(Core.Cards.CardDb cards) =>
+    [
+        new("bg-blood-gem", cards.NameOf("BG23_017"), "+3/+2", null, false, "BG23_017", string.Empty, [], true),
+        new("bg-tavern-spells", cards.NameOf("BG30_123"), "7", null, false, "BG30_123", string.Empty, [], true),
+    ];
 
     /// <summary>The made-up fight on turn 11 at tavern tier 5, with five lobby tribes and four fights behind it.</summary>
     private static BattlegroundsView BarScene() => CombatOddsScene.Synthetic() with

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Tracking;
@@ -39,6 +40,9 @@ internal static partial class OffscreenRenderer
         try
         {
             overlayView.Fit(1920, 1080);
+            // The tier list's rows exist only after a layout pass; the preview looks for them.
+            Dispatcher.UIThread.RunJobs();
+            overlay.UpdateLayout();
             if (overlayView.ShowPreviewFor(CardPreview.GetBattlegrounds))
             {
                 await Save(overlay, Path.Combine(folder, "overlay-card-preview-bg.png"));
