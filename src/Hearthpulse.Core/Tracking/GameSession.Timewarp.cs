@@ -15,6 +15,12 @@ public sealed partial class GameSession
     /// <summary>The game (<see cref="_gameGeneration"/>) whose log revealed the tavern's system entity; -1 before any.</summary>
     private int _timewarpGame = -1;
 
+    /// <summary>
+    /// The board tribe of the game's last snapshot outside combat: a combat keeps it (review C1 m2), as the record of a
+    /// choice keeps the board the combat started with, so tokens of the fight do not switch the panel's tribe.
+    /// </summary>
+    private (int Game, BgTableTribe? Table)? _timewarpTable;
+
     /// <summary>The own numbers behind the letters of the Timewarped tavern; the host passes it once at start-up.</summary>
     public void SetTimewarpStats(TimewarpStatsSource? source)
     {
@@ -63,7 +69,14 @@ public sealed partial class GameSession
         var cards = _cards;
         var source = _timewarpStats;
         var stats = source?.Get(_gameGeneration, game.IsDuos) ?? TimewarpStats.Unanswered(OwnStatsState.NotConfigured, game.IsDuos);
-        var table = BgTableTribe.Of(view.Board.Select(m => cards.Get(m.CardId)?.Races ?? Array.Empty<string>()).ToList());
+        var table = view.InCombat && _timewarpTable is { } held && held.Game == _gameGeneration
+            ? held.Table
+            : BgTableTribe.Of(view.Board.Select(m => cards.Get(m.CardId)?.Races ?? Array.Empty<string>()).ToList());
+        if (!view.InCombat)
+        {
+            _timewarpTable = (_gameGeneration, table);
+        }
+
         var offer = BgTimewarp.IsTavern(view.DiscoverSourceCardId)
             ? view.DiscoverOptions.Select((o, slot) => stats.Card(o.CardId, o.Name, o.TechLevel > 0 ? o.TechLevel : cards.Get(o.CardId)?.TechLevel ?? 0, slot, table)).ToList()
             : [];

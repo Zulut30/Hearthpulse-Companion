@@ -8,6 +8,7 @@ using Hearthpulse.Core.Memory;
 using Hearthpulse.Core.Pool.Own;
 using Hearthpulse.Core.Tracking;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Time.Testing;
 using static Hearthpulse.Tests.BattlegroundsReplayTests;
 
 namespace Hearthpulse.Tests;
@@ -53,7 +54,10 @@ public sealed class BgTimewarpTests : IDisposable
     private readonly HistoryStore _history;
     private readonly GameSession _session;
     private readonly List<Func<Task>> _loads = [];
+    private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 2, 11, 10, 0, TimeSpan.Zero));
     private DateTime _now = new(2026, 12, 2, 11, 10, 0, DateTimeKind.Utc);
+    private int _ran;
+    private bool _endpointFails;
 
     public BgTimewarpTests()
     {
@@ -166,11 +170,46 @@ public sealed class BgTimewarpTests : IDisposable
         Assert.Equal([0, 1, 2, 3, 4], timewarp.Offer.Select(c => c.Slot));
         // The Mushroom has no Beast row: every board's numbers, not precise enough to rank. The Slither has its Beast row.
         // The Saurolisk's Beast row is under the thresholds: every board's. The hero power has no row at all.
-        Assert.Equal(new BgTimewarpCard(Mushroom, "Timewarped Mushroom", 3, 0, "A", 3.9, 0.25, 40, false, true), timewarp.Offer[0]);
-        Assert.Equal(new BgTimewarpCard(Slither, "Timewarped Slither", 5, 1, "S", 3.6, 0.5, 60, true, false), timewarp.Offer[1]);
+        Assert.Equal(new BgTimewarpCard(Mushroom, "Timewarped Mushroom", 3, 0, "A", 3.9, 0.25, 40, false, true) { HalfWidth = 0.65 }, timewarp.Offer[0]);
+        Assert.Equal(new BgTimewarpCard(Slither, "Timewarped Slither", 5, 1, "S", 3.6, 0.5, 60, true, false) { HalfWidth = 0.2 }, timewarp.Offer[1]);
         Assert.Equal(("D", true), (timewarp.Offer[2].Letter, timewarp.Offer[2].AllTribes));
         Assert.Equal(("C", 4.5, true), (timewarp.Offer[3].Letter, timewarp.Offer[3].Placement, timewarp.Offer[3].AllTribes));
         Assert.Equal(new BgTimewarpCard(HeroPower, "Snake Eyes' Power", 0, 4, null, null, null, 0, false, false), timewarp.Offer[4]);
+    }
+
+    [Fact]
+    public async Task The_half_width_comes_from_the_row_the_place_comes_from_and_is_null_without_a_place()
+    {
+        _session.SetTimewarpStats(Source(Ok()));
+        Play([.. Setup, .. Board(), .. SystemEntity()]);
+        await LoadAll();
+        Play(TavernOffer());
+        var offer = Bg().Timewarp!.Offer;
+        // The Slither's own Beast row (±0.2), the Saurolisk's row of every board (its Beast row has no place, ±0.3), the
+        // Mushroom's row of every board (±0.65); the hero power has no row.
+        Assert.Equal([0.2, 0.65, 0.3, null], new[] { offer[1], offer[0], offer[3], offer[4] }.Select(c => c.HalfWidth));
+        Assert.Equal((false, true, true), (offer[1].AllTribes, offer[0].AllTribes, offer[3].AllTribes));
+    }
+
+    [Fact]
+    public async Task A_combat_keeps_the_board_tribe_of_the_tavern_before_it()
+    {
+        _session.SetTimewarpStats(Source(Ok()));
+        Play([.. Setup, .. Board(), .. SystemEntity()]);
+        await LoadAll();
+        Tick();
+        var before = Bg().Timewarp!;
+        Assert.Equal("BEAST", before.Table!.Key);
+
+        // The combat starts and the fight summons three Undead on the player's side: the panel keeps the Beast board.
+        Play([Game("BOARD_VISUAL_STATE", 2),
+            .. Entity(80, "BG_UNDEAD", Me, "PLAY", "MINION", "ZONE_POSITION=5"),
+            .. Entity(81, "BG_UNDEAD", Me, "PLAY", "MINION", "ZONE_POSITION=6"),
+            .. Entity(82, "BG_UNDEAD", Me, "PLAY", "MINION", "ZONE_POSITION=7")]);
+        var fight = Bg();
+        Assert.True(fight.InCombat);
+        Assert.Equal(before.Table, fight.Timewarp!.Table);
+        Assert.Same(before.Pool, fight.Timewarp.Pool);
     }
 
     [Fact]
@@ -230,7 +269,7 @@ public sealed class BgTimewarpTests : IDisposable
         Tick();
         var pending = Bg().Timewarp!;
         Assert.Single(_loads);
-        Assert.Equal(OwnStatsState.Offline, pending.State);
+        Assert.Equal(OwnStatsState.Loading, pending.State);
         Assert.All(pending.Offer, c => Assert.Null(c.Letter));
         Assert.Equal(5, pending.Offer.Count);
 
@@ -275,6 +314,96 @@ public sealed class BgTimewarpTests : IDisposable
         Tick();
         Assert.Single(_loads);
         Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task A_new_game_loads_again_shows_the_last_answer_meanwhile_and_takes_the_pools_copy()
+    {
+        var handler = new FakePool(Ok());
+        _session.SetTimewarpStats(Source(handler));
+        Play([.. Setup, .. Board(), .. SystemEntity()]);
+        await LoadAll();
+        Tick();
+        Assert.Equal(OwnStatsState.Ok, Bg().Timewarp!.State);
+
+        // The next game: its own load starts, and until it is in the view has the last answer of the mode.
+        Play([.. Setup, .. Board(), .. SystemEntity(), .. TavernOffer()]);
+        Assert.Equal(2, _loads.Count);
+        var waiting = Bg().Timewarp!;
+        Assert.Equal((OwnStatsState.Ok, "S"), (waiting.State, waiting.Offer[1].Letter));
+
+        // The second load reads the copy of the first: the pool is asked once.
+        await LoadAll();
+        Tick();
+        Assert.Equal(OwnStatsState.Ok, Bg().Timewarp!.State);
+        Assert.Single(handler.Requests);
+    }
+
+    [Fact]
+    public async Task A_load_without_an_answer_is_tried_once_more_a_minute_later_and_no_more()
+    {
+        var handler = new FakePool(null);
+        _session.SetTimewarpStats(Source(handler));
+        Play([.. Setup, .. Board(), .. SystemEntity()]);
+        Assert.Equal(OwnStatsState.Loading, Bg().Timewarp!.State);
+        await LoadAll();
+        Tick();
+        Assert.Equal(OwnStatsState.Offline, Bg().Timewarp!.State);
+
+        // Not before the minute; the retry comes with the next snapshot after it (a log line here).
+        _time.Advance(TimeSpan.FromSeconds(59));
+        Play(Tag(60, "ATK", 5));
+        Assert.Single(_loads);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Play(Tag(60, "ATK", 6));
+        Play(Tag(60, "ATK", 7));
+        Assert.Equal(2, _loads.Count);
+        handler.Body = Ok();
+        await LoadAll();
+        Play(TavernOffer());
+        Assert.Equal((OwnStatsState.Ok, "S"), (Bg().Timewarp!.State, Bg().Timewarp!.Offer[1].Letter));
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+    [Fact]
+    public async Task The_retry_that_gets_no_answer_either_is_the_last_of_the_game()
+    {
+        var handler = new FakePool(null);
+        _session.SetTimewarpStats(Source(handler));
+        Play([.. Setup, .. Board(), .. SystemEntity()]);
+        await LoadAll();
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Play(Tag(60, "ATK", 5));
+        Assert.Equal(2, _loads.Count);
+        await LoadAll();
+        _time.Advance(TimeSpan.FromMinutes(30));
+        Play(Tag(60, "ATK", 6));
+        Play(Tag(60, "ATK", 7));
+        Assert.Equal(2, _loads.Count);
+        Assert.Equal(OwnStatsState.Offline, Bg().Timewarp!.State);
+    }
+
+    [Fact]
+    public async Task A_load_that_throws_leaves_the_snapshot_offline_not_loading_and_may_be_retried()
+    {
+        _session.SetTimewarpStats(Source(Ok()));
+        Play([.. Setup, .. Board(), .. SystemEntity(), .. TavernOffer()]);
+        _endpointFails = true;
+        await LoadAll();
+        _endpointFails = false;
+        Tick();
+        var failed = Bg().Timewarp!;
+        Assert.Equal(OwnStatsState.Offline, failed.State);
+        Assert.Equal(5, failed.Offer.Count);
+        Assert.All(failed.Offer, c => Assert.Null(c.Letter));
+
+        _time.Advance(TimeSpan.FromMinutes(1));
+        Play(Tag(60, "ATK", 5));
+        Assert.Equal(2, _loads.Count);
+        await LoadAll();
+        Tick();
+        Assert.Equal(OwnStatsState.Ok, Bg().Timewarp!.State);
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------
@@ -341,11 +470,12 @@ public sealed class BgTimewarpTests : IDisposable
 
     private BattlegroundsView Bg() => _session.Current.Battlegrounds!;
 
+    /// <summary>Runs the loads started since the last call.</summary>
     private async Task LoadAll()
     {
-        foreach (var load in _loads.ToList())
+        while (_ran < _loads.Count)
         {
-            await load();
+            await _loads[_ran++]();
         }
     }
 
@@ -354,19 +484,23 @@ public sealed class BgTimewarpTests : IDisposable
     private TimewarpStatsSource Source(string answer) => Source(new FakePool(answer));
 
     private TimewarpStatsSource Source(FakePool pool) =>
-        new(new OwnStatsClient(new HttpClient(pool), () => Pool, Scratch())) { Start = _loads.Add };
+        new(new OwnStatsClient(new HttpClient(pool), () => _endpointFails ? throw new InvalidOperationException("endpoint") : Pool, Scratch()))
+        {
+            Start = _loads.Add,
+            Time = _time,
+        };
 
     /// <summary>
-    /// A published answer of the view: the Slither 3.6 on Beast boards (S), 4.1 on every board (B); the Saurolisk 4.5 on
-    /// every board (C), its Beast row under the thresholds; the Mushroom 3.9 on every board, not rankable (A); the Scroll
-    /// 4.7 on every board (D).
+    /// A published answer of the view: the Slither 3.6 ± 0.2 on Beast boards (S), 4.1 on every board (B); the Saurolisk
+    /// 4.5 ± 0.3 on every board (C), its Beast row under the thresholds; the Mushroom 3.9 ± 0.65 on every board, not
+    /// rankable (A); the Scroll 4.7 on every board (D).
     /// </summary>
     private static string Ok(int places = 8) => Envelope(true, null, string.Join(",",
         Row(Slither, "BEAST", 3.6, 60, 0.5, rankable: true, places),
         Row(Slither, "ALL", 4.1, 90, 0.4, rankable: true, places),
-        Row(Saurolisk, "ALL", 4.5, 50, 0.3, rankable: true, places),
+        Row(Saurolisk, "ALL", 4.5, 50, 0.3, rankable: true, places, half: 0.3),
         Row(Saurolisk, "BEAST", null, 8, 0.2, rankable: false, places),
-        Row(Mushroom, "ALL", 3.9, 40, 0.25, rankable: false, places),
+        Row(Mushroom, "ALL", 3.9, 40, 0.25, rankable: false, places, half: 0.65),
         Row(Scroll, "ALL", 4.7, 30, 0.1, rankable: false, places)));
 
     private static string Unavailable(string reason) => Envelope(false, reason, null);
@@ -381,11 +515,11 @@ public sealed class BgTimewarpTests : IDisposable
               + $"\"data\":{{\"games\":300,\"installs\":40,\"quality\":\"ok\",\"suppressed\":0,\"rows\":[{rows}]}}}}"
             : "\"period\":null,\"windows\":[],\"data\":null}");
 
-    private static string Row(string card, string tribe, double? mean, int n, double pick, bool rankable, int places)
+    private static string Row(string card, string tribe, double? mean, int n, double pick, bool rankable, int places, double half = 0.2)
     {
         var number = (double x) => x.ToString(CultureInfo.InvariantCulture);
         var placement = mean is { } m
-            ? $"{{\"n\":{n},\"mean\":{number(m)},\"low\":{number(m - 0.2)},\"high\":{number(m + 0.2)},\"dist\":[{string.Join(",", Enumerable.Repeat(1, places))}],\"rankable\":{(rankable ? "true" : "false")}}}"
+            ? $"{{\"n\":{n},\"mean\":{number(m)},\"low\":{number(m - half)},\"high\":{number(m + half)},\"dist\":[{string.Join(",", Enumerable.Repeat(1, places))}],\"rankable\":{(rankable ? "true" : "false")}}}"
             : $"{{\"n\":{n},\"mean\":null,\"low\":null,\"high\":null,\"dist\":null,\"rankable\":false}}";
         return $"{{\"card\":\"{card}\",\"tribe\":\"{tribe}\",\"offered\":{n * 2},\"installs\":12,"
             + $"\"pick\":{{\"num\":{n},\"den\":{n * 2},\"value\":{number(pick)},\"low\":0.1,\"high\":0.9,\"rankable\":false}},"
@@ -397,6 +531,9 @@ public sealed class BgTimewarpTests : IDisposable
     {
         public List<string> Requests { get; } = [];
 
+        /// <summary>The body of the next answers; null fails as a network error.</summary>
+        public string? Body { get; set; } = body;
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             lock (Requests)
@@ -404,9 +541,9 @@ public sealed class BgTimewarpTests : IDisposable
                 Requests.Add(request.RequestUri!.AbsoluteUri);
             }
 
-            return body is null
+            return Body is not { } text
                 ? Task.FromException<HttpResponseMessage>(new HttpRequestException("offline"))
-                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body)) });
+                : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(text)) });
         }
     }
 }

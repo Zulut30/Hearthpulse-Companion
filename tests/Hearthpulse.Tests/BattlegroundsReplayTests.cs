@@ -799,7 +799,8 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
         // its Table; without them (checked) the view hash is still F3F4890694159D31.
         // Then (C1 and C2 together): each choice fills its Table, the open choice its DiscoverSourceCardId, and the view
         // carries HeroPowers (bg-overlay-redesign C2, [] here); the events, text and captures did not change, the view
-        // hash was 2FD79942C6212194.
+        // hash was 2FD79942C6212194. With C2 rounds 2-3, main of 2026-12-02 and C1 round 2 (BgTimewarpCard.HalfWidth,
+        // OwnStatsState.Loading; Timewarp is null in this game) every hash is the same.
         Assert.Equal("events 8F4FDA4F4E5DC78D text EC0DC7DE20857ABF view BF7BE18B92A12A41 captures 29E5D8A06B2D6713", actual);
     }
 

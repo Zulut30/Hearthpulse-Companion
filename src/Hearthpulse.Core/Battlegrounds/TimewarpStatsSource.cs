@@ -6,12 +6,21 @@ namespace Hearthpulse.Core.Battlegrounds;
 
 /// <summary>
 /// The pool's numbers behind the Timewarped tavern's letters: <c>bg-timewarp</c> of the game's mode, every MMR, the newest
-/// patch, loaded off the log thread once a game (copies of <see cref="OwnStatsClient"/> live six hours).
+/// patch, loaded off the log thread once a game (copies of <see cref="OwnStatsClient"/> live six hours), and once more a
+/// minute after a load of the game that got no answer.
 /// </summary>
 public sealed class TimewarpStatsSource(OwnStatsClient? own)
 {
+    /// <summary>How long after a load that got no answer the game's one retry waits.</summary>
+    internal static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(1);
+
     private readonly Lock _gate = new();
     private (int Game, bool Duos, string Address)? _asked;
+
+    // Loads started for _asked (at most two), whether one runs, and when the last one ended without the pool's answer.
+    private int _tries;
+    private bool _loading;
+    private DateTimeOffset? _failedAt;
     private TimewarpStats? _solo;
     private TimewarpStats? _duos;
 
@@ -25,9 +34,14 @@ public sealed class TimewarpStatsSource(OwnStatsClient? own)
     /// <summary>Starts a load off the caller's thread. Tests run it on theirs, or hold it.</summary>
     internal Action<Func<Task>> Start { get; init; } = static load => Task.Run(load).Forget("Timewarped tavern statistics");
 
+    /// <summary>The clock of the retry; tests advance their own.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>
     /// The numbers of the mode for game <paramref name="game"/> (a number that changes with every game): the first ask of
-    /// a game starts the load; until it is in, the mode's last answer from the same pool, or none.
+    /// a game starts the load, and an ask <see cref="RetryAfter"/> after a load of the game that got no answer starts
+    /// one more; until an answer is in, the mode's last answer from the same pool, else <see cref="OwnStatsState.Loading"/>
+    /// while a load runs and <see cref="OwnStatsState.Offline"/> after.
     /// </summary>
     internal TimewarpStats Get(int game, bool duos)
     {
@@ -38,13 +52,40 @@ public sealed class TimewarpStatsSource(OwnStatsClient? own)
 
         lock (_gate)
         {
-            if (_asked != (game, duos, address))
+            var key = (game, duos, address);
+            if (_asked != key)
             {
-                _asked = (game, duos, address);
-                Start(() => LoadAsync(own, address, duos));
+                _asked = key;
+                _tries = 0;
+                Begin(own, key);
+            }
+            else if (!_loading && _tries < 2 && _failedAt is { } failed && Time.GetUtcNow() - failed >= RetryAfter)
+            {
+                Diag.Info($"Timewarped tavern: Hearthpulse statistics for {(duos ? "Duos" : "solo")} asked again");
+                Begin(own, key);
             }
 
-            return (duos ? _duos : _solo) is { } last && last.Address == address ? last : TimewarpStats.Unanswered(OwnStatsState.Offline, duos);
+            return (duos ? _duos : _solo) is { } last && last.Address == address
+                ? last
+                : TimewarpStats.Unanswered(_loading ? OwnStatsState.Loading : OwnStatsState.Offline, duos);
+        }
+    }
+
+    private void Begin(OwnStatsClient client, (int Game, bool Duos, string Address) key)
+    {
+        _tries++;
+        _loading = true;
+        _failedAt = null;
+        Start(() => LoadAsync(client, key));
+    }
+
+    /// <summary>The load for <paramref name="key"/> ended; one without the pool's answer allows the game's retry.</summary>
+    private void Ended((int Game, bool Duos, string Address) key, bool answered)
+    {
+        if (_asked == key)
+        {
+            _loading = false;
+            _failedAt = answered ? null : Time.GetUtcNow();
         }
     }
 
@@ -110,8 +151,9 @@ public sealed class TimewarpStatsSource(OwnStatsClient? own)
         _ => 5,
     };
 
-    private async Task LoadAsync(OwnStatsClient client, string address, bool duos)
+    private async Task LoadAsync(OwnStatsClient client, (int Game, bool Duos, string Address) key)
     {
+        var (_, duos, address) = key;
         try
         {
             var answer = await OwnBattlegrounds.LoadTimewarpAsync(client, new OwnBgQuery(duos ? "duos" : "solo")).ConfigureAwait(false);
@@ -126,15 +168,23 @@ public sealed class TimewarpStatsSource(OwnStatsClient? own)
                 {
                     _solo = stats;
                 }
+
+                Ended(key, answer.State != OwnStatsState.Offline);
             }
 
             Diag.Info($"Timewarped tavern: Hearthpulse statistics for {(duos ? "Duos" : "solo")}: {answer.State}, {stats.Rows} rows");
-            Changed?.Invoke();
         }
         catch (Exception ex)
         {
+            lock (_gate)
+            {
+                Ended(key, answered: false);
+            }
+
             Diag.Error("Timewarped tavern statistics not loaded", ex);
         }
+
+        Changed?.Invoke();
     }
 }
 
@@ -182,8 +232,12 @@ internal sealed class TimewarpStats
     {
         var own = table is null ? null : _rows.GetValueOrDefault((cardId, table.Key));
         var row = own?.Placement?.Mean is not null ? own : _rows.GetValueOrDefault((cardId, AllTribes)) ?? own;
-        var mean = row?.Placement?.Mean;
+        var placement = row?.Placement;
+        var mean = placement?.Mean;
         return new BgTimewarpCard(cardId, name, tier, slot, mean is { } m ? BgTimewarp.LetterOf(m, Duos) : null, mean, row?.Pick?.Value,
-            row?.Placement?.N ?? 0, row?.Placement?.Rankable ?? false, row is not null && row.Tribe == AllTribes);
+            placement?.N ?? 0, placement?.Rankable ?? false, row is not null && row.Tribe == AllTribes)
+        {
+            HalfWidth = placement is { Mean: not null, Low: { } low, High: { } high } ? Math.Round((high - low) / 2, 4, MidpointRounding.AwayFromZero) : null,
+        };
     }
 }

@@ -1,7 +1,9 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Pool.Own;
+using Hearthpulse.Core.Tracking;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Hearthpulse.Tests.OwnStats;
@@ -129,6 +131,18 @@ public sealed class OwnBgTimewarpTests : IDisposable
     {
         Assert.Equal(OwnStatsState.Ok, answer.State);
         return answer.Data!;
+    }
+
+    [Fact]
+    public async Task The_half_width_of_a_golden_row_is_half_its_interval_and_null_without_a_place()
+    {
+        var solo = await OwnBattlegrounds.LoadTimewarpAsync(Client(AnswerOf("solo")), new OwnBgQuery("solo"));
+        var stats = new TimewarpStats(solo.State, false, "https://pool.test", solo.Data!.Rows);
+        // A on 4 Beasts: always 2nd, its own row (2-2); B for every board, mean 7th (6.347-7.653, not rankable); C never
+        // taken: no place.
+        Assert.Equal(((double?)0, false), (stats.Card(A, "A", 3, 0, new BgTableTribe("BEAST", 4, 6)).HalfWidth, stats.Card(A, "A", 3, 0, new BgTableTribe("BEAST", 4, 6)).AllTribes));
+        Assert.Equal(((double?)0.653, true), (stats.Card(B, "B", 3, 1, null).HalfWidth, stats.Card(B, "B", 3, 1, null).AllTribes));
+        Assert.Null(stats.Card("BG34_Giant_003", "C", 3, 2, null).HalfWidth);
     }
 
     private static JsonDocument Golden() =>
