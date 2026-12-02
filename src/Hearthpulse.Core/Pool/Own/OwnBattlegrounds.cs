@@ -74,7 +74,7 @@ public sealed record OwnBgTierUpRow(int Tier, int Games, int Installs, OwnMean? 
 /// <see cref="OwnStatsState.Unsupported"/>, without its data; a value that cannot be true for the mode (a Duos place above
 /// 4, a turn before 0) is hidden, never repaired.
 /// </summary>
-public static class OwnBattlegrounds
+public static partial class OwnBattlegrounds
 {
     /// <summary>The rules of <c>bg-heroes</c> this version reads (metric <c>bg.hero.records</c>).</summary>
     public const string HeroRules = "bg-rec-hero-1";

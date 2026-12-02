@@ -24,7 +24,7 @@ public sealed partial class GameStatsTests
 
     /// <summary>The keys of <c>bg</c> for a game seen live, without its replay, before record analytics.</summary>
     private static readonly string[] BattlegroundsKeys =
-        ["placement", "mmr", "picked", "offered", "anomaly", "tier", "triples", "board", "trinkets", "tierups", "combats", "choices", "plays", "tribes", "quests"];
+        ["placement", "mmr", "picked", "offered", "anomaly", "tier", "triples", "board", "trinkets", "tierups", "combats", "choices", "plays", "tribes", "quests", "hp"];
 
     private static readonly CardDb BgCards = CardDb.Parse("enUS", new MemoryStream("""
         [
@@ -175,6 +175,7 @@ public sealed partial class GameStatsTests
         {
             Choices = [new BgChoice(5, "quest", null, ["Q_A", "Q_B"], ["Q_A"])],
             Plays = [new BgPlay(3, "BG_BEAST_1")],
+            HeroPowers = [new BgHeroPower(4, "HP_A")],
         };
         var bgGame = new GameRecord { Key = "k", Mode = "Battlegrounds", GameType = "GT_BATTLEGROUNDS", Result = "Win", Placement = 3, RatingBefore = 6789, HeroCardId = "BG_HERO_1", Build = LogBuild };
         var pool = new PoolGame(new string('b', 32), "solo", 6500, ["BG_HERO_1", "BG_HERO_2"], "BG_HERO_1", 3) { Details = details };
