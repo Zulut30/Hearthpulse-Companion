@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as comps from '../node/records/views/bg-comps.mjs';
-import * as curves from '../node/records/views/bg-curves.mjs';
+import * as curves from '../node/records/withheld/bg-curves.mjs';
 import * as heroes from '../node/records/views/bg-heroes.mjs';
 import * as heropower from '../node/records/views/bg-heropower.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';

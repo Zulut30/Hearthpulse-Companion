@@ -7,8 +7,9 @@ namespace Hearthpulse.Core.Pool.Own;
 /// A slice of <c>bg-curves</c>, every game of the mode and MMR range (a game whose tier-ups are not a whole list counts
 /// in the totals only): totals as <see cref="OwnBgHeroSlice"/>, <see cref="Suppressed"/> counting the rows of both lists
 /// not listed; <see cref="Tiers"/> in order of tier and turn, <see cref="Curves"/> those precise enough to rank by
-/// placement first, then the others by games. The pool does not publish curves yet (<c>bg.curve.records</c> in
-/// <c>docs/analytics-metrics.md</c>), so <see cref="Curves"/> stays empty until a later package does.
+/// placement first, then the others by games. The pool does not publish <c>bg-curves</c> now (<c>bg.curve.records</c>
+/// in <c>docs/analytics-metrics.md</c>): its route answers <c>unknown_view</c>, read as
+/// <see cref="OwnStatsState.Unsupported"/>, until a later package returns the view under new rules.
 /// </summary>
 public sealed record OwnBgCurveSlice(int? Games, int? Installs, string Quality, int? Suppressed,
     IReadOnlyList<OwnBgTierTurnRow> Tiers, IReadOnlyList<OwnBgCurveRow> Curves);
@@ -30,7 +31,10 @@ public static partial class OwnBattlegrounds
     /// <summary>The rules of <c>bg-curves</c> this version reads (metric <c>bg.curve.records</c>).</summary>
     public const string CurveRules = "bg-rec-curve-1";
 
-    /// <summary>The tavern curves of one slice. An unknown mode, MMR range or window throws <see cref="ArgumentException"/>.</summary>
+    /// <summary>
+    /// The tavern curves of one slice; <see cref="OwnStatsState.Unsupported"/> while the pool does not publish the view.
+    /// An unknown mode, MMR range or window throws <see cref="ArgumentException"/>.
+    /// </summary>
     public static Task<OwnStatsAnswer<OwnBgCurveSlice>> LoadCurvesAsync(OwnStatsClient client, OwnBgQuery query, CancellationToken cancellationToken = default) =>
         LoadAsync(client, "bg-curves", CurveRules, query, data => Curves(data, LastPlace(query)), cancellationToken);
 

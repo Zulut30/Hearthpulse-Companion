@@ -1,10 +1,11 @@
 // The view bg-curves (TASK-2026-12-02-bg-overlay-redesign AC13c; metric bg.curve.records): on which turn the tavern
-// reached each tier, with the share of the games that reached the tier and the place of each, by mode and MMR range. The
-// curves of tiers 2, 3 and 4 are not published (review M2 of C2): `curves` is empty in every answer. Every expectation is
-// worked out by hand.
+// reached each tier, with the share of the games that reached the tier and the place of each, by mode and MMR range.
+// The pool does not publish it (review M2 of C2, round 4): the module waits in records/withheld/, which the loader does
+// not read. Its tests stay for the package that returns it; every expectation is worked out by hand.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as view from '../node/records/views/bg-curves.mjs';
+import { loadModules } from '../node/records/loader.mjs';
+import * as view from '../node/records/withheld/bg-curves.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';
 import { battlegrounds, recordsKit } from './records-kit.mjs';
 import { bgAudit, bgAuditPool, bgPublished, golden, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
@@ -99,36 +100,81 @@ test('nesting: a turn of a few games hides one more turn of its tier', () => {
   assert.equal(d.suppressed, 2, 'tier 3 on turns 3 and 4');
 });
 
-test('review M2: a turn of tier 3 minus the curves through it no longer gives the places of one installation', () => {
-  const kit = recordsKit({ views: [view, tierups] });
-  const pool = bgAuditPool(kit);
-  // Two games each. 1-6: 2-4-6, 3rd. 11-16: 3-4-6, 5th. 21-26: 2-3-6, 2nd, and tier 3 on turn 3 without tier 4, 7th.
-  // 31-36: tier 3 on turn 5 without tier 4, 6th, and 2-5-6, 4th. Installation 9: tier 3 on turn 4 without tier 4, 8th.
-  // Tier 3 on turn 4 is 26 games of 13 installations; the curves 2-4-6 and 3-4-6 through it were 12 games of 6
-  // installations each, so the row minus them was installation 9's two 8th places. Tier 4 on turn 6 holds games of three
-  // turns of tier 3, so the tier rows alone give no such difference.
-  const add = (from, to, tierups, placement) => {
-    for (let n = from; n <= to; n++) pool.add(n, ...[placement, placement].map(p => battlegrounds({ tierups, placement: p })));
-  };
+/** Two games each of installations from..to with this list of tier-ups and place. */
+const adder = pool => (from, to, tierups, placement) => {
+  for (let n = from; n <= to; n++) pool.add(n, ...[placement, placement].map(p => battlegrounds({ tierups, placement: p })));
+};
+
+/**
+ * Review M2 and round 3, point 4: installation 9 reached tier 3 on turn 4 and stopped there, two games at 8th. 1-6:
+ * 2-4-6, 3rd; 11-16: 3-4-6, 5th. In `curves` (21-36 give tier 4 on turn 6 games of other turns of tier 3) the row
+ * (3, 4) minus the curves 2-4-6 and 3-4-6 gave installation 9's places; in `tiers` (no 21-36: every game of (4, 6)
+ * came through (3, 4)) the row (3, 4) minus (4, 6) gives them.
+ */
+function stoppedAtThree(pool, { curves }) {
+  const add = adder(pool);
   add(1, 6, [[2, 2], [4, 3], [6, 4]], 3);
   add(11, 16, [[3, 2], [4, 3], [6, 4]], 5);
-  add(21, 26, [[2, 2], [3, 3], [6, 4]], 2);
-  add(21, 26, [[2, 2], [3, 3]], 7);
-  add(31, 36, [[2, 2], [5, 3]], 6);
-  add(31, 36, [[2, 2], [5, 3], [6, 4]], 4);
   add(9, 9, [[2, 2], [4, 3]], 8);
-  kit.refresh();
-  const d = kit.answer('bg-curves', { mode: 'solo' }).data;
-  assert.equal(d.tiers.find(r => r.tier === 3 && r.turn === 4).games, 26, 'the row the subtraction started from is published');
-  assert.equal(d.tiers.find(r => r.tier === 4 && r.turn === 6).games, 48);
-  for (const w of kit.answer('bg-curves').windows) {
-    for (const mmr of ['all', '0-3999', '4000-5999', '6000-7999', '8000+']) {
-      const data = kit.answer('bg-curves', { mode: 'solo', mmr, patch: w.patch, window: w.window }).data;
-      assert.deepEqual(data.curves, [], `${w.patch}/${w.window} ${mmr}`);
+  if (curves) {
+    add(21, 26, [[2, 2], [3, 3], [6, 4]], 2);
+    add(21, 26, [[2, 2], [3, 3]], 7);
+    add(31, 36, [[2, 2], [5, 3]], 6);
+    add(31, 36, [[2, 2], [5, 3], [6, 4]], 4);
+  } else {
+    add(21, 26, [[2, 2], [3, 3], [5, 4]], 2);
+    add(21, 26, [[2, 2], [3, 3]], 7);
+  }
+}
+
+const MMRS = ['all', '0-3999', '4000-5999', '6000-7999', '8000+'];
+/** The Battlegrounds views the pool loads (with the checkout's catalogue), as the kit takes a module. */
+const loadedBg = async () => (await loadModules({ log: () => {} })).views.filter(v => v.line === 'battlegrounds')
+  .map(v => ({ ...v, unsupported: v.unsupported ?? undefined }));
+
+test('round 4: the pool loads no bg-curves, with the catalogue or without it, and answers unknown_view in every window and range', async () => {
+  for (const catalog of [undefined, null]) {
+    const loaded = await loadModules({ catalog, log: () => {} });
+    assert.deepEqual(loaded.rejected, [], 'nothing rejected: the module is not in views/');
+    assert.ok(!loaded.views.some(v => v.key === 'bg-curves' || v.metric === 'bg.curve.records'), `catalog ${catalog}`);
+  }
+  const bgViews = await loadedBg();
+  const kit = recordsKit({ views: bgViews });
+  const pool = bgAuditPool(kit);
+  stoppedAtThree(pool, { curves: true });
+  kit.add(40, battlegrounds({ tierups: [[2, 2]], placement: 1 }, { mode: 'duos' }));
+  assert.equal(kit.refresh().built, true);
+  assert.equal(kit.status().views, bgViews.length, 'no row of bg-curves in the snapshot');
+  for (const w of kit.answer('bg-tierups', { mode: 'solo' }).windows) {
+    for (const mode of ['solo', 'duos']) {
+      for (const mmr of MMRS) {
+        const reply = kit.request('bg-curves', { mode, mmr, patch: w.patch, window: w.window });
+        assert.deepEqual(reply, { status: 404, body: { ok: false, error: 'unknown_view' } }, `${w.patch}/${w.window} ${mode}/${mmr}`);
+      }
     }
   }
-  const groups = bgPublished(kit, ['bg-curves', 'bg-tierups'], [{ mode: 'solo', mmr: 'all' }]).filter(g => g.places);
-  assert.deepEqual(bgAudit(pool, groups), []);
+});
+
+test('review M2 and round 3: what the pool publishes gives no set; the withheld view still would', async () => {
+  const bgViews = await loadedBg();
+  const keys = bgViews.map(v => v.key);
+  const queries = MMRS.map(mmr => ({ mode: 'solo', mmr }));
+  for (const curves of [true, false]) {
+    const kit = recordsKit({ views: bgViews });
+    const pool = bgAuditPool(kit);
+    stoppedAtThree(pool, { curves });
+    kit.refresh();
+    assert.deepEqual(bgAudit(pool, bgPublished(kit, keys, queries)), [], `curves ${curves}`);
+
+    // The reason it is withheld: the same records through the module as it stands.
+    const withheld = recordsKit({ views: [view, tierups] });
+    const again = bgAuditPool(withheld);
+    stoppedAtThree(again, { curves });
+    withheld.refresh();
+    assert.deepEqual(withheld.answer('bg-curves', { mode: 'solo' }).data.curves, [], 'curves stay empty');
+    const found = bgAudit(again, bgPublished(withheld, ['bg-curves', 'bg-tierups'], [{ mode: 'solo', mmr: 'all' }]).filter(g => g.places));
+    assert.deepEqual(found.map(f => [f.installs, f.records]), curves ? [] : [[1, 2]], `curves ${curves}: ${JSON.stringify(found)}`);
+  }
 });
 
 test('golden: the worked example as the route answers it, which OwnBgCurvesTests reads', () => {

@@ -11,7 +11,9 @@ namespace Hearthpulse.Tests.OwnStats;
 /// pool writes it. The golden file (<c>server/pool/test/golden/bg-curves.json</c>, the answers
 /// <c>view-bg-curves.test.mjs</c> checks against its hand calculation) is served by a fake pool and read field by field;
 /// the hand-calculated numbers are checked again on the app's side. Also: the request, an answer under rules this version
-/// does not read, values that cannot be true, and a shape the view does not know.
+/// does not read, values that cannot be true, and a shape the view does not know. The pool does not publish the view
+/// now (review M2 of C2, round 4): its 404 <c>unknown_view</c> is read as unsupported; the golden comes from the withheld
+/// module, for the package that returns it.
 /// </summary>
 public sealed class OwnBgCurvesTests : IDisposable
 {
@@ -98,6 +100,17 @@ public sealed class OwnBgCurvesTests : IDisposable
         var answer = await OwnBattlegrounds.LoadCurvesAsync(Client(text), new OwnBgQuery("solo"));
         Assert.Equal((OwnStatsState.Unsupported, "bg-rec-curve-2"), (answer.State, answer.RulesVersion));
         Assert.Null(answer.Data);
+    }
+
+    // What the pool answers while the view is withheld: nothing to show, no error, no data.
+    [Fact]
+    public async Task The_pool_that_does_not_publish_the_view_is_unsupported()
+    {
+        var pool = new FakePool("{\"ok\":false,\"error\":\"unknown_view\"}", HttpStatusCode.NotFound);
+        var answer = await OwnBattlegrounds.LoadCurvesAsync(Client(pool), new OwnBgQuery("solo"));
+        Assert.Equal(OwnStatsState.Unsupported, answer.State);
+        Assert.Null(answer.Data);
+        Assert.Single(pool.Requests);
     }
 
     [Fact]
@@ -204,8 +217,8 @@ public sealed class OwnBgCurvesTests : IDisposable
 
     private OwnStatsClient Client(FakePool pool) => new(new HttpClient(pool), () => Pool, Path.Combine(_cache, Guid.NewGuid().ToString("N")), _time);
 
-    /// <summary>Answers every request with one body and keeps the address of each request, as sent (escaped).</summary>
-    private sealed class FakePool(string body) : HttpMessageHandler
+    /// <summary>Answers every request with one body and status and keeps the address of each request, as sent (escaped).</summary>
+    private sealed class FakePool(string body, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
 
@@ -216,7 +229,7 @@ public sealed class OwnBgCurvesTests : IDisposable
                 Requests.Add(request.RequestUri!.AbsoluteUri);
             }
 
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body)) });
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new ByteArrayContent(Encoding.UTF8.GetBytes(body)) });
         }
     }
 }
