@@ -8,8 +8,10 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 /// Power.log 2026-12-02: an Automaton is created with its printed stats and gets +3/+2 for each Automaton summoned before it
 /// (its enchantment BG_TTN_401e), and every Automaton already on the board gets +3/+2 more; the count is the player
 /// enchantment BG_TTN_401pe's TAG_SCRIPT_DATA_NUM_1 (L1226743: the count 1, the new one 3/4 then 6/6, the count 2, another
-/// Automaton 5/5 to 8/7). The captured ones already show their bonus. In the fight: the count at capture (the local
-/// player's player enchantment; the opponent's is hidden, so 0) plus the Automatons summoned since.
+/// Automaton 5/5 to 8/7). The captured ones already show their bonus. In the fight: the count at capture plus the Automatons
+/// summoned since. The count at capture is the local player's player enchantment; the opponent's is hidden, so it comes from
+/// what the board shows: a captured Automaton's BG_TTN_401e holds +3 Attack (golden +6) for each other one, so the count is
+/// that many plus itself (L1226743: NUM_1 3 at a count of 1); no Automaton on the board, 0.
 /// </remarks>
 [CardEffect(Id)]
 internal sealed class AncestralAutomaton : CombatEffect
@@ -23,9 +25,41 @@ internal sealed class AncestralAutomaton : CombatEffect
     /// <summary>What the Automaton summoners read from the capture besides the boards (coverage matrix).</summary>
     public const string CapturedCount = "число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1)";
 
+    /// <summary>The enchantment on each Automaton with its bonus: TAG_SCRIPT_DATA_NUM_1 = +3 Attack (golden +6) per other one.</summary>
+    public const string BonusEnchantment = "BG_TTN_401e";
+
     /// <summary>Automatons the player of <paramref name="side"/> has summoned this game so far.</summary>
-    public static int Summoned(Side side) =>
-        Math.Max(0, side.Info.PlayerEnchantment(CountEnchantment)?.ScriptData1 ?? 0) + side.Counter(SummonedKey);
+    public static int Summoned(Side side) => SummonedBefore(side.Info) + side.Counter(SummonedKey);
+
+    private static int SummonedBefore(SimSide info)
+    {
+        if (info.PlayerEnchantment(CountEnchantment) is { } count)
+        {
+            return Math.Max(0, count.ScriptData1);
+        }
+
+        var seen = 0;
+        foreach (var minion in info.Minions)
+        {
+            if (minion.CardId != Id)
+            {
+                continue;
+            }
+
+            var others = 0;
+            foreach (var enchantment in minion.EnchantmentValues)
+            {
+                if (enchantment.CardId == BonusEnchantment)
+                {
+                    others = Math.Max(others, enchantment.ScriptData1 / (minion.Golden ? 6 : 3));
+                }
+            }
+
+            seen = Math.Max(seen, others + 1);
+        }
+
+        return seen;
+    }
 
     /// <summary>A new Automaton for <paramref name="side"/>, with +3/+2 (golden +6/+4) for each one summoned before it.</summary>
     public static SimMinion Make(Side side, bool golden, string creatorCardId)

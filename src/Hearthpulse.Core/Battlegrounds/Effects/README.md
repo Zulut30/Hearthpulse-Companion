@@ -74,6 +74,7 @@ internal sealed class HarmlessBonehead : CombatEffect
 | `AfterFriendlyBattlecry(f, self, source)` | after each friendly Battlecry trigger in combat, multipliers included ("after you trigger a Battlecry") |
 | `ExtraSpellCasts(f, self, spellId, target)` | extra casts of a spell the owner casts in combat while self is alive (Balinda: 1 for a friendly target, golden 2); the largest wins |
 | `AfterFriendlyGainedStats(f, self, unit, atk, hp)` | a friendly minion gained stats from `Fight.Buff` (the positive part; auras and summon buffs are not reported): Mishmash |
+| `OnSummonDidNotFit(f, self)` | "whenever you would summon a minion that doesn't fit": a summon failed on a full board; `f.ExcessSummon` is that minion during the call (null outside) |
 | `OnFriendlyGainedBonusKeyword(f, self, unit, keyword)` | a friendly minion (possibly self) was given a Bonus Keyword it lacked by `GiveKeywords`: once per keyword, in the order Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; not for keywords it was summoned or reborn with, nor `KeepDivineShield` |
 
 Properties: `NeedsHand` (the effect reads its owner's hand; stays "not simulated" for the opponent),

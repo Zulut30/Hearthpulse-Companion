@@ -385,9 +385,10 @@ public sealed partial class SimInputsTests
     public void A_diremuck_forager_with_nothing_pending_summons_nothing_on_a_full_board()
     {
         // Full board, a 5/2 Murloc in hand. The player enchantment says no summon is pending (NUM_1 = 0): when a
-        // bystander dies, nothing comes. Without the enchantment (older capture) the Forager still waits for space; the
-        // Murloc comes right of the Forager (Power.log 2026-12-02, L55043; build 255790 of 15.11 put it at the right end).
-        var forager = Minion(4, 5, cardId: "BG27_556", tribes: Tribe.Murloc) with { EntityId = 30 };
+        // bystander dies, nothing comes. Without the enchantment (build 258741 has none) the Forager's own NUM_1 (1: owed)
+        // says it; the Murloc comes right of the Forager (Power.log 2026-12-02, L55043; build 255790 of 15.11 put it at the
+        // right end).
+        var forager = Minion(4, 5, cardId: "BG27_556", tribes: Tribe.Murloc) with { EntityId = 30, ScriptData1 = 1 };
         var full = Side(forager, Minion(0, 1), Minion(0, 1), Minion(0, 1), Minion(0, 1), Minion(0, 1), Minion(0, 1))
             with { Hand = [Minion(5, 2, cardId: "MUR", tribes: Tribe.Murloc)] };
         SimSide Pending(int count) => full with { PlayerEnchantments = [new SimEnchantment(SimInputs.DiremuckEnchantment) { CreatorEntityId = 30, ScriptData1 = count }] };

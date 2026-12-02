@@ -78,6 +78,21 @@ public sealed class PrototypeBuilderTests
     }
 
     [Fact]
+    public void The_opponents_count_comes_from_the_automatons_it_shows()
+    {
+        // Their player enchantment is never captured; their Automaton shows BG_TTN_401e at +6 (two others): three summoned.
+        var shown = Minion(9, 8, cardId: AncestralAutomaton.Id, tribes: Tribe.Mech) with
+        {
+            EnchantmentValues = [new SimEnchantment(AncestralAutomaton.BonusEnchantment) { ScriptData1 = 6 }],
+        };
+        var theirs = Full(Builder(), shown);
+
+        var result = Fight(Side(Minion(1, 1, cardId: "E")), theirs, oursFirst: true, Rules);
+
+        Assert.Equal(["summoned their BG_TTN_401 12/10 at 1"], result.Lines("summoned their BG_TTN_401"));
+    }
+
+    [Fact]
     public void Auto_assembler_summons_an_automaton_in_its_slot_golden_and_magnetized_too()
     {
         // Their 1/1 kills the Taunt Assembler 0/1 first: the Automaton takes its slot.

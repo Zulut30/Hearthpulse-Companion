@@ -79,6 +79,22 @@ public sealed class HandTests
     }
 
     [Fact]
+    public void Diremuck_forager_owes_what_its_own_script_number_says()
+    {
+        // Build 258741: no player enchantment; the captured Forager's TAG_SCRIPT_DATA_NUM_1 is 1 while its Murloc is owed
+        // and 0 once it came this combat (Power.log 2026-12-02: 0 and no Murloc at L83130, 1 and a Murloc at L54717).
+        SimSide Board(int owed) => FullBoardWithForager(hand: [Murloc("MUR_HIGH", 5, 2)]) is var side
+            ? side with { Minions = [side.Minions[0] with { EntityId = 40, ScriptData1 = owed }, .. side.Minions.Skip(1)] }
+            : side;
+
+        var done = Fight(Board(0), Side(Minion(1, 3)), oursFirst: false, Effects(typeof(DiremuckForager)), 1);
+        var owed = Fight(Board(1), Side(Minion(1, 3)), oursFirst: false, Effects(typeof(DiremuckForager)), 1);
+
+        Assert.Empty(done.Lines("summoned"));
+        Assert.Equal(["summoned our MUR_HIGH 5/2 at 1"], owed.Lines("summoned"));
+    }
+
+    [Fact]
     public void Diremuck_forager_needs_a_murloc_in_the_hand()
     {
         var ours = FullBoardWithForager(hand: [Minion(9, 9, cardId: "BEAST", tribes: Tribe.Beast)]);
