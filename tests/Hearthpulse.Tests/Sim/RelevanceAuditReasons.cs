@@ -192,19 +192,6 @@ internal static class RelevanceAuditReasons
         ["BG37_327"] = "Great Direwolf: Rally даёт Goldrinn's Blessing — фидер «card added to hand» (P3 задачи bgsim-37-2)",
         ["BG37_514"] = "Ominous Ooze: Deathrattle даёт Growing Ooze — фидер «card added to hand» (P3 задачи bgsim-37-2)",
         ["BG37_521"] = "Sickly Ooze: Rally даёт Growing Ooze — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG26_148"] = "Scrap Scraper: Deathrattle даёт Magnetic Mech — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG32_891"] = "Shadowdancer: Deathrattle даёт Staff of Enrichment — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG33_809"] = "Divine Sparkbot: Deathrattle даёт Sanctify — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG34_694"] = "Wintergrasp Ghoul: Deathrattle даёт Tomb Turning — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG35_143"] = "Deepwater Chieftain: Deathrattle даёт Deepwater Clan — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG35_432"] = "Bristleback Bully: Deathrattle даёт Blood Gem — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BGS_121"] = "Gentle Djinni: Deathrattle даёт Elemental — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG37_Giant_230"] = "Timewarped Breakout: Deathrattle и Rally дают Lockbox — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG37_Giant_302"] = "Timewarped Cub: Deathrattle даёт Goldrinn's Blessing — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG37_Giant_400"] = "Timewarped Mount: Deathrattle и Rally дают Dragonstorm — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG37_Giant_535"] = "Timewarped Sweet Tooth: Deathrattle даёт Corrupted Coin — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG37_Giant_816"] = "Timewarped Scrapsmith: Deathrattle даёт Blood Gem — фидер «card added to hand» (P4 задачи bgsim-37-2)",
-        ["BG37_Giant_830"] = "Timewarped Thunder Knight: Deathrattle даёт Command the Elements — фидер «card added to hand» (P4 задачи bgsim-37-2)",
     };
 
     /// <summary>A card whose combat part is another card's registered effect: card id → that card.</summary>

@@ -180,6 +180,18 @@ public sealed class Timewarped37Tests
         Assert.Equal(new[] { "A", "B", "C", "D", "BG37_Giant_811" }.Take(count), resilient);
     }
 
+    [Fact]
+    public void A_minion_the_endurer_made_resilient_takes_half_damage_when_attacked()
+    {
+        // The first attacker's Blood Gem makes the Taunt A Resilient; their 7/100 then attacks A and deals 4 (7 halved,
+        // rounded up), not 7.
+        var ours = Side(Minion(1, 50, cardId: "TEST_RALLY_GEM"), Minion(0, 10, Keyword.Taunt, "A"), Card("BG37_Giant_811", 5, 9, Tribe.Quilboar, false));
+        var result = Fight(ours, Side(Minion(7, 100, cardId: "E")), oursFirst: true, Only(typeof(TimewarpedEndurer), typeof(RallyGemOthers)));
+
+        var hit = result.Lines("our A ").First(l => l.Contains(" takes ", StringComparison.Ordinal));
+        Assert.Contains(" takes 4 from ", hit, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(false, 0, "A 1/13")]
     [InlineData(true, 0, "A 1/16")]

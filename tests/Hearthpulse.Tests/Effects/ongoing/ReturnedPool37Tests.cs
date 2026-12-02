@@ -82,13 +82,15 @@ public sealed class ReturnedPool37Tests
     }
 
     [Theory]
-    [InlineData(false, "BG30_124 10/14")]
-    [InlineData(true, "BG30_124(G) 20/28")]
-    public void Thundering_abomination_grows_more_for_a_summon_that_does_not_fit(bool golden, string abomination)
+    [InlineData(false, Tribe.Undead, "BG30_124 10/14")]
+    [InlineData(true, Tribe.Undead, "BG30_124(G) 20/28")]
+    [InlineData(false, Tribe.Beast, "BG30_124 2/6")]
+    [InlineData(true, Tribe.Beast, "BG30_124(G) 4/12")]
+    public void Thundering_abomination_grows_more_for_an_undead_that_does_not_fit(bool golden, Tribe summoned, string abomination)
     {
-        // A full board: the dying minion summons two Undead; the first fits (+2/+2), the second does not (+6/+6). Golden:
-        // +4/+4 and +12/+12.
-        var ours = Side(Minion(1, 1, cardId: "TEST_DR_TWO", tribes: Tribe.Undead), Card("BG30_124", 2, 6, Tribe.Undead, golden),
+        // A full board: the dying minion summons two of its tribe; the first fits (an Undead: +2/+2), the second does not
+        // (an Undead: +6/+6). Golden: +4/+4 and +12/+12. Two Beasts give nothing, the one that does not fit included.
+        var ours = Side(Minion(1, 1, cardId: "TEST_DR_TWO", tribes: summoned), Card("BG30_124", 2, 6, Tribe.Undead, golden),
                         Filler("F1"), Filler("F2"), Filler("F3"), Filler("F4"), Filler("F5"));
         var result = Fight(ours, Side(Killer(20, 1), Wall), oursFirst: false, Only(typeof(ThunderingAbomination), typeof(DeathrattleSummonToken)));
 

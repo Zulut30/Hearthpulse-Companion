@@ -8,9 +8,8 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 /// Golden: "+4/+4 … (+12/+12 if it doesn't fit!)".
 /// </summary>
 /// <remarks>
-/// Every other friendly Undead summoned while it lives (reborn copies included). The engine's "doesn't fit" hook
-/// (<see cref="CombatEffect.OnSummonDidNotFit"/>) does not name the minion, so every summon lost to a full board counts as
-/// an Undead (assumption: on the boards that play it they nearly all are).
+/// Every other friendly Undead summoned while it lives (reborn copies included), and every friendly Undead summon lost to
+/// a full board (<see cref="Fight.ExcessSummon"/>, an Amalgam counts).
 /// </remarks>
 [CardEffect("BG30_124")]
 internal sealed class ThunderingAbomination : CombatEffect
@@ -26,7 +25,7 @@ internal sealed class ThunderingAbomination : CombatEffect
 
     public override void OnSummonDidNotFit(Fight fight, Unit self)
     {
-        if (self.IsAlive)
+        if (self.IsAlive && fight.ExcessSummon is { } excess && (excess.Tribes & Tribe.Undead) != 0)
         {
             var bonus = self.Pick(6, 12);
             fight.Buff(self, bonus, bonus);
