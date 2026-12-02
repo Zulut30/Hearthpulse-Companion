@@ -20,6 +20,12 @@ public enum ArtKind
 
     /// <summary>Full Constructed card render (256 px wide) in the card-data locale, shown by the hover preview.</summary>
     Card,
+
+    /// <summary>
+    /// Full Battlegrounds card render at 512 px in the card-data locale, only for the hover preview: drawn 280 units wide,
+    /// a 256 px render is blurred above 1080p. Lists keep the 256 px <see cref="BattlegroundsCard"/>.
+    /// </summary>
+    BattlegroundsZoom,
 }
 
 /// <summary>
@@ -58,10 +64,11 @@ public sealed class CardImageFiles
             ArtKind.Portrait => ($"{Server}256x/{cardId}.jpg", "jpg"),
             ArtKind.Splash => ($"{Server}512x/{cardId}.jpg", "jpg"),
             ArtKind.Card => ($"{Server}render/latest/{locale}/256x/{cardId}.png", "png"),
+            ArtKind.BattlegroundsZoom => ($"{Server}bgs/latest/{locale}/512x/{cardId}.png", "png"),
             _ => ($"{Server}bgs/latest/{locale}/256x/{cardId}.png", "png"),
         };
-        var dir = kind == ArtKind.Card
-            ? Path.Combine(imagesFolder, "card", locale)
+        var dir = kind is ArtKind.Card or ArtKind.BattlegroundsZoom
+            ? Path.Combine(imagesFolder, kind.ToString().ToLowerInvariant(), locale)
             : Path.Combine(imagesFolder, kind.ToString().ToLowerInvariant());
         return (url, Path.Combine(dir, $"{cardId}.{ext}"));
     }

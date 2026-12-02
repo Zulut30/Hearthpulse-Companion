@@ -134,7 +134,6 @@
   "Overlay.Discover.CloseCall": "{0}  ·  close call, no clear best",
 
   "Overlay.Odds.Win": "Win",
-  "Overlay.Odds.Tie": "Tie",
   "Overlay.Odds.Loss": "Loss",
   "Overlay.Odds.KillLabel": "You kill",
   "Overlay.Odds.LethalLabel": "You die",

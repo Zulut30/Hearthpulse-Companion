@@ -253,35 +253,61 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- Battlegrounds counter chip: art, title over value; a click opens its details under the row, the cross hides it -->
+    <!-- The counters' move grip (MovablePanel.MoveHandle): a column on the card's left; its glyph is Faint at rest, Muted while
+         the pointer is on the panel, Text on the grip -->
+    <Style x:Key="MoveGrip" TargetType="Border">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="SizeAll" />
+        <Setter Property="ToolTipService.InitialShowDelay" Value="250" />
+    </Style>
+    <Style x:Key="MoveGripGlyph" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+        <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+        <Setter Property="Foreground" Value="{StaticResource Faint}" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=o:MovablePanel}}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Battlegrounds counter chip: art, title over value; a click opens its details under the row, the cross hides it. The
+         chip clicks on release, as in Avalonia: armed, a press that moves first drags the panel instead (MovablePanel.DragsFromContent). -->
     <DataTemplate x:Key="BgCounterTemplate" DataType="{x:Type o:CounterChip}">
         <Border x:Name="Chip" Background="{StaticResource Surface2}" BorderBrush="{StaticResource OverlayBorder}" BorderThickness="1" CornerRadius="8"
-                Padding="5,4,6,4" Margin="0,0,6,6" Cursor="Hand" ToolTipService.InitialShowDelay="250" AutomationProperties.Name="{Binding Title}">
+                Padding="5,4,6,4" Margin="0,0,6,6" Cursor="Hand" ToolTipService.InitialShowDelay="250">
             <Border.ToolTip>
                 <ToolTip Content="{Binding}" ContentTemplate="{StaticResource CounterTipTemplate}" />
             </Border.ToolTip>
-            <Border.InputBindings>
-                <MouseBinding MouseAction="LeftClick" CommandParameter="{Binding Id}"
-                              Command="{Binding DataContext.ToggleBgCounter, RelativeSource={RelativeSource AncestorType=Window}}" />
-            </Border.InputBindings>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource Surface3}" VerticalAlignment="Center" i:CardArt.Portrait="{Binding IconCardId}" />
-                <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontSize="10.5" Foreground="{StaticResource Muted}" MaxWidth="112" TextWrapping="Wrap"
-                               LineStackingStrategy="BlockLineHeight" LineHeight="13" MaxHeight="30" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="{Binding Value}" Style="{StaticResource Number}" FontSize="15" />
-                    <Border Height="2" CornerRadius="1" Background="{StaticResource Surface4}" Width="56" HorizontalAlignment="Left" Margin="0,2,0,0"
-                            Visibility="{Binding HasProgress, Converter={StaticResource Vis}}">
-                        <Border HorizontalAlignment="Left" CornerRadius="1" Background="{StaticResource Accent}"
-                                Width="{Binding Progress, Converter={StaticResource Fraction}, ConverterParameter=56}" />
-                    </Border>
-                </StackPanel>
-                <Button x:Name="HideButton" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xF0156;" FontSize="{StaticResource FontSizeMicro}" Width="18" Height="18"
+                <Button x:Name="ToggleButton" Style="{StaticResource CardRowButton}" Focusable="False" AutomationProperties.Name="{Binding Title}" CommandParameter="{Binding Id}"
+                        Command="{Binding DataContext.ToggleBgCounter, RelativeSource={RelativeSource AncestorType=Window}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource Surface3}" VerticalAlignment="Center" i:CardArt.Portrait="{Binding IconCardId}" />
+                        <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" FontSize="10.5" Foreground="{StaticResource Muted}" MaxWidth="112" TextWrapping="Wrap"
+                                       LineStackingStrategy="BlockLineHeight" LineHeight="13" MaxHeight="30" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{Binding Value}" Style="{StaticResource Number}" FontSize="15" />
+                            <Border Height="2" CornerRadius="1" Background="{StaticResource Surface4}" Width="56" HorizontalAlignment="Left" Margin="0,2,0,0"
+                                    Visibility="{Binding HasProgress, Converter={StaticResource Vis}}">
+                                <Border HorizontalAlignment="Left" CornerRadius="1" Background="{StaticResource Accent}"
+                                        Width="{Binding Progress, Converter={StaticResource Fraction}, ConverterParameter=56}" />
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button x:Name="HideButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xF0156;" FontSize="{StaticResource FontSizeMicro}" Width="18" Height="18"
                         Margin="4,0,0,0" VerticalAlignment="Top" Visibility="Hidden" ToolTip="{i:Loc Overlay.BgCounter.HideTip}" AutomationProperties.Name="{i:Loc Overlay.Counter.HideName}"
                         CommandParameter="{Binding Id}" Command="{Binding DataContext.HideBgCounter, RelativeSource={RelativeSource AncestorType=Window}}" />
             </Grid>
@@ -773,6 +799,10 @@
                             <Setter TargetName="Shield" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="Frame" Property="Visibility" Value="Collapsed" />
                             <Setter TargetName="PART_Grip" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- Content that clicks (the counters' chips): no shield, so a press reaches the chip and drags only once it moves -->
+                        <Trigger Property="DragsFromContent" Value="True">
+                            <Setter TargetName="Shield" Property="Visibility" Value="Collapsed" />
                         </Trigger>
                         <!-- Layout mode: the buttons show over the panel the mouse is on, so they never pile up over the neighbours -->
                         <MultiTrigger>

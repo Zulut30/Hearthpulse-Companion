@@ -8,9 +8,9 @@ using Hearthpulse.UI.Overlay;
 namespace Hearthpulse.Desktop;
 
 /// <summary>
-/// Render-check scenes of the combat odds panel (win/tie/loss, hero damage and lethal on a made-up fight) and of the
-/// Battlegrounds bar over it: five lobby tribes, four fights, then the tier 3 list with its tribe filter
-/// (<c>overlay-bar-browser</c>).
+/// Render-check scenes of the combat odds panel (win/tie/loss, hero damage and lethal on a made-up fight; the compact
+/// panel with its top row only) and of the Battlegrounds bar over it: five lobby tribes, four fights, then the tier 3 list
+/// with its tribe filter (<c>overlay-bar-browser</c>). Then the Battlegrounds card preview (OffscreenRenderer.CardZoom.cs).
 /// </summary>
 internal static partial class OffscreenRenderer
 {
@@ -40,15 +40,22 @@ internal static partial class OffscreenRenderer
                 SaveCrop(overlay, estimated, Path.Combine(folder, "overlay-odds-estimated-panel.png"));
             }
 
-            // The widest state: all five cells, wide damage both ways, the estimate mark, an unsimulated effect and the cap in
-            // the bottom line.
-            host.Overlay.Update(snapshot with { Battlegrounds = CombatOddsScene.Estimated(BarScene()) with { CombatOdds = FiveCells(BarScene().CombatOdds!) with { Estimated = 3 } } },
+            // The widest state: both skull chips, wide damage both ways with the cap's glyph by each, the estimate mark.
+            host.Overlay.Update(snapshot with { Battlegrounds = CombatOddsScene.Estimated(BarScene()) with { CombatOdds = Widest(BarScene().CombatOdds!) with { Estimated = 3 } } },
                 host.Cards, settings, null);
             overlayView.Fit(1920, 1080);
             await Save(overlay, Path.Combine(folder, "overlay-odds-full.png"));
             if (overlayView.GetVisualDescendants().OfType<OddsPanel>().FirstOrDefault()?.FindControl<Control>("OddsCard") is { } full)
             {
                 SaveCrop(overlay, full, Path.Combine(folder, "overlay-odds-full-panel.png"));
+                // The compact panel (its tag's button): the top row, the red edge.
+                if (overlayView.GetVisualDescendants().OfType<MovablePanel>().FirstOrDefault(p => p.Id == "odds") is { } odds)
+                {
+                    odds.ApplyLook(new PanelLook { Compact = true });
+                    await Save(overlay, Path.Combine(folder, "overlay-odds-compact.png"));
+                    SaveCrop(overlay, full, Path.Combine(folder, "overlay-odds-compact-panel.png"));
+                    odds.ApplyLook(null);
+                }
             }
 
             // The bar between fights with the tier 3 list open and one tribe chosen in its head.
@@ -58,6 +65,8 @@ internal static partial class OffscreenRenderer
             overlayView.Fit(1920, 1080);
             await Save(overlay, Path.Combine(folder, "overlay-bar-browser.png"));
             host.Overlay.CloseBrowser.Execute(null);
+
+            await RenderCardZoomAsync(folder, host, settings, overlay, overlayView, snapshot with { Battlegrounds = BarScene() });
         }
         catch (IOException ex)
         {
@@ -66,10 +75,10 @@ internal static partial class OffscreenRenderer
     }
 
     /// <summary>
-    /// The odds with every cell shown: a kill chance, a lethal risk, two-digit damage ranges, one unsimulated effect. The
+    /// The odds with everything shown: a kill chance, a lethal risk, two-digit damage ranges, one unsimulated effect. The
     /// ranges end on the scene's hero damage cap (15), as the game cuts them (O-24).
     /// </summary>
-    private static Core.Battlegrounds.CombatOdds FiveCells(Core.Battlegrounds.CombatOdds odds) => odds with
+    private static Core.Battlegrounds.CombatOdds Widest(Core.Battlegrounds.CombatOdds odds) => odds with
     {
         Unsimulated = 1,
         LethalDealt = 0.197,

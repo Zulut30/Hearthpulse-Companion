@@ -16,81 +16,129 @@ public sealed partial class MovablePanel
     /// <summary>Virtual-key code of either Shift key: held while scrolling over a panel, it fades the panel.</summary>
     private const int ShiftKey = 0x10;
 
+    /// <summary>
+    /// Marks an element of the panel's content that moves the panel when dragged, armed or not (the counters' grip):
+    /// the handle says by its look that it is there to be dragged, so it needs neither Ctrl nor unlocked panels.
+    /// </summary>
+    public static readonly DependencyProperty MoveHandleProperty = DependencyProperty.RegisterAttached(
+        "MoveHandle", typeof(bool), typeof(MovablePanel), new PropertyMetadata(false));
+
+    /// <summary>
+    /// The panel's content clicks (the counters' chips): armed, a press on it stays the content's click unless it moves
+    /// <see cref="PanelArming.DragDistance"/> first, so no shield covers the content.
+    /// </summary>
+    public static readonly DependencyProperty DragsFromContentProperty = DependencyProperty.Register(
+        nameof(DragsFromContent), typeof(bool), typeof(MovablePanel));
+
+    public static bool GetMoveHandle(DependencyObject d) => (bool)d.GetValue(MoveHandleProperty);
+
+    public static void SetMoveHandle(DependencyObject d, bool value) => d.SetValue(MoveHandleProperty, value);
+
+    /// <inheritdoc cref="DragsFromContentProperty"/>
+    public bool DragsFromContent { get => (bool)GetValue(DragsFromContentProperty); set => SetValue(DragsFromContentProperty, value); }
+
     private Point _dragStart;
     private Point _originStart;
     private bool _dragging;
+
+    // A press on content that clicks, waiting to see whether it moves far enough to become a drag.
+    private bool _pending;
 
     // A drag that started on the corner marker resizes from the size the panel had then (scale, on-screen size).
     private bool _resizing;
     private double _startScale;
     private Size _startSize;
 
-    /// <summary>Whether the mouse went down on one of the tag's buttons, which must click rather than start a drag.</summary>
-    private bool OnTool(object source)
+    /// <summary>What the mouse went down on: a button, the tag with its buttons, the move handle, the corner marker.</summary>
+    private (bool Button, bool Tag, bool Handle, bool Corner) PressedOn(object source)
     {
+        var (button, tag, handle, corner) = (false, false, false, false);
         for (var node = source as DependencyObject; node is not null && !ReferenceEquals(node, this); node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
         {
-            if (node is ButtonBase)
-            {
-                return true;
-            }
+            button |= node is ButtonBase;
+            tag |= ReferenceEquals(node, _chrome);
+            handle |= GetMoveHandle(node);
+            corner |= ReferenceEquals(node, _grip);
         }
 
-        return false;
-    }
-
-    /// <summary>Whether the mouse went down on the corner marker, which resizes the panel instead of moving it.</summary>
-    private bool OnGrip(object source)
-    {
-        for (var node = source as DependencyObject; node is not null && !ReferenceEquals(node, this); node = node is Visual ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
-        {
-            if (ReferenceEquals(node, _grip))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return (button, tag, handle, corner);
     }
 
     protected override void OnPreviewMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        if (!CanMove || Surface is not { } surface || OnTool(e.OriginalSource))
+        var on = PressedOn(e.OriginalSource);
+        var press = PanelArming.Press(on.Button, on.Tag, on.Handle, on.Corner, CanMove, DragsFromContent);
+        if (press == PanelPress.None || Surface is not { } surface)
         {
             base.OnPreviewMouseLeftButtonDown(e);
             return;
         }
 
+        _dragStart = e.GetPosition(surface);
+        if (press == PanelPress.Pending)
+        {
+            // The chip gets the press and clicks on release, unless the mouse moves far enough first (DragTo).
+            _pending = true;
+            base.OnPreviewMouseLeftButtonDown(e);
+            return;
+        }
+
+        StartDrag(on.Corner);
+        e.Handled = true;
+    }
+
+    /// <summary>A move, or from the corner marker a resize, of the press at <see cref="_dragStart"/>.</summary>
+    private void StartDrag(bool resizing)
+    {
         CaptureDefaults();
+        // The mouse first: a chip holding it from a pending press lets go of its press and will not click on release.
+        CaptureMouse();
+        _pending = false;
         _dragging = true;
-        _resizing = OnGrip(e.OriginalSource);
+        _resizing = resizing;
         _startScale = _scale.ScaleX;
         _startSize = new Size(ActualWidth * _scale.ScaleX, ActualHeight * _scale.ScaleY);
-        _dragStart = e.GetPosition(surface);
         _originStart = TopLeft();
-        CaptureMouse();
         Diag.Debug(PanelArming.DragStarted(Id, _resizing));
-        e.Handled = true;
     }
 
     protected override void OnPreviewMouseMove(MouseEventArgs e)
     {
-        if (!_dragging || Surface is not { } surface)
+        // A pending press whose button came up outside the window: no drag from a mouse that is only moving.
+        if (_pending && e.LeftButton != MouseButtonState.Pressed)
+        {
+            _pending = false;
+        }
+
+        if (!(_dragging || _pending) || Surface is not { } surface)
         {
             base.OnPreviewMouseMove(e);
             return;
         }
 
         DragTo(e.GetPosition(surface));
-        e.Handled = true;
+        if (_dragging)
+        {
+            e.Handled = true;
+        }
+        else
+        {
+            base.OnPreviewMouseMove(e);
+        }
     }
 
     /// <summary>
     /// One step of the drag, for the mouse at <paramref name="position"/> on the surface: the panel moves, or from the
-    /// corner marker it resizes. A no-op when no drag is going.
+    /// corner marker it resizes. A pending press on a chip becomes the drag here once it has moved
+    /// <see cref="PanelArming.DragDistance"/>. A no-op when no drag is going.
     /// </summary>
     public void DragTo(Point position)
     {
+        if (_pending && PanelArming.Dragged(position.X - _dragStart.X, position.Y - _dragStart.Y))
+        {
+            StartDrag(resizing: false);
+        }
+
         if (!_dragging || Surface is not { } surface)
         {
             return;
@@ -115,6 +163,8 @@ public sealed partial class MovablePanel
 
     protected override void OnPreviewMouseLeftButtonUp(MouseButtonEventArgs e)
     {
+        // Released before it moved far enough: the chip's own click.
+        _pending = false;
         if (!_dragging)
         {
             base.OnPreviewMouseLeftButtonUp(e);
@@ -129,12 +179,13 @@ public sealed partial class MovablePanel
     /// <summary>
     /// The panel lost the mouse in the middle of a drag: it hid because the game moved on, or the player switched
     /// windows. The drag ends where the panel is; before, it stayed dragging, so the overlay kept it armed and taking
-    /// clicks, and it followed the mouse the next time it showed.
+    /// clicks, and it followed the mouse the next time it showed. A chip that hands the mouse over to the drag is not
+    /// the panel losing it.
     /// </summary>
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         base.OnLostMouseCapture(e);
-        if (_dragging)
+        if (_dragging && ReferenceEquals(e.OriginalSource, this))
         {
             EndDrag();
         }

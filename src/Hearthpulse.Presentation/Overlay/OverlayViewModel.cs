@@ -511,23 +511,16 @@ public sealed partial class OverlayViewModel : Observable
     };
 
     /// <summary>
-    /// A Monte Carlo result cannot prove 0% or 100%: show open bounds unless the odds came from an exact board
-    /// (empty board, <see cref="Hearthpulse.Core.Battlegrounds.CombatOdds.Runs"/> == 0).
+    /// A share of the simulated fights: whole percents ("66%"), one decimal under 1% and over 99% ("0.4%", "99.6%"). A Monte
+    /// Carlo result cannot prove 0% or 100%: show open bounds unless the odds came from an exact board (empty board,
+    /// <see cref="Hearthpulse.Core.Battlegrounds.CombatOdds.Runs"/> == 0).
     /// </summary>
-    private static string OddsPercent(double value, int runs)
-    {
-        if (runs <= 0)
-        {
-            return OverlayFormat.Percent(value);
-        }
-
-        if (value < OverlayFormat.HalfStep)
-        {
-            return OverlayFormat.Below(0.001, 1);
-        }
-
-        return value > 0.9995 ? OverlayFormat.Above(0.999, 1) : OverlayFormat.Percent(value, 1);
-    }
+    private static string OddsPercent(double value, int runs) =>
+        runs <= 0 ? OverlayFormat.Percent(value)
+        : value < OverlayFormat.HalfStep ? OverlayFormat.Below(0.001, 1)
+        : value > 0.9995 ? OverlayFormat.Above(0.999, 1)
+        // Whole from what rounds to 1%, so 0.97% shows as "1%" rather than "1.0%" (and 99.03% as "99%").
+        : OverlayFormat.Percent(value, value is < 0.0095 or > 0.9905 ? 1 : 0);
 
     private static string Ordinal(int n) => n switch
     {

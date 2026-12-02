@@ -33,7 +33,14 @@ public static class CardArt
 
     private const int MaxAbsent = 4096;
 
+    /// <summary>
+    /// The hover preview's 512 px Battlegrounds renders (about 1.5 MB decoded each) are kept apart, the last few only: in
+    /// <see cref="Memory"/> a dozen hovers would push out the hundred list pictures of the minion pool.
+    /// </summary>
+    private const long MaxCachedZoomBytes = 8L * 1024 * 1024;
+
     private static readonly SizedCache<ImageSource> Memory = new(MaxCachedBytes, PixelBytes);
+    private static readonly SizedCache<ImageSource> Zooms = new(MaxCachedZoomBytes, PixelBytes);
     private static readonly ConcurrentDictionary<string, Task<ImageSource?>> Pending = new();
     private static readonly ConcurrentDictionary<string, bool> Unreadable = new();
     private static readonly CardImageFiles Files = new(downloads: 6);
@@ -84,6 +91,9 @@ public static class CardArt
     public static readonly DependencyProperty SplashProperty = Register("Splash", ArtKind.Splash);
     public static readonly DependencyProperty CardProperty = Register("Card", ArtKind.Card);
 
+    /// <summary>A Battlegrounds card's 512 px render for the hover preview, or its 256 px one where there is none (404, offline).</summary>
+    public static readonly DependencyProperty BattlegroundsZoomProperty = Register("BattlegroundsZoom", ArtKind.BattlegroundsZoom);
+
     public static string? GetTile(DependencyObject d) => (string?)d.GetValue(TileProperty);
     public static void SetTile(DependencyObject d, string? value) => d.SetValue(TileProperty, value);
     public static string? GetPortrait(DependencyObject d) => (string?)d.GetValue(PortraitProperty);
@@ -94,6 +104,8 @@ public static class CardArt
     public static void SetSplash(DependencyObject d, string? value) => d.SetValue(SplashProperty, value);
     public static string? GetCard(DependencyObject d) => (string?)d.GetValue(CardProperty);
     public static void SetCard(DependencyObject d, string? value) => d.SetValue(CardProperty, value);
+    public static string? GetBattlegroundsZoom(DependencyObject d) => (string?)d.GetValue(BattlegroundsZoomProperty);
+    public static void SetBattlegroundsZoom(DependencyObject d, string? value) => d.SetValue(BattlegroundsZoomProperty, value);
 
     /// <summary>
     /// A border's background in the hero's colours: a small patch of its splash art magnified across the border, which
@@ -161,8 +173,7 @@ public static class CardArt
             return;
         }
 
-        var key = Key(kind, cardId);
-        if (Memory.TryGetValue(key, out var cached))
+        if (TryGetCached(kind, cardId, out var cached))
         {
             // Seen before: drawn at once, never animated, so a list shown again does not flicker.
             SetSource(target, cached);
@@ -170,7 +181,7 @@ public static class CardArt
         }
 
         SetSource(target, null);
-        var image = await GetAsync(kind, cardId);
+        var image = kind == ArtKind.BattlegroundsZoom ? await GetZoomAsync(cardId) : await GetAsync(kind, cardId);
         // The element may have been recycled for another card while we were downloading.
         if (Equals(target.GetValue(PropertyFor(kind)), cardId))
         {
@@ -197,7 +208,27 @@ public static class CardArt
 
     /// <summary>The art the memory cache holds for the card, if it does (shown at once by the attached properties).</summary>
     internal static bool TryGetCached(ArtKind kind, string cardId, [NotNullWhen(true)] out ImageSource? image) =>
-        Memory.TryGetValue(Key(kind, cardId), out image);
+        CacheOf(kind).TryGetValue(Key(kind, cardId), out image);
+
+    private static SizedCache<ImageSource> CacheOf(ArtKind kind) => kind == ArtKind.BattlegroundsZoom ? Zooms : Memory;
+
+    /// <summary>
+    /// How wide an image of <paramref name="kind"/> is decoded: deck tiles and Constructed renders at their 256, splash art
+    /// and the Battlegrounds preview at 512 (sharp at 280 units on any screen), list pictures at 200.
+    /// </summary>
+    internal static int DecodeWidth(ArtKind kind) => kind switch
+    {
+        ArtKind.Tile or ArtKind.Card => 256,
+        ArtKind.Splash or ArtKind.BattlegroundsZoom => 512,
+        _ => 200,
+    };
+
+    /// <summary>
+    /// A Battlegrounds card's hover preview: the 512 px render, or the 256 px one the lists use when HearthstoneJSON has
+    /// no 512 px render or cannot be reached.
+    /// </summary>
+    internal static async Task<ImageSource?> GetZoomAsync(string cardId) =>
+        await GetAsync(ArtKind.BattlegroundsZoom, cardId).ConfigureAwait(false) ?? await GetAsync(ArtKind.BattlegroundsCard, cardId).ConfigureAwait(false);
 
     /// <summary>The fade running on an image element's opacity, so a new card for the element can stop it.</summary>
     private static readonly DependencyProperty FadeProperty =
@@ -260,6 +291,7 @@ public static class CardArt
         ArtKind.Portrait => PortraitProperty,
         ArtKind.Splash => SplashProperty,
         ArtKind.Card => CardProperty,
+        ArtKind.BattlegroundsZoom => BattlegroundsZoomProperty,
         _ => BattlegroundsCardProperty,
     };
 
@@ -305,7 +337,7 @@ public static class CardArt
 
         // Art already in memory is that image: a load that finished a moment ago is not decoded again (a second, different
         // image would replace the one the screen already shows).
-        if (Memory.TryGetValue(key, out var cached))
+        if (CacheOf(kind).TryGetValue(key, out var cached))
         {
             return Task.FromResult<ImageSource?>(cached);
         }
@@ -328,9 +360,9 @@ public static class CardArt
     }
 
     /// <summary>Caches the image; the least recently used ones go when the cache is full.</summary>
-    private static void Remember(string key, ImageSource image)
+    private static void Remember(ArtKind kind, string key, ImageSource image)
     {
-        Memory.Set(key, image);
+        CacheOf(kind).Set(key, image);
         Absent.Found(key);
     }
 
@@ -358,8 +390,9 @@ public static class CardArt
             if (!exists && Http is { } http)
             {
                 // A page hero's splash has no fallback: without HearthstoneJSON's art the page keeps its stone (a Battlegrounds
-                // card picture from another source would not fit the backdrop).
-                await Files.EnsureArtAsync(http, url, file, kind is ArtKind.Card or ArtKind.Splash ? null : () => FallbackUrl?.Invoke(cardId)).ConfigureAwait(false);
+                // card picture from another source would not fit the backdrop). Nor has the preview's 512 px render: without
+                // it the preview takes the lists' 256 px one (GetZoomAsync), never a smaller picture under the 512 px name.
+                await Files.EnsureArtAsync(http, url, file, kind is ArtKind.Card or ArtKind.Splash or ArtKind.BattlegroundsZoom ? null : () => FallbackUrl?.Invoke(cardId)).ConfigureAwait(false);
                 exists = fileExists(file);
             }
 
@@ -386,7 +419,7 @@ public static class CardArt
 
         if (image is not null)
         {
-            Remember(Key(kind, cardId), image);
+            Remember(kind, Key(kind, cardId), image);
         }
         else
         {
@@ -426,7 +459,7 @@ public static class CardArt
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;
         bitmap.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-        bitmap.DecodePixelWidth = kind switch { ArtKind.Tile or ArtKind.Card => 256, ArtKind.Splash => 512, _ => 200 };
+        bitmap.DecodePixelWidth = DecodeWidth(kind);
         bitmap.UriSource = new Uri(file);
         bitmap.EndInit();
         bitmap.Freeze();

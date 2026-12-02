@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -6,7 +7,10 @@ using System.Windows.Threading;
 using Hearthpulse.App.Infrastructure;
 using Hearthpulse.App.Overlay;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Localization;
+using Hearthpulse.Core.Tracking;
+using Hearthpulse.Core.Tracking.Counters;
 using WpfOverlay = Hearthpulse.App.Overlay.OverlayViewModel;
 using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
 
@@ -14,10 +18,133 @@ namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
 /// Panels move and resize during a game while Ctrl is held over them: the corner marker's size steps, the one-time tip
-/// in both view-model flavours, and the WPF panel template (marker, hint, a drag that loses the mouse).
+/// in both view-model flavours, the WPF panel template (marker, hint, a drag that loses the mouse), and the Battlegrounds
+/// counters, which move by their grip and from a chip only once the press moves.
 /// </summary>
 public sealed class OverlayMoveResizeTests
 {
+    [Fact]
+    public void A_press_drags_by_the_panels_rules_in_both_flavours()
+    {
+        foreach (var press in new Func<bool, bool, bool, bool, bool, bool, string>[]
+                 {
+                     (b, t, h, c, a, d) => Hearthpulse.App.Overlay.PanelArming.Press(b, t, h, c, a, d).ToString(),
+                     (b, t, h, c, a, d) => Hearthpulse.UI.Overlay.PanelArming.Press(b, t, h, c, a, d).ToString(),
+                 })
+        {
+            // (button, tag, handle, corner, armed, drags from content)
+            Assert.Equal("None", press(true, true, false, false, true, true));       // the tag's buttons click
+            Assert.Equal("Drag", press(false, false, true, false, false, true));     // the grip needs no Ctrl
+            Assert.Equal("None", press(true, false, false, false, false, true));     // locked: the chip clicks
+            Assert.Equal("Pending", press(true, false, false, false, true, true));   // armed: a click unless it moves
+            Assert.Equal("Drag", press(false, false, false, true, true, true));      // the corner marker resizes at once
+            Assert.Equal("None", press(true, false, false, false, true, false));     // other panels' buttons click
+            Assert.Equal("Drag", press(false, false, false, false, true, false));
+            Assert.Equal("None", press(false, false, false, false, false, false));
+        }
+
+        Assert.False(Hearthpulse.App.Overlay.PanelArming.Dragged(2, 3));
+        Assert.True(Hearthpulse.App.Overlay.PanelArming.Dragged(4, 0));
+        Assert.True(Hearthpulse.UI.Overlay.PanelArming.Dragged(-3, -3));
+    }
+
+    /// <summary>
+    /// The WPF Battlegrounds counters (AC14): the grip drags the panel without Ctrl or unlocking and saves its place;
+    /// locked, a press on a chip is the chip's; armed, the chip's press waits and becomes a drag once it moves 4 units (no
+    /// shield over the chips, so a press that does not move reaches the chip); the tag's buttons still click. The chip is a
+    /// button that clicks on release, so the drag can take the press back. With no window the presses read the mouse at
+    /// (0, 0), so the moves go straight to <see cref="MovablePanel.DragTo"/>.
+    /// </summary>
+    [Fact]
+    public void Wpf_counters_move_by_their_grip_and_from_a_chip_only_once_the_press_moves() => WpfThread.Run(WpfCounters);
+
+    private static void WpfCounters()
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Resources.MergedDictionaries.Add(ThemeEngine.Build(ThemePalette.Resolve("Tavern", 0, 0, 1)));
+        var model = new WpfOverlay();
+        var settings = new AppSettings { ShowTurnTimer = false };
+        var window = new OverlayWindow(model, settings);
+        var root = (FrameworkElement)window.Content;
+        var counter = new CounterView("bg-test", "Tavern spells", "+3/+3", null, false, null, "Tavern spells cast", ["2 this game"], true);
+        var bg = new BattlegroundsView(11, 5, 6, "TB_BaconShop_HERO_72", 5, 2, 6, false, false, false, [], ["BEAST"], true, [], [], [], [], null, 0, [], [])
+        {
+            Counters = [counter],
+        };
+        model.Update(LiveSnapshot.Empty with { InGame = true, Battlegrounds = bg }, CardDb.Empty, settings, null);
+        root.Measure(new Size(1920, 1080));
+        root.Arrange(new Rect(0, 0, 1920, 1080));
+        Idle();
+        root.UpdateLayout();
+        var panel = Descendants<MovablePanel>(root).Single(p => p.Id == "bg-counters");
+        Assert.True(panel.Shown);
+        Assert.True(panel.DragsFromContent);
+        var grip = (Border)window.FindName("BgCountersGrip");
+        Assert.True(MovablePanel.GetMoveHandle(grip));
+        Assert.True(OverlayHit.GetInteractive(grip));
+        Assert.Equal(Cursors.SizeAll, grip.Cursor);
+        Assert.Equal("Drag to move the counters", grip.ToolTip);
+        Assert.Equal("Move counters", AutomationProperties.GetName(grip));
+        var chip = Descendants<Button>(panel).Single(b => AutomationProperties.GetName(b) == "Tavern spells");
+        Assert.Equal(ClickMode.Release, chip.ClickMode);
+        Assert.Same(model.ToggleBgCounter, chip.Command);
+        Assert.Equal("bg-test", chip.CommandParameter);
+        PanelPlacement? saved = null;
+        panel.PlacementChanged += (_, placement) => saved = placement;
+
+        // The grip, locked: a drag at once, saved where it ends.
+        Assert.True(Press(Descendants<TextBlock>(grip).Single()).Handled);
+        Assert.True(panel.IsDragging);
+        panel.DragTo(new Point(300, -200));
+        Release(panel);
+        Assert.False(panel.IsDragging);
+        Assert.NotNull(saved);
+
+        // Locked: the chip's press is the chip's, and no move makes it a drag.
+        saved = null;
+        var title = Descendants<TextBlock>(chip).First(t => t.Text == "Tavern spells");
+        Assert.False(Press(title).Handled);
+        panel.DragTo(new Point(40, 0));
+        Assert.False(panel.IsDragging);
+        Release(panel);
+        Assert.Null(saved);
+
+        // Armed: no shield over the chips; the press waits, 2 units is still a click, 4 a drag.
+        panel.IsDragArmed = true;
+        root.UpdateLayout();
+        Assert.Equal(Visibility.Collapsed, Part(panel, "Shield").Visibility);
+        Assert.False(Press(title).Handled);
+        panel.DragTo(new Point(2, 1));
+        Assert.False(panel.IsDragging);
+        panel.DragTo(new Point(10, 0));
+        Assert.True(panel.IsDragging);
+        Release(panel);
+        Assert.False(panel.IsDragging);
+        Assert.NotNull(saved);
+
+        // Armed, the tag's buttons click rather than drag.
+        Assert.False(Press(Part(panel, "PART_Larger")).Handled);
+        Assert.False(panel.IsDragging);
+        window.Close();
+
+        static FrameworkElement Part(MovablePanel panel, string name) => (FrameworkElement)panel.Template.FindName(name, panel);
+    }
+
+    /// <summary>
+    /// A left press as the mouse gives it: PreviewMouseDown tunnels to <paramref name="source"/>, each element on the way
+    /// raising its own PreviewMouseLeftButtonDown with it as the original source.
+    /// </summary>
+    private static MouseButtonEventArgs Press(UIElement source)
+    {
+        var press = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = Mouse.PreviewMouseDownEvent };
+        source.RaiseEvent(press);
+        return press;
+    }
+
+    private static void Release(UIElement panel) =>
+        panel.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent });
+
     private delegate double CornerScale(double scale, double width, double height, double dx, double dy);
 
     [Fact]

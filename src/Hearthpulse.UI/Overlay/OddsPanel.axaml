@@ -1,56 +1,69 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="using:Hearthpulse.UI.Overlay"
-             xmlns:c="using:Hearthpulse.UI.Controls"
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
              x:Class="Hearthpulse.UI.Overlay.OddsPanel"
              x:DataType="o:OverlayViewModel">
-    <!-- Simulated combat odds (MovablePanel "odds" and the OBS window "Hearthpulse — Combat odds", docs/streaming.md): one row
-         of up to five cells - you kill, win, tie, loss, you die (a lethal cell at 0 is gone) - with the damage range under win
-         and loss, the share bar ("≈" at its end when the odds are not exact: effects not simulated or values estimated, named
-         in its tooltip), and a bottom line only while the hero damage cap cuts the damage shown; a red edge while the fight
-         can kill the player. Width follows the content: at least 360, each
-         cell at most 84 with its label and damage
-         wrapping inside it, so five cells and two dividers stay under the card's 500 (494 at most). DataContext: OverlayViewModel (inherited). Tokens only.
-         Same tree as the WPF OddsPanel.xaml. -->
+    <!-- Simulated combat odds (MovablePanel "odds" and the OBS window "Hearthpulse — Combat odds", docs/streaming.md), two rows
+         in at most 64 units: the win share, the share bar (win, tie, loss), the loss share and "≈" when the odds are not exact
+         (effects not simulated or values estimated, named in its tooltip); under them the damage you deal (8 fights in 10)
+         with the cap's glyph while the hero damage cap cuts it and a skull chip with the share of fights that kill the
+         opponent, the tie share, and the damage you take with its cap's glyph and the share of fights that kill you. A red
+         edge while the fight can kill the player. Compact: the top row only. 320 to 420 wide. The bar grows in from the left
+         once per fight (OddsPanel.Fight). DataContext: OverlayViewModel (inherited). Tokens only. Same tree as the WPF
+         OddsPanel.xaml. -->
     <UserControl.Resources>
         <i:Truthy x:Key="Truthy" />
         <o:StarShare x:Key="Star" />
     </UserControl.Resources>
     <UserControl.Styles>
-        <Style Selector="StackPanel.cell">
-            <Setter Property="MinWidth" Value="72" />
-            <Setter Property="MaxWidth" Value="84" />
-            <Setter Property="Margin" Value="3,0" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-        </Style>
+        <!-- Line heights are fixed so the two rows keep the card at 62 units whatever the fonts measure -->
         <Style Selector="TextBlock.pct">
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="FontSize" Value="{StaticResource FontSizeIcon}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="ExtraBold" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeHeadline}" />
+            <Setter Property="LineHeight" Value="26" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontFeatures">
+                <FontFeatureCollection>
+                    <FontFeature Tag="tnum" Value="1" />
+                </FontFeatureCollection>
+            </Setter>
         </Style>
-        <Style Selector="TextBlock.cellLabel">
-            <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="Wrap" />
+        <Style Selector="TextBlock.line">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
+            <Setter Property="LineHeight" Value="14" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontFeatures">
+                <FontFeatureCollection>
+                    <FontFeature Tag="tnum" Value="1" />
+                </FontFeatureCollection>
+            </Setter>
         </Style>
-        <Style Selector="TextBlock.cellDamage">
-            <Setter Property="FontSize" Value="{StaticResource FontSizeSmall}" />
+        <Style Selector="TextBlock.damage">
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="MinHeight" Value="16" />
-            <Setter Property="HorizontalAlignment" Value="Center" />
-            <Setter Property="TextAlignment" Value="Center" />
-            <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-        <Style Selector="Border.cellDivider">
-            <Setter Property="Width" Value="1" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="Margin" Value="4,0" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-            <Setter Property="Background" Value="{StaticResource OverlayBorder}" />
+        <Style Selector="TextBlock.share">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="2,0,0,0" />
+        </Style>
+        <Style Selector="TextBlock.icon.glyph">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
+            <Setter Property="LineHeight" Value="14" />
+        </Style>
+        <!-- A skull chip or the cap's glyph: its tooltip needs the pointer over the click-through overlay -->
+        <Style Selector="Border.mark">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Margin" Value="4,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip.ShowDelay" Value="250" />
+        </Style>
+        <Style Selector="Grid.details">
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <!-- The compact panel keeps the top row; the skulls and the cap go with the bottom one, the red edge stays -->
+        <Style Selector="o|MovablePanel.compact Grid.details">
+            <Setter Property="IsVisible" Value="False" />
         </Style>
         <!-- Red edge while the fight can kill the player -->
         <Style Selector="Border.lethal">
@@ -58,63 +71,71 @@
         </Style>
     </UserControl.Styles>
 
-    <Border x:Name="OddsCard" Classes="overlayCard solid" Classes.lethal="{Binding LethalDanger}" Padding="12,8" MinWidth="360" MaxWidth="500" HorizontalAlignment="Left">
+    <Border x:Name="OddsCard" Classes="overlayCard solid" Classes.lethal="{Binding LethalDanger}" Padding="12,8" MinWidth="320" MaxWidth="420" HorizontalAlignment="Left">
         <StackPanel>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <StackPanel Classes="cell" ToolTip.Tip="{i:Loc Overlay.Odds.KillTip}" IsVisible="{Binding OddsKill, Converter={StaticResource Truthy}}">
-                    <TextBlock Text="{Binding OddsKill}" Classes="pct" Foreground="{StaticResource Positive}" />
-                    <TextBlock Text="{i:Loc Overlay.Odds.KillLabel}" Classes="cellLabel" />
-                </StackPanel>
-                <Border Classes="cellDivider" IsVisible="{Binding OddsKill, Converter={StaticResource Truthy}}" />
-                <StackPanel Classes="cell">
-                    <TextBlock Text="{Binding OddsWin}" Classes="pct" Foreground="{StaticResource Positive}" />
-                    <TextBlock Text="{i:Loc Overlay.Odds.Win}" Classes="cellLabel" />
-                    <TextBlock Text="{Binding OddsDamageWin}" ToolTip.Tip="{Binding OddsDamageWinTip}" Classes="cellDamage" Foreground="{StaticResource Positive}" />
-                </StackPanel>
-                <StackPanel Classes="cell">
-                    <TextBlock Text="{Binding OddsTie}" Classes="pct" Foreground="{StaticResource Muted}" />
-                    <TextBlock Text="{i:Loc Overlay.Odds.Tie}" Classes="cellLabel" />
-                </StackPanel>
-                <StackPanel Classes="cell">
-                    <TextBlock Text="{Binding OddsLoss}" Classes="pct" Foreground="{StaticResource Negative}" />
-                    <TextBlock Text="{i:Loc Overlay.Odds.Loss}" Classes="cellLabel" />
-                    <TextBlock Text="{Binding OddsDamageLoss}" ToolTip.Tip="{Binding OddsDamageLossTip}" Classes="cellDamage" Foreground="{StaticResource Negative}" />
-                </StackPanel>
-                <Border Classes="cellDivider" IsVisible="{Binding OddsLethal, Converter={StaticResource Truthy}}" />
-                <StackPanel Classes="cell" ToolTip.Tip="{i:Loc Overlay.Odds.LethalTip}" IsVisible="{Binding OddsLethal, Converter={StaticResource Truthy}}">
-                    <TextBlock Text="{Binding OddsLethal}" Classes="pct" Foreground="{StaticResource Negative}" />
-                    <TextBlock Text="{i:Loc Overlay.Odds.LethalLabel}" Classes="cellLabel" />
-                </StackPanel>
-            </StackPanel>
-            <!-- The share bar: star columns by the shares, as in WPF, so it takes the card's width and never sets it -->
-            <!-- "≈" at its end when the odds are not exact (effects not simulated, what was estimated: its tooltip, names only). The mark hangs
-                 over the bar's line without adding height: the card keeps its size, only the bar gets shorter. -->
-            <Grid Margin="0,8,0,4">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Border Height="4" CornerRadius="1" ClipToBounds="True" Background="{StaticResource Surface3}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding WinShare, Converter={StaticResource Star}}" />
-                            <ColumnDefinition Width="{Binding TieShare, Converter={StaticResource Star}}" />
-                            <ColumnDefinition Width="{Binding LossShare, Converter={StaticResource Star}}" />
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{StaticResource Positive}" />
-                        <Border Grid.Column="1" Background="{StaticResource Faint}" />
-                        <Border Grid.Column="2" Background="{StaticResource Negative}" />
-                    </Grid>
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                <TextBlock x:Name="WinPct" Text="{Binding OddsWin}" Classes="pct" Foreground="{StaticResource Positive}" />
+                <!-- The share bar: win, tie, loss, a gap between shares that are there, a lit hairline on top -->
+                <Border Grid.Column="1" Height="10" CornerRadius="5" ClipToBounds="True" Margin="12,0" VerticalAlignment="Center" Background="{StaticResource Surface3}">
+                    <Panel>
+                        <Grid x:Name="Shares" RenderTransformOrigin="0%,50%" o:OddsPanel.Fight="{Binding OddsFight}">
+                            <Grid.RenderTransform>
+                                <ScaleTransform />
+                            </Grid.RenderTransform>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding WinShare, Converter={StaticResource Star}}" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="{Binding TieShare, Converter={StaticResource Star}}" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="{Binding LossShare, Converter={StaticResource Star}}" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{StaticResource Positive}" />
+                            <Border Grid.Column="1" Width="2" IsVisible="{Binding OddsWinGap}" />
+                            <Border Grid.Column="2" Background="{StaticResource Muted}" />
+                            <Border Grid.Column="3" Width="2" IsVisible="{Binding OddsTieGap}" />
+                            <Border Grid.Column="4" Background="{StaticResource Negative}" />
+                        </Grid>
+                        <Border Height="1" VerticalAlignment="Top" Background="{StaticResource EdgeLight}" />
+                    </Panel>
                 </Border>
-                <Border x:Name="EstimateMark" Grid.Column="1" Margin="4,-8,0,-8" Padding="2,0" VerticalAlignment="Center" Background="Transparent"
+                <TextBlock x:Name="LossPct" Grid.Column="2" Text="{Binding OddsLoss}" Classes="pct" Foreground="{StaticResource Negative}" />
+                <Border x:Name="EstimateMark" Grid.Column="3" Margin="4,0,0,0" Padding="2,0" VerticalAlignment="Center" Background="Transparent"
                         ToolTip.Tip="{Binding OddsEstimatedTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.Estimated}" o:OverlayHit.Interactive="True"
                         IsVisible="{Binding OddsEstimated}">
                     <TextBlock Text="&#xF0F9E;" Classes="icon" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" />
                 </Border>
             </Grid>
-            <!-- Only while the hero damage cap cuts the damage shown -->
-            <TextBlock Text="{Binding OddsNote}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"
-                       TextWrapping="Wrap" TextAlignment="Center" IsVisible="{Binding OddsNote, Converter={StaticResource Truthy}}" />
+            <Grid x:Name="Details" Classes="details" ColumnDefinitions="Auto,*,Auto">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding OddsWinLine}" ToolTip.Tip="{Binding OddsDamageWinTip}" Classes="line damage" Foreground="{StaticResource Positive}" />
+                    <Border x:Name="DealtCap" Classes="mark" ToolTip.Tip="{Binding OddsNote}" AutomationProperties.Name="{Binding OddsNote}" o:OverlayHit.Interactive="True"
+                            IsVisible="{Binding OddsDealtCapped}">
+                        <TextBlock Text="&#xF0623;" Classes="icon glyph" Foreground="{StaticResource Muted}" />
+                    </Border>
+                    <Border x:Name="KillChip" Classes="mark" ToolTip.Tip="{i:Loc Overlay.Odds.KillTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.KillLabel}"
+                            o:OverlayHit.Interactive="True" IsVisible="{Binding OddsKill, Converter={StaticResource Truthy}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xF068C;" Classes="icon glyph" Foreground="{StaticResource Positive}" />
+                            <TextBlock Text="{Binding OddsKill}" Classes="line share" Foreground="{StaticResource Positive}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <TextBlock x:Name="TieLine" Grid.Column="1" Text="{Binding OddsTieShare}" Classes="line" Foreground="{StaticResource Muted}" HorizontalAlignment="Center" Margin="8,0" />
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <TextBlock Text="{Binding OddsLossLine}" ToolTip.Tip="{Binding OddsDamageLossTip}" Classes="line damage" Foreground="{StaticResource Negative}" />
+                    <Border x:Name="TakenCap" Classes="mark" ToolTip.Tip="{Binding OddsNote}" AutomationProperties.Name="{Binding OddsNote}" o:OverlayHit.Interactive="True"
+                            IsVisible="{Binding OddsTakenCapped}">
+                        <TextBlock Text="&#xF0623;" Classes="icon glyph" Foreground="{StaticResource Muted}" />
+                    </Border>
+                    <Border x:Name="LethalChip" Classes="mark" ToolTip.Tip="{i:Loc Overlay.Odds.LethalTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.LethalLabel}"
+                            o:OverlayHit.Interactive="True" IsVisible="{Binding OddsLethal, Converter={StaticResource Truthy}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xF068C;" Classes="icon glyph" Foreground="{StaticResource Negative}" />
+                            <TextBlock Text="{Binding OddsLethal}" Classes="line share" Foreground="{StaticResource Negative}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Grid>
         </StackPanel>
     </Border>
 </UserControl>
