@@ -1,5 +1,6 @@
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Battlegrounds.Effects.Attack;
+using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 using static Hearthpulse.Tests.Sim.SimTestKit;
 
 namespace Hearthpulse.Tests.Sim.Attack;
@@ -46,6 +47,37 @@ public sealed class RallyKeywordTests
         Assert.Empty(result.Lines("reborn their"));
         var shot = Assert.Single(result.Ours);
         Assert.Equal((6, 5), (shot.Attack, shot.Health));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Sindorei_straight_shot_removes_all_six_bonus_keywords(bool golden)
+    {
+        // Patch 37.2: "Remove all Bonus Keywords" = Taunt, Divine Shield, Windfury, Venomous, Reborn and Resilient. Their wall
+        // keeps Poisonous (not a Bonus Keyword) and never attacks (0 Attack).
+        var all = Keyword.Taunt | Keyword.DivineShield | Keyword.Windfury | Keyword.Venomous | Keyword.Reborn | Keyword.Poisonous;
+        var result = Fight(
+            Side(Minion(golden ? 6 : 3, golden ? 8 : 4, Keyword.DivineShield | Keyword.Windfury, "BG25_016", golden: golden)),
+            Side(Minion(0, 1_000_000, all, "T") with { Resilient = true }),
+            true, Effects(typeof(SindoreiStraightShot)));
+
+        var target = Assert.Single(result.Theirs);
+        Assert.Equal(Keyword.Poisonous, target.Keywords);
+        Assert.False(target.Resilient);
+    }
+
+    [Fact]
+    public void A_shield_sindorei_removes_is_not_lost_for_shield_loss_triggers()
+    {
+        // Assumption (no Sin'dorei fought in the log of 2026-12-02): the Rally takes T's shield without "loses Divine Shield",
+        // so their Hammer Hero gives nothing and T keeps 0 Attack (the Hero later trades with our Straight Shot).
+        var result = Fight(
+            Side(Minion(3, 4, Keyword.DivineShield | Keyword.Windfury, "BG25_016")),
+            Side(Minion(0, 100, Keyword.DivineShield, "T"), Minion(4, 4, cardId: "BG37_019", tribes: Tribe.Mech)),
+            true, Effects(typeof(SindoreiStraightShot), typeof(HammerHero)));
+
+        Assert.Equal(0, result.Theirs.Single(m => m.CardId == "T").Attack);
     }
 
     // ------------------------------------------------------------------------------------------- Bile Spitter

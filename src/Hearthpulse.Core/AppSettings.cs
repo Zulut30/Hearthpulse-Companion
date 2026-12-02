@@ -167,6 +167,21 @@ public sealed partial class AppSettings
 
     public bool ShowBattlegroundsBar { get; set; } = true;
 
+    /// <summary>
+    /// The Timewarped cards of a Battlegrounds game whose tavern has them ("bg-timewarp-pool", left of the leaderboard):
+    /// each card's tier letter and mean place for the player's board from the Hearthpulse stats pool.
+    /// </summary>
+    public bool ShowTimewarpPool { get; set; } = true;
+
+    /// <summary>
+    /// The player folded the Timewarped cards to their tab (true) or opened them (false), kept between runs; null until
+    /// they choose, when the panel folds where its open list would lie on the leaderboard (screens narrower than 16:9).
+    /// </summary>
+    public bool? TimewarpCollapsed { get; set; }
+
+    /// <summary>A gold ring around a tavern minion whose purchase completes a triple (Battlegrounds, under the pick hints).</summary>
+    public bool ShowTripleGlow { get; set; } = true;
+
     public bool ShowOpponentBoards { get; set; } = true;
 
     /// <summary>How pick suggestions are shown. Settings files written before it held <see cref="ShowHeroPick"/> instead.</summary>
@@ -432,6 +447,12 @@ public sealed partial class AppSettings
 
     /// <summary>1: the turn timers, the end-of-game toast and the Battlegrounds lobby list went off by default (0.16.0).</summary>
     private const int CurrentOverlayDefaults = 1;
+
+    /// <summary>
+    /// Bumped when the overlay density presets take in new panels (<see cref="OverlayDensity.CompactPanels"/>), so a
+    /// player on a preset stays on it (<see cref="OverlayDensity.Upgrade"/>). Absent from older files, so 0.
+    /// </summary>
+    public int OverlayDensityVersion { get; set; }
 
     public bool ShowLeaderboardGuides { get; set; }
 

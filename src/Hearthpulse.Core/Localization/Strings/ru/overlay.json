@@ -17,7 +17,6 @@
   "Overlay.Panel.Toast": "Итоги игры",
 
   "Overlay.Common.Opponent": "Соперник",
-  "Overlay.Common.TavernTier": "Уровень таверны",
 
   "Overlay.Layout.Title": "Режим расстановки",
   "Overlay.Layout.Hint": "Перетаскивайте панели · угол или колесо — размер · Shift+колесо — прозрачность · правый клик — сброс",
@@ -79,14 +78,8 @@
 
   "Overlay.Bar.Turn": "Ход",
   "Overlay.Bar.TurnTip": "Текущий ход",
-  "Overlay.Bar.TierTip": "Нажмите, чтобы увидеть существ этого уровня в вашем лобби. Залитый кружок — ваш уровень таверны.",
-  "Overlay.Bar.TribesTip": "Расы в этом лобби. Сборки на другие расы не показываются.",
-  "Overlay.Bar.TribeFilterTip": "Нажмите, чтобы показать в списке уровня только эту расу; ещё раз — все расы",
   "Overlay.Bar.ReadingLobby": "Лобби считывается…",
   "Overlay.Bar.LobbyReadingOff": "Чтение клиента выключено",
-  "Overlay.Bar.Tavern": "Таверна",
-  "Overlay.Bar.TribesLine": "Расы: {0}",
-  "Overlay.Bar.TribesReading": "Расы: лобби считывается…",
   "Overlay.Bar.Anomaly": "Аномалия",
   "Overlay.Phase.HeroSelection": "Выбор героя",
   "Overlay.Phase.Combat": "Бой",
@@ -98,16 +91,12 @@
 
   "Overlay.Browser.MinionsInLobby": "существа в этом лобби",
   "Overlay.Browser.Title": "Уровень {0}",
-  "Overlay.Browser.Collapse": "Свернуть список",
   "Overlay.Browser.Neutral": "Нейтральные",
   "Overlay.Browser.AllTribes": "Все расы",
   "Overlay.Browser.TavernSpells": "Заклинания таверны",
 
   "Overlay.Badge.BestPick": "ЛУЧШИЙ",
-  "Overlay.Badge.Buy": "КУПИ",
   "Overlay.Badge.AvgPlace": "ср. место",
-  "Overlay.Badge.AvgPlaceLobby": "ср. место, это лобби",
-  "Overlay.Badge.AvgPlaceValue": "{0} ср. место",
   "Overlay.Badge.NoData": "нет данных",
   "Overlay.Badge.NoDataYet": "пока нет данных",
   "Overlay.Badge.PickRate": "выбор {0}",

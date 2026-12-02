@@ -22,8 +22,10 @@ internal sealed class Joyous : CombatEffect
 }
 
 /// <summary>
-/// Hackerfin (BG31_148): "Battlecry: Give your other minions +3/+2. (Improved by each different Bonus Keyword in your
-/// warband!)" Golden: "+6/+4". The captured script data holds the improved value (3/2 on a plain one in a real log).
+/// Hackerfin (BG31_148): "Battlecry: Give your other minions +3/+2. Repeat for each different Bonus Keyword in your
+/// warband." Golden: "+6/+4" (patch 37.2; it was "Improved by each different Bonus Keyword"). The buff is given
+/// 1 + <see cref="BonusKeywords.Distinct"/> times, the count taken once when the Battlecry starts (Hackerfin's own keywords
+/// count: it is in the warband). Script data 3/2 on every Hackerfin of the log of 2026-12-02, else the text.
 /// </summary>
 [CardEffect("BG31_148")]
 internal sealed class Hackerfin : CombatEffect
@@ -31,9 +33,13 @@ internal sealed class Hackerfin : CombatEffect
     public override void Battlecry(Fight fight, Unit self)
     {
         var (attack, health) = DeathKit.Shown(self, (3, 2), (6, 4));
-        foreach (var unit in fight.Alive(self.Side, except: self))
+        var times = 1 + BonusKeywords.Distinct(self.Side);
+        for (var i = 0; i < times; i++)
         {
-            fight.Buff(unit, attack, health);
+            foreach (var unit in fight.Alive(self.Side, except: self))
+            {
+                fight.Buff(unit, attack, health);
+            }
         }
     }
 }

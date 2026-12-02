@@ -43,5 +43,6 @@ public sealed partial class OverlayViewModel
         TrinketRowWidth = PickRowLayout.Trinkets.RowWidth(scale);
         TrinketPickSlot = PickRowLayout.Trinkets.Slot(scale);
         TrinketPickZoom = PickRowLayout.Trinkets.Zoom(scale);
+        UpdateTavernRow(settings);
     }
 }

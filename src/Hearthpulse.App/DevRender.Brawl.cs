@@ -40,6 +40,7 @@ public partial class App
         if (RenderOnly("bgown")) await RenderBgOwnAsync(folder);
         if (RenderOnly("bgicons")) await RenderBgIconsAsync(folder);
         if (RenderOnly("bgleaderboard")) await RenderBgLeaderboardAsync(folder);
+        if (RenderOnly("bgbar")) await RenderBgBarAsync(folder);
         if (RenderOnly("collection")) await RenderCollectionAsync(folder);
         if (RenderOnly("collectionpage")) await RenderCollectionPageAsync(folder);
         if (RenderOnly("sourcecapture"))
@@ -138,6 +139,12 @@ public partial class App
         {
             // The hero and trinket pick badges on made-up offers (DevRender.Picks.cs).
             await RenderPicksAsync(folder);
+        }
+
+        if (RenderOnly("bgshop"))
+        {
+            // The tavern row's capsules, triple rings and Timewarped medals (DevRender.BgShop.cs).
+            await RenderBgShopAsync(folder);
         }
 
         if (RenderOnly("odds"))

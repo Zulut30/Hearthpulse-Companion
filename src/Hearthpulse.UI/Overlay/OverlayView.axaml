@@ -168,14 +168,27 @@
                     <o:MulliganSummary />
                 </o:MovablePanel>
 
+                <!-- ============ Battlegrounds: the minion pool, opened by the bar's "Pool" button: under the bar, 48 right
+                     of the game's centre, so it stays right of the leaderboard and its badges on every screen at overlay scales up
+                     to 1.4. The Timewarped cards at the left edge above the counters (GameSpot: below the leaderboard's last tile
+                     at any overlay scale); open, the list grows up to the bar, and where it would lie on the leaderboard (narrower
+                     than 16:9, a large overlay scale) it starts folded to its tab. Both hold to the screen (FitsHeight): only
+                     their lists scroll. Before "lobby-popup", which draws over them ============ -->
+                <o:MovablePanel Id="bg-minion-pool" Title="{i:Loc Overlay.BgPool.Title}" CanCompact="True" FitsHeight="True" Shown="{Binding ShowMinionPool}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="96,120,0,0">
+                    <o:BgMinionPoolPanel />
+                </o:MovablePanel>
+                <o:MovablePanel Id="bg-timewarp-pool" Title="{i:Loc Overlay.Timewarp.Title}" CanCompact="True" FitsHeight="True" StaysBelow="bgbar" GameSpot="True" Shown="{Binding ShowTimewarpPool}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,112">
+                    <o:BgTimewarpPanel />
+                </o:MovablePanel>
+
                 <!-- ============ Battlegrounds: lobby tribes, tavern tiers and main tribes (top-right: clear of the leaderboard on 16:9,
                      16:10 and 4:3; declared before the bar, so the bar's tier list draws over it) ============ -->
                 <o:MovablePanel Id="bg-lobby" Title="{i:Loc Overlay.BgLobby.Title}" Shown="{Binding ShowBgLobby}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,124,12,0">
                     <o:BgLobbyPanel />
                 </o:MovablePanel>
 
-                <!-- ============ Battlegrounds: slim top bar + minion browser (top-left) ============ -->
-                <o:MovablePanel Id="bgbar" Title="{i:Loc Overlay.Panel.BgBar}" Shown="{Binding ShowBattlegrounds}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10,0,0">
+                <!-- ============ Battlegrounds: slim top bar (top-left); its "Pool" button opens "bg-minion-pool" ============ -->
+                <o:MovablePanel Id="bgbar" Title="{i:Loc Overlay.Panel.BgBar}" CanCompact="True" Shown="{Binding ShowBattlegrounds}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10,0,0">
                     <o:BattlegroundsBarPanel />
                 </o:MovablePanel>
 
@@ -183,8 +196,11 @@
                 <o:MovablePanel Id="hero-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.HeroPick}" GameAnchored="True" MinWidth="{Binding HeroRowWidth}" Shown="{Binding ShowHeroPick}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="14,212,0,0">
                     <!-- Where the numbers come from and what the tier letters mean: the tier badge's tooltip -->
                     <StackPanel>
-                        <!-- One slot per hero of the game: the step undoes the overlay scale, and the badges stop growing at their step (PickRowLayout) -->
-                        <LayoutTransformControl Name="HeroPickRow" HorizontalAlignment="Center" LayoutTransform="{Binding HeroPickZoom, Converter={StaticResource ZoomTransform}}">
+                        <!-- One slot per hero of the game: the step undoes the overlay scale, and the badges stop growing at their step (PickRowLayout).
+                             No layout rounding: a slot is often a fraction of a unit wide (212.5 at 160%), and rounding each one
+                             walked the medals off their heroes by up to two units. -->
+                        <LayoutTransformControl Name="HeroPickRow" HorizontalAlignment="Center" LayoutTransform="{Binding HeroPickZoom, Converter={StaticResource ZoomTransform}}"
+                                                UseLayoutRounding="False">
                             <ItemsControl ItemsSource="{Binding HeroPicks}" ItemTemplate="{StaticResource HeroPickTemplate}" ItemsPanel="{StaticResource HRow}">
                                 <ItemsControl.Styles>
                                     <Style Selector="ItemsControl > ContentPresenter">
@@ -225,17 +241,46 @@
                     </StackPanel>
                 </o:MovablePanel>
 
-                <!-- ============ Battlegrounds: buy hints over the tavern row (HDT: row top 0.297H, pitch 138) ============ -->
-                <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" MinWidth="966" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
-                    <StackPanel>
-                        <ItemsControl ItemsSource="{Binding ShopBadges}" ItemTemplate="{StaticResource ShopBadgeTemplate}" Width="966" Height="40">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Panel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </StackPanel>
+                <!-- ============ Battlegrounds: buy hints over the tavern row (HDT: row top 0.297H, pitch 138): capsules on the top 40,
+                     the triple rings around the minions under them (50…238), and while the Timewarped tavern is open its medals
+                     or one line of why there are none, in the capsules' place ============ -->
+                <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" GameAnchored="True" MinWidth="{Binding TavernRowWidth}" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
+                    <!-- In screen units: the row undoes the overlay scale, so its slots and rings stay on the game's cards at any scale -->
+                    <LayoutTransformControl Name="TavernRow" HorizontalAlignment="Center" LayoutTransform="{Binding TavernRowZoom, Converter={StaticResource ZoomTransform}}">
+                        <Panel Width="{x:Static o:OverlayViewModel.ShopRowWidth}" Height="238">
+                            <ItemsControl Name="ShopGlows" ItemsSource="{Binding ShopGlows}" ItemTemplate="{StaticResource ShopGlowTemplate}" IsHitTestVisible="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.Styles>
+                                    <Style Selector="ItemsControl#ShopGlows > ContentPresenter">
+                                        <Setter Property="Canvas.Top" Value="{x:Static o:OverlayViewModel.TripleGlowTop}" />
+                                    </Style>
+                                </ItemsControl.Styles>
+                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding ShopBadges}" ItemTemplate="{StaticResource ShopBadgeTemplate}" Height="40" VerticalAlignment="Top">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Panel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <ItemsControl Name="TimewarpMarks" ItemsSource="{Binding TimewarpMarks}" ItemTemplate="{StaticResource TimewarpMarkTemplate}" Height="40" VerticalAlignment="Top">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Panel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <Border Name="TimewarpOfferState" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Classes="noteChip"
+                                    RenderTransformOrigin="50%,0%" RenderTransform="{Binding TavernMarkZoom, Converter={StaticResource ZoomTransform}}"
+                                    IsVisible="{Binding TimewarpOfferState, Converter={StaticResource Truthy}}">
+                                <TextBlock Text="{Binding TimewarpOfferState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" />
+                            </Border>
+                        </Panel>
+                    </LayoutTransformControl>
                 </o:MovablePanel>
 
                 <!-- ============ Battlegrounds: simulated combat odds (top centre, during combat) ============ -->

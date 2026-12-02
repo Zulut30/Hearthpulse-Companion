@@ -171,6 +171,8 @@
                 <TextBlock Text="{i:Loc Settings.Overlay.Battlegrounds}" Classes="label settingGroup" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.Overlay.TopBar}" IsChecked="{Binding ShowBattlegroundsBar}" Margin="0,0,0,14"
                           ToolTip.Tip="{i:Loc Settings.Overlay.TopBarTip}" />
+                <CheckBox Classes="switch" Content="{i:Loc Settings.Overlay.Timewarped}" IsChecked="{Binding ShowTimewarpPool}" Margin="0,0,0,14"
+                          ToolTip.Tip="{i:Loc Settings.Overlay.TimewarpedTip}" />
                 <!-- Pick suggestions: badges over heroes, trinkets, tavern minions and every Discover. Each option explains itself
                      in its tooltip (same texts as the Windows app). Each radio's Tag is applied in MainView.Settings.cs. -->
                 <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,14">
@@ -189,6 +191,8 @@
                         </WrapPanel>
                     </Border>
                 </Grid>
+                <CheckBox Classes="switch" Content="{i:Loc Settings.Overlay.TripleGlow}" IsChecked="{Binding ShowTripleGlow}" Margin="0,0,0,14"
+                          ToolTip.Tip="{i:Loc Settings.Overlay.TripleGlowTip}" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.Overlay.Boards}" IsChecked="{Binding ShowOpponentBoards}" Margin="0,0,0,14"
                           ToolTip.Tip="{i:Loc Settings.Overlay.BoardsTip}" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.Overlay.Lobby}" IsChecked="{Binding ShowLobbyPanel}" Margin="0,0,0,14"

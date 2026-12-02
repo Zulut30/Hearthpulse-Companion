@@ -17,7 +17,6 @@
   "Overlay.Panel.Toast": "Game summary",
 
   "Overlay.Common.Opponent": "Opponent",
-  "Overlay.Common.TavernTier": "Tavern tier",
 
   "Overlay.Layout.Title": "Layout mode",
   "Overlay.Layout.Hint": "Drag panels · corner or scroll to resize · Shift+scroll to dim · right-click to reset",
@@ -79,14 +78,8 @@
 
   "Overlay.Bar.Turn": "Turn",
   "Overlay.Bar.TurnTip": "Current turn",
-  "Overlay.Bar.TierTip": "Click to see this tier's minions in your lobby. Filled = your tavern tier.",
-  "Overlay.Bar.TribesTip": "Tribes in this lobby. Comps that need other tribes are left out.",
-  "Overlay.Bar.TribeFilterTip": "Click to show only this tribe in the tier list; again for every tribe",
   "Overlay.Bar.ReadingLobby": "Reading the lobby…",
   "Overlay.Bar.LobbyReadingOff": "Client reading is off",
-  "Overlay.Bar.Tavern": "Tavern",
-  "Overlay.Bar.TribesLine": "Tribes: {0}",
-  "Overlay.Bar.TribesReading": "Tribes: reading the lobby…",
   "Overlay.Bar.Anomaly": "Anomaly",
   "Overlay.Phase.HeroSelection": "Hero selection",
   "Overlay.Phase.Combat": "Combat",
@@ -98,16 +91,12 @@
 
   "Overlay.Browser.MinionsInLobby": "minions in this lobby",
   "Overlay.Browser.Title": "Tier {0}",
-  "Overlay.Browser.Collapse": "Collapse the list",
   "Overlay.Browser.Neutral": "Neutral",
   "Overlay.Browser.AllTribes": "All tribes",
   "Overlay.Browser.TavernSpells": "Tavern spells",
 
   "Overlay.Badge.BestPick": "BEST PICK",
-  "Overlay.Badge.Buy": "BUY",
   "Overlay.Badge.AvgPlace": "avg place",
-  "Overlay.Badge.AvgPlaceLobby": "avg place, this lobby",
-  "Overlay.Badge.AvgPlaceValue": "{0} avg place",
   "Overlay.Badge.NoData": "no data",
   "Overlay.Badge.NoDataYet": "no data yet",
   "Overlay.Badge.PickRate": "{0} pick",

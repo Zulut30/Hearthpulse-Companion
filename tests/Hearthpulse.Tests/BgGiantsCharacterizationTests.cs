@@ -177,7 +177,10 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // in the slot of the last Aberration, "Once you have space" summons come after the death phase's Reborn copies and a
         // minion source's go right of it, Bubble Gunner picks among six Bonus Keywords; new effect ids (Prototype Builder,
         // Ancestral Automaton, Auto Assembler, N'Zoth) change the boards. P1 alone (on C1 e38ee372) gives 7842333CCBCE08CB,
-        // P2 alone 62B66DD7FA4AD876; both together (integration of 2026-12-02):
-        Assert.Equal("fights 5BD84B78B8C35B47", actual);
+        // P2 alone 62B66DD7FA4AD876; both together (integration of 2026-12-02, cf8dc0c6) 5BD84B78B8C35B47.
+        // 2026-12-02 (TASK-2026-12-02 P3, patch 37.2): 35 new effect ids of the BG37 pool change the boards and fights; with a
+        // registry without those classes (checked) the fingerprint is C1F6E62C4EF1A36C, the rest being the new numbers of
+        // Goldrinn, Sanguine Champion, Lurking Leviathan, Underrot Spawn's 1/1 Tentacle, Sin'dorei Straight Shot and Hackerfin.
+        Assert.Equal("fights 441879F3DDFBA19A", actual);
     }
 }

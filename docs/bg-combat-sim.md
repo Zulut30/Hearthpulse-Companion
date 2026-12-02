@@ -791,6 +791,9 @@ Glambot, Tidehunter; баланс меняется на сервере), кон�
   ключевое слово, выданное `GiveKeywords`, порядок Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; не при
   призыве с ключевыми словами, не на Reborn-копии, не при удержании многоразового щита (`KeepDivineShield`).
   **Допущение**: Djinni, Duelist, Geopriestess и Cookfire в логе 02.12 ни разу не сработали.
+- **Sin'dorei Straight Shot** («Rally: Remove all Bonus Keywords from the target») снимает и Divine Shield цели через
+  `Fight.RemoveKeywords`; такое снятие не считается «loses Divine Shield» — Hammer Hero, Light Generator и счётчик Bot
+  Launcher стороны цели не срабатывают (**допущение** пакета P3: в логе 02.12 Sin'dorei в бою не встречается).
 - **«Once you have space each combat»** (Diremuck Forager, Prototype Builder, Stormpike/Frostwolf, Tentacular, Rapid
   Reanimation, Automaton Portrait, Boom Controller, Twin Sky Lanterns, Crocheted Sungill, Lock and Load, Boon of
   Beetles). Призыв с местом до первой атаки уже на захваченной доске; иначе он приходит в конце первой фазы смертей,

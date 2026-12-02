@@ -31,7 +31,7 @@ public sealed partial class EffectCardTextGuardTests
     [
         // attack/
         ("BG20_104", "Rally: This plays a Blood Gem on all your other minions.", "Rally: This plays 2 Blood Gems on all your other minions."),
-        ("BG25_016", "Rally: Remove Reborn and Taunt from the target.", "Rally: Remove Reborn and Taunt from the target."),
+        ("BG25_016", "Rally: Remove all Bonus Keywords from the target.", "Rally: Remove all Bonus Keywords from the target."),
         ("BG26_817", "Also damages the enemies next to whomever this attacks.", "Also damages the enemies next to whomever this attacks."),
         ("BG27_017", "Deal damage equal to this minion's Attack to the target and an adjacent minion.", "Deal damage equal to this minion's Attack to the target and its neighbors."),
         ("BG29_816", "Whenever another friendly Dragon attacks, give it +3/+1.", "Whenever another friendly Dragon attacks, give it +6/+2."),
@@ -80,16 +80,16 @@ public sealed partial class EffectCardTextGuardTests
         ("BG35_604", "Deathrattle: Summon two Sewer Rats that summon 2/3 Turtles with Taunt.", "Deathrattle: Summon two Golden Sewer Rats that summon 4/6 Turtles with Taunt."),
         ("BG36_202", "Deathrattle: Give a random friendly Beast +2/+1.", "Deathrattle: Give a random friendly Beast +4/+2."),
         ("BG36_209", "After a friendly minion attacks, your Beetles have +4/+4 this game. Deathrattle: Summon a 2/2 Beetle.", "After a friendly minion attacks, your Beetles have +8/+8 this game. Deathrattle: Summon two 2/2 Beetles."),
-        ("BG36_116", "Deathrattle: Summon an 0/2 Tentacle with Taunt. Give your minions +1 Attack.", "Deathrattle: Summon two 0/2 Tentacles with Taunt. Give your minions +2 Attack."),
+        ("BG36_116", "Deathrattle: Summon a 1/1 Tentacle. Give your minions +1 Attack.", "Deathrattle: Summon two 1/1 Tentacles. Give your minions +2 Attack."),
         ("BG36_MidGameEffect_000t12e", "Reborn. Is Reborn with full stats and Bonus Keywords.", null),
         ("BG36_MidGameEffect_000t2e2", "Deathrattle: Give this minion's max Health to another friendly minion.", null),
         ("BG36_MidGameEffect_000te2", "Deathrattle: Give this minion's Attack to another friendly minion.", null),
         ("BG_BOT_606", "Deathrattle: Deal 4 damage to a random enemy minion.", "Deathrattle: Deal 4 damage to a random enemy minion, twice."),
         ("BG21_006", "Deathrattle: Give this minion's maximum Health to another friendly minion.", "Deathrattle: Give this minion's maximum Health to another friendly minion, twice."),
         ("BGS_008", "Deathrattle: Summon 2 random Deathrattle minions.", "Deathrattle: Summon 4 random Deathrattle minions."),
-        ("BGS_018", "Deathrattle: Your Beasts have +7/+7 until next turn.", "Deathrattle: Your Beasts have +14/+14 until next turn."),
+        ("BGS_018", "Deathrattle: Your Beasts have +5/+5 this game", "Deathrattle: Your Beasts have +10/+10 this game"),
         ("BGS_040", "Deathrattle: Give 3 friendly Dragons Divine Shield.", "Deathrattle: Give 6 friendly Dragons Divine Shield."),
-        ("BG23_017", "Battlecry and Deathrattle: Your Blood Gems give an extra +2/+1 this game.", "Battlecry and Deathrattle: Your Blood Gems give an extra +4/+2 this game."),
+        ("BG23_017", "Battlecry and Deathrattle: Your Blood Gems give an extra +1/+1 this game.", "Battlecry and Deathrattle: Your Blood Gems give an extra +2/+2 this game."),
         ("BG36_205", "This can't gain stats. Deathrattle: Give the minion that killed this +5/+5.", "This can't gain stats. Deathrattle: Give the minion that killed this +10/+10."),
 
         // ongoing/
@@ -107,8 +107,8 @@ public sealed partial class EffectCardTextGuardTests
         ("BG34_403", "Avenge (5): Summon an Eternal Knight. It attacks immediately.", "Avenge (5): Summon a Golden Eternal Knight. It attacks immediately."),
         ("BG34_405", "Has Taunt while this has Divine Shield. Avenge (3): Gain Divine Shield.", "Has Taunt while this has Divine Shield. Avenge (3): Gain Divine Shield."),
         ("BG35_342", "Has +4/+2 for each Deathrattle you've triggered this game", "Has +8/+4 for each Deathrattle you've triggered this game"),
-        ("BG35_602", "Whenever you summon a Beast, give it +3 Attack and improve this permanently.", "Whenever you summon a Beast, give it +6 Attack and improve this permanently."),
-        ("BG35_814", "Once this reaches 6 Attack, gain Divine Shield.", "Once this reaches 6 Attack, gain Divine Shield."),
+        ("BG35_602", "Whenever you summon a Beast, give it +2 Attack and improve this permanently.", "Whenever you summon a Beast, give it +4 Attack and improve this permanently."),
+        ("BG35_814", "Mission: Once this reaches 6 Attack, gain Divine Shield permanently.", "Mission: Once this reaches 6 Attack, gain Divine Shield permanently."),
         ("BG36_113", "Deathrattle: Give your Deity +2/+1.", "Deathrattle: Give your Deity +4/+2."),
         ("BG36_318", "Deathrattle: Give your Deity +2/+1.", "Deathrattle: Give your Deity +4/+2."),
         ("BG36_360t4", "This minion's Divine Shield takes 3 hits to break.", "This minion's Divine Shield takes 4 hits to break."),
@@ -130,7 +130,8 @@ public sealed partial class EffectCardTextGuardTests
         ("TB_BaconShop_HERO_33_Buddy", "Whenever your Amalgam gains stats, this gains them too.", "Whenever your Amalgam gains stats, this gains them twice."),
         ("BG25_013", "Has +1 Attack for each friendly minion that died this combat.", "Has +2 Attack for each friendly minion that died this combat."),
         ("BG36_110", "Battlecry: Give your Deity +2/+1.", "Battlecry: Give your Deity +4/+2."),
-        ("BG31_148", "Battlecry: Give your other minions +3/+2.", "Battlecry: Give your other minions +6/+4."),
+        ("BG31_148", "Battlecry: Give your other minions +3/+2. Repeat for each different Bonus Keyword in your warband.",
+         "Battlecry: Give your other minions +6/+4. Repeat for each different Bonus Keyword in your warband."),
         ("BG25_011", "Battlecry: Your Undead have +1 Attack this game", "Battlecry: Your Undead have +2 Attack this game"),
         ("BG26_963", "Battlecry and Start of Combat: Give your other Dragons +1/+1.", "Battlecry and Start of Combat: Give your other Dragons +2/+2."),
         ("BG36_360", "This has a different Dark Gift, stats, and Tier each game!", "This has a different Dark Gift, stats, and Tier each game!"),
@@ -475,6 +476,7 @@ public sealed partial class EffectCardTextGuardTests
         (Tokens.EternalKnightId, golden => Tokens.EternalKnight(golden)),
         (Tokens.TastyLobsterId, golden => Tokens.TastyLobster(golden)),
         (Tokens.AmalgamId, golden => Tokens.Amalgam(golden)),
+        (Tokens.MonkeyId, golden => Tokens.Monkey(golden)),
     ];
 
     private static readonly string[] EffectNamespaces =

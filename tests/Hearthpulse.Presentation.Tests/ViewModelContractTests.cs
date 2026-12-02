@@ -442,14 +442,15 @@ public sealed class ViewModelContractTests
         };
         model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true }, CardDb.Empty, new AppSettings(), null);
 
-        // A tribe chip opens the list at the player's tier with that tribe only; the same chip again shows every tribe.
-        Assert.Equal(new[] { "BEAST", "DRAGON" }, ((IEnumerable<dynamic>)model.TribeChips).Select(c => (string)c.Key));
+        // A tribe chip opens the list at the player's tier with that tribe only; the same chip again shows every tribe
+        // ("All tribes", the first chip, lit again).
+        Assert.Equal(new[] { string.Empty, "BEAST", "DRAGON" }, ((IEnumerable<dynamic>)model.TribeChips).Select(c => (string)c.Key));
         model.SelectTribe.Execute("BEAST");
         Assert.Equal("BEAST", ((IEnumerable<dynamic>)model.TribeChips).Single(c => (bool)c.Selected).Key);
         Assert.Equal(4, (int)model.SelectedTier);
         Assert.Equal("Tier 4", (string)model.BrowserTitle);
         model.SelectTribe.Execute("BEAST");
-        Assert.DoesNotContain((IEnumerable<dynamic>)model.TribeChips, c => (bool)c.Selected);
+        Assert.Equal(string.Empty, ((IEnumerable<dynamic>)model.TribeChips).Single(c => (bool)c.Selected).Key);
         model.CloseBrowser.Execute(null);
         Assert.Equal(0, (int)model.SelectedTier);
 

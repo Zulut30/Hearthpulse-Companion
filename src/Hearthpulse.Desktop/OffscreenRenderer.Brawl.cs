@@ -151,11 +151,27 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
+        if (RenderOnly("bgshop"))
+        {
+            // The tavern row's capsules, triple rings and Timewarped medals (OffscreenRenderer.BgShop.cs).
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderBgShopAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
         if (RenderOnly("odds"))
         {
             // The combat odds and the Battlegrounds bar (OffscreenRenderer.CombatOdds.cs).
             var (overlay, overlayView) = OpenOverlay(host, host.Settings);
             await RenderCombatOddsAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
+        if (RenderOnly("bgbar"))
+        {
+            // The Battlegrounds bar, the minion pool and the Timewarped cards (OffscreenRenderer.BgBar.cs).
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderBgBarAsync(folder, host, host.Settings, overlay, overlayView);
             overlay.Close();
         }
 

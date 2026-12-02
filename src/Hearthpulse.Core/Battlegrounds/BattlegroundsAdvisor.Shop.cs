@@ -6,6 +6,15 @@ namespace Hearthpulse.Core.Battlegrounds;
 /// <summary>Scores the cards on offer (tavern or a Discover-style choice) against the target comp, the board and community data.</summary>
 public sealed partial class BattlegroundsAdvisor
 {
+    /// <summary>
+    /// The board's main tribe for "Fits tribe" and "Board synergy": the race most minions share, amalgams aside, a tie to
+    /// the minion further left. Null on an empty board or one without tribes.
+    /// </summary>
+    public static string? BoardTribe(IReadOnlyList<BgMinion> board, CardDb cards) => board
+        .SelectMany(m => cards.Get(m.CardId)?.Races ?? Array.Empty<string>())
+        .Where(r => r != "ALL")
+        .GroupBy(r => r).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+
     /// <summary>A card on offer: a tavern minion, a tavern spell, or one option of a Discover-style choice.</summary>
     private sealed record Offer(string CardId, string Name, int TechLevel, string CardType, int Cost);
 
@@ -23,10 +32,7 @@ public sealed partial class BattlegroundsAdvisor
             return Array.Empty<ShopPick>();
         }
 
-        var dominantTribe = view.Board
-            .SelectMany(m => cards.Get(m.CardId)?.Races ?? Array.Empty<string>())
-            .Where(r => r != "ALL")
-            .GroupBy(r => r).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+        var dominantTribe = BoardTribe(view.Board, cards);
 
         var picks = new List<ShopPick>();
         var slot = 0;

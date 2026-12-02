@@ -47,10 +47,10 @@ public static class SettingsGroups
             nameof(AppSettings.ShowArenaDraft), nameof(AppSettings.ShowGameToasts),
             nameof(AppSettings.ShowTurnTimer), nameof(AppSettings.ShowOpponentArchetype), nameof(AppSettings.ShowLadderSession),
             nameof(AppSettings.LadderSessionBreakHours), nameof(AppSettings.ShowSecrets), nameof(AppSettings.ShowGraveyard),
-            nameof(AppSettings.ShowLikelyDeck), nameof(AppSettings.ShowBattlegroundsBar), nameof(AppSettings.PickHints),
+            nameof(AppSettings.ShowLikelyDeck), nameof(AppSettings.ShowBattlegroundsBar), nameof(AppSettings.ShowTimewarpPool), nameof(AppSettings.PickHints), nameof(AppSettings.ShowTripleGlow),
             nameof(AppSettings.ShowOpponentBoards), nameof(AppSettings.ShowLobbyPanel), nameof(AppSettings.ShowBgLobbyPanel),
             nameof(AppSettings.ShowBgLeaderboardBadges), nameof(AppSettings.ShowCombatOdds), nameof(AppSettings.ShowSessionPanel),
-            nameof(AppSettings.OverlayPanelsUnlocked), nameof(AppSettings.PanelLooks),
+            nameof(AppSettings.OverlayPanelsUnlocked), nameof(AppSettings.PanelLooks), nameof(AppSettings.TimewarpCollapsed),
         ],
         [Leaderboard] =
         [

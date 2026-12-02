@@ -182,16 +182,6 @@ internal static class RelevanceAuditReasons
                              "258741, hsbg.cards и API; пробел с 26.11, ни за кем",
         ["BG25_HERO_100_Buddy"] = "Festergut (напарник Professor Putricide, в таверне с аномалией Bring in the Buddies): тот же текст и тот же " +
                                   "пробел, что у Timewarped Festergut — частей Undead Creation нет в данных; ни за кем (решение координатора, R11)",
-        // Patch 37.2 [рука] (R10 of the card bgsim-37-2): in combat only a card to the hand, a feeder of "whenever a card is
-        // added to your hand"; labelled None with a *_TAVERN category, the effect is written by the owner, who then removes the line.
-        ["BG37_006"] = "Nonchalant Napper: «Whenever this is attacked, get a random Tavern spell» — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG37_016"] = "Effusive Dancer: Deathrattle даёт Elemental Invocation — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG37_180"] = "Bot Launcher: миссия на потерянные Divine Shield, награда — Magnetic Mechs в руку — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG37_304"] = "Timeless Mount: Deathrattle и Rally дают Echoing Roar — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG37_326"] = "Flying Monkey: Deathrattle даёт Tavern Dish Bananas — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG37_327"] = "Great Direwolf: Rally даёт Goldrinn's Blessing — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG37_514"] = "Ominous Ooze: Deathrattle даёт Growing Ooze — фидер «card added to hand» (P3 задачи bgsim-37-2)",
-        ["BG37_521"] = "Sickly Ooze: Rally даёт Growing Ooze — фидер «card added to hand» (P3 задачи bgsim-37-2)",
     };
 
     /// <summary>A card whose combat part is another card's registered effect: card id → that card.</summary>

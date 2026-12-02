@@ -266,6 +266,7 @@ public sealed partial class OverlayViewModel : Observable
             SelectedTier = SelectedTier == tier ? 0 : tier;
             RebuildBrowser();
             RebuildTiers();
+            RefreshPool();
         });
         FinishLayout = new RelayCommand(() => LayoutEditing = false);
         ResetLayout = new RelayCommand(() => ResetLayoutRequested?.Invoke());
@@ -276,6 +277,7 @@ public sealed partial class OverlayViewModel : Observable
             RebuildTribeChips();
             RebuildBrowser();
             RebuildTiers();
+            RefreshPool();
         });
     }
 
@@ -358,11 +360,13 @@ public sealed partial class OverlayViewModel : Observable
         ShowHeroPick = overlayBg is { IsHeroSelection: true } && ShowPickPanels && overlayBg.HeroOptions.Count > 0;
         var playing = overlayBg is { IsHeroSelection: false, HeroCardId: not null } && ShowPickPanels;
         ShowTrinkets = playing && overlayBg!.TrinketOptions.Count > 0;
-        ShowDiscover = playing && overlayBg!.DiscoverAdvice.Count > 0;
+        ShowDiscover = playing && overlayBg!.DiscoverAdvice.Count > 0 && (ShowBestBadges || !TimewarpOffered(overlayBg));
         _oddsWanted = settings.ShowCombatOdds && bg is { InCombat: true, CombatOdds: not null };
         ShowOdds = _oddsWanted && Lobby is null;
-        // Buy hints sit on the tavern row, so only while recruiting and while no choice covers the shop.
-        ShowShop = playing && !overlayBg!.InCombat && overlayBg.TrinketOptions.Count == 0 && overlayBg.DiscoverOptions.Count == 0 && overlayBg.ShopAdvice.Count > 0;
+        // Buy hints sit on the tavern row, so only while recruiting and while no choice covers the shop; the Timewarped
+        // tavern's options lie on the row itself and get their letters there.
+        ShowShop = playing && !overlayBg!.InCombat && overlayBg.TrinketOptions.Count == 0
+            && (TimewarpOffered(overlayBg) || (overlayBg.DiscoverOptions.Count == 0 && overlayBg.ShopAdvice.Count > 0));
         ShowLobby = bg is { IsHeroSelection: false } && settings.ShowLobbyPanel && bg.Opponents.Count > 0;
         if (bg is not null)
         {
@@ -374,6 +378,8 @@ public sealed partial class OverlayViewModel : Observable
             SelectedTier = 0;
             Browser = Array.Empty<BrowserGroup>();
         }
+
+        UpdateBgPools(bg, overlayBg, settings);
 
         // The session's rating and places while picking a hero, with a rating to show (O-20); with reading the client off
         // no rating will come, and the panel says why in one line, as the main window's rating blocks do (P5).

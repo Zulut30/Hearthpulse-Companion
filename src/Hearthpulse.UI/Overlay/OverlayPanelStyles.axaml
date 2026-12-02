@@ -5,10 +5,10 @@
         xmlns:i="using:Hearthpulse.UI.Infrastructure">
     <!-- The overlay's chip, badge, counter and panel host styles (in WPF they live with the templates in
          OverlayPanels.xaml). The view includes them after OverlayLook.axaml. -->
-    <!-- Tribe chips on the tavern bar: each filters the tier list; the chosen one is filled -->
+    <!-- Tribe chips in the minion pool's head: each filters the pool ("All tribes" first); the chosen one is lit -->
     <Style Selector="Button.tribeChip Border#Chip">
         <Setter Property="Background" Value="{StaticResource Surface3}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource OverlayBorder}" />
     </Style>
     <Style Selector="Button.tribeChip TextBlock#Name">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
@@ -20,10 +20,55 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
     </Style>
     <Style Selector="Button.tribeChip.selected Border#Chip">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
+        <Setter Property="Background" Value="{StaticResource AccentContainer}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
     </Style>
     <Style Selector="Button.tribeChip.selected TextBlock#Name">
-        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+        <Setter Property="Foreground" Value="{StaticResource OnAccentContainer}" />
+    </Style>
+    <!-- The bar's "Pool" button: lit while the minion pool is open; compact keeps the glyph -->
+    <Style Selector="Button.poolButton Border#Chip">
+        <Setter Property="Background" Value="{StaticResource Surface3}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.poolButton TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="Button.poolButton:pointerover Border#Chip">
+        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+    </Style>
+    <Style Selector="Button.poolButton:pointerover TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+    </Style>
+    <Style Selector="Button.poolButton.open Border#Chip">
+        <Setter Property="Background" Value="{StaticResource AccentContainer}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+    </Style>
+    <Style Selector="Button.poolButton.open TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource OnAccentContainer}" />
+    </Style>
+    <Style Selector="o|MovablePanel.compact Button.poolButton TextBlock#Label">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- What the compact bar leaves out: the lobby's tribes and the turn -->
+    <Style Selector="o|MovablePanel.compact StackPanel.fullOnly">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="TextBlock.tnum">
+        <Setter Property="FontFeatures">
+            <FontFeatureCollection>
+                <FontFeature Tag="tnum" Value="1" />
+            </FontFeatureCollection>
+        </Setter>
+    </Style>
+    <!-- A minion card of the pool: 120 x 182, 84 x 127 compact -->
+    <Style Selector="Panel.poolCard">
+        <Setter Property="Width" Value="120" />
+        <Setter Property="Height" Value="182" />
+    </Style>
+    <Style Selector="o|MovablePanel.compact Panel.poolCard">
+        <Setter Property="Width" Value="84" />
+        <Setter Property="Height" Value="127" />
     </Style>
     <!-- A one-line note under or over a row on the game's cards (where the numbers come from, the free games left, the
          Discover title): the overlay card's frame (D5 frame unification: its radius, edge and solid fill) in a slim strip -->
@@ -46,10 +91,17 @@
         <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
 
-    <!-- Tier chips -->
+    <!-- Tier tabs of the minion pool (32) and of the Timewarped cards (small, 28) -->
     <Style Selector="Button.tierChip Border#Chip">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
         <Setter Property="Background" Value="{StaticResource Surface3}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tierChip.small Border#Chip">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="CornerRadius" Value="14" />
     </Style>
     <Style Selector="Button.tierChip TextBlock#Num">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
@@ -61,16 +113,18 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
     </Style>
     <Style Selector="Button.tierChip.current Border#Chip">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
-    </Style>
-    <Style Selector="Button.tierChip.current TextBlock#Num">
-        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     </Style>
     <Style Selector="Button.tierChip.selected Border#Chip">
-        <Setter Property="BorderBrush" Value="{StaticResource Text}" />
+        <Setter Property="Background" Value="{StaticResource Accent}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     </Style>
     <Style Selector="Button.tierChip.selected TextBlock#Num">
-        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+    </Style>
+    <Style Selector="Button.tierChip.locked Border#Chip">
+        <Setter Property="Opacity" Value="0.4" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
     <!-- Pick badges: hero, trinket, discover. Only "Mark the best" (Grid#Surface.marking) singles one out:
@@ -108,37 +162,58 @@
         <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
     </Style>
 
-    <!-- Shop badges: neutral; gold with BUY only for the best buy in "Mark the best" -->
+    <!-- Tavern capsules (design section 6): neutral, the copies as dots (a pair: two filled and one hollow; a triple:
+         three gold and a gold edge); the best buy of "Mark the best" gold with everything on it OnAccent -->
     <Style Selector="Border.shopBadge">
         <Setter Property="Background" Value="{DynamicResource OverlayPanelSolid}" />
         <Setter Property="BorderBrush" Value="{StaticResource OverlayBorder}" />
+        <Setter Property="BorderThickness" Value="1" />
     </Style>
-    <Style Selector="Border.shopBadge TextBlock#Buy">
-        <Setter Property="IsVisible" Value="False" />
+    <Style Selector="Border.shopBadge Ellipse#Dot1, Border.shopBadge Ellipse#Dot2">
+        <Setter Property="Fill" Value="{StaticResource Text}" />
     </Style>
-    <Style Selector="Border.shopBadge TextBlock#Lbl">
-        <Setter Property="Foreground" Value="{StaticResource Text}" />
+    <Style Selector="Border.shopBadge Ellipse#Dot3">
+        <Setter Property="Stroke" Value="{StaticResource Faint}" />
+        <Setter Property="StrokeThickness" Value="1.5" />
     </Style>
-    <Style Selector="Border.shopBadge TextBlock#Data">
-        <Setter Property="FontSize" Value="9.5" />
+    <Style Selector="Border.shopBadge TextBlock#Arm">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
     </Style>
-    <!-- A badge with no tags (stats only) shows its placement at a readable size -->
-    <Style Selector="Border.shopBadge.dataOnly TextBlock#Data">
-        <Setter Property="FontSize" Value="10.5" />
-        <Setter Property="Foreground" Value="{StaticResource Text}" />
+    <Style Selector="Border.shopBadge Rectangle#Rule">
+        <Setter Property="Fill" Value="{StaticResource OverlayBorder}" />
     </Style>
-    <Style Selector="Grid.marking Border.shopBadge.best">
+    <Style Selector="Border.shopBadge TextBlock#Place">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="FontFeatures">
+            <FontFeatureCollection>
+                <FontFeature Tag="tnum" Value="1" />
+            </FontFeatureCollection>
+        </Setter>
+    </Style>
+    <Style Selector="Border.shopBadge.triple">
+        <Setter Property="BorderBrush" Value="{StaticResource TierS}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+    </Style>
+    <Style Selector="Border.shopBadge.triple Ellipse">
+        <Setter Property="Fill" Value="{StaticResource TierS}" />
+        <Setter Property="StrokeThickness" Value="0" />
+    </Style>
+    <Style Selector="Border.shopBadge.best">
         <Setter Property="Background" Value="{StaticResource Accent}" />
         <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     </Style>
-    <Style Selector="Grid.marking Border.shopBadge.best TextBlock">
+    <Style Selector="Border.shopBadge.best TextBlock, Border.shopBadge.best TextBlock#Arm, Border.shopBadge.best TextBlock#Place">
         <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
     </Style>
-    <Style Selector="Grid.marking Border.shopBadge.best TextBlock#Buy">
-        <Setter Property="IsVisible" Value="True" />
+    <Style Selector="Border.shopBadge.best Ellipse#Dot1, Border.shopBadge.best Ellipse#Dot2, Border.shopBadge.best.triple Ellipse#Dot3">
+        <Setter Property="Fill" Value="{StaticResource OnAccent}" />
     </Style>
-
+    <Style Selector="Border.shopBadge.best Ellipse#Dot3">
+        <Setter Property="Stroke" Value="{StaticResource OnAccent}" />
+    </Style>
+    <Style Selector="Border.shopBadge.best Rectangle#Rule">
+        <Setter Property="Fill" Value="{StaticResource OnAccent}" />
+    </Style>
     <!-- Session place chips -->
     <Style Selector="Border.placeChip">
         <Setter Property="Background" Value="{StaticResource NegativeSoft}" />

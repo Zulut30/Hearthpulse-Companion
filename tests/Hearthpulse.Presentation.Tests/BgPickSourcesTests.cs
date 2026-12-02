@@ -8,9 +8,9 @@ using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The hero and trinket badges on external data (docs/bg-meta-sources.md, section 4), in both compiled overlays: a
-/// hero's own comps with their tier, difficulty and advice in the tooltip (comps every hero shares go to the tier
-/// badge's tooltip, O-21); the pick rate in the tooltip; a trinket's source by name and its sample as a lower bound,
+/// The hero and trinket badges on external data (docs/bg-meta-sources.md, section 4), in both compiled overlays: the
+/// hero medal's tooltip with the place in words, the comps with their tier, difficulty and advice, the tier scale and
+/// the pick rate (design section 2 of the overlay redesign); a trinket's source by name and its sample as a lower bound,
 /// never as a count of games, and its date on the badge only while the source is late (O-22).
 /// </summary>
 public sealed class BgPickSourcesTests
@@ -29,7 +29,7 @@ public sealed class BgPickSourcesTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_hero_badge_names_its_own_comps_and_the_tooltip_gives_tier_difficulty_and_advice(bool wpf)
+    public void A_hero_medal_puts_the_place_comps_tier_scale_and_pick_rate_in_its_tooltip(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
@@ -47,15 +47,15 @@ public sealed class BgPickSourcesTests
         var picks = ((IEnumerable<dynamic>)model.HeroPicks).ToList();
         var tiers = Loc.T("Overlay.Tier.Heroes");
         var comps = "Best comps available\n\nDemons - Self damage · tier A · Difficulty: easy\nHurt your own hero.\n\nPool comp";
-        Assert.Equal("Demons - Self damage · Pool comp", (string)picks[0].Comps);
-        Assert.Equal(comps, (string)picks[0].CompsTip);
-        // How often players pick the hero: under the tier scale in the tier badge's tooltip, not a line of the badge.
-        Assert.Equal(tiers + "\n" + Loc.F("Overlay.Badge.PickRate", 0.3.ToString("P0", System.Globalization.CultureInfo.CurrentCulture)), (string)picks[0].TierTip);
-        // No comps: no line and no tooltip.
-        Assert.Equal((string.Empty, string.Empty), ((string)picks[1].Comps, (string)picks[1].CompsTip));
-        // Comps in the order every hero shares (none of the hero's own games behind it): no line, the tier tooltip has them.
-        Assert.Equal((string.Empty, string.Empty), ((string)picks[2].Comps, (string)picks[2].CompsTip));
-        Assert.EndsWith("\n\n" + comps, (string)picks[2].TierTip, StringComparison.Ordinal);
+        string Pick(double rate) => Loc.F("Overlay.Badge.PickRate", rate.ToString("P0", System.Globalization.CultureInfo.CurrentCulture));
+        // The medal holds the letter and the number; the place in words, the comps, the tier scale, the pick rate and
+        // the source are its tooltip, a block each (design section 2). Five tribes known: the lobby's place and the overall one.
+        Assert.Equal(("A", 3.9.ToString("0.00", System.Globalization.CultureInfo.CurrentCulture)), ((string)picks[0].Tier, (string)picks[0].Place));
+        Assert.Equal($"A · average place {3.9:0.00} in this lobby, {4.0:0.00} overall\n\n{comps}\n\n{tiers}\n{Pick(0.3)}\nHearthpulse data", (string)picks[0].TierTip);
+        // No comps: no comps block.
+        Assert.Equal($"B · average place {4.2:0.00} in this lobby, {4.2:0.00} overall\n\n{tiers}\n{Pick(0.2)}\nHearthpulse data", (string)picks[1].TierTip);
+        // Comps in the order every hero shares: still in the tooltip, the medal has no line for them.
+        Assert.Contains(comps, (string)picks[2].TierTip, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -108,25 +108,24 @@ public sealed class BgPickSourcesTests
     }
 
     /// <summary>
-    /// The WPF badge templates built with data (a XAML mistake shows only when the template is loaded): the hero badge
-    /// has its comps line with the tooltip, the trinket badge its date line and its "no data" note; without them those
-    /// lines are absent, and neither badge has a pick rate line.
+    /// The WPF badge templates built with data (a XAML mistake shows only when the template is loaded): the hero medal
+    /// has the letter and the number and nothing else, its tooltip the rest; the trinket badge its date line and its
+    /// "no data" note, without them those lines absent; neither badge has a pick rate line.
     /// </summary>
     [Fact]
-    public void Wpf_badges_show_the_comps_line_and_the_date_line() => WpfThread.RunThemed(() =>
+    public void Wpf_hero_medal_has_two_texts_and_the_trinket_badge_its_date_line() => WpfThread.RunThemed(() =>
     {
         Loc.Instance.SetLanguage(Loc.English);
         var panels = new System.Windows.ResourceDictionary { Source = new Uri("/Hearthpulse;component/Overlay/OverlayPanels.xaml", UriKind.Relative) };
 
-        var hero = Shown(panels, "HeroPickTemplate", new Hearthpulse.App.Overlay.HeroPickCard("HERO_A", "Hero A", "A", "3.90", "avg place", string.Empty, 0,
-            string.Empty, "Demons - Self damage", true, true) { CompsTip = "tip" });
-        var comps = Assert.Single(hero, t => t.Text == "Demons - Self damage");
-        Assert.Equal("tip", comps.ToolTip);
-        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(comps));
-
-        var bare = Shown(panels, "HeroPickTemplate", new Hearthpulse.App.Overlay.HeroPickCard("HERO_B", "Hero B", "B", "4.20", "avg place", string.Empty, 0,
-            string.Empty, string.Empty, false, true));
-        Assert.Equal(["B", "4.20", "avg place"], bare.Select(t => t.Text).Where(t => t.Length > 0 && !t.Any(char.IsSurrogate) && t != Loc.T("Overlay.Badge.BestPick")));
+        // The hero medal: two texts, the letter and the number; everything else is in its tooltip.
+        var hero = Shown(panels, "HeroPickTemplate", new Hearthpulse.App.Overlay.HeroPickCard("HERO_A", "Hero A", "A", "3.90", false, true) { TierTip = "tip" });
+        Assert.Equal(["3.90", "A"], hero.Select(t => t.Text).Where(t => t.Length > 0).Order(StringComparer.Ordinal));
+        var mark = Assert.IsType<Hearthpulse.App.Overlay.TierMark>(Ancestor<Hearthpulse.App.Overlay.TierMark>(hero[0]));
+        Assert.Equal("tip", mark.ToolTip);
+        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(mark));
+        var bare = Shown(panels, "HeroPickTemplate", new Hearthpulse.App.Overlay.HeroPickCard("HERO_B", "Hero B", string.Empty, Loc.T("Overlay.Badge.NoData"), false, false));
+        Assert.Equal(["no data", "–"], bare.Select(t => t.Text).Where(t => t.Length > 0).Order(StringComparer.Ordinal));
 
         var trinket = Shown(panels, "TrinketBadgeTemplate", new Hearthpulse.App.Overlay.TrinketBadge("TRK", "Trinket", "S", "3.47", string.Empty, false, true) { Updated = "data from 15 Nov" });
         Assert.Contains(trinket, t => t.Text == "data from 15 Nov");
@@ -135,6 +134,20 @@ public sealed class BgPickSourcesTests
         var unknown = Shown(panels, "TrinketBadgeTemplate", new Hearthpulse.App.Overlay.TrinketBadge("TRK", "Trinket", "–", "—", "no data", false, false));
         Assert.Contains(unknown, t => t.Text == "no data");
     });
+
+    /// <summary>The nearest <typeparamref name="T"/> up the tree from <paramref name="element"/>.</summary>
+    private static T? Ancestor<T>(System.Windows.DependencyObject element) where T : System.Windows.DependencyObject
+    {
+        for (var e = element; e is not null; e = System.Windows.Media.VisualTreeHelper.GetParent(e))
+        {
+            if (e is T found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>The visible text blocks of a template of the overlay's panels, laid out with <paramref name="item"/>.</summary>
     private static List<System.Windows.Controls.TextBlock> Shown(System.Windows.ResourceDictionary panels, string template, object item)
