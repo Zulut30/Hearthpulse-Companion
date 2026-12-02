@@ -186,6 +186,9 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // Goldrinn casts Goldrinn's Blessing, Hyena +2/+3, Saurolisk +4/+3, Collector's "another Golden minion", golden
         // Geomancer, Prismscale without its old Avenge, Thundering Abomination's "doesn't fit" only for an Undead. Before P4
         // (integration 15e2616a with P1, P2, P3) the fingerprint is 441879F3DDFBA19A.
-        Assert.Equal("fights 378D083F27EA7AC6", actual);
+        // 2026-12-02 (TASK-2026-12-02 P4, excess summons): on a full board every minion of a multi-summon is tried, each refused
+        // one a separate "would summon an excess minion" (real log 2026-12-02, L1364267: Catacomb Crasher twice per Unholy
+        // Ritual); with the old stop at the first refused minion (P4 at b22ec28e) the fingerprint is 378D083F27EA7AC6.
+        Assert.Equal("fights 021D94F220E454B0", actual);
     }
 }
