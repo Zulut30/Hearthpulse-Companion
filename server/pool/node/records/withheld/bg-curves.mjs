@@ -1,8 +1,9 @@
 // Battlegrounds tavern curves from game records (metric bg.curve.records of docs/analytics-metrics.md, task
 // TASK-2026-12-02-bg-overlay-redesign contract K4): per mode and MMR range, on which turn the tavern reached each tier
-// ("tier 3 on turn 3"), with the share of the games that reached the tier and the place of each. Curves ("2-3-5") are not
-// published, `curves` stays empty: a turn of tier 3 minus the curves through it gave one installation's places (review M2
-// of C2; the condition to publish them is in the metric's entry).
+// ("tier 3 on turn 3"), with the share of the games that reached the tier and the place of each.
+// Not published (review M2 of C2, coordinator's decision of round 4): the loader reads views/ only, and this module waits
+// here. A curve or a turn of tier 4 subtracted from a turn of tier 3 gave the places of one installation; the condition
+// to publish again is in the metric's section. `curves` stays empty.
 import { Group } from '../stats.mjs';
 import { answerOf, finishSlices, gameOf, lastPlace, query as battlegroundsQuery, slicesOf } from '../battlegrounds.mjs';
 

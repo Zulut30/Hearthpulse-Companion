@@ -232,7 +232,7 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 | `bg.timewarp.records` | `bg-timewarp` | `mode`, `mmr` | TASK-2026-12-02-bg-overlay-redesign C1 · `bg-rec-timewarp-1` |
 | `bg.comp.records` | `bg-comps` | `mode`, `mmr` | D1 · `bg-rec-comp-1` |
 | `bg.tierup.records` | `bg-tierups` | `mode`, `mmr` | D1 · `bg-rec-tierup-1` |
-| `bg.curve.records` | `bg-curves` | `mode`, `mmr` | C2 of TASK-2026-12-02-bg-overlay-redesign · `bg-rec-curve-1` |
+| `bg.curve.records` | `bg-curves` | `mode`, `mmr` | withheld (C2 of TASK-2026-12-02-bg-overlay-redesign); a later package · a new rules version, not `bg-rec-curve-1` |
 | `bg.heropower.records` | `bg-heropower` | `mode`, `mmr` | C2 of TASK-2026-12-02-bg-overlay-redesign · `bg-rec-heropower-1` |
 | `arena.class.runs` | `arena-classes` | `kind` (`arena` or `underground`) | E1 · `arena-run-1` |
 
@@ -456,7 +456,8 @@ or the games back from a reconnect without a whole list (see there).
 
 ### `bg.curve.records`: tavern curves from records
 
-Status: implemented (rules `bg-rec-curve-1`).
+Status: defined. The pool does not publish this view (below); the rules as C2 built them are kept for the package that
+returns it.
 
 Battlegrounds game records; slices: mode, MMR range, every record as in `bg.tierup.records`, and only a whole list of
 tier-ups counts, by the same rule. `tiers`: for tier t (2–6) and turn k, the games that reached t on turn k, with
@@ -464,19 +465,29 @@ tier-ups counts, by the same rule. `tiers`: for tier t (2–6) and turn k, the g
 Battlegrounds round and a free tier-up counts on its turn, as in `bg.tierup.records`. The games that reached a tier
 carry that view's coordinates (the same records: one fate); the turns of a tier split its games, so a row whose rest
 would be the games of fewer than 5 installations goes with the smallest published row beside it. Rows under the
-threshold count in `suppressed`. Order: by tier and turn. Display: none yet (a later task); the app reads it with
-`OwnBattlegrounds.LoadCurvesAsync`.
+threshold count in `suppressed`. Order: by tier and turn. Display: none.
 
-**Curves are not published** (review M2 of C2, coordinator's decision 2026-12-02): `curves` is an empty list in every
-answer. A curve (the turns of tiers 2, 3 and 4 together, `2-3-5`) lies in three rows, (2, j), (3, k) and (4, m), and
-the nesting check holds a group against one coordinate at a time. With the curve held under its turn of tier 4 only,
-a turn of tier 3 minus the curves through it gave the places of its games that never reached tier 4, of one
-installation too, and only the noise kept that difference inexact. The records still carry the whole list of tier-ups
-(`bg.tierups`), so nothing is lost for later. Condition to publish them: a separate package that makes all three turns
-holders of a curve (`at2`, `at3` and `at4` each a `split` coordinate of the curve, with the groups between them and
-their links to `bg.tierup.records`), an audit (`bgAudit`) over `bg-curves` and `bg-tierups` where part of a turn's
-games never reach tier 4, and a new `rulesVersion`. Until then `server/pool/test/view-bg-curves.test.mjs` checks that
-no answer lists a curve.
+**bg-curves is not published** (review M2 of C2, coordinator's decisions 2026-12-02, rounds 3 and 4). A curve (the
+turns of tiers 2, 3 and 4 together, `2-3-5`) lies in three rows, (2, j), (3, k) and (4, m), and the nesting check
+holds a group against one coordinate at a time: a turn of tier 3 minus the curves through it gave the places of its
+games that never reached tier 4, of one installation too. Without curves the tier rows still leak the same way: the
+games of (4, m) lie in the rows (3, k) of their own turns of tier 3, and nothing nests them, so when every game of
+(4, 6) came through (3, 4), the row (3, 4) minus (4, 6) is the games of (3, 4) that stopped at tier 3. The audit over
+the records finds that set; the published numbers do not show whether the nesting holds. So the whole view is
+withheld, the way a metric that no view computes is: `status: defined`, no `rulesVersion` or `api`, and no module in
+`server/pool/node/records/views/`, the only folder the loader reads. The route answers 404 `unknown_view`, which
+`OwnBattlegrounds.LoadCurvesAsync` reads as `Unsupported` (nothing to show, asked again later). The module waits in
+`server/pool/node/records/withheld/bg-curves.mjs` with its tests; the records still carry the whole list of tier-ups
+(`bg.tierups`), so nothing is lost for later.
+
+Condition to publish it again: a separate package that (1) makes the turns of tiers 2, 3 and 4 all holders of a row
+that lies in them (`at2`, `at3` and `at4` each a `split` coordinate of a curve, and of a tier row the turns of the
+tiers below it, with the groups between them and their links to `bg.tierup.records`), (2) checks with `bgAudit` over
+`bg-curves` and `bg-tierups` the differences between the rows of different tiers, with games that stop at tier 3
+and turns of tier 4 whose games all came through one turn of tier 3, and finds no set, and (3) publishes under a new
+`rulesVersion`, not `bg-rec-curve-1`, moving the module back to `views/`. Until then
+`server/pool/test/view-bg-curves.test.mjs` checks that the pool loads no such view and answers `unknown_view` in every
+window and MMR range.
 
 ### `bg.heropower.records`: hero power presses from records
 
