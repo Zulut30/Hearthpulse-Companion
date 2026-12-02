@@ -39,9 +39,11 @@ account data, no cookie and nothing about your games). Russian archetype names: 
 dictionary (api.blizzcore.ru). Card data and art: HearthstoneJSON. Battlegrounds card details and pictures
 HearthstoneJSON lacks: hsbg.cards. The Brawl page's article: hs-manacost.ru (its "Потасовка" posts and cover
 pictures, opened in the browser).
-Navigation icons from game-icons.net (CC BY 3.0, https://creativecommons.org/licenses/by/3.0/), drawn in gold:
-"house", "trophy-cup" and "present" by Delapouite; "beer-stein", "poker-hand", "vine-leaf", "crossed-swords",
-"fist", "hourglass", "open-book" and "cog" by Lorc. Fonts and libraries: THIRD-PARTY-NOTICES.txt.
+Navigation and Battlegrounds tribe icons from game-icons.net (CC BY 3.0,
+https://creativecommons.org/licenses/by/3.0/), drawn in gold: "house", "trophy-cup", "present" and "pirate-hat" by
+Delapouite; "beer-stein", "poker-hand", "vine-leaf", "crossed-swords", "fist", "hourglass", "open-book", "cog",
+"wolf-head", "imp", "dragon-head", "small-fire", "robot-golem", "angler-fish", "sea-serpent", "boar-tusks",
+"skull-crack" and "eyeball" by Lorc. Fonts and libraries: THIRD-PARTY-NOTICES.txt.
 Hearthpulse is not affiliated with or endorsed by Blizzard Entertainment. Use it at your own risk.
 
 GAME STATISTICS

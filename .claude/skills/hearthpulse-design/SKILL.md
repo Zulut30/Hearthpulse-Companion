@@ -51,7 +51,7 @@ WPF themes work by **rewriting hex literals inside Theme.xaml only**:
   preset at WCAG AA for text on its surfaces.
 - `src/Hearthpulse.App/Infrastructure/ThemeEngine.cs`: loads the embedded `Hearthpulse.Theme.xaml` (the csproj embeds
   `Themes\Theme.xaml` with that LogicalName), runs every `#RRGGBB`/`#AARRGGBB` through `Map` line by line, and parses
-  the result. Lines whose `x:Key` starts with `Positive|Negative|Info|Rarity|Tier|ManaGem|PoolStat` are never recoloured.
+  the result. Lines whose `x:Key` starts with `Positive|Negative|Info|Rarity|Tier|ManaGem|PoolStat|Keyword` are never recoloured.
   Uses of `{StaticResource MotifTavern(Alt)}` are pointed at the theme's `Motif<Name>`, and every brush, geometry and
   drawing of the dictionary is frozen (`ThemeEngine.Freeze`).
   Windows resolve brushes when created, so the host (`App.Theme.cs` `ApplyTheme`) recreates windows after a change.
