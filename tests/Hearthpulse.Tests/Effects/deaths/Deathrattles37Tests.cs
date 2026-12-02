@@ -31,6 +31,18 @@ public sealed class Deathrattles37Tests
         Assert.Equal([elemental, "X 1/1"], Board(result.Ours));
     }
 
+    [Fact]
+    public void A_reborn_land_upheaver_keeps_the_players_improved_value()
+    {
+        // Log 2026-12-02: the reborn copy shows the same 18/18 as its source. Here 5/5: K1 trades with the Upheaver (E 6/6),
+        // its reborn copy trades with K2: +5/+5 again, E 11/11 (the printed 2/2 would give 8/8).
+        var upheaver = Minion(8, 3, Keyword.Reborn, "BG37_014", Tribe.Elemental) with { ScriptData1 = 5, ScriptData2 = 5 };
+        var result = Fight(Side(upheaver, Minion(1, 1, cardId: "E", tribes: Tribe.Elemental)),
+                           Side(Killer(8, 3), Killer(8, 1), Wall), false, Only(typeof(LandUpheaver)));
+
+        Assert.Equal(["E 11/11"], Board(result.Ours));
+    }
+
     // ------------------------------------------------------------------------------------------- Underrot Infestor
 
     [Fact]

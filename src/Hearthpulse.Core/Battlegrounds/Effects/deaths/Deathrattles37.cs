@@ -3,17 +3,59 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Deaths;
 // Deathrattles of the BG37 pool (patch 37.2, card text of build 258741).
 
 /// <summary>
+/// "(Improved by each ... this game!)" counts for the player, so a copy summoned in combat shows the number of the minion
+/// it copies: in the log of 2026-12-02 Land Upheaver's reborn copy (entity 15844, HAS_BEEN_REBORN, L1611222) came with
+/// TAG_SCRIPT_DATA_NUM_1/2 18/18, as its source.
+/// </summary>
+internal static class PlayerCount
+{
+    /// <summary>
+    /// A copy without script data takes <see cref="Unit.Counter"/> / <see cref="Unit.Counter2"/> of the minion it came back
+    /// from, else of a friendly minion of its card (alive or dead this fight) that shows them.
+    /// </summary>
+    public static void Inherit(Unit self)
+    {
+        if (self.Counter > 0 || self.Counter2 > 0)
+        {
+            return;
+        }
+
+        var source = self.RebornFrom is { } old && old.CardId == self.CardId ? old : Showing(self.Side.Minions, self) ?? Showing(self.Side.DeadThisFight, self);
+        if (source is not null)
+        {
+            self.Counter = source.Counter;
+            self.Counter2 = source.Counter2;
+        }
+    }
+
+    private static Unit? Showing(UnitList units, Unit self)
+    {
+        foreach (var unit in units)
+        {
+            if (unit != self && unit.CardId == self.CardId && (unit.Counter > 0 || unit.Counter2 > 0))
+            {
+                return unit;
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>
 /// Land Upheaver (BG37_014): "Deathrattle: Give your Elementals +2/+2. (Improved by each Elemental you played this game!)"
-/// Golden: "+2/+2 twice". The improved value is the captured TAG_SCRIPT_DATA_NUM_1/2 (2/2 and 16/16 in the log of
-/// 2026-12-02), else the text; Elementals are played only in the Tavern, so it does not grow in combat. A reborn copy
-/// shows the printed value (as other "improved" cards, <see cref="SimMinion.FixedScriptDataCards"/>).
+/// Golden: "+2/+2 twice". The improved value is the captured TAG_SCRIPT_DATA_NUM_1/2 (2/2, 16/16 and 18/18 in the log of
+/// 2026-12-02), kept in <see cref="Unit.Counter"/> / <see cref="Unit.Counter2"/>, else the text; Elementals are played
+/// only in the Tavern, so it does not grow in combat. A copy takes it over (<see cref="PlayerCount"/>).
 /// </summary>
 [CardEffect("BG37_014")]
 internal sealed class LandUpheaver : CombatEffect
 {
+    public override void OnSummoned(Fight fight, Unit self) => PlayerCount.Inherit(self);
+
     public override void Deathrattle(Fight fight, Unit self)
     {
-        var (attack, health) = DeathKit.Shown(self, (2, 2), (2, 2));
+        var (attack, health) = self.Counter > 0 || self.Counter2 > 0 ? (self.Counter, self.Counter2) : (2, 2);
         for (var i = 0; i < self.Pick(1, 2); i++)
         {
             DeathKit.BuffAll(fight, self.Side, Tribe.Elemental, attack, health);
@@ -47,11 +89,13 @@ internal sealed class UnderrotInfestor : CombatEffect
 /// The Monkey's stats are the captured TAG_SCRIPT_DATA_NUM_1/2, kept in <see cref="Unit.Counter"/> /
 /// <see cref="Unit.Counter2"/>, else the text. The log of 2026-12-02 shows them growing by +2/+2 with each Tavern spell
 /// the player casts (entity 11733: 62, 64, 66, 68 after three spells, L1097065 to L1097614), so each Tavern spell its side
-/// casts in combat adds +2/+2 (golden +4/+4: assumption, doubled). A reborn copy starts at the printed value.
+/// casts in combat adds +2/+2 (golden +4/+4: assumption, doubled). A copy takes the number over (<see cref="PlayerCount"/>).
 /// </remarks>
 [CardEffect("BG37_330")]
 internal sealed class UchaTheMighty : CombatEffect
 {
+    public override void OnSummoned(Fight fight, Unit self) => PlayerCount.Inherit(self);
+
     public override void AfterFriendlySpellCast(Fight fight, Unit self, string spellCardId, Unit? target)
     {
         if (!fight.CurrentSpell.IsTavernSpell)
