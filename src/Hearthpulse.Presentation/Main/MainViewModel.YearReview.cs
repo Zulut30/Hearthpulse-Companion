@@ -24,8 +24,12 @@ public sealed partial class MainViewModel
     private YearCard? _yearReview;
     private int _yearGeneration;
 
-    /// <summary>The year the page shows today, or null while the page is hidden.</summary>
-    public int? ReviewYear { get; } = YearInReview.ShownYear(DateTime.Now, YearInReview.Forced());
+    /// <summary>
+    /// The year the page shows today, or null while the page is hidden. Today comes from
+    /// <see cref="Core.Isolation.Now"/>: an isolated run (the visual baselines) draws Home without the banner in December
+    /// and January too.
+    /// </summary>
+    public int? ReviewYear { get; } = YearInReview.ShownYear(Core.Isolation.Now, YearInReview.Forced());
 
     /// <summary>Home shows the "your year is ready" banner (December and January, or the dev flag).</summary>
     public bool ShowYearReview => ReviewYear is not null;

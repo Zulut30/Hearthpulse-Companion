@@ -172,7 +172,7 @@ unavailable log moment may be explicitly reported as skipped; do not turn a mand
 `tools/visual/visual_check.py` keeps the baseline frames under watch: both UIs, Tavern / Frost / Shadow, main pages with
 three made-up games and the overlay over two made-up moments on 16:9, 16:10 and 4:3 screens (render group `baseline`,
 `VisualBaseline` in Core). It renders on the fixture data folder `tests/visual/data`, isolated
-(`HEARTHPULSE_ISOLATED=1`: no network, no Hearthstone install, fixed text fonts), and compares with
+(`HEARTHPULSE_ISOLATED=1`: no network, no Hearthstone install, fixed text fonts, one day: `Isolation.Now`), and compares with
 `tests/visual/baselines/<ui>/<theme>-<scene>.webp` (lossless WebP): a channel moved by more than 8 on over 0.02 % of the
 pixels fails; the app version under the sidebar is masked. CI job "Visual baselines" runs it on Windows, a job per
 WPF theme (`--ui wpf --theme Tavern`, ...) and one for Avalonia, artifacts `visual-renders-<part>`; "Visual baselines

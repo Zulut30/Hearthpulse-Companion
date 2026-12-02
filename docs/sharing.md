@@ -51,7 +51,8 @@ History's header, "YouTube timestamps" (`Main/Share/TimestampsWindow`, `Core/Sha
 
 - Shown from December 1 to January 31 (January shows the year before); any day with `HEARTHPULSE_YEAR_REVIEW=1`
   (tests, renders). Home then shows a banner that opens the year page, a window of its own: the sidebar and its
-  Ctrl+1…8 shortcuts stay as they are.
+  Ctrl+1…8 shortcuts stay as they are. An isolated run (the visual baselines) lives on 15 June 2026 (`Isolation.Now`),
+  so it shows no banner in December and January either.
 - Tiles (each only with data): games (with wins–losses outside Battlegrounds), hours (a game counts at most 3 h),
   favourite class, favourite deck, longest win streak, highest rank, highest Battlegrounds rating (solo), most played own
   card (`cards_played`, read for the year only: `HistoryStore.PlayedCardCounts`), favourite Battlegrounds hero (skins

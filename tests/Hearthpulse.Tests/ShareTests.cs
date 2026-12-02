@@ -269,6 +269,35 @@ public sealed class ShareTests
         Assert.False(YearInReview.Forced(_ => "0"));
     }
 
+    /// <summary>
+    /// The visual baselines draw Home isolated on every day of the year: on a December clock the banner shows in a
+    /// normal run and stays away in an isolated one.
+    /// </summary>
+    [Fact]
+    public void An_isolated_run_shows_no_year_in_review_banner_on_a_december_clock()
+    {
+        try
+        {
+            Core.Isolation.Clock.Value = new DateTime(2026, 12, 2, 10, 0, 0);
+            Core.Isolation.Forced.Value = false;
+            var normal = Home();
+            Assert.True(normal.ShowYearReview);
+            Assert.Equal(2026, normal.ReviewYear);
+
+            Core.Isolation.Forced.Value = true;
+            var isolated = Home();
+            Assert.False(isolated.ShowYearReview);
+            Assert.Equal(string.Empty, isolated.YearReviewBanner);
+        }
+        finally
+        {
+            Core.Isolation.Forced.Value = null;
+            Core.Isolation.Clock.Value = null;
+        }
+
+        static UI.Main.MainViewModel Home() => new(HistoryStore.InMemory(), new Core.AppSettings(), TestDataFolder.App);
+    }
+
     [Fact]
     public void The_deck_picture_lists_the_code_by_cost_with_its_curve_and_dust()
     {

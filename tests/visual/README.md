@@ -15,9 +15,11 @@ pixels changed or its size did. The app version under the sidebar is masked (`MA
 
 - `data/` is the fixture data folder each render starts from (a fresh copy every time): Russian, migration already
   offered, no history until the made-up games are added.
-- Renders run isolated (`HEARTHPULSE_ISOLATED=1`): no network, no Hearthstone install found, and a text font every
-  system has (WPF: Segoe UI, not Segoe UI Variable; Avalonia: the bundled Inter). So no frame depends on the servers,
-  the PC's game and its logs, or its fonts.
+- Renders run isolated (`HEARTHPULSE_ISOLATED=1`): no network, no Hearthstone install found, a text font every
+  system has (WPF: Segoe UI, not Segoe UI Variable; Avalonia: the bundled Inter), and one day, 15 June 2026
+  (`Isolation.Now`). So no frame depends on the servers, the PC's game and its logs, its fonts or the date: Home's year
+  in review banner (December and January) never shows. A page element that shows by the date reads `Isolation.Now`,
+  not `DateTime.Now`.
 - The WPF main window is laid out at 1260 x 840 for its frames whatever the screen (the runner's is 1024 x 768, and
   Windows keeps a window within the screen); every frame is drawn at 96 DPI.
 - **Baselines are taken on the CI runner** (job "Visual baselines", Windows). Two runs there match exactly; another PC
