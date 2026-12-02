@@ -381,6 +381,9 @@ public sealed record BattlegroundsView(
     /// <summary>Cards played from hand so far this game, oldest first.</summary>
     public IReadOnlyList<BgPlay> Plays { get; init; } = Array.Empty<BgPlay>();
 
+    /// <summary>Presses of the player's own hero power so far this game, oldest first.</summary>
+    public IReadOnlyList<BgHeroPower> HeroPowers { get; init; } = Array.Empty<BgHeroPower>();
+
     /// <summary>The season's Dark Gift discover button is available this turn.</summary>
     public bool DarkGiftReady { get; init; }
 
@@ -500,6 +503,9 @@ public sealed record BgGameDetails(
     public IReadOnlyList<BgChoice> Choices { get; init; } = [];
 
     public IReadOnlyList<BgPlay> Plays { get; init; } = [];
+
+    /// <summary>The hero power presses of the game; null when the app did not see it from the hero pick (a reconnect).</summary>
+    public IReadOnlyList<BgHeroPower>? HeroPowers { get; init; }
 }
 
 public sealed record LiveSnapshot(

@@ -403,6 +403,11 @@ public static class GameStatsRecord
             {
                 bg["tribes"] = Cards(d.Tribes);
                 bg["quests"] = Cards(d.Choices.Where(c => c.Kind == "quest").SelectMany(c => c.Picked).Distinct(StringComparer.Ordinal).Take(8));
+                // hp: the hero power presses of a game seen from the hero pick ([] without one); none for any other.
+                if (d.HeroPowers is { } presses)
+                {
+                    bg["hp"] = new JsonArray(presses.Take(PoolDetails.MaxHeroPowers).Select(p => (JsonNode?)new JsonArray(Turn(p.Turn), p.CardId)).ToArray());
+                }
             }
         }
         else

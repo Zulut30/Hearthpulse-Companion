@@ -108,7 +108,7 @@ const PUBLISH = `INSERT INTO snap (mode, last_row, built, body)
 const BUILD_ATTEMPTS = 3;
 const changes = (result) => result?.meta?.changes ?? result?.changes ?? 0;
 
-const MAX = { plays: 400, oplays: 200, choices: 120, draws: 300, exc: 40, mull: 6, turns: 200, buys: 300, sells: 300 };
+const MAX = { plays: 400, oplays: 200, choices: 120, draws: 300, exc: 40, mull: 6, turns: 200, buys: 300, sells: 300, hp: 200 };
 
 const int = (x, min, max) => Number.isInteger(x) && x >= min && x <= max;
 const card = (x) => typeof x === "string" && CARD.test(x);
@@ -171,6 +171,9 @@ function battlegrounds(b) {
   if (choices) out.choices = choices;
   const plays = turnCard(b.plays, MAX.plays);
   if (plays) out.plays = plays;
+  // The player's hero power presses [turn, card], only of a game seen from the hero pick; [] when there were none.
+  const hp = turnCard(b.hp, MAX.hp);
+  if (hp) out.hp = hp;
   const combats = rows(b.combats, 60, (r) => turn(r[0]) && ["W", "T", "L"].includes(r[1]) && int(r[2], 0, 100) && int(r[3], 0, 100),
     (r) => [r[0], r[1], r[2], r[3]]);
   if (combats) out.combats = combats;

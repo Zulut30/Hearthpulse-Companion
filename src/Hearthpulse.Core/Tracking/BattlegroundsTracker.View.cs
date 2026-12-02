@@ -129,6 +129,7 @@ public sealed partial class BattlegroundsTracker
             Counters = BattlegroundsCounters.Build(game, Counters, Cards, _lastVisibleCards, scan.LocalPlay, scan.PlayerEnchantments),
             Choices = _choices.ToList(),
             Plays = _plays.ToList(),
+            HeroPowers = _heroPowers.ToList(),
         };
     }
 
