@@ -10,17 +10,17 @@
 
 | Вид | no_effect | resolved | implemented | missing_effect | missing_input | unknown | всего |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Существа | 447 | 30 | 220 | 54 | 0 | 0 | 751 |
+| Существа | 434 | 30 | 254 | 33 | 0 | 0 | 751 |
 | Силы героя | 134 | 12 | 10 | 0 | 0 | 0 | 156 |
 | Тринкеты | 307 | 35 | 78 | 0 | 0 | 0 | 420 |
 | Тёмные дары | 31 | 5 | 11 | 0 | 0 | 0 | 47 |
-| Боевые зачарования | 0 | 0 | 11 | 0 | 3 | 0 | 14 |
+| Боевые зачарования | 0 | 0 | 12 | 0 | 3 | 0 | 15 |
 | Квесты | 10 | 0 | 9 | 0 | 0 | 0 | 19 |
 | Награды квестов | 58 | 4 | 11 | 0 | 0 | 0 | 73 |
 | Аномалии | 109 | 2 | 1 | 0 | 0 | 0 | 112 |
-| Заклинания таверны | 232 | 10 | 22 | 1 | 0 | 0 | 265 |
+| Заклинания таверны | 232 | 10 | 23 | 0 | 0 | 0 | 265 |
 | Только Duos | 33 | 1 | 3 | 0 | 0 | 0 | 37 |
-| **Без «вне пула»** | 1126 | 75 | 328 | 55 | 3 | 0 | 1587 |
+| **Без «вне пула»** | 1113 | 75 | 364 | 33 | 3 | 0 | 1588 |
 
 ## Существа
 
@@ -59,7 +59,6 @@
 | BG37_023 | Bloodfin Scholar | no_effect | да | END_OF_TURN |
 | BG34_634t | Blue Chromadrake | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; BATTLECRY |
 | BG34_170t2 | Blue Volumizer | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; MAGNETIC_TAVERN |
-| BG37_180 | Bot Launcher | no_effect | да | MISSION_TAVERN |
 | BG28_HERO_400_Buddy | Box Cars | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG36_099 | Brain Rotter | no_effect | да | ACTIVATE |
 | BG26_137 | Bream Counter | no_effect | да | PLAY_BUY_TRIGGER |
@@ -78,7 +77,6 @@
 | BG29_503 | Clunker Junker | no_effect | да | BATTLECRY |
 | BG22_HERO_000_Buddy | Crabby | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BGS_119 | Crackling Cyclone | no_effect | да | KEYWORDS |
-| BG37_886 | Crafty Cookfire | no_effect | да | MISSION_TAVERN |
 | BG31_320 | Crater Miner | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; CHOOSE_ONE |
 | TB_BaconShop_HERO_38_Buddy | Crazy Monkey | no_effect | да | hsbg.cards: buddy; TAVERN |
 | TB_BaconShop_HERO_60_Buddy | Crimson Hand Centurion | no_effect | да | hsbg.cards: buddy; TAVERN |
@@ -107,7 +105,6 @@
 | BG35_431 | Earthsong Shaman | no_effect | да | END_OF_TURN |
 | BG37_318 | Eclectic Musician | no_effect | да | END_OF_TURN |
 | BG31_301 | Efficient Engineer | no_effect | да | ACTIVATE |
-| BG37_016 | Effusive Dancer | no_effect | да | DR_TAVERN |
 | BG26_175 | Elemental of Surprise | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; KEYWORDS |
 | BG28_590 | Emerald Proto-Whelp | no_effect | да | END_OF_TURN |
 | BG34_865 | En-Djinn Blazer | no_effect | да | BATTLECRY |
@@ -127,7 +124,6 @@
 | BG35_882 | Firelands Fugitive | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; BATTLECRY |
 | BG34_500 | Flaming Enforcer | no_effect | да | END_OF_TURN |
 | BG20_HERO_283_Buddy | Flight Trainer | no_effect | да | hsbg.cards: buddy; TAVERN |
-| BG37_326 | Flying Monkey | no_effect | да | DR_TAVERN |
 | BG36_200t | Foraging Bat | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; TOKEN |
 | BG30_103 | Free Travel Winner | no_effect | да | TAVERN |
 | BG37_033 | Freedom Fighter | no_effect | да | PLAY_BUY_TRIGGER |
@@ -140,12 +136,10 @@
 | BGS_121 | Gentle Djinni | no_effect | да | DR_TAVERN |
 | BG37_022 | Gorloc Gardener | no_effect | да | PLAY_BUY_TRIGGER |
 | BG37_870 | Graveyard Skulker | no_effect | да | ACTIVATE |
-| BG37_327 | Great Direwolf | no_effect | да | RALLY_TAVERN |
 | BG37_322 | Great Wolf Cub | no_effect | да | BATTLECRY |
 | BG36_369 | Greedy Conniver | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; PLAY_BUY_TRIGGER |
 | BG34_636t | Green Chromadrake | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; BATTLECRY |
 | BG34_170t3 | Green Volumizer | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; MAGNETIC_TAVERN |
-| BG37_863 | Greymist Infiltrator | no_effect | да | MISSION_TAVERN |
 | BG36_305 | Growing Ooze | no_effect | да | hsbg.cards: tavern; нет в таблице; по тексту |
 | BG26_810 | Gunpowder Courier | no_effect | да | PLAY_BUY_TRIGGER |
 | BG19_010t | Half-Shell | no_effect | да | hsbg.cards: token; TOKEN |
@@ -162,7 +156,6 @@
 | TB_BaconShop_HERO_50_Buddy | Hunter of Old | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG31_812 | Ichoron the Protector | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; PLAY_TRIGGER |
 | BG28_595 | Ignition Specialist | no_effect | да | END_OF_TURN |
-| BG37_008 | Imp-erial | no_effect | да | MISSION_TAVERN |
 | BG26_525 | Imposing Percussionist | no_effect | да | BATTLECRY |
 | BG31_HERO_811t9 | Infestor | no_effect | да | hsbg.cards: heroPower; TAVERN |
 | BG21_004 | Insatiable Ur'zul | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; PLAY_BUY_TRIGGER |
@@ -182,7 +175,6 @@
 | BG28_707 | Living Azerite | no_effect | да | SPELL_CAST_TAVERN |
 | BG20_HERO_280_Buddy | Living Nightmare | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG36_180 | Living Prison | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; ACTIVATE |
-| BG37_324 | Loti, Devilsaur Form | no_effect | да | MISSION_TAVERN |
 | BG26_814 | Lovesick Balladist | no_effect | да | BATTLECRY |
 | TB_BaconShop_HERO_11_Buddy | Lucifron | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG26_146 | Lullabot | no_effect | да | END_OF_TURN |
@@ -210,9 +202,7 @@
 | TB_BaconShop_HERO_58_Buddy | Nexus Lord | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG36_115 | Nightmare Corroder | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; END_OF_TURN |
 | BG20_HERO_301_Buddy | Nightmare Ectoplasm | no_effect | да | hsbg.cards: buddy; TAVERN |
-| BG37_006 | Nonchalant Napper | no_effect | да | ATTACKED_TAVERN |
 | BG37_001 | Obsessive Artisan | no_effect | да | TAVERN |
-| BG37_514 | Ominous Ooze | no_effect | да | DR_TAVERN |
 | BG31_330 | Ominous Seer | no_effect | да | BATTLECRY |
 | BG22_HERO_305t | Onyxian Whelp | no_effect | да | hsbg.cards: heroPower; TOKEN |
 | BG31_HERO_003_Buddy | Outland Sunbeam | no_effect | да | hsbg.cards: buddy; TAVERN |
@@ -266,7 +256,6 @@
 | BG26_HERO_101_Buddy | Shining Sailor | no_effect | да | hsbg.cards: buddy; TAVERN |
 | BG32_860 | Shoalfin Mystic | no_effect | да | SELL |
 | TB_BaconShop_HP_022t | Shudderling | no_effect | да | hsbg.cards: heroPower; TAVERN |
-| BG37_521 | Sickly Ooze | no_effect | да | RALLY_TAVERN |
 | BG36_343 | Silent Deliverer | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; BATTLECRY |
 | BG_ICC_026t | Skeleton | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; TOKEN |
 | TB_BaconShop_HERO_59_Buddy | Sklibb, Demon Hunter | no_effect | да | hsbg.cards: buddy; TAVERN |
@@ -307,7 +296,6 @@
 | BG37_013 | Thunder Knight | no_effect | да | SELL |
 | BG26_523 | Tichondrius | no_effect | да | HERO_DAMAGE_TRIGGER |
 | TB_BaconShop_HERO_94_Buddy | Ticket Collector | no_effect | да | hsbg.cards: buddy; TAVERN |
-| BG37_304 | Timeless Mount | no_effect | да | DR_TAVERN |
 | BG34_Giant_591 | Timewarped Acolyte | no_effect | да | Timewarped; TIMEWARPED_START_OF_TURN |
 | BG34_Giant_009 | Timewarped Alleycat | no_effect | да | Timewarped; TIMEWARPED_ON_SUMMON |
 | BG34_Giant_336 | Timewarped Amalgam | no_effect | пул не подтверждён | Timewarped; TIMEWARPED_PLAY_BUY_TRIGGER |
@@ -444,7 +432,6 @@
 | BG34_Giant_671 | Timewarped Zerus | no_effect | да | Timewarped; TIMEWARPED_KEYWORDS_OR_OTHER |
 | BG24_018 | Tortollan Blue Shell | no_effect | да | SELL |
 | BG36_730 | Trapped Clapper | no_effect | да | DR_TAVERN |
-| BG36_763 | Treasure Parrot | no_effect | да | DAMAGE_COUNTER_TAVERN |
 | BG34_684 | Trench Fighter | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; END_OF_TURN |
 | BG37_015 | Tsunami Surfer | no_effect | да | END_OF_TURN |
 | BG31_323 | Turbo Hogrider | no_effect | да | на досках этого патча (статистика API), не в пуле таверны; PLAY_BUY_TRIGGER |
@@ -516,6 +503,7 @@
 | BG26_817 | Blade Collector | implemented | да | CLEAVE |
 | BG33_924 | Blue Whelp | implemented | да | RALLY_TAVERN |
 | BG20_104 | Bonker | implemented | да | RALLY_BUFF |
+| BG37_180 | Bot Launcher | implemented | да | MISSION_TAVERN |
 | BG36_331 | Bramble Tunneler | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_TAVERN |
 | BG_LOE_077 | Brann Bronzebeard | implemented | да | MULTIPLIER |
 | TB_BaconShop_HERO_43_Buddy | Brann's Epic Egg | implemented | да | hsbg.cards: buddy; DR_SUMMON |
@@ -531,7 +519,9 @@
 | BG31_HERO_802pt | Colossus | implemented | да | hsbg.cards: heroPower; RALLY_DAMAGE |
 | BG34_171 | Conveyor Construct | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
 | BG29_611 | Cord Puller | implemented | да | DR_SUMMON |
+| BG37_886 | Crafty Cookfire | implemented | да | MISSION_TAVERN |
 | BG36_241 | Crimson Vindicator | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_SPELL |
+| BG37_042 | Crypt Crawler | implemented | да | MISSION_DEATHS |
 | BG36_360t5 | Dark Paradox | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_GET |
 | BG36_360t6 | Dark Paradox | implemented | да | на досках этого патча (статистика API), не в пуле таверны; STATS_THIS_GAME |
 | BG36_360t9 | Dark Paradox | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_SUMMON |
@@ -539,15 +529,21 @@
 | BG36_102 | De-volition-ist | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AFTER_ATTACK |
 | BG31_835 | Deathly Striker | implemented | да | AVENGE_COMBAT; у соперника missing_input (рука скрыта) |
 | BG36_208 | Deathstrider | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
+| BG37_182 | Defense Mechanism | implemented | да | ATTACKED_KEYWORD |
+| BG37_888 | Desert Duelist | implemented | да | BONUS_KEYWORD_TRIGGER |
 | BG33_155 | Devout Hellcaller | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_DAMAGE_DEALT |
 | BG27_556 | Diremuck Forager | implemented | да | SOC_PERSISTENT; у соперника missing_input (рука скрыта) |
 | BG28_303 | Disguised Graverobber | implemented | да | BATTLECRY |
 | BG34_633 | Draconic Warden | implemented | да | DR_TAVERN |
+| BG37_887 | Driftaway Djinni | implemented | да | BONUS_KEYWORD_TRIGGER |
 | BG36_113 | Drifting Sacrifice | implemented | да | DR_DEITY |
 | BG32_324 | Drustfallen Butcher | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AVENGE_TAVERN |
 | TB_BaconShop_HERO_08_Buddy | Eclipsion Illidari | implemented | да | hsbg.cards: buddy; ATTACK_IMMUNE |
+| BG37_016 | Effusive Dancer | implemented | да | DR_TAVERN |
+| BG37_328 | Elder Moonbeast | implemented | да | SPELL_TRIGGER_BUFF |
 | TB_BaconShop_HERO_17_Buddy | Elementium Squirrel Bomb | implemented | да | hsbg.cards: buddy; DR_DAMAGE |
 | BG32_231 | Elite Navigator | implemented | да | на досках этого патча (статистика API), не в пуле таверны; BATTLECRY |
+| BG37_050 | Erupting Eyestalk | implemented | да | ON_SUMMON |
 | BG25_008 | Eternal Knight | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AURA_DYNAMIC |
 | BG25_009 | Eternal Summoner | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_SUMMON |
 | BG34_403 | Eternal Tycoon | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AVENGE_COMBAT |
@@ -556,6 +552,7 @@
 | BG32_820 | Firescale Hoarder | implemented | да | DR_TAVERN |
 | TB_BaconShop_HP_105t | Fish of N'Zoth | implemented | да | hsbg.cards: heroPower; TOKEN |
 | BG36_200 | Flittering Bat | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_SUMMON |
+| BG37_326 | Flying Monkey | implemented | да | DR_TAVERN |
 | BG31_801 | Forest Rover | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_SUMMON |
 | BG34_692 | Forsaken Weaver | implemented | да | SPELL_TRIGGER |
 | BG32_880 | Friendly Geist | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
@@ -566,7 +563,10 @@
 | BG29_888 | Glim Guardian | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_BUFF |
 | BGS_018 | Goldrinn, the Great Wolf | implemented | да | DR_BUFF |
 | BG32_336 | Gormling Gourmet | implemented | да | DR_TAVERN |
+| BG37_327 | Great Direwolf | implemented | да | RALLY_TAVERN |
+| BG37_863 | Greymist Infiltrator | implemented | да | MISSION_TAVERN |
 | BG31_148 | Hackerfin | implemented | да | BATTLECRY |
+| BG37_019 | Hammer Hero | implemented | да | SHIELD_LOST_BUFF |
 | BG25_010 | Handless Forsaken | implemented | да | DR_SUMMON |
 | BG28_300 | Harmless Bonehead | implemented | да | DR_SUMMON |
 | BG36_204 | Headhunter Gryphon | implemented | да | RALLY_TAVERN |
@@ -577,21 +577,26 @@
 | BG26_805 | Humming Bird | implemented | да | SOC_PERSISTENT |
 | BG31_HERO_811t4 | Hydralisk | implemented | да | hsbg.cards: heroPower; RALLY_BUFF |
 | BG20_HERO_100_Buddy | Icesnarl the Mighty | implemented | да | hsbg.cards: buddy; KILL_BUFF |
+| BG37_008 | Imp-erial | implemented | да | MISSION_TAVERN |
 | BG36_731 | Imp-lusionist | implemented | да | DR_TAVERN |
 | BG36_333 | Jailbird Juggernaut | implemented | да | RALLY_SUMMON |
 | BG36_110 | Joyous | implemented | да | BATTLECRY |
 | BGS_041 | Kalecgos, Arcane Aspect | implemented | да | BATTLECRY_TRIGGER |
 | TB_BaconShop_HERO_37_Buddy | Kil'rek | implemented | да | hsbg.cards: buddy; TAVERN |
+| BG37_014 | Land Upheaver | implemented | да | DR_BUFF |
 | BG23_318 | Leeroy the Reckless | implemented | да | DR_DESTROY |
 | BG35_881 | Leyline Surfacer | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
 | BG36_848 | Lichling Hoarder | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AVENGE_TAVERN |
+| BG37_178 | Light Generator | implemented | да | SHIELD_LOST_SPELL_BONUS |
 | BG36_521 | Locked-up Mutineer | implemented | да | DR_TAVERN |
+| BG37_324 | Loti, Devilsaur Form | implemented | да | MISSION_TAVERN |
 | TB_BaconShop_HERO_45_Buddy | Loyal Henchman | implemented | да | hsbg.cards: buddy; TAVERN |
 | BG31_HERO_811t7 | Lurker | implemented | да | hsbg.cards: heroPower; AVENGE_BUFF |
 | BG35_602 | Lurking Leviathan | implemented | да | ON_SUMMON |
 | BG22_HERO_305_Buddy | Many Whelps | implemented | да | hsbg.cards: buddy; SUMMON_BUFF |
 | BG32_340 | Maw Caster | implemented | да | BATTLECRY |
 | TB_BaconShop_HERO_702_Buddy | Mawsworn Soulkeeper | implemented | да | hsbg.cards: buddy; DR_SUMMON |
+| BG37_510 | Merciless Warden | implemented | да | AVENGE_DAMAGE |
 | TB_BaconShop_HERO_33_Buddy | Mishmash | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AMALGAM_MIRROR |
 | BG20_HERO_282_Buddy | Monstrosity | implemented | да | hsbg.cards: buddy; DEATH_BUFF |
 | BG28_309 | Mummifier | implemented | да | DR_KEYWORD |
@@ -602,7 +607,10 @@
 | BGS_040 | Nadina the Red | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_KEYWORD |
 | BG25_011 | Nerubian Deathswarmer | implemented | да | BATTLECRY |
 | BG32_111 | Nightmare Par-tea Guest | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
+| BG37_006 | Nonchalant Napper | implemented | да | ATTACKED_TAVERN |
 | BG27_017 | Obsidian Ravager | implemented | да | RALLY_DAMAGE |
+| BG37_514 | Ominous Ooze | implemented | да | DR_TAVERN |
+| BG37_110 | Ossifier | implemented | да | SPELL_TRIGGER_SUMMON |
 | BG34_690 | Plaguerunner | implemented | да | DR_BUFF |
 | BG33_430 | Prodigious Tusker | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
 | BG37_018 | Prototype Builder | implemented | да | SOC_PERSISTENT; величина: число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1), без неё missing_input |
@@ -611,20 +619,24 @@
 | BG33_883 | Razorfen Vineweaver | implemented | да | RALLY_BUFF |
 | BG34_405 | Relentless Deflector | implemented | да | на досках этого патча (статистика API), не в пуле таверны; AURA_DYNAMIC |
 | BG36_854 | Rescue Bot | implemented | да | DR_TAVERN |
+| BG37_323 | Ribbiting Magician | implemented | да | AVENGE_SPELL_BONUS |
 | BG20_101 | Roadboar | implemented | да | RALLY_TAVERN |
 | BG29_816 | Roaring Recruiter | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
 | BG25_013 | Rot Hide Gnoll | implemented | да | DYNAMIC_DEATHS_ATTACK |
 | BG23_017 | Sanguine Champion | implemented | да | DR_COUNTER |
 | BG33_885 | Sanguine Refiner | implemented | да | RALLY_COUNTER |
+| BG37_039 | Saronite Colossus | implemented | да | SUMMON_EXCESS_BUFF |
 | BG25_022 | Scarlet Skull | implemented | да | DR_BUFF |
 | BG35_814 | Scarlet Survivor | implemented | да | THRESHOLD |
 | BG35_604 | Sewer Lord | implemented | да | DR_SUMMON |
 | BG19_010 | Sewer Rat | implemented | да | TOKEN |
 | BG36_111 | Sha of Fear | implemented | да | SPELL_TRIGGER |
+| BG37_876 | Shackled Shade | implemented | да | DEATH_BUFF |
 | BG25_HERO_103_Buddy | Shadowy Construct | implemented | да | hsbg.cards: buddy; DEATH_BUFF |
 | BG36_704 | Shamanic Tidecaller | implemented | да | SPELL_TRIGGER |
 | BG33_828 | Ship Master Eudora | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_BUFF |
 | BG33_821 | Shipwrecked Rascal | implemented | да | DR_TAVERN |
+| BG37_521 | Sickly Ooze | implemented | да | RALLY_TAVERN |
 | BG25_016 | Sin'dorei Straight Shot | implemented | да | RALLY_KEYWORD |
 | TB_BaconShop_HERO_52_Buddy | Sinestra | implemented | да | hsbg.cards: buddy; STATS_GAINED_BUFF |
 | BG36_515 | Snazzy Phantom | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_REBORN |
@@ -634,14 +646,18 @@
 | TB_BaconShop_HERO_41_Buddy | Sr. Tomb Diver | implemented | да | hsbg.cards: buddy; DR_GOLDEN |
 | BG34_322 | Stalwart Kodo | implemented | да | ON_SUMMON |
 | BG31_999 | Stitched Salvager | implemented | да | DR_SUMMON |
+| BG37_173 | Surging Sanctifier | implemented | да | SPELL_TRIGGER_CAST |
+| BG37_049 | Tainted Tormentor | implemented | да | ON_SUMMON |
 | BG23_HERO_201_Buddy | Tamuzo | implemented | да | hsbg.cards: buddy; SUMMON_BUFF |
 | BG21_015 | Tarecgosa | implemented | да | KEEP_STATS |
 | BG36_202 | Tasty Lobster | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_BUFF |
+| BG37_037 | Tenacious Thorn-witch | implemented | да | MISSION_SPELL |
 | TB_BaconShop_HERO_29_Buddy | Tentacle of C'Thun | implemented | да | hsbg.cards: buddy; STATS_GAINED_BUFF |
 | BG34_320 | The Last One Standing | implemented | да | RALLY_BUFF |
 | BG36_109 | The Shadow of Doubt | implemented | да | CARD_TO_HAND_TRIGGER |
 | BG27_513 | Tide Oracle Morgl | implemented | да | на досках этого патча (статистика API), не в пуле таверны; KILL_HAND_BUFF; у соперника missing_input (рука скрыта) |
 | BG27_005 | Timecap'n Hooktail | implemented | да | SPELL_TRIGGER |
+| BG37_304 | Timeless Mount | implemented | да | DR_TAVERN |
 | BG34_Giant_027 | Timewarped Arm | implemented | пул не подтверждён | Timewarped; TIMEWARPED_ON_ATTACK |
 | BG34_Giant_071 | Timewarped Bassgill | implemented | да | Timewarped; TIMEWARPED_DEATHRATTLE; у соперника missing_input (рука скрыта) |
 | BG34_Giant_201 | Timewarped Boar | implemented | да | Timewarped; ON_DEATH_GET |
@@ -705,19 +721,24 @@
 | BG34_Giant_064 | Timewarped Whelp Smuggler | implemented | да | Timewarped; STATS_GAINED_BUFF |
 | TB_BaconShop_HERO_39_Buddy | Titanic Guardian | implemented | да | hsbg.cards: buddy; STATS_GAINED_BUFF |
 | BG25_354 | Titus Rivendare | implemented | да | MULTIPLIER |
+| BG36_763 | Treasure Parrot | implemented | да | DAMAGE_COUNTER_TAVERN |
 | BG31_809 | Turquoise Skitterer | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_SUMMON |
 | TB_BaconShop_HERO_18_Buddy | Tuskarr Raider | implemented | да | hsbg.cards: buddy; TAVERN |
 | BG33_886 | Tusked Camper | implemented | да | RALLY_BUFF |
 | BG36_703 | Twilight Tidehunter | implemented | да | на досках этого патча (статистика API), не в пуле таверны; SPELL_CAST_TAVERN |
+| BG37_330 | U'cha the Mighty | implemented | да | DR_SUMMON |
 | BG31_HERO_811t10 | Ultralisk | implemented | да | hsbg.cards: heroPower; CLEAVE |
+| BG37_051 | Underrot Infestor | implemented | да | DR_SUMMON |
 | BG36_116 | Underrot Spawn | implemented | да | DR_SUMMON |
 | BG36_101 | Unwilling Slacker | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
 | TB_BaconShop_HERO_56_Buddy | Vaelastrasz | implemented | да | hsbg.cards: buddy; TAVERN |
 | TB_BaconShop_HERO_53_Buddy | Valithria Dreamwalker | implemented | да | hsbg.cards: buddy; SUMMON_BUFF |
 | BG29_300 | Very Hungry Winterfinner | implemented | да | ON_DAMAGE_TAKEN; у соперника missing_input (рука скрыта) |
 | BG36_108 | Vicious Mindslasher | implemented | да | на досках этого патча (статистика API), не в пуле таверны; SPELL_TRIGGER |
+| BG37_054 | Vindictive Preacher | implemented | да | AVENGE_BUFF |
 | BG31_HERO_811t8 | Viper | implemented | да | hsbg.cards: heroPower; IMMUNE_ATTACKING |
 | BG31_HERO_802pt5 | Void Ray | implemented | да | hsbg.cards: heroPower; ATTACK_BUFF |
+| BG37_034 | Voidtouched Geopriestess | implemented | да | BONUS_KEYWORD_TRIGGER |
 | TB_BaconShop_HERO_95_Buddy | Wandering Treant | implemented | да | hsbg.cards: buddy; ATTACKED_BUFF |
 | BGS_126 | Wildfire Elemental | implemented | да | AFTER_ATTACK |
 | BG36_207 | Wolf Pup | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_BUFF |
@@ -725,31 +746,14 @@
 | BG32_HERO_002_Buddy | Zippers | implemented | да | hsbg.cards: buddy; TAVERN |
 | BG33_884 | Bloodsnout Warlord | missing_effect | да | ON_FRIENDLY_ATTACK |
 | BG30_129 | Catacomb Crasher | missing_effect | да | SUMMON_EXCESS_BUFF |
-| BG37_042 | Crypt Crawler | missing_effect | да | MISSION_DEATHS |
-| BG37_182 | Defense Mechanism | missing_effect | да | ATTACKED_KEYWORD |
 | BGS_071 | Deflect-o-Bot | missing_effect | да | ON_SUMMON |
-| BG37_888 | Desert Duelist | missing_effect | да | BONUS_KEYWORD_TRIGGER |
 | BG32_892 | Dream Inquisitor | missing_effect | да | SPELL_TRIGGER_BUFF |
-| BG37_887 | Driftaway Djinni | missing_effect | да | BONUS_KEYWORD_TRIGGER |
-| BG37_328 | Elder Moonbeast | missing_effect | да | SPELL_TRIGGER_BUFF |
-| BG37_050 | Erupting Eyestalk | missing_effect | да | ON_SUMMON |
 | BG25_HERO_100_Buddy | Festergut | missing_effect | да | hsbg.cards: buddy; DR_SUMMON |
-| BG37_019 | Hammer Hero | missing_effect | да | SHIELD_LOST_BUFF |
 | BGS_012 | Kangor's Apprentice | missing_effect | да | DR_SUMMON |
-| BG37_014 | Land Upheaver | missing_effect | да | DR_BUFF |
-| BG37_178 | Light Generator | missing_effect | да | SHIELD_LOST_SPELL_BONUS |
 | BG26_800 | Manasaber | missing_effect | да | DR_SUMMON |
-| BG37_510 | Merciless Warden | missing_effect | да | AVENGE_DAMAGE |
 | BGS_078 | Monstrous Macaw | missing_effect | да | RALLY_DEATHRATTLE |
-| BG37_110 | Ossifier | missing_effect | да | SPELL_TRIGGER_SUMMON |
 | BG25_032 | Peggy Sturdybone | missing_effect | да | CARD_TO_HAND_BUFF |
 | BG26_160 | Prickly Piper | missing_effect | да | DR_BLOOD_GEM_BONUS |
-| BG37_323 | Ribbiting Magician | missing_effect | да | AVENGE_SPELL_BONUS |
-| BG37_039 | Saronite Colossus | missing_effect | да | SUMMON_EXCESS_BUFF |
-| BG37_876 | Shackled Shade | missing_effect | да | DEATH_BUFF |
-| BG37_173 | Surging Sanctifier | missing_effect | да | SPELL_TRIGGER_CAST |
-| BG37_049 | Tainted Tormentor | missing_effect | да | ON_SUMMON |
-| BG37_037 | Tenacious Thorn-witch | missing_effect | да | MISSION_SPELL |
 | BG26_867 | Three Lil' Quilboar | missing_effect | да | DR_BUFF |
 | BG30_124 | Thundering Abomination | missing_effect | да | ON_SUMMON |
 | BG37_Giant_900 | Timewarped Amalgadon | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
@@ -772,10 +776,6 @@
 | BG37_Giant_820 | Timewarped Sergeant | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
 | BG37_Giant_521 | Timewarped Soldier | missing_effect | да | Timewarped; STATS_GAINED_DEITY |
 | BG37_Giant_531 | Timewarped Spawn of N'Zoth | missing_effect | да | Timewarped; TIMEWARPED_DEATHRATTLE |
-| BG37_330 | U'cha the Mighty | missing_effect | да | DR_SUMMON |
-| BG37_051 | Underrot Infestor | missing_effect | да | DR_SUMMON |
-| BG37_054 | Vindictive Preacher | missing_effect | да | AVENGE_BUFF |
-| BG37_034 | Voidtouched Geopriestess | missing_effect | да | BONUS_KEYWORD_TRIGGER |
 | BG33_826 | Wizened Captain | missing_effect | да | SPELL_TRIGGER_BUFF |
 
 ## Силы героя
@@ -1431,6 +1431,7 @@
 | BG35_MagicItem_740e2 | Skyward | implemented | пул не подтверждён | нет в таблице релевантности |
 | BG30_MagicItem_917e | Trident's Treasure | implemented | пул не подтверждён | нет в таблице релевантности |
 | BG31_HERO_801ptje | Ultra-Capacitor | implemented | пул не подтверждён | BC_REBORN_FULL |
+| BG37_900e | Unholy Ritual | implemented | пул не подтверждён | нет в таблице релевантности |
 | BG37_321e | Cunning | missing_input | пул не подтверждён | источник скопированного Deathrattle не виден в захвате (R11) |
 | BG37_Giant_825_Ge | Fading Reflection | missing_input | пул не подтверждён | источник копий Graverobber (уничтоженное существо) не виден в захвате (R11) |
 | BG37_Giant_825e | Fading Reflection | missing_input | пул не подтверждён | источник копии Graverobber (уничтоженное существо) не виден в захвате (R11) |
@@ -1919,10 +1920,10 @@
 | TB_Bacon_Secrets_15 | Pack Tactics | implemented | да | hsbg.cards: other; SP_RELEVANT |
 | TB_Bacon_Secrets_14 | Reckoning | implemented | да | hsbg.cards: other; SP_RELEVANT |
 | TB_Bacon_Secrets_10 | Redemption | implemented | да | hsbg.cards: other; SP_RELEVANT |
+| BG33_817 | Sanctify | implemented | да | разрешается через CastSpell: каст Surging Sanctifier (BG37_173) |
 | TB_Bacon_Secrets_02 | Snake Trap | implemented | да | hsbg.cards: other; SP_RELEVANT |
 | TB_Bacon_Secrets_04 | Splitting Image | implemented | да | hsbg.cards: other; SP_RELEVANT |
 | TB_Bacon_Secrets_01 | Venomstrike Trap | implemented | да | hsbg.cards: other; SP_RELEVANT |
-| BG33_817 | Sanctify | missing_effect | да | SP_COMBAT_CAST(BG37_173) |
 
 ## Только Duos
 
