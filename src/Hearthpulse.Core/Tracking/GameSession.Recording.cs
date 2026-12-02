@@ -190,7 +190,13 @@ public sealed partial class GameSession
                 seen.TrinketOffers,
                 seen.Last.Trinkets,
                 seen.Last.TierHistory,
-                seen.Last.Combats) { Choices = seen.Last.Choices, Plays = seen.Last.Plays }
+                seen.Last.Combats)
+            {
+                Choices = seen.Last.Choices,
+                Plays = seen.Last.Plays,
+                // Every press only in a game seen from the hero pick: after a reconnect the presses before it are gone.
+                HeroPowers = _offeredGeneration == _gameGeneration ? seen.Last.HeroPowers : null,
+            }
             : null;
         return new GameOutcome(record.Mode, record.Result, record.Placement, record.RatingBefore, null, record.HeroCardId, offered)
         {
