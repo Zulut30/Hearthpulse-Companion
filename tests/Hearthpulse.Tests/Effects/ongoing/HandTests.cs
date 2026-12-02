@@ -1,5 +1,6 @@
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
+using Hearthpulse.Core.Battlegrounds.Effects.Player;
 using static Hearthpulse.Tests.Sim.SimTestKit;
 
 namespace Hearthpulse.Tests.Sim.Ongoing;
@@ -129,6 +130,38 @@ public sealed class HandTests
         var result = Fight(ours, Side(Minion(1, 3)), oursFirst: false, Effects(typeof(DiremuckForager)), 1);
 
         Assert.Equal(["summoned our MUR_BEAST 26/19 at 1"], result.Lines("summoned"));
+    }
+
+    [Fact]
+    public void A_copy_of_a_minion_from_the_hand_keeps_the_beast_bonus_it_shows()
+    {
+        // Review m6 / QA Q6: the Murloc-Beast 26/19 from the hand shows the +21/+17; Twin Sky Lanterns copies the first minion
+        // summoned (owed: the board is full again), and the copy is 26/19 too, not 5/2. Their 1/100 hits slot 1, then 2.
+        var ours = FullBoardWithForager(foragerAttack: 0, foragerHealth: 50, hand: [Minion(26, 19, cardId: "MUR_BEAST", tribes: Tribe.Murloc | Tribe.Beast)]) with
+        {
+            Extras = ["BG30_MagicItem_822"],
+            PlayerEnchantments = [new SimEnchantment(SimInputs.BeastArmyPlayerEnchantment) { ScriptData1 = 21, ScriptData2 = 17 }],
+        };
+
+        var result = Fight(ours, Side(Minion(1, 100)), oursFirst: false, Effects(typeof(DiremuckForager), typeof(TwinSkyLanterns)), 1, 2, 2, 2);
+
+        var summons = result.Lines("summoned our MUR_BEAST");
+        Assert.Equal(2, summons.Count);
+        Assert.All(summons, line => Assert.StartsWith("summoned our MUR_BEAST 26/19 at ", line, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void An_undead_murloc_from_the_hand_does_not_get_the_undead_bonus_again()
+    {
+        // Review m1, Undead branch: "Your Undead have +4 Attack this game" (BG25_011pe), already in the hand card's 9/5.
+        var ours = FullBoardWithForager(hand: [Minion(9, 5, cardId: "MUR_UNDEAD", tribes: Tribe.Murloc | Tribe.Undead)]) with
+        {
+            PlayerEnchantments = [new SimEnchantment(SimInputs.UndeadArmyPlayerEnchantment) { ScriptData1 = 4 }],
+        };
+
+        var result = Fight(ours, Side(Minion(1, 3)), oursFirst: false, Effects(typeof(DiremuckForager)), 1);
+
+        Assert.Equal(["summoned our MUR_UNDEAD 9/5 at 1"], result.Lines("summoned"));
     }
 
     [Fact]

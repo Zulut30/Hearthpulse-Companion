@@ -1,6 +1,7 @@
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Battlegrounds.Effects;
 using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
+using Hearthpulse.Core.Battlegrounds.Effects.Player;
 using static Hearthpulse.Tests.Sim.SimTestKit;
 
 namespace Hearthpulse.Tests.Sim;
@@ -106,7 +107,8 @@ public sealed class PrototypeBuilderTests
         // Review m2: the opponent's count is their player enchantment, never captured. Without one of their Automatons showing
         // it, their Builder and Auto Assembler (also as a Magnetic enchantment) are "not simulated" with missing_input; with
         // one showing it they are simulated. Our own side reads the enchantment, and its absence means none summoned yet.
-        var hidden = Side(Builder(), Minion(0, 1, cardId: AutoAssembler.Id, tribes: Tribe.Mech), Minion(0, 1, cardId: "HOST") with { Enchantments = ["BG32_172e"] });
+        var hidden = Side(Builder(), Minion(0, 1, cardId: AutoAssembler.Id, tribes: Tribe.Mech), Minion(0, 1, cardId: "HOST") with { Enchantments = ["BG32_172e"] },
+                          Minion(0, 1, cardId: "HOST2") with { Enchantments = ["BG32_172_Ge"] });
         var shown = hidden with
         {
             Minions = [.. hidden.Minions, Minion(6, 6, cardId: AncestralAutomaton.Id, tribes: Tribe.Mech) with
@@ -116,11 +118,23 @@ public sealed class PrototypeBuilderTests
         };
 
         var theirs = CombatSimulator.Explain(hidden, isOpponent: true, Rules);
-        Assert.Equal(3, theirs.Count);
+        Assert.Equal(4, theirs.Count);
         Assert.All(theirs, item => Assert.Equal(UnsimulatedReason.MissingInput, item.Reason));
         Assert.Empty(CombatSimulator.Explain(shown, isOpponent: true, Rules));
         Assert.Empty(CombatSimulator.Explain(hidden, isOpponent: false, Rules));
-        Assert.Equal(3, CombatSimulator.Run(Side(Minion(1, 1)), hidden, true, new SimOptions { Runs = 10, Effects = Rules }).Unsimulated);
+        Assert.Equal(4, CombatSimulator.Run(Side(Minion(1, 1)), hidden, true, new SimOptions { Runs = 10, Effects = Rules }).Unsimulated);
+    }
+
+    [Fact]
+    public void The_opponents_automaton_portrait_is_missing_input_while_their_count_is_hidden()
+    {
+        // QA Q8: the trinket goes the same way as the minions: their Portrait without a visible count is missing_input.
+        var registry = Effects(typeof(AutomatonPortrait), typeof(AncestralAutomaton));
+        var portrait = Side(Minion(1, 1)) with { Extras = ["BG30_MagicItem_303"] };
+
+        var theirs = Assert.Single(CombatSimulator.Explain(portrait, isOpponent: true, registry));
+        Assert.Equal((UnsimulatedReason.MissingInput, true), (theirs.Reason, theirs.Extra));
+        Assert.Empty(CombatSimulator.Explain(portrait, isOpponent: false, registry));
     }
 
     [Fact]

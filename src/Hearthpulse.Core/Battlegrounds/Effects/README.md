@@ -78,6 +78,8 @@ internal sealed class HarmlessBonehead : CombatEffect
 | `OnFriendlyGainedBonusKeyword(f, self, unit, keyword)` | a friendly minion (possibly self) was given a Bonus Keyword it lacked by `GiveKeywords`: once per keyword, in the order Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; not for keywords it was summoned or reborn with, nor `KeepDivineShield` |
 
 Properties: `NeedsHand` (the effect reads its owner's hand; stays "not simulated" for the opponent),
+`LacksOpponentInput(side)` (on the opponent's side the effect needs a value their board does not show, e.g. their Ancestral
+Automaton count: "not simulated" with `missing_input` instead of a silent 0),
 `ImmuneWhileAttacking` (the engine prevents all damage to the unit while its own attack resolves: Invulnerability),
 `HasInputs(side, cardId)` + `CapturedInput` (a player-level card whose value grows over the game reads it from
 `side.Info.ExtraTag(cardId, tag)`, the card's own tags at capture; false = "not simulated" with `missing_input`, never a

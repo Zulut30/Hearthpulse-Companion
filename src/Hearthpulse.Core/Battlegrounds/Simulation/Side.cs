@@ -174,14 +174,16 @@ public sealed partial class Side
 
     /// <summary>
     /// What the summon buffs registered so far add to a minion like <paramref name="unit"/>: auras a copy of it gets again
-    /// when summoned, so a copy taken from its current stats subtracts them first.
+    /// when summoned, so a copy taken from its current stats subtracts them first. A minion whose stats show the bonuses made
+    /// before the fight (<see cref="SimMinion.ShowsGameBonuses"/>) passes that on to its copy, which does not get them again,
+    /// so they are not subtracted either.
     /// </summary>
     internal (int Attack, int Health) SummonBuffsFor(Unit unit)
     {
         var (attack, health) = (0, 0);
-        foreach (var (applies, a, h, _) in _summonBuffs ?? [])
+        foreach (var (applies, a, h, beforeFight) in _summonBuffs ?? [])
         {
-            if (applies(unit))
+            if (applies(unit) && !(beforeFight && unit.Spec.ShowsGameBonuses))
             {
                 (attack, health) = (attack + a, health + h);
             }
