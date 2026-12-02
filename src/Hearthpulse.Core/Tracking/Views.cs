@@ -282,7 +282,11 @@ public sealed record TierStep(int Turn, int Tier);
 /// One pick the player was offered: Discover, triple reward, trinket, quest and so on. <see cref="Source"/> is the card
 /// that caused it, when the log names one; <see cref="Picked"/> is empty when the game ended before the pick.
 /// </summary>
-public sealed record BgChoice(int Turn, string Kind, string? Source, IReadOnlyList<string> Offered, IReadOnlyList<string> Picked);
+public sealed record BgChoice(int Turn, string Kind, string? Source, IReadOnlyList<string> Offered, IReadOnlyList<string> Picked)
+{
+    /// <summary>The main tribe of the player's board when the choice opened; null for an empty board.</summary>
+    public BgTableTribe? Table { get; init; }
+}
 
 /// <summary>A minion or tavern spell the player played from hand.</summary>
 public sealed record BgPlay(int Turn, string CardId);
@@ -416,6 +420,12 @@ public sealed record BattlegroundsView(
 
     /// <summary>Advisor score for each Discover option; <see cref="ShopPick.Slot"/> is its on-screen position.</summary>
     public IReadOnlyList<ShopPick> DiscoverAdvice { get; init; } = Array.Empty<ShopPick>();
+
+    /// <summary>Card id of what offers the open choice; null when none is open (<see cref="BgTimewarp.IsTavern"/> tells the Timewarped tavern).</summary>
+    public string? DiscoverSourceCardId { get; init; }
+
+    /// <summary>The Timewarped tavern of this game; null in a game without its system entity (BG34_BlackMarket).</summary>
+    public BgTimewarpView? Timewarp { get; init; }
 
     /// <summary>Best tavern spell in the current shop worth buying (null when none stands out).</summary>
     public ShopPick? BestSpell { get; init; }
