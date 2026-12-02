@@ -417,7 +417,9 @@ the tavern's offers and the panel of Timewarped cards in the overlay, from the n
 (`BattlegroundsView.Timewarp`). Known limit: the tribe rows of a card overlap (a game the tavern opened in at two boards
 is in two of them) and make no line, so the `ALL` row minus the published tribe rows can be the games without the
 element or of a hidden tribe row of fewer than 5 installations; under the noise it reads only roughly, as the picks of
-`bg.trinket.records` do.
+`bg.trinket.records` do. The slice has a coordinate of its own (the games the tavern opened in), so what it hides
+does not hide the other Battlegrounds views; its difference from their slices (the games without the tavern) is not
+checked, only the noise covers it, as for `bg.heropower.records`.
 
 ### `bg.comp.records`: Battlegrounds final comps from records
 
