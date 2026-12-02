@@ -439,11 +439,12 @@ public sealed partial class BattlegroundsTracker
 
         var keywords = KeywordsOf(e);
         // A reborn copy is a fresh copy of the card. Without card data, keep what the minion has minus one-shot keywords.
-        // Resilient is printed on cards HearthstoneJSON gives no RESILIENT mechanic (build 258741): from the hand list.
+        // Resilient, and Timewarped Hardlight's Divine Shield, are printed on cards whose HearthstoneJSON mechanics leave them
+        // out (build 258741): from the hand lists of Traits.
         var baseKeywords = (card is not null
             ? Traits.KeywordsFromMechanics(mechanics)
             : keywords & (Keyword.Taunt | Keyword.Poisonous | Keyword.Windfury | Keyword.MegaWindfury))
-            | (Traits.PrintsResilient(cardId) ? Keyword.Resilient : Keyword.None);
+            | Traits.PrintedKeywordsMissingFromData(cardId);
         return new SimMinion(
             e.Attack,
             e.Health,

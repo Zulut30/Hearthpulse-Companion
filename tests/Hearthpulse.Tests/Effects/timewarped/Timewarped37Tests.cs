@@ -1,5 +1,6 @@
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Battlegrounds.Effects;
+using Hearthpulse.Core.Battlegrounds.Effects.Attack;
 using Hearthpulse.Core.Battlegrounds.Effects.Deaths;
 using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 using Hearthpulse.Core.Battlegrounds.Effects.Timewarped;
@@ -402,6 +403,171 @@ public sealed class Timewarped37Tests
         var result = Fight(ours, Side(Minion(0, 1000, cardId: "W")), oursFirst: true, Only(typeof(TimewarpedRot), typeof(RallySpellOnRight)));
 
         Assert.Equal(oozes, Count(result, "we get BG36_305"));
+    }
+
+    // ------------------------------------------------------------------ QA and review round (P4: M1, m1, m2, m5, Q3-Q6)
+
+    [Theory]
+    [InlineData(false, "bonus 1/0 gems 0/0")]
+    [InlineData(true, "bonus 2/0 gems 0/0")]
+    public void Sabercat_raises_the_tavern_spell_attack_when_a_friendly_deathrattle_minion_dies(bool golden, string bonus)
+    {
+        // Their 5/100 kills D (a Deathrattle minion): +1 Attack to the Tavern spell bonus (golden +2). N, without a
+        // Deathrattle, dies next attacking it: nothing more.
+        var ours = Side(Minion(1, 1, cardId: "D", mechanics: CardMechanic.Deathrattle), Minion(1, 1, cardId: "N"),
+                        Card("BG37_Giant_823", 10, 6, Tribe.Beast, golden), Minion(0, 100, cardId: "TEST_PROBE_BONUS"));
+        var result = Fight(ours, Side(Minion(5, 100, cardId: "K")), oursFirst: false, Only(typeof(TimewarpedSabercat), typeof(BonusProbe)));
+
+        Assert.Equal([bonus], result.Lines("bonus ").Where(l => !l.StartsWith("bonus 0/0", StringComparison.Ordinal)).Distinct());
+    }
+
+    [Fact]
+    public void Sabercat_ignores_a_minion_without_a_deathrattle()
+    {
+        var ours = Side(Minion(1, 1, cardId: "N"), Card("BG37_Giant_823", 10, 6, Tribe.Beast, false), Minion(0, 100, cardId: "TEST_PROBE_BONUS"));
+        var result = Fight(ours, Side(Minion(5, 100, cardId: "K")), oursFirst: false, Only(typeof(TimewarpedSabercat), typeof(BonusProbe)));
+
+        Assert.All(result.Lines("bonus "), line => Assert.StartsWith("bonus 0/0", line, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false, 1, "gems 1/1")]
+    [InlineData(true, 2, "gems 2/2")]
+    public void Geomancer_avenge_gets_blood_gems_and_improves_them(bool golden, int gems, string improved)
+    {
+        // Five friendly 1/1s die to their 1/100: Avenge (5) gets a Blood Gem (golden 2) and the gems give an extra +1/+1
+        // (golden +2/+2).
+        var ours = Side([.. Enumerable.Range(1, 5).Select(i => Minion(1, 1, cardId: "A" + i)), Card("BG34_Giant_305", 0, 9, Tribe.Quilboar, golden),
+                         Minion(0, 100, cardId: "TEST_PROBE_BONUS")]);
+        var result = Fight(ours, Side(Minion(1, 100, cardId: "E")), oursFirst: true, Only(typeof(TimewarpedGeomancer), typeof(BonusProbe)));
+
+        Assert.Equal(gems, Count(result, "we get BG20_GEM"));
+        Assert.Contains(result.Lines("bonus "), line => line.EndsWith(improved, StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Lines("bonus "), line => line.EndsWith(golden ? "gems 4/4" : "gems 2/2", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false, "BG34_Giant_581 5/8")]
+    [InlineData(true, "BG34_Giant_581(G) 10/16")]
+    public void Hyena_gains_two_three_or_four_six_golden_when_a_friendly_beast_dies(bool golden, string hyena)
+    {
+        var ours = Side(Minion(1, 1, Keyword.Taunt, "B", Tribe.Beast), Card("BG34_Giant_581", 3, 5, Tribe.Beast, golden));
+        var result = Fight(ours, Side(Killer(5, 1), Wall), oursFirst: false, Only(typeof(TimewarpedHyena)));
+
+        Assert.Equal([hyena], Board(result.Ours));
+    }
+
+    [Theory]
+    [InlineData(false, 4, 23)]
+    [InlineData(true, 8, 26)]
+    public void Saurolisk_grows_four_three_or_eight_six_golden_after_a_friendly_deathrattle(bool golden, int attack, int health)
+    {
+        // The Sewer Rat trades with the 1/1: its Deathrattle triggers once and the Saurolisk 0/20 grows once.
+        var rat = Minion(1, 1, cardId: Tokens.SewerRatId, tribes: Tribe.Beast, mechanics: CardMechanic.Deathrattle);
+        var result = Fight(Side(rat, Minion(0, 20, cardId: "BG34_Giant_202", tribes: Tribe.Beast, golden: golden)), Side(Minion(1, 1, cardId: "W")));
+
+        var saurolisk = Assert.Single(result.Ours, m => m.CardId == "BG34_Giant_202");
+        Assert.Equal((attack, health), (saurolisk.Attack, saurolisk.Health));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Golden_and_normal_breakout_get_one_lockbox_a_fight(bool golden)
+    {
+        var result = Fight(Side(Card("BG37_Giant_230", 5, 4, Tribe.Pirate, golden, CardMechanic.Rally | CardMechanic.Deathrattle)),
+                           Side(Minion(0, 100, cardId: "W")), oursFirst: true, Only(typeof(TimewarpedBreakout)));
+
+        Assert.Single(result.Lines("we get BG36_520t"));
+    }
+
+    [Fact]
+    public void Sergeant_triggered_while_it_lives_buffs_only_the_other_minions()
+    {
+        // The Macaw's Rally triggers the left-most other Deathrattle, the living Sergeant's: the Macaw and X get +3 Health, the
+        // Sergeant nothing ("your other minions").
+        var ours = Side(Minion(4, 3, cardId: "BGS_078", tribes: Tribe.Beast, mechanics: CardMechanic.Rally),
+                        Card("BG37_Giant_820", 8, 5, Tribe.Undead, false, CardMechanic.Deathrattle), Minion(1, 10, cardId: "X"));
+        var result = Fight(ours, Side(Minion(0, 1, cardId: "W")), oursFirst: true, Only(typeof(MonstrousMacaw), typeof(TimewarpedSergeant)));
+
+        Assert.Equal(["BGS_078 4/6", "BG37_Giant_820 8/5", "X 1/13"], Board(result.Ours));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 2)]
+    [InlineData(77, 0, 0)]
+    [InlineData(77, 1, 1)]
+    public void Rot_uses_left_this_turn_come_from_its_capture(int entityId, int left, int oozes)
+    {
+        // A captured Rot (an entity id) brings the uses its turn left (NUM_1), 0 included; without capture data it has 2.
+        var rot = Card("BG37_Giant_524", 5, 6, Tribe.Aberration, false) with { EntityId = entityId, ScriptData1 = left };
+        var result = Fight(Side(Minion(1, 50, cardId: "TEST_RALLY_SPELL_RIGHT"), rot), Side(Minion(0, 1000, cardId: "W")), oursFirst: true,
+                           Only(typeof(TimewarpedRot), typeof(RallySpellOnRight)));
+
+        Assert.Equal(oozes, Count(result, "we get BG36_305"));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 3)]
+    [InlineData(77, 0, 0)]
+    [InlineData(77, 1, 1)]
+    public void Endurer_uses_left_this_turn_come_from_its_capture(int entityId, int left, int resilient)
+    {
+        // Five Blood Gems in one Rally: as many become Resilient as the Endurer has uses left (3 without capture data).
+        var endurer = Card("BG37_Giant_811", 5, 9, Tribe.Quilboar, false) with { EntityId = entityId, ScriptData1 = left };
+        var ours = Side(Minion(1, 50, cardId: "TEST_RALLY_GEM"), Minion(0, 10, cardId: "A"), Minion(0, 10, cardId: "B"), Minion(0, 10, cardId: "C"),
+                        Minion(0, 10, cardId: "D"), endurer);
+        var result = Fight(ours, Side(Minion(0, 1, cardId: "W")), oursFirst: true, Only(typeof(TimewarpedEndurer), typeof(RallyGemOthers)));
+
+        Assert.Equal(resilient, result.Ours.Count(m => m.Resilient));
+    }
+
+    [Fact]
+    public void Cage_gnawer_casts_nothing_when_a_minion_that_is_not_a_beast_attacks()
+    {
+        var ours = Side(Minion(1, 10, cardId: "M", tribes: Tribe.Mech), Card("BG37_Giant_303", 4, 12, Tribe.Beast, false));
+        var result = Fight(ours, Side(Minion(0, 1, cardId: "W")), oursFirst: true, Only(typeof(TimewarpedCageGnawer)));
+
+        Assert.Empty(result.Lines("we cast "));
+        Assert.Equal(["M 1/10", "BG37_Giant_303 4/12"], Board(result.Ours));
+    }
+
+    [Fact]
+    public void Rot_gets_nothing_for_a_spell_on_another_minion()
+    {
+        // The caster's spell goes to T, right of it; the Rot further right gets nothing.
+        var ours = Side(Minion(1, 50, cardId: "TEST_RALLY_SPELL_RIGHT"), Minion(0, 10, cardId: "T"), Card("BG37_Giant_524", 5, 6, Tribe.Aberration, false));
+        var result = Fight(ours, Side(Minion(0, 1000, cardId: "W")), oursFirst: true, Only(typeof(TimewarpedRot), typeof(RallySpellOnRight)));
+
+        Assert.Empty(result.Lines("we get "));
+    }
+
+    [Fact]
+    public void A_beast_summoned_after_the_blessing_gets_it_and_the_bonus_made_before_the_fight_once()
+    {
+        // The player's "Your Beasts have +4/+3 this game" (BG34_Giant_362pe) was made before the fight: the captured Beast B
+        // shows it already. Timewarped Goldrinn dies (taunt, pick 0) and casts Goldrinn's Blessing twice: B +2/+2 → 3/12, not
+        // +4/+3 again. Then K2 kills the Taunt T, whose deathrattle summons a 1/1 Beast: it gets the bonus made before the
+        // fight and the two casts, 1+4+2 / 1+3+2 = 7/6.
+        var ours = Side(Card("BG34_Giant_362", 6, 6, Tribe.Beast, false, CardMechanic.Deathrattle, Keyword.Taunt),
+                        Minion(1, 10, cardId: "B", tribes: Tribe.Beast),
+                        Minion(1, 3, Keyword.Taunt, "TEST_DR_A", Tribe.Beast)) with
+        {
+            PlayerEnchantments = [new SimEnchantment(SimInputs.BeastArmyPlayerEnchantment) { ScriptData1 = 4, ScriptData2 = 3 }],
+        };
+        var result = Fight(ours, Side(Killer(20, 1), Minion(5, 100, cardId: "K2")), oursFirst: false,
+                           Only(typeof(TimewarpedGoldrinn), typeof(DeathrattleSummonToken)));
+
+        Assert.Contains(result.Log, l => l.StartsWith("our B 3/12 attacks", StringComparison.Ordinal));
+        Assert.Single(result.Lines("summoned our TEST_DR_A_T 7/6"));
+    }
+
+    [Fact]
+    public void Timewarped_hardlight_prints_divine_shield_although_its_card_data_does_not_say_so()
+    {
+        Assert.Equal(Keyword.DivineShield, Traits.PrintedKeywordsMissingFromData("BG37_176"));
+        Assert.Equal(Keyword.Resilient, Traits.PrintedKeywordsMissingFromData("BG37_005"));
+        Assert.Equal(Keyword.None, Traits.PrintedKeywordsMissingFromData("BG37_181"));
     }
 
     [Theory]

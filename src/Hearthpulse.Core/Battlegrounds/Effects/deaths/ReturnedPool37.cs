@@ -51,7 +51,8 @@ internal sealed class ThreeLilQuilboar : CombatEffect
 /// <remarks>
 /// The friendly Mechs in the order they died in the simulated fight (deaths during Start of Combat, before the capture, are
 /// not counted). A plain copy is the card as printed: printed Attack, Health and keywords, golden if that one was, without
-/// buffs or enchantments. Summoned in the Apprentice's slot, left to right, while there is room.
+/// buffs or enchantments. Summoned in the Apprentice's slot, left to right; a copy that does not fit is an excess summon
+/// (<see cref="Fight.SummonsOnFullBoard"/>).
 /// </remarks>
 [CardEffect("BGS_012")]
 internal sealed class KangorsApprentice : CombatEffect

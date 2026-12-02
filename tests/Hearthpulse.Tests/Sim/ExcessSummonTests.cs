@@ -3,6 +3,7 @@ using Hearthpulse.Core.Battlegrounds.Effects;
 using Hearthpulse.Core.Battlegrounds.Effects.Deaths;
 using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 using Hearthpulse.Core.Battlegrounds.Effects.Player;
+using Hearthpulse.Core.Battlegrounds.Effects.Secrets;
 using Hearthpulse.Core.Battlegrounds.Effects.Timewarped;
 using Hearthpulse.Tests.Sim.Timewarped;
 using static Hearthpulse.Tests.Sim.Deaths.DeathsTestKit;
@@ -45,6 +46,46 @@ public sealed class ExcessSummonTests
 
         var expected = helper is "T_ORDER" or "T_ALL" ? new[] { "excess U1 Undead", "excess U2 Beast" } : ["excess U1 Undead", "excess U1 Undead"];
         Assert.Equal(expected, result.Lines("excess "));
+    }
+
+    [Fact]
+    public void On_a_board_with_room_the_minions_that_fit_come_as_before_and_only_the_rest_are_excess()
+    {
+        // Six minions: of three copies the first comes right of the summoner (slot 1), the other two do not fit.
+        var ours = Side([Minion(0, 5, cardId: "T_AT3"), Minion(0, 5, cardId: "T_WATCH"), .. Enumerable.Range(0, 4).Select(i => Minion(0, 5, cardId: "F" + i))]);
+
+        var result = Fight(ours, Side(Minion(0, 5)), oursFirst: true, Effects(typeof(TwoSummons), typeof(Watch)));
+
+        Assert.Equal(["summoned our U1 1/1 at 1"], result.Lines("summoned our "));
+        Assert.Equal(["excess U1 Undead", "excess U1 Undead"], result.Lines("excess "));
+    }
+
+    [Fact]
+    public void Snake_trap_tries_all_three_snakes()
+    {
+        // Six minions: their attack sets off our Snake Trap; one Snake fits, the other two are excess summons.
+        var ours = Side([Minion(0, 5, cardId: "T_WATCH"), .. Enumerable.Range(0, 5).Select(i => Minion(0, 5, cardId: "F" + i))]) with
+        {
+            Secrets = [SnakeTrap.Id],
+        };
+
+        var result = Fight(ours, Side(Minion(1, 100, cardId: "E")), oursFirst: false, Effects(typeof(SnakeTrap), typeof(Watch)));
+
+        Assert.Single(result.Lines("summoned our " + SnakeTrap.SnakeId));
+        Assert.Equal(["excess BG_EX1_554t Beast", "excess BG_EX1_554t Beast"], result.Lines("excess "));
+    }
+
+    [Fact]
+    public void A_summon_refused_for_a_chain_too_deep_stops_the_multi_summon_on_a_board_with_room()
+    {
+        // T_DEEP nests "a card is added to your hand" until the engine stops following it; the deepest level tries three
+        // copies. The board has room, so the first refusal is the depth limit: one try, no excess summon.
+        var result = Fight(Side(Minion(0, 5, cardId: "T_DEEP"), Minion(0, 5, cardId: "T_WATCH")), Side(Minion(0, 5)), oursFirst: true,
+                           Effects(typeof(DeepChain), typeof(Watch)));
+
+        Assert.Single(result.Lines("no room to summon U1"));
+        Assert.Empty(result.Lines("summoned our U1"));
+        Assert.Empty(result.Lines("excess "));
     }
 
     /// <summary>
@@ -129,6 +170,7 @@ public sealed class ExcessSummonTests
     [CardEffect("T_KIT")]
     [CardEffect("T_ORDER")]
     [CardEffect("T_ALL")]
+    [CardEffect("T_AT3")]
     private sealed class TwoSummons : CombatEffect
     {
         private static readonly SimMinion Undead = Minion(1, 1, cardId: "U1", tribes: Tribe.Undead);
@@ -139,9 +181,32 @@ public sealed class ExcessSummonTests
             switch (self.CardId)
             {
                 case "T_AT": fight.SummonAt(self, Undead, 2); break;
+                case "T_AT3": fight.SummonAt(self, Undead, 3); break;
                 case "T_KIT": TimewarpedKit.Summon(fight, self, Undead, 2); break;
                 case "T_ORDER": DeathKit.SummonInOrder(fight, self, [Undead, Beast]); break;
                 default: SummonOrder.SummonAll(fight, self, [Undead, Beast]); break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Nests "a card is added to your hand" as deep as the engine follows it, then (only at the deepest level, where the nested
+    /// call ran nothing) tries three summons.
+    /// </summary>
+    [CardEffect("T_DEEP")]
+    private sealed class DeepChain : CombatEffect
+    {
+        private static readonly SimMinion Undead = Minion(1, 1, cardId: "U1", tribes: Tribe.Undead);
+
+        public override void OnFightStart(Fight fight, Unit self) => fight.AddToHand(self.Side, "DEEP");
+
+        public override void AfterCardAddedToHand(Fight fight, Unit self, string cardId)
+        {
+            var level = ++self.Counter;
+            fight.AddToHand(self.Side, "DEEP");
+            if (self.Counter == level)
+            {
+                fight.SummonAt(self, Undead, 3);
             }
         }
     }

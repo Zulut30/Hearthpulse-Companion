@@ -317,8 +317,9 @@ public sealed partial class Fight
     /// True when a summon just refused (null) was refused for a full board: an effect that summons several minions tries the
     /// next one too, so each one that does not fit raises "would summon an excess minion" (Catacomb Crasher, Thundering
     /// Abomination, Saronite Colossus, Mug of the Sire) with <see cref="ExcessSummon"/> set to it. Real log 2026-12-02
-    /// (L1364267 on): on a full board each Unholy Ritual ("Summon two 1/1 Skeletons") set off Catacomb Crasher twice. A summon
-    /// refused for a chain too deep stops the effect.
+    /// (L1364267 on): on a full board each Unholy Ritual ("Summon two 1/1 Skeletons") set off Catacomb Crasher twice. On a
+    /// board with room a refused summon means the chain is too deep: the effect stops. On a full board too deep the
+    /// remaining tries go on but change nothing (no hook runs that deep).
     /// </summary>
     public static bool SummonsOnFullBoard(Side side) => side.IsFull;
 

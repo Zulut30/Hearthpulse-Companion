@@ -23,7 +23,8 @@ public sealed class CaptureTests
           {"id":"BG36_854","dbfId":1003,"name":"Rescue Bot","type":"MINION","attack":2,"health":1,"races":["MECHANICAL"],"mechanics":["DEATHRATTLE","TAUNT"],"techLevel":2,"isBattlegroundsPoolMinion":true,"text":"<b>Taunt</b> <b>Deathrattle:</b> Get a Repair Job."},
           {"id":"BG32_236","dbfId":1004,"name":"Aureate Laureate","type":"MINION","attack":2,"health":2,"races":["PIRATE"],"mechanics":["DIVINE_SHIELD"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Divine Shield</b>"},
           {"id":"BG25_001","dbfId":1005,"name":"Risen Rider","type":"MINION","attack":2,"health":1,"races":["UNDEAD"],"mechanics":["REBORN","TAUNT"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Taunt</b> <b>Reborn</b>"},
-          {"id":"BG37_005","dbfId":1006,"name":"Hardy Felhound","type":"MINION","attack":1,"health":4,"races":["DEMON"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Resilient</b>"}
+          {"id":"BG37_005","dbfId":1006,"name":"Hardy Felhound","type":"MINION","attack":1,"health":4,"races":["DEMON"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Resilient</b>"},
+          {"id":"BG37_176","dbfId":1007,"name":"Timewarped Hardlight","type":"MINION","attack":7,"health":7,"races":["MECHANICAL"],"techLevel":5,"text":"<b><b>Divine Shield</b>.</b> After a friendly <b>Divine Shield</b> prevents damage, gain that much Attack."}
         ]
         """)));
 
@@ -239,6 +240,27 @@ public sealed class CaptureTests
         Assert.True(ours[0].RebornCopy().Resilient);
         Assert.False(ours[1].RebornCopy().Resilient);
         Assert.True(ours[1].RebornCopy().Taunt);
+    }
+
+    [Fact]
+    public void Timewarped_hardlight_prints_the_divine_shield_its_card_data_leaves_out()
+    {
+        // HearthstoneJSON 258741 gives the normal Hardlight no DIVINE_SHIELD mechanic (as above), though its text starts with
+        // "Divine Shield.": the printed keyword comes from Traits.PrintedKeywordsMissingFromData, so a fresh copy has it. The
+        // shield it has now is its tag (lost here).
+        var log = new PowerLog()
+            .BattlegroundsGame()
+            .Minion(30, "BG37_176", Me, 1, 7, 7)
+            .Minion(40, "BG36_207", Them, 1, 3, 6)
+            .CombatStarts()
+            .Block("ATTACK", Ref(30, "Timewarped Hardlight", "BG37_176", Me));
+
+        var (_, tracker) = log.Replay(Cards);
+        var hardlight = tracker.LastCapture!.Ours.Minions[0];
+
+        Assert.False(hardlight.DivineShield);
+        Assert.Equal(Keyword.DivineShield, hardlight.BaseKeywords & Keyword.DivineShield);
+        Assert.True(hardlight.RebornCopy().DivineShield);
     }
 
     [Fact]

@@ -144,20 +144,29 @@ internal sealed class TimewarpedContortionist : CombatEffect
 /// per turn.)" Golden: "6 times per turn".
 /// </summary>
 /// <remarks>
-/// Every Blood Gem played on a friendly minion in the fight (<see cref="Fight.PlayBloodGem"/>), the Endurer alive.
-/// Assumption: the combat has all 3 (golden 6) uses; the uses the Tavern turn spent are not in the capture. "Until next
-/// turn" outlasts the fight.
+/// Every Blood Gem played on a friendly minion in the fight (<see cref="Fight.PlayBloodGem"/>), the Endurer alive. "Until
+/// next turn" outlasts the fight. The uses left this turn are <see cref="Unit.Counter"/>, as for Ossifier: a captured Endurer
+/// (one with an entity id) brings its TAG_SCRIPT_DATA_NUM_1 as it is, 0 included (assumption: no log shows the card, and its
+/// text has no "left" form); a copy summoned in combat, or a board without capture data, has 3 (golden 6).
 /// </remarks>
 [CardEffect("BG37_Giant_811")]
 internal sealed class TimewarpedEndurer : CombatEffect
 {
-    public override void OnFightStart(Fight fight, Unit self) => self.Counter = 0;
+    public override void OnFightStart(Fight fight, Unit self)
+    {
+        if (self.Spec.EntityId <= 0 && self.Counter <= 0)
+        {
+            self.Counter = self.Pick(3, 6);
+        }
+    }
+
+    public override void OnSummoned(Fight fight, Unit self) => self.Counter = self.Pick(3, 6);
 
     public override void AfterFriendlyBloodGem(Fight fight, Unit self, Unit target, Unit? source)
     {
-        if (self.IsAlive && target.IsAlive && self.Counter < self.Pick(3, 6))
+        if (self.IsAlive && target.IsAlive && self.Counter > 0)
         {
-            self.Counter++;
+            self.Counter--;
             fight.GiveKeywords(target, Keyword.Resilient);
         }
     }
@@ -212,7 +221,9 @@ internal sealed class TimewarpedReflector : CombatEffect
 /// <summary>
 /// Timewarped Hardlight (BG37_176): "Divine Shield. After a friendly Divine Shield prevents damage, gain that much Attack."
 /// Golden: "twice that much Attack". Every friendly shield (its own included) that absorbs a hit of N damage, the
-/// Hardlight alive; Divine Shield is a keyword the engine handles.
+/// Hardlight alive. Its Divine Shield is printed although HearthstoneJSON 258741 gives the normal card no DIVINE_SHIELD
+/// mechanic (<see cref="Traits.PrintedKeywordsMissingFromData"/>): a capture reads the shield from the tag, a fresh copy
+/// from that list.
 /// </summary>
 [CardEffect("BG37_176")]
 internal sealed class TimewarpedHardlight : CombatEffect

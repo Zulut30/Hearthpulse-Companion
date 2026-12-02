@@ -7,7 +7,8 @@ public sealed partial class EffectCardTextGuardTests
 {
     private static (string Id, string Normal, string? Golden)[] Timewarped37Rows() =>
     [
-        // timewarped/ (new in 37.2)
+        // timewarped/ (new in 37.2); spells/GoldrinnsBlessing.cs resolves the spell its casters cast (no [CardEffect])
+        ("BG37_320", "Your Beasts have +1/+1 this game", null),
         ("BG37_Giant_172", "Give adjacent minions Divine Shield. If any already have it, it takes 2 more hits to break.", "it takes 3 more hits to break."),
         ("BG37_Giant_300", "Deathrattle: Trigger the Battlecries of adjacent minions.", "Deathrattle: Trigger the Battlecries of adjacent minions twice."),
         ("BG37_Giant_303", "Whenever another friendly Beast attacks, cast Goldrinn's Blessing.", "Whenever another friendly Beast attacks, cast Goldrinn's Blessing twice."),

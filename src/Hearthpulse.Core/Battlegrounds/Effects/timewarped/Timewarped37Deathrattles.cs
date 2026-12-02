@@ -66,13 +66,20 @@ internal sealed class TimewarpedSpawnOfNZoth : CombatEffect
 /// </summary>
 /// <remarks>
 /// The improved value is the captured TAG_SCRIPT_DATA_NUM_1, else the printed +3 (golden +6). The step of one improvement
-/// is in neither the text nor a log, so Attack it gains in the fight leaves the value unchanged (a lower bound).
+/// is in neither the text nor a log, so Attack it gains in the fight leaves the value unchanged (a lower bound). "Other": a
+/// Deathrattle triggered while the Sergeant lives (Monstrous Macaw, Timewarped Warghoul) does not buff it.
 /// </remarks>
 [CardEffect("BG37_Giant_820")]
 internal sealed class TimewarpedSergeant : CombatEffect
 {
-    public override void Deathrattle(Fight fight, Unit self) =>
-        DeathKit.BuffAll(fight, self.Side, Tribe.All, 0, DeathKit.Shown1(self, 3, 6));
+    public override void Deathrattle(Fight fight, Unit self)
+    {
+        var health = DeathKit.Shown1(self, 3, 6);
+        foreach (var unit in fight.Alive(self.Side, except: self))
+        {
+            fight.Buff(unit, 0, health);
+        }
+    }
 }
 
 /// <summary>
@@ -88,6 +95,9 @@ internal sealed class TimewarpedSergeant : CombatEffect
 internal sealed class TimewarpedNightmare : CombatEffect
 {
     public const string Id = "BG37_Giant_822";
+
+    /// <summary>The printed Timewarped Nightmare 8/5 (golden 16/10) the given Deathrattle summons.</summary>
+    internal static SimMinion Make(bool golden) => Tokens.Make(Id, 8, 5, Tribe.Undead, golden, mechanics: CardMechanic.Deathrattle);
 
     public override void Deathrattle(Fight fight, Unit self)
     {
@@ -108,8 +118,7 @@ internal sealed class NightmareGift : CombatEffect
 
     private readonly SimMinion _nightmare;
 
-    private NightmareGift(bool golden) =>
-        _nightmare = Tokens.Make(TimewarpedNightmare.Id, 8, 5, Tribe.Undead, golden, mechanics: CardMechanic.Deathrattle);
+    private NightmareGift(bool golden) => _nightmare = TimewarpedNightmare.Make(golden);
 
     public override void Deathrattle(Fight fight, Unit self) => fight.SummonAt(self, _nightmare);
 }
@@ -163,6 +172,9 @@ internal sealed class TimewarpedReplicator : CombatEffect
 {
     private const string Id = "BG37_515";
 
+    /// <summary>The printed Timewarped Replicator 12/4 (golden 24/8) its Deathrattle summons.</summary>
+    internal static SimMinion Make(bool golden) => Tokens.Make(Id, 12, 4, Tribe.Aberration, golden, mechanics: CardMechanic.Deathrattle);
+
     public override bool NeedsHand => true;
 
     public override void Deathrattle(Fight fight, Unit self)
@@ -175,7 +187,7 @@ internal sealed class TimewarpedReplicator : CombatEffect
 
         hand.RemoveRange(hand.Count - 2, 2);
         if (fight.Tracing) fight.Trace($"{(self.Side.IsOpponent ? "they" : "we")} discard 2 cards");
-        fight.SummonAt(self, Tokens.Make(Id, 12, 4, Tribe.Aberration, self.Golden, mechanics: CardMechanic.Deathrattle));
+        fight.SummonAt(self, Make(self.Golden));
     }
 }
 

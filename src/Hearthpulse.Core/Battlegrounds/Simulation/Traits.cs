@@ -158,6 +158,25 @@ public static class Traits
     /// <summary>The card prints Resilient (see <see cref="ResilientCards"/>), whether or not its mechanics say so.</summary>
     public static bool PrintsResilient(string normalCardId) => ResilientCards.Contains(normalCardId);
 
+    /// <summary>
+    /// Divine Shield printed in the enUS text of build 258741 where HearthstoneJSON gives the normal card no DIVINE_SHIELD
+    /// mechanic: Timewarped Hardlight ("Divine Shield. After a friendly Divine Shield prevents damage…"; its golden card has
+    /// the mechanic). Kept by hand, as <see cref="ResilientCards"/>.
+    /// </summary>
+    private static readonly FrozenSet<string> UnlistedDivineShieldCards = FrozenSet.ToFrozenSet(
+    [
+        "BG37_176", // Timewarped Hardlight
+    ], StringComparer.Ordinal);
+
+    /// <summary>
+    /// Keywords the card prints that its HearthstoneJSON mechanics leave out (build 258741): Resilient
+    /// (<see cref="PrintsResilient"/>) and the Divine Shield of <see cref="UnlistedDivineShieldCards"/>. A capture adds them to
+    /// the printed keywords a fresh copy of the card comes back with; the minion's current keywords are its tags.
+    /// </summary>
+    public static Keyword PrintedKeywordsMissingFromData(string normalCardId) =>
+        (PrintsResilient(normalCardId) ? Keyword.Resilient : Keyword.None)
+        | (UnlistedDivineShieldCards.Contains(normalCardId) ? Keyword.DivineShield : Keyword.None);
+
     /// <summary>Attacks per turn for a keyword set: Mega-Windfury 4, Windfury 2, else 1.</summary>
     public static int AttacksPerTurn(Keyword keywords) =>
         (keywords & Keyword.MegaWindfury) != 0 ? 4 : (keywords & Keyword.Windfury) != 0 ? 2 : 1;

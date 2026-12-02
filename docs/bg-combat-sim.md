@@ -780,6 +780,10 @@ Glambot, Tidehunter; баланс меняется на сервере), кон�
     (поделённый удар не меньше 1). В логе нет ни одного такого случая.
   - Печатный Resilient — ручной список `Traits.PrintsResilient` (HearthstoneJSON 258741 не даёт механики `RESILIENT`):
     Reborn-копия возвращается с ним, копия существа, получившего Resilient баффом, — без него.
+  - Так же, вручную, печатный Divine Shield Timewarped Hardlight (`BG37_176`): текст «Divine Shield.», а механики
+    `DIVINE_SHIELD` у обычной карты в HearthstoneJSON 258741 нет (у золотой есть). `Traits.PrintedKeywordsMissingFromData`
+    добавляет его к печатным ключевым словам захвата: свежая копия (Kangor's Apprentice) и проверка «щит был до Start of
+    Combat» у Bubblebot его видят (пакет P4).
   - Захват: `SimMinion.Resilient` (тег), `BaseKeywords` (печатный); файл захватов пишет поле только при `true`, старые
     файлы читаются с `false`. В стенограмме боя — тег `KEYWORD_RESILIENT`, `simreplay` сравнивает его.
   - Источник для пула (`docs/source-capture.md`) поля для Resilient не имеет: бой с Resilient уходит из отправки целиком.

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text.Json;
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Battlegrounds.Effects;
+using Hearthpulse.Core.Battlegrounds.Effects.Timewarped;
 
 namespace Hearthpulse.Tests.Sim;
 
@@ -477,6 +478,8 @@ public sealed partial class EffectCardTextGuardTests
         (Tokens.TastyLobsterId, golden => Tokens.TastyLobster(golden)),
         (Tokens.AmalgamId, golden => Tokens.Amalgam(golden)),
         (Tokens.MonkeyId, golden => Tokens.Monkey(golden)),
+        (TimewarpedNightmare.Id, golden => TimewarpedNightmare.Make(golden)),
+        ("BG37_515", golden => TimewarpedReplicator.Make(golden)),
     ];
 
     private static readonly string[] EffectNamespaces =

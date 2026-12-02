@@ -56,23 +56,37 @@ internal sealed class TimewarpedBreakout : CombatEffect
 
 /// <summary>
 /// Timewarped Rot (BG37_Giant_524): "After you cast a spell on this, get a Growing Ooze. (2 times per turn.)" Golden: "get
-/// 2 Growing Oozes". Any spell the player casts on it in the fight, while it lives. Assumption: the combat has both uses
-/// (the uses the Tavern turn spent are not in the capture). The Ooze is a card in the hand; its own text (it acts when
-/// discarded) is not simulated.
+/// 2 Growing Oozes". Any spell the player casts on it in the fight, while it lives. The Ooze is a card in the hand; its own
+/// text (it acts when discarded) is not simulated.
 /// </summary>
+/// <remarks>
+/// The uses left this turn are <see cref="Unit.Counter"/>, as for Ossifier: a captured Rot (one with an entity id) brings its
+/// TAG_SCRIPT_DATA_NUM_1 as it is, 0 included (its text has a "(2 left!)" form, so the number is the uses left; no log shows
+/// the card, assumption). A copy summoned in combat, or a board without capture data, has 2.
+/// </remarks>
 [CardEffect("BG37_Giant_524")]
 internal sealed class TimewarpedRot : CombatEffect
 {
-    public override void OnFightStart(Fight fight, Unit self) => self.Counter = 0;
+    private const int TimesPerTurn = 2;
+
+    public override void OnFightStart(Fight fight, Unit self)
+    {
+        if (self.Spec.EntityId <= 0 && self.Counter <= 0)
+        {
+            self.Counter = TimesPerTurn;
+        }
+    }
+
+    public override void OnSummoned(Fight fight, Unit self) => self.Counter = TimesPerTurn;
 
     public override void AfterFriendlySpellCast(Fight fight, Unit self, string spellCardId, Unit? target)
     {
-        if (target != self || !self.IsAlive || self.Counter >= 2)
+        if (target != self || !self.IsAlive || self.Counter <= 0)
         {
             return;
         }
 
-        self.Counter++;
+        self.Counter--;
         for (var i = self.Pick(1, 2); i > 0; i--)
         {
             fight.AddToHand(self.Side, Get37.GrowingOoze);
