@@ -68,7 +68,11 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // Battlegrounds counters); the replay and data hashes did not change, the views hash was 911DF8F2524AB527.
         // 2026-12-02 (bg-overlay-redesign C1): every view carries DiscoverSourceCardId and Timewarp and each choice its
         // Table; without them (checked) the views hash is still D7A6094C273046B0.
-        Assert.Equal("views C06ED1AF230A19E4 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
+        // Then (C1 and C2 together): each choice fills its Table, an open choice its DiscoverSourceCardId, and every view
+        // carries HeroPowers (bg-overlay-redesign C2); the replay and data hashes did not change, the views hash was
+        // C06ED1AF230A19E4. With C2 rounds 2-3, main of 2026-12-02 and C1 round 2 (BgTimewarpCard.HalfWidth,
+        // OwnStatsState.Loading; no view of this game has a Timewarp) every hash is the same.
+        Assert.Equal("views EE4D84307F1AAE29 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
     }
 
     /// <summary>The pool's totals with missing numbers, malformed rows and brackets (review m10).</summary>

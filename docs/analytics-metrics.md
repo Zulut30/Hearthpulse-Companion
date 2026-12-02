@@ -44,7 +44,7 @@ computation of an implemented metric is a new `rulesVersion`.
 | Arena | `arena.run.wins` | needs fields |
 | Mulligan | `mulligan.keep` | needs fields |
 | Mulligan | `mulligan.pair_winrate` (`mull-pairs-1`) | **implemented** |
-| Constructed meta, and the record views of the other areas | `mulligan.card`, `constructed.archetype`, `constructed.class`, `constructed.matchup`, `constructed.deck`, `constructed.card`, `constructed.choice`, `bg.hero.records`, `bg.trinket.records`, `bg.comp.records`, `bg.tierup.records`, `arena.class.runs` | in each [section below](#metrics-over-game-records) |
+| Constructed meta, and the record views of the other areas | `mulligan.card`, `constructed.archetype`, `constructed.class`, `constructed.matchup`, `constructed.deck`, `constructed.card`, `constructed.choice`, `bg.hero.records`, `bg.trinket.records`, `bg.comp.records`, `bg.tierup.records`, `bg.curve.records`, `bg.heropower.records`, `arena.class.runs` | in each [section below](#metrics-over-game-records) |
 
 Statuses: `implemented` — computed end to end; `defined` — every field exists (`have`/`derived`), no computation yet;
 `needs_fields` — a field is `add` (a later F1 round) or `unavailable`, so the number does not exist yet.
@@ -229,8 +229,11 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 | `constructed.choice` | `constructed-choices` | `fmt`, `rank` | C4 · `choice-1` |
 | `bg.hero.records` | `bg-heroes` | `mode` (`solo` or `duos`), `mmr` | D1 · `bg-rec-hero-1` |
 | `bg.trinket.records` | `bg-trinkets` | `mode`, `mmr` | D1 · `bg-rec-trinket-1` |
+| `bg.timewarp.records` | `bg-timewarp` | `mode`, `mmr` | TASK-2026-12-02-bg-overlay-redesign C1 · `bg-rec-timewarp-1` |
 | `bg.comp.records` | `bg-comps` | `mode`, `mmr` | D1 · `bg-rec-comp-1` |
 | `bg.tierup.records` | `bg-tierups` | `mode`, `mmr` | D1 · `bg-rec-tierup-1` |
+| `bg.curve.records` | `bg-curves` | `mode`, `mmr` | withheld (C2 of TASK-2026-12-02-bg-overlay-redesign); a later package · a new rules version, not `bg-rec-curve-1` |
+| `bg.heropower.records` | `bg-heropower` | `mode`, `mmr` | C2 of TASK-2026-12-02-bg-overlay-redesign · `bg-rec-heropower-1` |
 | `arena.class.runs` | `arena-classes` | `kind` (`arena` or `underground`) | E1 · `arena-run-1` |
 
 ### `mulligan.card`: the mulligan guide per card
@@ -397,6 +400,28 @@ all (2,000 noise keys); read in every pass, the count stays off by 1.3–1.6 gam
 by 7.5–8.4 (32 at most), the steady part of the shifts (400 keys, 48 passes; the `todo` tests of
 `view-bg-trinkets.test.mjs`).
 
+### `bg.timewarp.records`: the Timewarped tavern from records
+
+Status: implemented (rules `bg-rec-timewarp-1`).
+
+Battlegrounds game records; slices: mode, MMR range. The slice is the records whose choices hold the Timewarped tavern
+(a choice whose source is `BG34_BlackMarket`, `TIMEWARP_SOURCES` of the view); a game without it is not counted. Each
+card a tavern offer held is in its `ALL` row, a hero power spell among them. The choice's 6th element
+`[tribe, n, size]` is the main tribe of the player's own board when the offer opened; its row is that tribe when `n` is
+3 or more (`BgTableTribe.MinCount`), else `MIXED`. A game is in one tribe row of a card: the one of the offer it took the
+card from, else of its first offer of the card with the element. A record of an app before the element (0.15.x) is in
+the `ALL` rows only. `offered`: the games whose offers of the row held the card, a game once a row; `pick`: the games that
+took it there / `offered`, from 5 installations among both (its `num` is the picks' own count, as in
+`bg.trinket.records`); `placement` among the games that took it there. A card's tribe rows split its `ALL` row (and
+their picks its picks): each pair and the line are checked, and the rest of the line, the games without the element
+and any hidden tribe row, passes the thresholds or a tribe row is hidden (`tribe: 'split'`; docs/analytics-records.md,
+"Nested groups"). Order: `placement`, the rest by `offered`, then by card and tribe. Display: the letters S–D over the
+tavern's offers and the panel of Timewarped cards in the overlay, from the newest patch of `mmr=all`
+(`BattlegroundsView.Timewarp`). The slice has a coordinate of its own (the games the tavern opened in), so what it hides
+does not hide the other Battlegrounds views. Its difference from their slices is not checked, only the noise covers
+it: that difference is a count of games without the tavern and has no places, since no other view groups by a tavern
+card.
+
 ### `bg.comp.records`: Battlegrounds final comps from records
 
 Status: implemented (rules `bg-rec-comp-1`).
@@ -428,6 +453,65 @@ t, a Battlegrounds round (1 the first shop, 0 before it; never rankable); `place
 held with its interval within the places (1–8, Duos 1–4). The rows are different sets of games. Rows are the tiers in order. Display: U3, the Battlegrounds page. Known limit:
 the tier-2 row and the comps of `bg.comp.records` differ by the games either leaves out, an older app's without a comp
 or the games back from a reconnect without a whole list (see there).
+
+### `bg.curve.records`: tavern curves from records
+
+Status: defined. The pool does not publish this view (below); the rules as C2 built them are kept for the package that
+returns it.
+
+Battlegrounds game records; slices: mode, MMR range, every record as in `bg.tierup.records`, and only a whole list of
+tier-ups counts, by the same rule. `tiers`: for tier t (2–6) and turn k, the games that reached t on turn k, with
+`share` of the games that reached t and `placement` of their own; "3 on 3" is the row (3, 3). A turn is a
+Battlegrounds round and a free tier-up counts on its turn, as in `bg.tierup.records`. The games that reached a tier
+carry that view's coordinates (the same records: one fate); the turns of a tier split its games, so a row whose rest
+would be the games of fewer than 5 installations goes with the smallest published row beside it. Rows under the
+threshold count in `suppressed`. Order: by tier and turn. Display: none.
+
+**bg-curves is not published** (review M2 of C2, coordinator's decisions 2026-12-02, rounds 3 and 4). A curve (the
+turns of tiers 2, 3 and 4 together, `2-3-5`) lies in three rows, (2, j), (3, k) and (4, m), and the nesting check
+holds a group against one coordinate at a time: a turn of tier 3 minus the curves through it gave the places of its
+games that never reached tier 4, of one installation too. Without curves the tier rows still leak the same way: the
+games of (4, m) lie in the rows (3, k) of their own turns of tier 3, and nothing nests them, so when every game of
+(4, 6) came through (3, 4), the row (3, 4) minus (4, 6) is the games of (3, 4) that stopped at tier 3. The audit over
+the records finds that set; the published numbers do not show whether the nesting holds. So the whole view is
+withheld, the way a metric that no view computes is: `status: defined`, no `rulesVersion` or `api`, and no module in
+`server/pool/node/records/views/`, the only folder the loader reads. The route answers 404 `unknown_view`, which
+`OwnBattlegrounds.LoadCurvesAsync` reads as `Unsupported` (nothing to show, asked again later). The module waits in
+`server/pool/node/records/withheld/bg-curves.mjs` with its tests; the records still carry the whole list of tier-ups
+(`bg.tierups`), so nothing is lost for later.
+
+Condition to publish it again: a separate package that (1) makes the turns of tiers 2, 3 and 4 all holders of a row
+that lies in them (`at2`, `at3` and `at4` each a `split` coordinate of a curve, and of a tier row the turns of the
+tiers below it, with the groups between them and their links to `bg.tierup.records`), (2) checks with `bgAudit` over
+`bg-curves` and `bg-tierups` the differences between the rows of different tiers, with games that stop at tier 3
+and turns of tier 4 whose games all came through one turn of tier 3, and finds no set, and (3) publishes under a new
+`rulesVersion`, not `bg-rec-curve-1`, moving the module back to `views/`. Until then
+`server/pool/test/view-bg-curves.test.mjs` checks that the pool loads no such view and answers `unknown_view` in every
+window and MMR range.
+
+### `bg.heropower.records`: hero power presses from records
+
+Status: implemented (rules `bg-rec-heropower-1`).
+
+Battlegrounds game records with `bg.hp`, which the app sends for a game it saw from the hero pick; slices: mode, MMR
+range, those records only (a record without the field counts nowhere, not even in the totals); a row is the hero
+played (`bg.picked`). `used`: the hero's games with a press / its games; `uses`: presses a game, zeros included;
+`first`: the turn of the first press among the games with one; `turns[t − 1]` (t = 1–12): the games with a press on
+turn t / the hero's games still playing on turn t (their last fight in `bg.combats` on t or later); `placement`: the
+places of its games. A press is the PLAY block of a hero power the player controls, in the tavern: a passive power and
+one that goes off by itself (start of turn, start of combat) give none, and their `used` is 0. The games with a press
+and those still playing on a turn are checked against the hero's games. `quality` reads `used`, `uses` and
+`placement`; `first` and each turn are null by their own thresholds. Order: `placement`, the rest by games. Display:
+none yet (a later task); the app reads it with `OwnBattlegrounds.LoadHeroPowersAsync`. The slice and a hero's games
+with `bg.hp` (coordinate `hp`) are checked against the slice and the hero's picks of every record, the groups of
+`bg.hero.records`: while some records come without the field (older apps, reconnects, recovered games), a slice or
+hero whose games without it are the games of fewer than 5 installations or 10 games is hidden here, and
+`bg.hero.records` keeps its row, so its places minus these are never one installation's (review M1). Known behaviour
+(review m5): that rest hides the slice or the hero even when it is one game, so once older apps are gone a single
+reconnect or recovered game in a narrow slice (an MMR range, 7 days, one hero) empties it here while
+`bg.hero.records` shows it. Kept as is for now. Before the package that shows this view, measure in production the
+share of Battlegrounds records without `bg.hp` by slice and hero, and decide from it whether to accept this or change
+the view (for example, a hero's places from all its picks and the presses from the records with `bg.hp`).
 
 ### `arena.class.runs`: Arena classes by finished runs
 

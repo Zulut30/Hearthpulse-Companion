@@ -37,7 +37,7 @@ public sealed class CardDbParseTests(ITestOutputHelper output)
                "runeCost": {"blood": "1", "frost": 2.5, "unholy": 1}, "extra": {"deep": [{"x": 1}]}, "techLevel": 3,
                "isBattlegroundsPoolMinion": true, "isBattlegroundsPoolSpell": false, "battlegroundsHero": 1,
                "isBattlegroundsDuosExclusive": true, "battlegroundsPremiumDbfId": 5, "battlegroundsNormalDbfId": 6,
-               "battlegroundsSkinParentId": 7, "countAsCopyOfDbfId": 8, "howToEarn": "Unlocked somewhere."},
+               "battlegroundsSkinParentId": 7, "countAsCopyOfDbfId": 8, "howToEarn": "Unlocked somewhere.", "battlegroundsTimewarpCard": 1},
               {"dbfId": 9, "name": "no id"},
               {"id": "", "name": "empty id"},
               {"id": 12},
@@ -45,7 +45,7 @@ public sealed class CardDbParseTests(ITestOutputHelper output)
               [1, 2],
               {"id": "A4", "name": "dup", "name": "last wins", "mechanics": "TAUNT", "runeCost": [1], "races": {"a": 1}},
               {"id": "A5", "name": "escaped property", "set": "CORE"},
-              {"id": "A6", "collectible": {"x": [1]}, "battlegroundsHero": [true], "isBattlegroundsPoolMinion": "true", "name": "after the odd booleans"}
+              {"id": "A6", "collectible": {"x": [1]}, "battlegroundsHero": [true], "isBattlegroundsPoolMinion": "true", "battlegroundsTimewarpCard": "1", "name": "after the odd booleans"}
             ]
             """;
 
@@ -56,6 +56,8 @@ public sealed class CardDbParseTests(ITestOutputHelper output)
         Assert.Equal(["MURLOC"], cards.Single(c => c.Id == "A3").Races);
         Assert.Equal("escaped property", cards.Single(c => c.Id == "A5").Name);
         Assert.Equal("after the odd booleans", cards.Single(c => c.Id == "A6").Name);
+        // HearthstoneJSON writes the Timewarp flag as 1; a string is not a flag.
+        Assert.Equal((true, false), (cards.Single(c => c.Id == "A3").IsTimewarp, cards.Single(c => c.Id == "A6").IsTimewarp));
     }
 
     [Fact]
@@ -244,6 +246,8 @@ public sealed class CardDbParseTests(ITestOutputHelper output)
                 BattlegroundsSkinParentId = Int(e, "battlegroundsSkinParentId"),
                 CountAsCopyOfDbfId = Int(e, "countAsCopyOfDbfId"),
                 HasHowToEarn = Str(e, "howToEarn").Length > 0,
+                IsTimewarp = e.TryGetProperty("battlegroundsTimewarpCard", out var timewarp)
+                    && (timewarp.ValueKind == JsonValueKind.True || (timewarp.ValueKind == JsonValueKind.Number && timewarp.TryGetInt32(out var flag) && flag != 0)),
             });
         }
 

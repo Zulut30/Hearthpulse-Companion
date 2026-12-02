@@ -35,11 +35,20 @@ public sealed record PoolDetails(
     /// <summary>The most cards played from hand one game records and shares.</summary>
     public const int MaxPlays = 300;
 
+    /// <summary>The most hero power presses one game records and sends in its game record.</summary>
+    public const int MaxHeroPowers = 200;
+
     /// <summary>Every pick offered (Discover, triple rewards, trinkets...) and what was taken.</summary>
     public IReadOnlyList<BgChoice> Choices { get; init; } = [];
 
     /// <summary>Cards played from hand.</summary>
     public IReadOnlyList<BgPlay> Plays { get; init; } = [];
+
+    /// <summary>
+    /// The player's hero power presses, only in the game record (<c>bg.hp</c>, not the shared game); null for a game
+    /// not seen from the hero pick.
+    /// </summary>
+    public IReadOnlyList<BgHeroPower>? HeroPowers { get; init; }
 
     internal static PoolDetails From(BgGameDetails d, Func<string, IReadOnlyList<string>>? races)
     {
@@ -83,6 +92,7 @@ public sealed record PoolDetails(
                 .Select(c => c with { Picked = c.Picked.Where(c.Offered.Contains).Take(4).ToList() })
                 .ToList(),
             Plays = d.Plays.Take(MaxPlays).ToList(),
+            HeroPowers = d.HeroPowers?.Take(MaxHeroPowers).ToList(),
         };
     }
 
