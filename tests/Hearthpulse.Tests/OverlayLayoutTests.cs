@@ -221,6 +221,8 @@ public sealed class OverlayLayoutTests
                     // The pick rows are as wide as four cards of the game: at overlay scale 1 (this test's surface) 1360 and 1108.
                     var v when v.Contains("HeroRowWidth", StringComparison.Ordinal) => Hearthpulse.UI.Overlay.PickRowLayout.Heroes.RowWidth(1),
                     var v when v.Contains("TrinketRowWidth", StringComparison.Ordinal) => Hearthpulse.UI.Overlay.PickRowLayout.Trinkets.RowWidth(1),
+                    // The tavern row is seven cards of the game wide on screen: at overlay scale 1, 966.
+                    var v when v.Contains("TavernRowWidth", StringComparison.Ordinal) => Hearthpulse.UI.Overlay.OverlayViewModel.ShopRowWidth,
                     var v => double.Parse(v, CultureInfo.InvariantCulture),
                 },
                 e.Attribute("PlaceholderAlignment")?.Value ?? "Stretch"))

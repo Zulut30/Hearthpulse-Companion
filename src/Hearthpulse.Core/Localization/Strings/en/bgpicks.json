@@ -1,0 +1,14 @@
+{
+  "Overlay.BgPicks.PlaceTip": "{0} · average place {1} in this lobby, {2} overall",
+  "Overlay.BgPicks.PlaceTipPlain": "{0} · average place {1}",
+  "Overlay.BgPicks.FewData": "few games",
+  "Overlay.BgPicks.TripleTip": "Triple: you have two copies, this one makes it golden",
+  "Overlay.BgPicks.PairTip": "Pair: you already have one copy",
+  "Overlay.BgPicks.SynergyTip": "Synergy: fits your board's main tribe, {0}",
+  "Overlay.BgPicks.BestStatsTip": "Best stats on offer",
+  "Overlay.BgPicks.BestTip": "Best buy",
+  "Overlay.BgPicks.PlacementTip": "Players who bought it placed {0} on average. Hearthpulse data",
+  "Overlay.BgPicks.TimewarpTavern": "Timewarped Tavern",
+  "Overlay.BgPicks.TimewarpFew": "Not enough data: the letter appears once the card is taken in at least 10 games from 5 installations",
+  "Overlay.BgPicks.TimewarpNoData": "No numbers for the Timewarped cards"
+}

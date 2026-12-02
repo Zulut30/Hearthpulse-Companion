@@ -179,6 +179,9 @@ public sealed partial class AppSettings
     /// </summary>
     public bool? TimewarpCollapsed { get; set; }
 
+    /// <summary>A gold ring around a tavern minion whose purchase completes a triple (Battlegrounds, under the pick hints).</summary>
+    public bool ShowTripleGlow { get; set; } = true;
+
     public bool ShowOpponentBoards { get; set; } = true;
 
     /// <summary>How pick suggestions are shown. Settings files written before it held <see cref="ShowHeroPick"/> instead.</summary>

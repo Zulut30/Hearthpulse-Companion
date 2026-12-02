@@ -36,6 +36,15 @@ public sealed class SignBrush : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
 }
 
+/// <summary>A number to a uniform scale, for overlay marks scaled on top of their row (the tavern's marks); none at 1.</summary>
+public sealed class ZoomTransform : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is double zoom and > 0 && Math.Abs(zoom - 1) > 0.0005 ? new ScaleTransform(zoom, zoom) : Transform.Identity;
+
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => throw new NotSupportedException();
+}
+
 /// <summary>0..1 fraction to a width; parameter is the full width.</summary>
 public sealed class FractionWidth : IValueConverter
 {

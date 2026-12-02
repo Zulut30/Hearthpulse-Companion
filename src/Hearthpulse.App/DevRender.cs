@@ -117,6 +117,7 @@ public partial class App
             await RenderCountersAsync(folder);
             await RenderCombatOddsAsync(folder);
             await RenderBgIconsAsync(folder);
+            await RenderBgShopAsync(folder);
             await RenderBgLeaderboardAsync(folder);
             await RenderBgBarAsync(folder);
             // The mulligan bars over the newest kept Standard games' opening hands: 3 cards going first, 4 on the coin, and

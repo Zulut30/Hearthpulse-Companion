@@ -48,35 +48,17 @@ public sealed partial class OverlayViewModel
         // Lobby-adjusted numbers only mean something once the tribes are known.
         var lobbyKnown = view.Races.Count >= 4;
         var heroTierTip = Loc.T("Overlay.Tier.Heroes");
-        Replace(nameof(HeroPicks), view.HeroOptions, h => $"{heroTierTip}{lobbyKnown}{h.CardId}{h.Meta?.AdjustedPosition:0.000}{h.Meta?.PickRate:0.000}{highlight && h.Recommended}{string.Join(',', h.TopComps ?? [])}", () => HeroPicks = !view.HeroOptions.Any(h => h.Meta is not null) ? [] : view.HeroOptions
-            .Select(h =>
+        // The medal holds the letter and the number only (design section 2); the rest is its tooltip.
+        Replace(nameof(HeroPicks), view.HeroOptions, h => $"{heroTierTip}{lobbyKnown}{h.CardId}{h.Meta}{h.Stats}{highlight && h.Recommended}{string.Join(',', h.TopComps ?? [])}", () => HeroPicks = !view.HeroOptions.Any(h => h.Meta is not null) ? [] : view.HeroOptions
+            .Select(h => new HeroPickCard(
+                h.CardId,
+                h.Name,
+                h.Meta?.Tier ?? string.Empty,
+                h.Meta is null ? Loc.T("Overlay.Badge.NoData") : (lobbyKnown ? h.Meta.AdjustedPosition : h.Meta.AveragePosition).ToString("0.00", CultureInfo.CurrentCulture),
+                highlight && h.Recommended,
+                h.Meta is not null)
             {
-                var adjusted = h.Meta is not null && lobbyKnown;
-                var delta = adjusted ? h.Meta!.AdjustedPosition - h.Meta.AveragePosition : 0;
-                // The comps line only when the order is this hero's own (BgHeroComp.ByHero): without enough of the hero's
-                // games every hero gets the lobby's same two comps, a line repeated on every badge. They stay in the tooltip.
-                var comps = h.TopComps ?? [];
-                var ownComps = comps.Take(2).Any(c => c.ByHero);
-                var compsTip = CompsTip(comps);
-                // How often players pick the hero says nothing of its strength: a tooltip line under the tier scale.
-                var pickRate = h.Meta is null ? string.Empty : Loc.F("Overlay.Badge.PickRate", h.Meta.PickRate.ToString("P0", CultureInfo.CurrentCulture));
-                return new HeroPickCard(
-                    h.CardId,
-                    h.Name,
-                    h.Meta?.Tier ?? "–",
-                    h.Meta is null ? "—" : (adjusted ? h.Meta.AdjustedPosition : h.Meta.AveragePosition).ToString("0.00", CultureInfo.CurrentCulture),
-                    h.Meta is null ? Loc.T("Overlay.Badge.NoData") : adjusted ? Loc.T("Overlay.Badge.AvgPlaceLobby") : Loc.T("Overlay.Badge.AvgPlace"),
-                    Math.Abs(delta) < 0.005 ? string.Empty : delta < 0 ? $"▲{-delta:0.00}" : $"▼{delta:0.00}",
-                    -delta,
-                    h.Stats is { Games: > 0 } s ? Loc.P("Overlay.Hero.Personal", s.Games, s.AveragePlace) : string.Empty,
-                    ownComps ? string.Join(" · ", comps.Take(2).Select(c => c.Name)) : string.Empty,
-                    highlight && h.Recommended,
-                    h.Meta is not null)
-                {
-                    TierTip = string.Join("\n\n", new[] { pickRate.Length > 0 ? heroTierTip + "\n" + pickRate : heroTierTip, ownComps ? string.Empty : compsTip }
-                        .Where(s => s.Length > 0)),
-                    CompsTip = ownComps ? compsTip : string.Empty,
-                };
+                TierTip = HeroTip(h, lobbyKnown, heroTierTip),
             })
             .ToList());
 
@@ -108,12 +90,14 @@ public sealed partial class OverlayViewModel
 
         var mode = $"{_pickHints}";
 
-        // One slot per option in screen order, so each badge lands above its own card.
-        Replace(nameof(DiscoverBadges), view.DiscoverAdvice, d => $"{mode}{d.Slot}{d.Score}{d.Best}{d.Reason}{d.Placement:0.000}{d.TechLevel}", () =>
+        // One slot per option in screen order, so each badge lands above its own card. The Timewarped tavern's options
+        // lie on the tavern's own spots: their letters are in the tavern row (UpdateBgShop), none here.
+        var timewarp = TimewarpOffered(view);
+        Replace(nameof(DiscoverBadges), view.DiscoverAdvice, d => $"{mode}{timewarp}{d.Slot}{d.Score}{d.Best}{d.Reason}{d.Placement:0.000}", () =>
         {
             var gifts = view.DiscoverOptions;
             var ranked = view.DiscoverAdvice.OrderByDescending(d => d.Score).Select(d => d.Slot).ToList();
-            DiscoverBadges = view.DiscoverAdvice
+            DiscoverBadges = timewarp ? [] : view.DiscoverAdvice
                 .OrderBy(d => d.Slot)
                 .Select(d => new DiscoverBadge(
                     highlight ? ranked.IndexOf(d.Slot) + 1 : 0,
@@ -122,13 +106,12 @@ public sealed partial class OverlayViewModel
                     d.Placement is { } p ? p.ToString("0.00", CultureInfo.CurrentCulture) : "—",
                     d.Placement is null ? Loc.T("Overlay.Badge.NoDataYet") : Loc.T("Overlay.Badge.AvgPlace"),
                     highlight && d.Best,
-                    d.Placement is not null,
-                    d.TechLevel))
+                    d.Placement is not null))
                 .ToList();
         });
         // A caption only in "Mark the best", where it says whether one was marked; in "Stats only" it would name only the
         // source, which the game shows itself (O-27).
-        var source = view.DiscoverSource ?? Loc.T("Overlay.Discover.Name");
+        var source = timewarp ? Loc.T("Overlay.BgPicks.TimewarpTavern") : view.DiscoverSource ?? Loc.T("Overlay.Discover.Name");
         DiscoverTitle = view.DiscoverAdvice.Count == 0 || !highlight
             ? string.Empty
             : view.DiscoverAdvice.Any(d => d.Best)
@@ -137,17 +120,8 @@ public sealed partial class OverlayViewModel
 
         UsageNote = view.UsageNote ?? string.Empty;
 
-        var shopSize = view.Shop.Count;
-        Replace(nameof(ShopBadges), view.ShopAdvice, s => $"{mode}{shopSize}{s.Slot}{s.Score}{s.Best}{s.Reason}{s.Placement:0.000}", () => ShopBadges = view.ShopAdvice
-            .Select(s => (Pick: s, Label: ShortReason(s.Reason, highlight)))
-            // "Mark the best" badges the best buy and other strong ones; "Stats only" shows what is known about every minion.
-            .Where(x => highlight ? x.Pick.Best || x.Pick.Score >= StrongPick : x.Label.Length > 0 || x.Pick.Placement is not null)
-            .Select(x => new ShopBadge(
-                ShopRowCenter + ((x.Pick.Slot - ((shopSize - 1) / 2.0)) * ShopMinionPitch) - (ShopBadgeWidth / 2),
-                x.Label,
-                highlight && x.Pick.Best,
-                x.Pick.Placement is { } p ? Loc.F("Overlay.Badge.AvgPlaceValue", p.ToString("0.00", CultureInfo.CurrentCulture)) : string.Empty))
-            .ToList());
+        // "Mark the best" badges the best buy and other strong ones; "Stats only" shows what is known about every minion.
+        UpdateBgShop(view, highlight, mode);
 
         if (SelectedTier > 0 && _fingerprints.GetValueOrDefault("BrowserRaces") != string.Join(',', view.Races))
         {
@@ -178,6 +152,29 @@ public sealed partial class OverlayViewModel
                 return "\n" + c.Name + (facts.Count > 0 ? " · " + string.Join(" · ", facts) : string.Empty)
                     + (c.Tip is { Length: > 0 } tip ? "\n" + tip : string.Empty);
             }));
+
+    /// <summary>
+    /// The hero medal's tooltip (design section 2), a block each: the place in words (in this lobby and overall once
+    /// four tribes are known) with the player's own results; the comps the lobby allows; what the tier letters mean,
+    /// how often players pick the hero (which says nothing of its strength) and where the numbers come from.
+    /// </summary>
+    private static string HeroTip(BgHeroOption hero, bool lobbyKnown, string tiers)
+    {
+        var meta = hero.Meta;
+        static string Number(double value) => value.ToString("0.00", CultureInfo.CurrentCulture);
+        var place = meta is null
+            ? string.Empty
+            : lobbyKnown
+                ? Loc.F("Overlay.BgPicks.PlaceTip", meta.Tier, Number(meta.AdjustedPosition), Number(meta.AveragePosition))
+                : Loc.F("Overlay.BgPicks.PlaceTipPlain", meta.Tier, Number(meta.AveragePosition));
+        var personal = hero.Stats is { Games: > 0 } s ? Loc.P("Overlay.Hero.Personal", s.Games, s.AveragePlace) : string.Empty;
+        var scale = meta is null
+            ? tiers
+            : string.Join('\n', tiers, Loc.F("Overlay.Badge.PickRate", meta.PickRate.ToString("P0", CultureInfo.CurrentCulture)),
+                Loc.T("Overlay.Source.External") + (meta.DataPoints > 0 ? " · " + Loc.P("Overlay.Source.Games", meta.DataPoints) : string.Empty));
+        return string.Join("\n\n", new[] { string.Join('\n', new[] { place, personal }.Where(l => l.Length > 0)), CompsTip(hero.TopComps), scale }
+            .Where(b => b.Length > 0));
+    }
 
     /// <summary>
     /// Where a trinket's numbers come from: the source by its name (Hearthpulse data, or the stats pool for our own),
@@ -232,8 +229,9 @@ public sealed partial class OverlayViewModel
 
     // Tavern row geometry in 1080-unit overlay space (HDT: minion 0.12H plus a 0.0039H margin each side).
     public const double ShopRowWidth = 7 * ShopMinionPitch;
-    public const double ShopBadgeWidth = 126;
-    private const double ShopMinionPitch = 138;
+
+    /// <summary>The step between two cards of the tavern row: a capsule, a ring or a medal is centred in a slot this wide.</summary>
+    public const double ShopMinionPitch = 138;
     private const double ShopRowCenter = ShopRowWidth / 2;
     private const int StrongPick = 40;
 

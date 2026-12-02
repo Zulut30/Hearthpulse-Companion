@@ -1,0 +1,14 @@
+{
+  "Overlay.BgPicks.PlaceTip": "{0} · среднее место {1} в этом лобби, {2} в целом",
+  "Overlay.BgPicks.PlaceTipPlain": "{0} · среднее место {1}",
+  "Overlay.BgPicks.FewData": "мало данных",
+  "Overlay.BgPicks.TripleTip": "Тройка: у вас две копии, эта даст золотое существо",
+  "Overlay.BgPicks.PairTip": "Пара: у вас уже есть одна копия",
+  "Overlay.BgPicks.SynergyTip": "Синергия: подходит к основной расе вашего стола — {0}",
+  "Overlay.BgPicks.BestStatsTip": "Лучшие характеристики из того, что есть в таверне",
+  "Overlay.BgPicks.BestTip": "Лучшая покупка",
+  "Overlay.BgPicks.PlacementTip": "Купившие его в среднем занимали {0} место. Данные Hearthpulse",
+  "Overlay.BgPicks.TimewarpTavern": "Хрономальная таверна",
+  "Overlay.BgPicks.TimewarpFew": "Мало данных: буква появится, когда карту возьмут хотя бы в 10 играх с 5 разных установок",
+  "Overlay.BgPicks.TimewarpNoData": "Чисел по хрономальным картам нет"
+}

@@ -17,7 +17,6 @@
   "Overlay.Panel.Toast": "Итоги игры",
 
   "Overlay.Common.Opponent": "Соперник",
-  "Overlay.Common.TavernTier": "Уровень таверны",
 
   "Overlay.Layout.Title": "Режим расстановки",
   "Overlay.Layout.Hint": "Перетаскивайте панели · угол или колесо — размер · Shift+колесо — прозрачность · правый клик — сброс",
@@ -97,10 +96,7 @@
   "Overlay.Browser.TavernSpells": "Заклинания таверны",
 
   "Overlay.Badge.BestPick": "ЛУЧШИЙ",
-  "Overlay.Badge.Buy": "КУПИ",
   "Overlay.Badge.AvgPlace": "ср. место",
-  "Overlay.Badge.AvgPlaceLobby": "ср. место, это лобби",
-  "Overlay.Badge.AvgPlaceValue": "{0} ср. место",
   "Overlay.Badge.NoData": "нет данных",
   "Overlay.Badge.NoDataYet": "пока нет данных",
   "Overlay.Badge.PickRate": "выбор {0}",

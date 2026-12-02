@@ -141,6 +141,12 @@ public partial class App
             await RenderPicksAsync(folder);
         }
 
+        if (RenderOnly("bgshop"))
+        {
+            // The tavern row's capsules, triple rings and Timewarped medals (DevRender.BgShop.cs).
+            await RenderBgShopAsync(folder);
+        }
+
         if (RenderOnly("odds"))
         {
             // The combat odds and the Battlegrounds bar (DevRender.CombatOdds.cs).
