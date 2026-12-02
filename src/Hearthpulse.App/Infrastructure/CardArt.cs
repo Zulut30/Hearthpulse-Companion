@@ -19,7 +19,7 @@ namespace Hearthpulse.App.Infrastructure;
 /// refreshes never flicker. Images set through the attached properties load asynchronously; art the memory cache
 /// holds is drawn at once and art that arrives later fades in (<see cref="ArtMotion"/>).
 /// </summary>
-public static class CardArt
+public static partial class CardArt
 {
     /// <summary>
     /// Decoded pixels kept in memory. An unbounded cache grows with every card the game shows and pushes a small PC into
@@ -180,8 +180,14 @@ public static class CardArt
             return;
         }
 
+        if (kind == ArtKind.BattlegroundsZoom)
+        {
+            await ApplyZoomAsync(target, cardId);
+            return;
+        }
+
         SetSource(target, null);
-        var image = kind == ArtKind.BattlegroundsZoom ? await GetZoomAsync(cardId) : await GetAsync(kind, cardId);
+        var image = await GetAsync(kind, cardId);
         // The element may have been recycled for another card while we were downloading.
         if (Equals(target.GetValue(PropertyFor(kind)), cardId))
         {
@@ -222,13 +228,6 @@ public static class CardArt
         ArtKind.Splash or ArtKind.BattlegroundsZoom => 512,
         _ => 200,
     };
-
-    /// <summary>
-    /// A Battlegrounds card's hover preview: the 512 px render, or the 256 px one the lists use when HearthstoneJSON has
-    /// no 512 px render or cannot be reached.
-    /// </summary>
-    internal static async Task<ImageSource?> GetZoomAsync(string cardId) =>
-        await GetAsync(ArtKind.BattlegroundsZoom, cardId).ConfigureAwait(false) ?? await GetAsync(ArtKind.BattlegroundsCard, cardId).ConfigureAwait(false);
 
     /// <summary>The fade running on an image element's opacity, so a new card for the element can stop it.</summary>
     private static readonly DependencyProperty FadeProperty =

@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Net;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
@@ -14,8 +16,10 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// The Avalonia twin of the WPF checks in Hearthpulse.Presentation.Tests (AC4 of TASK-2026-12-02): the preview takes the
-/// 256 px picture when the 512 px render cannot be had, and it draws a Battlegrounds card 280 wide (a Constructed card
-/// stays 236).
+/// 256 px picture when the 512 px render cannot be had (offline, 404, a failed fetch, asked for again no sooner than the
+/// miss window), shows that picture at once while the 512 px render is on its way and takes the render when it comes,
+/// and it draws a Battlegrounds card 280 wide (a Constructed card stays 236). The tests set the process-wide download
+/// client, so they stay in this one class, which runs its tests one at a time.
 /// </summary>
 public sealed class CardPreviewZoomTests
 {
@@ -45,6 +49,128 @@ public sealed class CardPreviewZoomTests
         finally
         {
             CardArt.Http = previous;
+        }
+    }
+
+    /// <summary>
+    /// HearthstoneJSON has no 512 px render of the card (404): the preview takes the 256 px picture, the next hover asks no
+    /// second time, and the 512 px render is never taken from the other source a list picture may come from.
+    /// </summary>
+    [Fact]
+    public async Task Avalonia_preview_takes_the_list_picture_on_a_404_and_does_not_ask_again()
+    {
+        LocBindingTests.Headless.Run(() => { });
+        var id = Card(ArtKind.BattlegroundsCard);
+        var server = new ArtServer(id, _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound)));
+        var otherSource = 0;
+        await Online(server, cardId => cardId == id ? $"https://other.test/{++otherSource}.png" : null, async () =>
+        {
+            Assert.Equal(200, (await CardArt.GetZoomAsync(id))?.PixelSize.Width);
+            Assert.Equal(200, (await CardArt.GetZoomAsync(id))?.PixelSize.Width);
+        });
+
+        Assert.Single(server.Asked, url => url.Contains("/512x/", StringComparison.Ordinal));
+        Assert.Equal(0, otherSource);
+    }
+
+    /// <summary>
+    /// The network fails (no 404, nothing remembered by the download itself): the preview takes the 256 px picture, and
+    /// a hover inside the miss window does not ask the network again.
+    /// </summary>
+    [Fact]
+    public async Task Avalonia_preview_does_not_ask_a_failing_network_on_every_hover()
+    {
+        LocBindingTests.Headless.Run(() => { });
+        var id = Card(ArtKind.BattlegroundsCard);
+        var server = new ArtServer(id, _ => Task.FromException<HttpResponseMessage>(new HttpRequestException("offline")));
+        await Online(server, null, async () =>
+        {
+            Assert.Equal(200, (await CardArt.GetZoomAsync(id))?.PixelSize.Width);
+            Assert.Equal(200, (await CardArt.GetZoomAsync(id))?.PixelSize.Width);
+        });
+
+        Assert.Single(server.Asked);
+    }
+
+    /// <summary>
+    /// The 512 px render hangs on the network: the preview shows the 256 px picture memory holds at once and takes the
+    /// render in its place when it comes.
+    /// </summary>
+    [Fact]
+    public async Task Avalonia_preview_shows_the_list_picture_at_once_and_takes_the_render_when_it_comes()
+    {
+        LocBindingTests.Headless.Run(() => { });
+        var id = Card(ArtKind.BattlegroundsCard);
+        var list = await CardArt.GetAsync(ArtKind.BattlegroundsCard, id);
+        Assert.NotNull(list);
+        var held = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var server = new ArtServer(id, _ => held.Task);
+        await Online(server, null, () =>
+        {
+            LocBindingTests.Headless.Run(() =>
+            {
+                var image = new Image();
+                CardArt.SetBattlegroundsZoom(image, id);
+                Assert.Same(list, image.Source);
+
+                held.SetResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Convert.FromBase64String(Png)) });
+                using var stop = new CancellationTokenSource();
+                image.PropertyChanged += (_, e) =>
+                {
+                    if (e.Property == Image.SourceProperty)
+                    {
+                        stop.Cancel();
+                    }
+                };
+                // Only bounds a hang; the swap decides.
+                DispatcherTimer.RunOnce(stop.Cancel, TimeSpan.FromSeconds(10));
+                Dispatcher.UIThread.MainLoop(stop.Token);
+                Assert.Equal(512, Assert.IsAssignableFrom<Avalonia.Media.Imaging.Bitmap>(image.Source).PixelSize.Width);
+            });
+            return Task.CompletedTask;
+        });
+
+        Assert.Single(server.Asked);
+    }
+
+    /// <summary>Runs <paramref name="body"/> with <paramref name="server"/> as the download client, then puts the old one back.</summary>
+    private static async Task Online(ArtServer server, Func<string, string?>? otherSource, Func<Task> body)
+    {
+        var (http, fallback) = (CardArt.Http, CardArt.FallbackUrl);
+        using var client = new HttpClient(server);
+        CardArt.Http = client;
+        CardArt.FallbackUrl = otherSource;
+        try
+        {
+            await body();
+        }
+        finally
+        {
+            CardArt.Http = http;
+            CardArt.FallbackUrl = fallback;
+        }
+    }
+
+    /// <summary>
+    /// Answers the card's art requests with <paramref name="answer"/> and records them; anything else (other tests' art
+    /// while this client is set) is a 404.
+    /// </summary>
+    private sealed class ArtServer(string cardId, Func<string, Task<HttpResponseMessage>> answer) : HttpMessageHandler
+    {
+        private readonly ConcurrentQueue<string> _asked = new();
+
+        public IReadOnlyCollection<string> Asked => _asked;
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var url = request.RequestUri!.ToString();
+            if (!url.Contains(cardId, StringComparison.Ordinal))
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+            }
+
+            _asked.Enqueue(url);
+            return answer(url);
         }
     }
 

@@ -220,7 +220,7 @@ public sealed class CardPreviewHost : Canvas
         var turn = ++_turn;
         var cardId = CardPreview.GetCardId(element);
         var kind = CardPreview.GetBattlegrounds(element) ? ArtKind.BattlegroundsZoom : ArtKind.Card;
-        if (ArtWait > TimeSpan.Zero && !string.IsNullOrEmpty(cardId) && !CardArt.TryGetCached(kind, cardId, out _))
+        if (ArtWait > TimeSpan.Zero && !string.IsNullOrEmpty(cardId) && !CardArt.Drawable(kind, cardId))
         {
             Waiting = true;
             ShowWhenReadyAsync(element, kind, cardId, turn).Forget("Card preview");
@@ -232,7 +232,7 @@ public sealed class CardPreviewHost : Canvas
 
     private async Task ShowWhenReadyAsync(FrameworkElement element, ArtKind kind, string cardId, int turn)
     {
-        await Task.WhenAny(kind == ArtKind.BattlegroundsZoom ? CardArt.GetZoomAsync(cardId) : CardArt.GetAsync(kind, cardId), Task.Delay(ArtWait));
+        await Task.WhenAny(CardArt.GetFirstAsync(kind, cardId), Task.Delay(ArtWait));
         // A later hover or a hide took over meanwhile.
         if (turn == _turn)
         {

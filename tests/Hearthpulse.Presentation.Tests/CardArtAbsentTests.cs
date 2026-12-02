@@ -4,8 +4,10 @@ namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
 /// The WPF card art's list of missing art: a miss is answered at once within its window and asked again after it, and
-/// it is forgotten as soon as that art loads or a download client is set.
+/// it is forgotten as soon as that art loads or a download client is set. It sets the process-wide download client, so it
+/// shares a collection with the other classes that do.
 /// </summary>
+[Collection(MotionCollection.Name)]
 public sealed class CardArtAbsentTests
 {
     [Fact]

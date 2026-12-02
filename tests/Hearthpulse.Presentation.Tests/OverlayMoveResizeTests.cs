@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -53,7 +55,10 @@ public sealed class OverlayMoveResizeTests
     /// locked, a press on a chip is the chip's; armed, the chip's press waits and becomes a drag once it moves 4 units (no
     /// shield over the chips, so a press that does not move reaches the chip); the tag's buttons still click. The chip is a
     /// button that clicks on release, so the drag can take the press back. With no window the presses read the mouse at
-    /// (0, 0), so the moves go straight to <see cref="MovablePanel.DragTo"/>.
+    /// (0, 0), so the moves go straight to <see cref="MovablePanel.DragTo"/>. A raised press cannot make the button
+    /// pressed (WPF reads the button's state from the real mouse), so the click is checked by its route: a press that does
+    /// not move leaves the press and the release to the chip, whose click opens the details; after a drag the panel takes
+    /// the release and the chip's never comes.
     /// </summary>
     [Fact]
     public void Wpf_counters_move_by_their_grip_and_from_a_chip_only_once_the_press_moves() => WpfThread.Run(WpfCounters);
@@ -86,7 +91,15 @@ public sealed class OverlayMoveResizeTests
         Assert.Equal(Cursors.SizeAll, grip.Cursor);
         Assert.Equal("Drag to move the counters", grip.ToolTip);
         Assert.Equal("Move counters", AutomationProperties.GetName(grip));
-        var chip = Descendants<Button>(panel).Single(b => AutomationProperties.GetName(b) == "Tavern spells");
+        var (chip, title) = Chip();
+        // The button fills the chip to its frame (its edges click too), and the chip's tooltip says how to move the panel.
+        var frame = (Border)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(chip));
+        Assert.Equal("Chip", frame.Name);
+        Assert.Equal(new Thickness(0), frame.Padding);
+        Assert.Equal(frame.ActualWidth - 2, chip.ActualWidth, 1);
+        Assert.Equal(frame.ActualHeight - 2, chip.ActualHeight, 1);
+        var tip = (ToolTip)frame.ToolTip;
+        Assert.Contains("To move the counters, drag the grip on the left, or hold Ctrl and drag a counter", LogicalText((DependencyObject)tip.ContentTemplate.LoadContent()));
         Assert.Equal(ClickMode.Release, chip.ClickMode);
         Assert.Same(model.ToggleBgCounter, chip.Command);
         Assert.Equal("bg-test", chip.CommandParameter);
@@ -103,25 +116,41 @@ public sealed class OverlayMoveResizeTests
 
         // Locked: the chip's press is the chip's, and no move makes it a drag.
         saved = null;
-        var title = Descendants<TextBlock>(chip).First(t => t.Text == "Tavern spells");
         Assert.False(Press(title).Handled);
         panel.DragTo(new Point(40, 0));
         Assert.False(panel.IsDragging);
         Release(panel);
         Assert.Null(saved);
 
-        // Armed: no shield over the chips; the press waits, 2 units is still a click, 4 a drag.
+        // Armed: no shield over the chips; a press that does not move is the chip's click.
         panel.IsDragArmed = true;
         root.UpdateLayout();
         Assert.Equal(Visibility.Collapsed, Part(panel, "Shield").Visibility);
         Assert.False(Press(title).Handled);
         panel.DragTo(new Point(2, 1));
+        Assert.False(Release(panel).Handled);
+        Assert.False(panel.IsDragging);
+        Assert.Null(saved);
+        Click(chip);
+        Assert.Equal("bg-test", model.BgCounterOpen?.Id);
+        // The click rebuilt the chips: the row holds a new one.
+        root.UpdateLayout();
+        (chip, title) = Chip();
+        Click(chip);
+        Assert.Null(model.BgCounterOpen);
+        root.UpdateLayout();
+        (chip, title) = Chip();
+
+        // Armed, 2 units is still a click, 4 a drag: the panel takes the release, so the chip does not click.
+        Assert.False(Press(title).Handled);
+        panel.DragTo(new Point(2, 1));
         Assert.False(panel.IsDragging);
         panel.DragTo(new Point(10, 0));
         Assert.True(panel.IsDragging);
-        Release(panel);
+        Assert.True(Release(panel).Handled);
         Assert.False(panel.IsDragging);
         Assert.NotNull(saved);
+        Assert.Null(model.BgCounterOpen);
 
         // Armed, the tag's buttons click rather than drag.
         Assert.False(Press(Part(panel, "PART_Larger")).Handled);
@@ -129,6 +158,12 @@ public sealed class OverlayMoveResizeTests
         window.Close();
 
         static FrameworkElement Part(MovablePanel panel, string name) => (FrameworkElement)panel.Template.FindName(name, panel);
+
+        (Button Chip, TextBlock Title) Chip()
+        {
+            var button = Descendants<Button>(panel).Single(b => AutomationProperties.GetName(b) == "Tavern spells");
+            return (button, Descendants<TextBlock>(button).First(t => t.Text == "Tavern spells"));
+        }
     }
 
     /// <summary>
@@ -142,8 +177,22 @@ public sealed class OverlayMoveResizeTests
         return press;
     }
 
-    private static void Release(UIElement panel) =>
-        panel.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent });
+    private static MouseButtonEventArgs Release(UIElement panel)
+    {
+        var release = new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.PreviewMouseLeftButtonUpEvent };
+        panel.RaiseEvent(release);
+        return release;
+    }
+
+    /// <summary>
+    /// The button's click, as its release over it gives it: through its automation peer (no real mouse here), which queues
+    /// the click on the dispatcher.
+    /// </summary>
+    private static void Click(Button button)
+    {
+        ((IInvokeProvider)UIElementAutomationPeer.CreatePeerForElement(button).GetPattern(PatternInterface.Invoke)).Invoke();
+        Idle();
+    }
 
     private delegate double CornerScale(double scale, double width, double height, double dx, double dy);
 
@@ -378,6 +427,10 @@ public sealed class OverlayMoveResizeTests
         _ = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
         Dispatcher.PushFrame(frame);
     }
+
+    /// <summary>The texts of the text blocks in a tree not yet laid out (a template's content), by its logical tree.</summary>
+    private static IEnumerable<string> LogicalText(DependencyObject root) =>
+        LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(child => child is TextBlock text ? [text.Text] : LogicalText(child));
 
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {

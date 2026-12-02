@@ -22,7 +22,8 @@ public sealed class ThemeContrastTests
         ("OnAccent", ["Accent", "PrimaryFill", "PrimaryFillHover"], 4.5),
         ("OnSecondaryContainer", ["SecondaryContainer", "GhostFill"], 4.5),
         ("OnAccentContainer", ["AccentContainer"], 4.5),
-        ("Faint", ["Bg", "Surface", "Surface2", "CardFill"], 3.0),
+        // Faint also draws the counters' move grip at rest on the overlay card: graphics that say the panel moves without Ctrl
+        ("Faint", ["Bg", "Surface", "Surface2", "CardFill", "OverlayCardFill", "OverlayPanelSolid"], 3.0),
         // V3 card rows: a legendary name (and its star) in the rarity colour on the row's plate
         ("RarityLegendary", ["Row", "OverlayBadgeShade"], 4.5),
     ];

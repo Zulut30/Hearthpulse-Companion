@@ -22,7 +22,7 @@ public sealed partial class LocBindingTests
     /// The Avalonia Battlegrounds counters (AC14), with the pointer: the grip drags the panel without Ctrl or unlocking and
     /// saves its place; locked, a chip clicks and a drag from it moves nothing; armed (Ctrl), a press that does not move is
     /// still the chip's click (no shield over the chips), one that moves 4 units drags the panel and the chip does not
-    /// click; the tag's buttons still click.
+    /// click; the tag's buttons still click. The chip clicks to its very edge, and its tooltip says how to move the panel.
     /// </summary>
     [Fact]
     public void Avalonia_counters_move_by_their_grip_and_from_a_chip_only_once_the_press_moves() => Headless.Run(CountersMove);
@@ -85,7 +85,18 @@ public sealed partial class LocBindingTests
             Assert.NotNull(model.BgCounterOpen);
             Assert.Equal(moved, Spot());
 
-            // Armed with Ctrl: a press that does not move is the chip's click (the details close again)...
+            // The chip's edge is the chip too: a click 2 units inside its frame closes the details.
+            var frame = Frame();
+            var edge = frame.TranslatePoint(new Point(2, frame.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(edge, MouseButton.Left);
+            window.MouseUp(edge, MouseButton.Left);
+            Settle();
+            Assert.Null(model.BgCounterOpen);
+            var tip = Assert.IsType<ContentControl>(ToolTip.GetTip(Frame()));
+            var tipText = tip.ContentTemplate!.Build(tip.Content)!.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+            Assert.Contains("To move the counters, drag the grip on the left, or hold Ctrl and drag a counter", tipText);
+
+            // Armed with Ctrl: a press that does not move is the chip's click (the details open again)...
             Assert.True(view.UpdateDragArm(panel.TranslatePoint(new Point(10, 10), view)!.Value, controlDown: true));
             Settle();
             Assert.True(panel.IsDragArmed);
@@ -94,9 +105,9 @@ public sealed partial class LocBindingTests
             Assert.False(panel.IsDragging);
             window.MouseUp(press, MouseButton.Left);
             Settle();
-            Assert.Null(model.BgCounterOpen);
+            Assert.NotNull(model.BgCounterOpen);
 
-            // ...2 units is still a click in waiting, 4 a drag that takes the press from the chip.
+            // ...2 units is still a click in waiting, 4 a drag that takes the press from the chip (the details stay open).
             window.MouseDown(press, MouseButton.Left);
             window.MouseMove(press + new Point(2, 0), Held);
             Assert.False(panel.IsDragging);
@@ -105,7 +116,7 @@ public sealed partial class LocBindingTests
             window.MouseUp(press + new Point(60, 0), MouseButton.Left);
             Settle();
             Assert.False(panel.IsDragging);
-            Assert.Null(model.BgCounterOpen);
+            Assert.NotNull(model.BgCounterOpen);
             Assert.InRange(Spot().X - moved.X, 48, 72);
 
             // The tag's buttons click rather than drag.
@@ -121,6 +132,8 @@ public sealed partial class LocBindingTests
 
             // A click rebuilds the chips (their open state is part of each): the chip as it is now.
             Button Chip() => panel.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Tavern spells");
+
+            Border Frame() => Chip().GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("bgCounterChip"));
 
             Point Spot() => panel.TranslatePoint(default, view)!.Value;
         }

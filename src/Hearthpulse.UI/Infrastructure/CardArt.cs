@@ -20,7 +20,7 @@ namespace Hearthpulse.UI.Infrastructure;
 /// attached properties on an <see cref="Image"/> (source) or a <see cref="Border"/> (background); loads asynchronously.
 /// Art the memory cache holds is drawn at once and art that arrives later fades in (<see cref="ArtMotion"/>).
 /// </summary>
-public static class CardArt
+public static partial class CardArt
 {
     /// <summary>
     /// Decoded pixels kept in memory. Without a limit every card a long session shows stays loaded and a small PC starts
@@ -34,6 +34,11 @@ public static class CardArt
     /// </summary>
     private const long MaxCachedZoomBytes = 8L * 1024 * 1024;
 
+    /// <summary>How long art with no file is not asked for again, and how many such cards are remembered.</summary>
+    private const long AbsentRetryMs = 10_000;
+
+    private const int MaxAbsent = 4096;
+
     private static readonly SizedCache<Bitmap> Memory = new(MaxCachedBytes, PixelBytes);
     private static readonly SizedCache<Bitmap> Zooms = new(MaxCachedZoomBytes, PixelBytes);
     private static readonly ConcurrentDictionary<string, Task<Bitmap?>> Pending = new();
@@ -46,7 +51,23 @@ public static class CardArt
     /// </summary>
     private static readonly SemaphoreSlim Decodes = new(4);
 
-    public static HttpClient? Http { get; set; }
+    /// <summary>
+    /// Art with no file and no download (offline, no client yet, a failed fetch, a 404): for <see cref="AbsentRetryMs"/>
+    /// it is answered "none" at once, so the preview without its 512 px render does not ask the network (and log the
+    /// failure) on every hover. A key leaves when its art loads; all leave when a download client is set.
+    /// </summary>
+    internal static ArtMisses Absent { get; } = new(AbsentRetryMs, MaxAbsent, static () => Environment.TickCount64);
+
+    /// <summary>The download client; setting it lets art that was missing without one be fetched at once.</summary>
+    public static HttpClient? Http
+    {
+        get;
+        set
+        {
+            field = value;
+            Absent.Clear();
+        }
+    }
 
     public static string Locale { get; set; } = "enUS";
 
@@ -152,8 +173,14 @@ public static class CardArt
             return;
         }
 
+        if (kind == ArtKind.BattlegroundsZoom)
+        {
+            await ApplyZoomAsync(target, cardId);
+            return;
+        }
+
         SetSource(target, null);
-        var image = kind == ArtKind.BattlegroundsZoom ? await GetZoomAsync(cardId) : await GetAsync(kind, cardId);
+        var image = await GetAsync(kind, cardId);
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             // The element may have been recycled for another card while we were downloading.
@@ -235,13 +262,6 @@ public static class CardArt
         ArtKind.Splash or ArtKind.BattlegroundsZoom => 512,
         _ => 200,
     };
-
-    /// <summary>
-    /// A Battlegrounds card's hover preview: the 512 px render, or the 256 px one the lists use when HearthstoneJSON has
-    /// no 512 px render or cannot be reached.
-    /// </summary>
-    internal static async Task<Bitmap?> GetZoomAsync(string cardId) =>
-        await GetAsync(ArtKind.BattlegroundsZoom, cardId).ConfigureAwait(false) ?? await GetAsync(ArtKind.BattlegroundsCard, cardId).ConfigureAwait(false);
 
     /// <summary>The fade running on a control's art, so a new card for the control can stop it.</summary>
     private static readonly AttachedProperty<CancellationTokenSource?> FadeProperty =
@@ -358,6 +378,11 @@ public static class CardArt
     public static Task<Bitmap?> GetAsync(ArtKind kind, string cardId)
     {
         var key = Key(kind, cardId);
+        if (Absent.Skips(key))
+        {
+            return Task.FromResult<Bitmap?>(null);
+        }
+
         // Art already in memory is that image: a load that finished a moment ago is not decoded again (a second, different
         // image would replace the one the screen already shows).
         if (CacheOf(kind).TryGetValue(key, out var cached))
@@ -437,6 +462,10 @@ public static class CardArt
         if (image is not null)
         {
             Remember(kind, Key(kind, cardId), image);
+        }
+        else
+        {
+            Absent.Miss(Key(kind, cardId));
         }
 
         return image;
@@ -522,7 +551,11 @@ public static class CardArt
     }
 
     /// <summary>Caches the image; the least recently used ones go when the cache is full (not disposed: a control may still show one).</summary>
-    private static void Remember(ArtKind kind, string key, Bitmap image) => CacheOf(kind).Set(key, image);
+    private static void Remember(ArtKind kind, string key, Bitmap image)
+    {
+        CacheOf(kind).Set(key, image);
+        Absent.Found(key);
+    }
 
     /// <summary>Decoded size of a bitmap (32 bits a pixel).</summary>
     internal static long PixelBytes(Bitmap bitmap) => (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height * 4;

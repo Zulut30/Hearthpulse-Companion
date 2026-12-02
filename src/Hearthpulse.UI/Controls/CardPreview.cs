@@ -235,7 +235,7 @@ public sealed class CardPreviewHost : Canvas
         var turn = ++_turn;
         var cardId = CardPreview.GetCardId(control);
         var kind = CardPreview.GetBattlegrounds(control) ? ArtKind.BattlegroundsZoom : ArtKind.Card;
-        if (ArtWait > TimeSpan.Zero && !string.IsNullOrEmpty(cardId) && !CardArt.TryGetCached(kind, cardId, out _))
+        if (ArtWait > TimeSpan.Zero && !string.IsNullOrEmpty(cardId) && !CardArt.Drawable(kind, cardId))
         {
             Waiting = true;
             ShowWhenReadyAsync(control, kind, cardId, turn).Forget("Card preview");
@@ -247,7 +247,7 @@ public sealed class CardPreviewHost : Canvas
 
     private async Task ShowWhenReadyAsync(Control control, ArtKind kind, string cardId, int turn)
     {
-        await Task.WhenAny(kind == ArtKind.BattlegroundsZoom ? CardArt.GetZoomAsync(cardId) : CardArt.GetAsync(kind, cardId), Task.Delay(ArtWait));
+        await Task.WhenAny(CardArt.GetFirstAsync(kind, cardId), Task.Delay(ArtWait));
         // Back on the UI thread; a later hover or a hide took over meanwhile.
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
