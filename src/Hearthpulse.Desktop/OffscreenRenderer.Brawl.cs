@@ -159,6 +159,14 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
+        if (RenderOnly("bgbar"))
+        {
+            // The Battlegrounds bar, the minion pool and the Timewarped cards (OffscreenRenderer.BgBar.cs).
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderBgBarAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
         if (RenderOnly("cardpool"))
         {
             // The card pool panel and browser (CardPoolRender.cs), then Settings → Overlay at the pool's rows.
