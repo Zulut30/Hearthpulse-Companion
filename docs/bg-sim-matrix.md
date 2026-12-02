@@ -10,17 +10,17 @@
 
 | Вид | no_effect | resolved | implemented | missing_effect | missing_input | unknown | всего |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Существа | 447 | 30 | 216 | 58 | 0 | 0 | 751 |
+| Существа | 447 | 30 | 220 | 54 | 0 | 0 | 751 |
 | Силы героя | 134 | 12 | 10 | 0 | 0 | 0 | 156 |
 | Тринкеты | 307 | 35 | 78 | 0 | 0 | 0 | 420 |
 | Тёмные дары | 31 | 5 | 11 | 0 | 0 | 0 | 47 |
-| Боевые зачарования | 0 | 0 | 9 | 0 | 3 | 0 | 12 |
+| Боевые зачарования | 0 | 0 | 11 | 0 | 3 | 0 | 14 |
 | Квесты | 10 | 0 | 9 | 0 | 0 | 0 | 19 |
 | Награды квестов | 58 | 4 | 11 | 0 | 0 | 0 | 73 |
 | Аномалии | 109 | 2 | 1 | 0 | 0 | 0 | 112 |
 | Заклинания таверны | 232 | 10 | 22 | 1 | 0 | 0 | 265 |
 | Только Duos | 33 | 1 | 3 | 0 | 0 | 0 | 37 |
-| **Без «вне пула»** | 1126 | 75 | 322 | 59 | 3 | 0 | 1585 |
+| **Без «вне пула»** | 1126 | 75 | 328 | 55 | 3 | 0 | 1587 |
 
 ## Существа
 
@@ -503,7 +503,9 @@
 | BG34_Giant_599 | Timewarped Whirl-O-Tron | resolved | пул не подтверждён | Timewarped; Start of Combat: разрешилось до снимка |
 | BG31_810 | Ultraviolet Ascendant | resolved | да | на досках этого патча (статистика API), не в пуле таверны; Start of Combat: разрешилось до снимка |
 | BG31_HERO_811t2 | Zergling | resolved | да | hsbg.cards: heroPower; Start of Combat: разрешилось до снимка |
+| BG_TTN_401 | Ancestral Automaton | implemented | да | AURA_DYNAMIC |
 | TB_BaconShop_HERO_22_Buddy | Arfus | implemented | да | hsbg.cards: buddy; REBORN_BUFF |
+| BG32_172 | Auto Assembler | implemented | да | DR_SUMMON; величина: число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1), без неё missing_input |
 | TB_BaconShop_HERO_92_Buddy | Baby Y'Shaarj | implemented | да | hsbg.cards: buddy; SUMMON_BUFF |
 | BG35_883 | Balinda Stonehearth | implemented | да | MULTIPLIER |
 | BG26_802 | Banana Slamma | implemented | да | ON_SUMMON |
@@ -595,6 +597,7 @@
 | BG28_309 | Mummifier | implemented | да | DR_KEYWORD |
 | BG27_023 | Murcules | implemented | да | на досках этого патча (статистика API), не в пуле таверны; KILL_HAND_BUFF; у соперника missing_input (рука скрыта) |
 | BG31_HERO_811t6 | Mutalisk | implemented | да | hsbg.cards: heroPower; KILL_BUFF |
+| BGFYM_009 | N'Zoth | implemented | да | hsbg.cards: tavern; TOKEN |
 | BG36_103 | N'raqi Sapper | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
 | BGS_040 | Nadina the Red | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_KEYWORD |
 | BG25_011 | Nerubian Deathswarmer | implemented | да | BATTLECRY |
@@ -602,6 +605,7 @@
 | BG27_017 | Obsidian Ravager | implemented | да | RALLY_DAMAGE |
 | BG34_690 | Plaguerunner | implemented | да | DR_BUFF |
 | BG33_430 | Prodigious Tusker | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
+| BG37_018 | Prototype Builder | implemented | да | SOC_PERSISTENT; величина: число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1), без неё missing_input |
 | BG36_209 | Ravaging Scorpid | implemented | да | на досках этого патча (статистика API), не в пуле таверны; ON_FRIENDLY_ATTACK |
 | BG34_682 | Razorfen Flapper | implemented | да | на досках этого патча (статистика API), не в пуле таверны; DR_TAVERN |
 | BG33_883 | Razorfen Vineweaver | implemented | да | RALLY_BUFF |
@@ -719,8 +723,6 @@
 | BG36_207 | Wolf Pup | implemented | да | на досках этого патча (статистика API), не в пуле таверны; RALLY_BUFF |
 | BGFYM_011 | Y'Shaarj | implemented | да | hsbg.cards: tavern; TOKEN |
 | BG32_HERO_002_Buddy | Zippers | implemented | да | hsbg.cards: buddy; TAVERN |
-| BG_TTN_401 | Ancestral Automaton | missing_effect | да | AURA_DYNAMIC |
-| BG32_172 | Auto Assembler | missing_effect | да | DR_SUMMON |
 | BG33_884 | Bloodsnout Warlord | missing_effect | да | ON_FRIENDLY_ATTACK |
 | BG30_129 | Catacomb Crasher | missing_effect | да | SUMMON_EXCESS_BUFF |
 | BG37_042 | Crypt Crawler | missing_effect | да | MISSION_DEATHS |
@@ -739,11 +741,9 @@
 | BG26_800 | Manasaber | missing_effect | да | DR_SUMMON |
 | BG37_510 | Merciless Warden | missing_effect | да | AVENGE_DAMAGE |
 | BGS_078 | Monstrous Macaw | missing_effect | да | RALLY_DEATHRATTLE |
-| BGFYM_009 | N'Zoth | missing_effect | да | hsbg.cards: tavern; TOKEN |
 | BG37_110 | Ossifier | missing_effect | да | SPELL_TRIGGER_SUMMON |
 | BG25_032 | Peggy Sturdybone | missing_effect | да | CARD_TO_HAND_BUFF |
 | BG26_160 | Prickly Piper | missing_effect | да | DR_BLOOD_GEM_BONUS |
-| BG37_018 | Prototype Builder | missing_effect | да | SOC_PERSISTENT |
 | BG37_323 | Ribbiting Magician | missing_effect | да | AVENGE_SPELL_BONUS |
 | BG37_039 | Saronite Colossus | missing_effect | да | SUMMON_EXCESS_BUFF |
 | BG37_876 | Shackled Shade | missing_effect | да | DEATH_BUFF |
@@ -1421,6 +1421,8 @@
 | Id | Название | Статус | Пул | Примечание |
 |---|---|---|---|---|
 | BG31_HERO_801ptde | Advanced Ballistics | implemented | пул не подтверждён | BC_RALLY_BUFF |
+| BG32_172_Ge | Auto Assembler | implemented | пул не подтверждён | нет в таблице релевантности; величина: число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1), без неё missing_input |
+| BG32_172e | Auto Assembler | implemented | пул не подтверждён | нет в таблице релевантности; величина: число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1), без неё missing_input |
 | BG31_HERO_801ptee | Caduceus Reactor | implemented | пул не подтверждён | BC_DR_BUFF |
 | BG22_HERO_001p_t1e | Element: Earth | implemented | пул не подтверждён | нет в таблице релевантности |
 | BG20_HERO_282pe | Fragrant | implemented | пул не подтверждён | нет в таблице релевантности |
