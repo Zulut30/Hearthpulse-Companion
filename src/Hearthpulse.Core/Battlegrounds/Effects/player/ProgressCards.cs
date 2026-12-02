@@ -161,7 +161,7 @@ internal sealed class IllTakeThat : CombatEffect
 }
 
 /// <summary>
-/// Lock and Load (BG22_HERO_000p_Alt, Tavish Stormpike): "Remove a minion in the Tavern. When you have space next combat,
+/// Lock and Load (BG22_HERO_000p_Alt, Tavish Stormpike): "Remove a minion in the Tavern. Once you have space next combat,
 /// fire it at a random enemy minion." (mechanics START_OF_COMBAT.)
 /// </summary>
 /// <remarks>

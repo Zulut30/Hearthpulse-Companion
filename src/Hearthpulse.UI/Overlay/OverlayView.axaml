@@ -108,29 +108,36 @@
 
                 <!-- ============ Battlegrounds: counters row (bottom-left, under the leaderboard: its tiles end at 0.84 of the height, so
                  the row clears them on 16:9, 16:10 and 4:3 screens; D5) ============ -->
-                <o:MovablePanel Id="bg-counters" Title="{i:Loc Overlay.Panel.BgCounters}" Shown="{Binding ShowBgCounters}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,12">
-                    <Border Classes="overlayCard" Padding="8,8,2,2" MaxWidth="560" HorizontalAlignment="Left" o:OverlayHit.Interactive="True">
-                        <StackPanel>
-                            <ItemsControl ItemsSource="{Binding BgCounters}" ItemTemplate="{StaticResource BgCounterTemplate}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                            <StackPanel Margin="2,0,8,8" MaxWidth="520" HorizontalAlignment="Left" IsVisible="{Binding BgCounterDetails, Converter={StaticResource Truthy}}">
-                                <TextBlock Text="{Binding BgCounterDetailTitle}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="0,0,0,2" />
-                                <ItemsControl ItemsSource="{Binding BgCounterDetails}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <TextBlock Text="{Binding}" FontSize="11" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
+                <!-- The grip on the card's left moves the panel without Ctrl; armed, a chip clicks unless the press moves first -->
+                <o:MovablePanel Id="bg-counters" Title="{i:Loc Overlay.Panel.BgCounters}" Shown="{Binding ShowBgCounters}" DragsFromContent="True" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,12">
+                    <Border Classes="overlayCard" Padding="0,8,2,2" MaxWidth="584" HorizontalAlignment="Left" o:OverlayHit.Interactive="True">
+                        <Grid ColumnDefinitions="24,Auto">
+                            <Border Name="BgCountersGrip" Classes="moveGrip" Margin="0,-8,0,-2" Cursor="SizeAll" o:MovablePanel.MoveHandle="True" o:OverlayHit.Interactive="True"
+                                    ToolTip.Tip="{i:Loc Overlay.Move.GripTip}" ToolTip.ShowDelay="250" AutomationProperties.Name="{i:Loc Overlay.Move.GripName}">
+                                <TextBlock Text="&#xF01DD;" Classes="icon" FontSize="{StaticResource FontSizeTitle}" HorizontalAlignment="Center" />
+                            </Border>
+                            <StackPanel Grid.Column="1">
+                                <ItemsControl ItemsSource="{Binding BgCounters}" ItemTemplate="{StaticResource BgCounterTemplate}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
                                 </ItemsControl>
-                                <ContentControl Content="{Binding BgCounterOpen}" ContentTemplate="{StaticResource BgCounterCardsTemplate}" Width="232" HorizontalAlignment="Left"
-                                                IsVisible="{Binding BgCounterOpen, Converter={StaticResource Truthy}}" />
+                                <StackPanel Margin="2,0,8,8" MaxWidth="520" HorizontalAlignment="Left" IsVisible="{Binding BgCounterDetails, Converter={StaticResource Truthy}}">
+                                    <TextBlock Text="{Binding BgCounterDetailTitle}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="0,0,0,2" />
+                                    <ItemsControl ItemsSource="{Binding BgCounterDetails}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="x:String">
+                                                <TextBlock Text="{Binding}" FontSize="11" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <ContentControl Content="{Binding BgCounterOpen}" ContentTemplate="{StaticResource BgCounterCardsTemplate}" Width="232" HorizontalAlignment="Left"
+                                                    IsVisible="{Binding BgCounterOpen, Converter={StaticResource Truthy}}" />
+                                </StackPanel>
                             </StackPanel>
-                        </StackPanel>
+                        </Grid>
                     </Border>
                 </o:MovablePanel>
 
@@ -232,7 +239,7 @@
                 </o:MovablePanel>
 
                 <!-- ============ Battlegrounds: simulated combat odds (top centre, during combat) ============ -->
-                <o:MovablePanel Id="odds" Title="{i:Loc Overlay.Panel.Odds}" Shown="{Binding ShowOdds}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0">
+                <o:MovablePanel Id="odds" Title="{i:Loc Overlay.Panel.Odds}" Shown="{Binding ShowOdds}" CanCompact="True" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0">
                     <o:OddsPanel />
                 </o:MovablePanel>
 

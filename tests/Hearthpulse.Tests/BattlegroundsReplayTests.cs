@@ -552,6 +552,28 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void A_minion_reborn_after_the_last_deaths_stays_inside_the_combat()
+    {
+        // The 02.12 log: the reborn copy comes at the top level after the deaths block, then the hero attack in the
+        // game's own block, then the clean-up; the copy is on screen before the fight ends.
+        var events = Events([.. CombatSetup(),
+            Start("ATTACK", 101), Game("PROPOSED_DEFENDER", 111), Tag(111, "DAMAGE", 4), Tag(101, "DAMAGE", 6), End,
+            Start("DEATHS", 1), Tag(111, "ZONE", "GRAVEYARD"), Tag(101, "ZONE", "GRAVEYARD"), End,
+            .. Entity(113, "BG25_001", Bob, "PLAY", "MINION", "ATK=2", "HEALTH=1", "REBORN=1", "ZONE_POSITION=1"),
+            Tag(113, "REBORN", 0),
+            Start("TRIGGER", 46),
+            Start("ATTACK", 110), Tag(10, "DAMAGE", 3), End,
+            End,
+            Tag(113, "ZONE", "REMOVEDFROMGAME"), Tag(112, "ZONE", "REMOVEDFROMGAME"), Tag(110, "ZONE", "REMOVEDFROMGAME"),
+            Game("BOARD_VISUAL_STATE", 1),
+        ]);
+        AssertSeenOnly(events);
+        var end = events.IndexOf("f LOSS 3 0");
+        Assert.InRange(events.FindIndex(e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O PLAY 1 BG25_001 ", StringComparison.Ordinal)), 0, end - 1);
+        Assert.Contains(Frames(events).Last(f => f.Phase == MatchPhase.Combat).Cards, c => c is { Side: 'O', CardId: "BG25_001" });
+    }
+
+    [Fact]
     public void An_endless_combat_stops_adding_steps_at_the_cap()
     {
         string[] attack = [Start("ATTACK", 101), Game("PROPOSED_DEFENDER", 111), End];
@@ -773,9 +795,15 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
         // 2026-11-26 (release cleanup, O-11): the view's counters carry CounterView.NothingCounted (false for the Battlegrounds
         // counters, which keep their own Relevant rule); the events, text and captures did not change, the view hash was
         // 4100374AC8858D96.
+        // 2026-12-02 (bg-overlay-redesign C1): the view carries DiscoverSourceCardId and Timewarp (null here) and each choice
+        // its Table; without them (checked) the view hash is still F3F4890694159D31.
+        // Then (C1 and C2 together): each choice fills its Table, the open choice its DiscoverSourceCardId, and the view
+        // carries HeroPowers (bg-overlay-redesign C2, [] here); the events, text and captures did not change, the view
+        // hash was 2FD79942C6212194. With C2 rounds 2-3, main of 2026-12-02 and C1 round 2 (BgTimewarpCard.HalfWidth,
+        // OwnStatsState.Loading; Timewarp is null in this game) every hash is the same.
         // 2026-12-02 (37.2 C1): captures carry SimMinion.Resilient (false on every minion of this game); without that property
-        // the capture hash is still 29E5D8A06B2D6713.
-        Assert.Equal("events 8F4FDA4F4E5DC78D text EC0DC7DE20857ABF view F3F4890694159D31 captures AC099869A6469CA9", actual);
+        // the capture hash is still 29E5D8A06B2D6713. The view change above and this one are independent.
+        Assert.Equal("events 8F4FDA4F4E5DC78D text EC0DC7DE20857ABF view BF7BE18B92A12A41 captures AC099869A6469CA9", actual);
     }
 
     [Fact]

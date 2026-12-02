@@ -134,7 +134,6 @@
   "Overlay.Discover.CloseCall": "{0}  ·  варианты близки, явно лучшего нет",
 
   "Overlay.Odds.Win": "Победа",
-  "Overlay.Odds.Tie": "Ничья",
   "Overlay.Odds.Loss": "Поражение",
   "Overlay.Odds.KillLabel": "Вы добиваете",
   "Overlay.Odds.LethalLabel": "Вы погибнете",
@@ -179,7 +178,6 @@
   "Overlay.LobbyPopup.BoardAgo": "Стол виден {0} ход назад|Стол виден {0} хода назад|Стол виден {0} ходов назад",
   "Overlay.LobbyPopup.EmptyBoard": "На столе не было существ",
 
-  "Overlay.LeaderboardBadge.Tier": "Таверна",
   "Overlay.LeaderboardBadge.TribeCount": "{0}: {1} из {2}",
   "Overlay.LeaderboardBadge.Tribe.BEAST": "Звери",
   "Overlay.LeaderboardBadge.Tribe.DEMON": "Демоны",

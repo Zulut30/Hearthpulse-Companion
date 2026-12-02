@@ -415,6 +415,7 @@ public sealed partial class GameSession : ILogConsumer, IPowerListener
                 battlegrounds = Advisor.Enrich(battlegrounds, rating, _cards);
                 // After the copy kept for the finished game above: the names and ratings stay in the live view only.
                 battlegrounds = WithOpponentMmr(battlegrounds, game);
+                battlegrounds = WithTimewarp(battlegrounds, game);
             }
             else if (inGame && game!.IsConstructedLike && game.LocalPlayerId != 0)
             {

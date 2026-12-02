@@ -537,6 +537,78 @@ Bassgill (S2, с обновлением таблицы релевантност�
   дамп состояния после переподключения, остаётся без шансов и без записи — `BOARD_VISUAL_STATE=2` из дампа не начинает бой
   (`BeginCombat`); следующие бои идут как обычно.
 
+## Патч 37.2 (02.12.2026): данные и пул
+
+Сезон 15 «Warped Empire», вышел 01.12.2026. Карточка — `reference/tasks/TASK-2026-12-02-bgsim-37-2/task.md` (вне
+репозитория), пакет P2 (данные); правила движка — подраздел сезона 15 в «Допущениях», эффекты карт — пакеты P1, P3, P4.
+
+- **Метка `37.2.0.258741`.** Снимок `fetch_bg_data.py` от 02.12: HearthstoneJSON enUS 258741 (01.12) и библиотеки API
+  данных v1. API `api/patches` ещё не знает 37.2, поэтому метку записали в `snapshot.json` руками (то же, что дал бы
+  `--patch`). Её несут `CombatRelevance.Patch` и все пять `*Pool.g.cs` (Battlecry, Ghastcoiler, Undead, Minion, Pirate).
+- **Timewarped.** Новые Timewarped сезона API называет только по dbfId (`blizzard:<dbfId>`, 81 карта: 70 существ и
+  11 заклинаний), генераторы и матрица раньше их теряли. Теперь `bgdata.Snapshot.library` и `SimMatrix` переводят такие id
+  в id HearthstoneJSON; золотой dbfId — в обычную карту. Сколько id переведено и какие не нашлись, печатают stderr
+  генераторов и вывод `simmatrix`. После перевода библиотека API и флаг HearthstoneJSON `battlegroundsTimewarpCard`
+  совпадают: 228 существ обеих волн (BG34 и BG37). HearthstoneJSON пишет флаг числом `1`, `simmatrix` читает и так
+  (`SnapshotCards.Flag`). Строки таблиц и матрицы — объединение; `simmatrix` печатает `timewarped: api N, flag M,
+  union K`. Флаг помечает и Timewarped прошлого сезона, поэтому пул в матрице берётся из hsbg.cards: его свежий список
+  02.12 — 71 BG37_Giant и 81 BG34_Giant. Список неполон (нет Timewarped Looter), поэтому Timewarped, которого hsbg.cards
+  не знает, — «пул не подтверждён», а не «вне пула».
+- **Resilient.** У Resilient-существ в HearthstoneJSON 258741 нет механики `RESILIENT` (у Hardy Felhound `mechanics` =
+  null). Генераторы берут печатный Resilient из строки ключевых слов английского текста (`bgdata.printed_resilient`):
+  Hardy Felhound, Nonchalant Napper, Imp-erial, Timewarped Mosher, Timewarped Bronze Gatekeeper — тот же список, что
+  `Traits.PrintsResilient`. «Give it Resilient until next turn» строкой ключевых слов не считается. В пулах это
+  `Keyword.Resilient` (`MinionPool`: три существа пула; `GeneratedPoolsTests`).
+- **Эвристика** (`needs_sim` и `CombatRelevance.TextSuggestsCombatEffect`, синхронно): «Once you have space», «a friendly
+  minion gains a Bonus Keyword», миссии с прогрессом в бою («Mission: Once N friendly minions die / lose Divine Shield»,
+  «this is attacked», «this takes/deals N damage», «N spells are cast on this», «friendly minions gain Bonus Keywords»).
+  Миссии таверны (покупка, розыгрыш, конец хода) и «survives combat» сюда не входят. На размеченном пуле 37.2 эвристика
+  находит 60 боевых карт из 72 при 9 ложных.
+- **Разметка существ** (`relevance_additions.json`, `added` 2026-12-02; правило R10 карточки). Вручную размечены
+  107 новых и вернувшихся существ пула:
+  - 36 `Relevant` — списки `[бой]` пакетов P1, P3, P4;
+  - 20 `None` с категорией `*_TAVERN` — списки `[рука]`: в бою только карта в руку, эффект пишется как фидер «card
+    added to hand»;
+  - 47 `None` — таверна, Activate, Battlecry;
+  - 2 `Resolved` — Mantid Queen, Fire-forged Evoker;
+  - 2 `Keywords` — Hardy Felhound, Cut-rate Crewman.
+
+  Ещё три токена: N'Zoth (`Relevant`), Doubloon Grifter, Monkey U'cha. И 16 ручных меток Timewarped поверх эвристики:
+  8 `[бой]`, 7 `[рука]`, Timewarped Graverobber. `gen_combat_relevance.py` не печатает ни одного `UNLABELLED`.
+  `CombatRelevance.g.cs` — 813 строк (`Relevant` 207, `None` 535, `Keywords` 21, `Conditional` 19, `Resolved` 31), из них
+  строк пула 412 (`Relevant` 106).
+- **Карты игрока** (`PlayerCardRelevance.g.cs`, 1264 строки). Генератор теперь видит «Once you have space» (Rapid
+  Reanimation снова `Relevant`) и «After you cast a spell on this, cast X»: Sanctify (BG33_817) — заклинание, которое
+  кастует в бою Surging Sanctifier. В ручной таблице появились Rapid Reanimation, Boom Controller, Twin Sky Lanterns (обе) и
+  Crocheted Sungill (`HP_/TR_SPACE_SUMMON`). Силы новых героев — Strategic Edge (Vanessa the Ringleader) и Dawn of the
+  Infinite (Eternus) — и заклинания «Power of …» (`BG37_HeroPowerSpell_*`) действуют только в таверне. В матрице у всех сил
+  героя и аномалий статус не `unknown` и не `missing_effect`.
+- **Заклинания, разрешаемые кастером** (`SimCoverage.ResolvedInline`): Sanctify ← Surging Sanctifier; Goldrinn's Blessing ←
+  Timewarped Goldrinn, Timewarped Cage Gnawer. `InlineResolution` засчитывает такое разрешение, только пока у кастера есть
+  эффект: до слияния P3 Sanctify — `missing_effect`.
+- **Тринкеты.** Тринкеты больше не предлагают (их место занял Timewarped Tavern на 6-м и 9-м ходу), но API ещё помечает
+  241 тринкет `in_pool`. В матрице у них «пул не подтверждён». Строки таблиц и эффекты остаются: они есть в старых логах и
+  захватах, а в логе 02.12 — 4 id. Тёмные дары — по API, как есть.
+- **Скопированные Deathrattle без источника** (R11). Зачарования Cunning (`BG37_321e`, Activate у Cunning Chameleon) и
+  Fading Reflection (`BG37_Giant_825e`, `BG37_Giant_825_Ge`, Activate у Timewarped Graverobber) не называют существо, чей
+  Deathrattle копируют или призывают. В захвате есть только id зачарования, а в логе 02.12 их нет. Поэтому они стоят в
+  `SimCoverage.InputGaps` и в ручной таблице: существо с таким зачарованием даёт бою `missing_input`, а не
+  `missing_effect`. Эффект не регистрируется: с ним бой считался бы просчитанным, хотя Deathrattle ничего не призывает.
+- **Матрица** (`simmatrix` 02.12, hsbg.cards обновлён в копии данных): 1892 строки, «Без «вне пула»» — 1585: `no_effect` 1126,
+  `resolved` 75, `implemented` 322, `missing_effect` 59, `missing_input` 3 (зачарования выше), `unknown` 0.
+  Все `missing_effect` не «вне пула» ждут пакетов:
+  - P1, 4: Prototype Builder, Auto Assembler, Ancestral Automaton, N'Zoth;
+  - P3, 22: 21 существо и Sanctify;
+  - P4, 31 (Timewarped Hooktail — «пул не подтверждён»: hsbg.cards его не знает);
+  - вне списков пакетов — прежний пробел Festergut (напарник) и Timewarped Festergut: частей Undead Creation нет и в
+    258741. Оба записаны в `KnownGaps` (решение координатора, R11).
+  - Goldrinn's Blessing до слияния P4 — `implemented` по эффекту Timewarped Goldrinn текста 37.0; резолвер заклинания даёт
+    P4, после слияния матрица перегенерируется.
+- **Аудит** (`RelevanceAuditReasons`). Карты `[рука]` с боевым признаком (Deathrattle/Rally/«is attacked»: 8 у P3, 13 у
+  P4) записаны в `KnownGaps` с владельцем; написав эффект, владелец убирает строку. Free Travel Winner, Timewarped
+  Assistant, Timewarped Graverobber и Unholy Ritual получили обоснование в `ByCard`. Признак «space» читает и «Once you have
+  space».
+
 ## Что покрыто
 
 - **Существа пула**: 302 существа патча 37.0 и два добавленных вручную (S2: Murcules, Bassgill —
@@ -691,6 +763,75 @@ Glambot, Tidehunter; баланс меняется на сервере), кон�
 - Invulnerability: иммунитет на всё время своей атаки, включая вложенные (атака союзника, начатая внутри неё): ответный
   урон, урон по соседям, триггеры во время атаки; в защите урон обычный; Divine Shield не тратится, Poisonous/Venomous не
   действуют. «Уничтожить» (`Destroy`) иммунитет не останавливает — он только от урона.
+
+### Сезон 15: Resilient, Bonus Keyword, «Once you have space», Deity (X)
+
+Патч 37.2 (сборка 258741), TASK-2026-12-02 пакет P1. Сверено с `Power.log` 02.12.2026 (6 игр BG, клиент ruRU); номера
+строк — по копии лога до 13:46. Где лог молчит — **допущение**.
+
+- **Resilient** (`Keyword.Resilient`, тег `KEYWORD_RESILIENT`, видим на досках обоих игроков). В логе это блок
+  `TRIGGER … TriggerKeyword=KEYWORD_RESILIENT`, который делит `PREDAMAGE` пополам с округлением вверх (31 срабатывание).
+  - Атакованный получает половину (23 случая: Hardy Felhound 7 → 4 на L951257); щит поглощает уже поделённый удар
+    (Apprentice of Sefin: 1422 → 711, L360386). Сам атакующий с Resilient получает полный урон (21 случай, L951460).
+  - Золотое существо с **печатным** Resilient делит дважды: золотой Imp-erial 98 → 49 → 25 (L1050279), 19 → 10 → 5
+    (L1050390). Золотое с полученным Resilient — один раз: Wrath Weaver 73 → 37 (L1049174). Золотые Felhound, Napper,
+    Mosher и Gatekeeper считаются по образцу Imp-erial (**допущение**).
+  - **Допущения**: урон эффектов и Deathrattle, урон по соседям («Also damages…») — полный; Poisonous/Venomous убивают
+    (поделённый удар не меньше 1). В логе нет ни одного такого случая.
+  - Печатный Resilient — ручной список `Traits.PrintsResilient` (HearthstoneJSON 258741 не даёт механики `RESILIENT`):
+    Reborn-копия возвращается с ним, копия существа, получившего Resilient баффом, — без него.
+  - Захват: `SimMinion.Resilient` (тег), `BaseKeywords` (печатный); файл захватов пишет поле только при `true`, старые
+    файлы читаются с `false`. В стенограмме боя — тег `KEYWORD_RESILIENT`, `simreplay` сравнивает его.
+  - Источник для пула (`docs/source-capture.md`) поля для Resilient не имеет: бой с Resilient уходит из отправки целиком.
+- **Bonus Keywords** (`BonusKeywords.All`): Taunt, Divine Shield, Windfury (Mega-Windfury считается Windfury), Venomous,
+  Reborn, Resilient. Лог: Apprentice of Sefin получал случайно ровно эти шесть — Resilient L276887, Windfury L276895,
+  Taunt L317056, Venomous L317064, Divine Shield L349703, Reborn L349711; ни Stealth, ни Poisonous. Bubble Gunner в бою
+  выбирает из недостающих этих шести.
+- **«Whenever a friendly minion gains a Bonus Keyword»** (`OnFriendlyGainedBonusKeyword`): по вызову на каждое новое
+  ключевое слово, выданное `GiveKeywords`, порядок Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; не при
+  призыве с ключевыми словами, не на Reborn-копии, не при удержании многоразового щита (`KeepDivineShield`).
+  **Допущение**: Djinni, Duelist, Geopriestess и Cookfire в логе 02.12 ни разу не сработали.
+- **«Once you have space each combat»** (Diremuck Forager, Prototype Builder, Stormpike/Frostwolf, Tentacular, Rapid
+  Reanimation, Automaton Portrait, Boom Controller, Twin Sky Lanterns, Crocheted Sungill, Lock and Load, Boon of
+  Beetles). Призыв с местом до первой атаки уже на захваченной доске; иначе он приходит в конце первой фазы смертей,
+  оставившей место, после её Reborn-копий (блок `TRIGGER` источника сразу после `DEATHS`, L55043), один раз за бой.
+  - Позиция: **справа от существа-источника**, пока оно стоит. Diremuck Forager — девять отложенных призывов 02.12
+    (Forager на 3 → Murloc на 4: L55043, L288217, L326060, L360294, L406451; 4 → 5: L103587, L242328; 5 → 6: L507084).
+    Prototype Builder на 5 → Automaton на 6 (L1226743). Сборка 255790 (15.11) ставила Murloc в правый край; лога 15.11 на
+    машине больше нет.
+  - Источник умер или это карта игрока (сила героя, тринкет, заклинание) — правый край, как раньше (**допущение**).
+    Исключение — копии существа: Stormpike Strength и Frostwolf Fervor ставят копию справа от копируемого.
+  - Rapid Reanimation — **допущение: один случай, правило не выводится**. Единственный отложенный призыв 02.12 встал на
+    позицию 2 из 7 (L1004058). Проверено и не совпало: слот уничтоженного существа до Start of Combat (1) — копия
+    стояла бы на 1, левее Reborn-копии Piper, занявшей слот 2 (L1003917). Расхождение `SummonPosition` в `simreplay`
+    #3/8 ожидаемо.
+  - Prototype Builder отдаёт Automaton свои Bonus Keywords на момент призыва (умер — на момент смерти); выдача — это
+    получение Bonus Keyword.
+  - Долг Diremuck Forager: в сборке 258741 зачарования игрока `BG27_556pe` нет, долг лежит в собственном
+    `TAG_SCRIPT_DATA_NUM_1` Forager'а (1 — должен, 0 — уже призвал в этом бою: 0 при полной доске и без Murloc'а на
+    L83130, L173390, L205854). Призывается копия карты из руки (новая сущность), сама карта остаётся в руке с
+    `LITERALLY_UNPLAYABLE` (L103464); симулятор по-прежнему убирает её из руки (на исход боя не влияет). NUM_1
+    читается как число ещё должных Murloc'ов: у золотого 1 — один (**допущение**, золотого Forager в логе нет).
+- **Ancestral Automaton**: создаётся с печатными 3/4 и получает +3/+2 за каждый ранее призванный в игре (зачарование
+  игрока `BG_TTN_401pe`, NUM_1), уже стоящие Automaton получают ещё +3/+2 (L1226743: счёт 1, новый 3/4 → 6/6, счёт 2,
+  другой 5/5 → 8/7). У соперника зачарование игрока не захватывается: счёт берётся из видимого зачарования
+  `BG_TTN_401e` его Automaton на доске (NUM_1 = +3 за каждого другого, у золотого +6). Не видно — Prototype Builder,
+  Auto Assembler и Automaton Portrait соперника «not simulated» с `missing_input` (`CombatEffect.LacksOpponentInput`).
+  В `simreplay` 02.12 (бой #2/8) у соперника Automaton на доске не было: лог — 9 Attack, симулятор — 3.
+- **Deity (X)** и **N'Zoth**. X — из захваченного объектива (`QUEST_PROGRESS_TOTAL`), иначе C'Thun 4, Y'Shaarj 4, N'Zoth 3.
+  Божество встаёт **на слот последней умершей Аберрации**: Y'Shaarj на слот 1 только что умершей Аберрации (L573003,
+  L597507, блок `TRIGGER` объектива `BG_OldGod`, `QUEST_PROGRESS` = 4 из 4). N'Zoth с Taunt; Deathrattle «Return to
+  sleep» обнуляет счёт, и N'Zoth снова пробуждается после X смертей Аберраций (кроме Божеств) в том же бою со статами
+  спящего Божества. Божество на захваченной доске — пробуждено: «Give your Deity» баффает его. N'Zoth, умерший на
+  Start of Combat, считает следующие X смертей с нуля. **Допущение**: N'Zoth в логе 02.12 нет (лобби с Y'Shaarj).
+- **«Your Beasts have +X/+Y this game»**: до боя — зачарование игрока `BG34_Giant_362pe` (NUM_1/2: 1/1 на L138710,
+  21/17 на L503742; Goldrinn's Blessing в бою поднял 2/2 → 6/6 на L800390), на каждом Звере — видимое `BG34_Giant_362e2`
+  с теми же числами. Свой бонус — из зачарования игрока, бонус соперника — только из видимых зачарований его Зверей
+  (его зачарования игрока не захватываются); нет данных — 0. Звери, призванные в бою, получают бонус (`Fight.BeastArmy`),
+  захваченные уже показывают его; в бою — `TribeArmy.Give`. Призыв, чьи статы взяты из захвата (карта из руки, точная
+  копия Rapid Reanimation), довоенный бонус Зверей и Undead второй раз не получает (`SimMinion.ShowsGameBonuses`);
+  **допущение** — карта в руке уже несёт бонус («wherever they are»; `BG34_Giant_362e2` в логе ставится на существа в
+  PLAY и SETASIDE, L741765).
 
 ## Правило «not simulated» для зачарований
 

@@ -208,6 +208,20 @@
     <Style Selector="Border.bgCounterChip:pointerover Button.hideCounter">
         <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- The counters' move grip (MovablePanel.MoveHandle): its glyph is Faint at rest, Muted while the pointer is on the panel,
+         Text on the grip -->
+    <Style Selector="Border.moveGrip">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.moveGrip > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Faint}" />
+    </Style>
+    <Style Selector="o|MovablePanel:pointerover Border.moveGrip > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="Border.moveGrip:pointerover > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+    </Style>
     <Style Selector="TextBlock.good">
         <Setter Property="Foreground" Value="{StaticResource Positive}" />
     </Style>
@@ -368,6 +382,10 @@
         <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="o|MovablePanel.editing.placeholder /template/ Border#Shield">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- Content that clicks (the counters' chips): no shield, so a press reaches the chip and drags only once it moves -->
+    <Style Selector="o|MovablePanel.contentFirst /template/ Border#Shield">
         <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="o|MovablePanel.editing.placeholder /template/ Rectangle#Frame">

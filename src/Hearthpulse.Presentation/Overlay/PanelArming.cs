@@ -109,6 +109,53 @@ public sealed class PanelArming
         return (armed, dragging);
     }
 
+    /// <summary>
+    /// How far a press on content that clicks (the counters' chips) moves before it drags the panel instead: 4 units,
+    /// Windows' own drag distance at 1080p.
+    /// </summary>
+    public const double DragDistance = 4;
+
+    /// <summary>Whether a press that moved by (<paramref name="dx"/>, <paramref name="dy"/>) units has become a drag.</summary>
+    public static bool Dragged(double dx, double dy) => (dx * dx) + (dy * dy) >= DragDistance * DragDistance;
+
+    /// <summary>
+    /// What a left press on a panel starts, the same in both overlays. The tag's own buttons click. The panel's move
+    /// handle (<c>MovablePanel.MoveHandle</c>, the counters' grip) drags at once, armed or not: it is there to be dragged.
+    /// A panel that is not armed leaves the press to its content or the game. Armed, the corner marker resizes at once;
+    /// a panel whose content clicks (<c>MovablePanel.DragsFromContent</c>) waits until the press moves
+    /// <see cref="DragDistance"/> (released before, it is the content's click); any other panel drags at once except from
+    /// a button of its content.
+    /// </summary>
+    public static PanelPress Press(bool onButton, bool onTag, bool onHandle, bool onCorner, bool armed, bool dragsFromContent)
+    {
+        if (onButton && onTag)
+        {
+            return PanelPress.None;
+        }
+
+        if (onHandle)
+        {
+            return PanelPress.Drag;
+        }
+
+        if (!armed)
+        {
+            return PanelPress.None;
+        }
+
+        if (onCorner)
+        {
+            return PanelPress.Drag;
+        }
+
+        if (dragsFromContent)
+        {
+            return PanelPress.Pending;
+        }
+
+        return onButton ? PanelPress.None : PanelPress.Drag;
+    }
+
     /// <summary>The log line for a drag the player starts on a panel (move, or resize from the corner marker).</summary>
     public static string DragStarted(string id, bool resizing) => $"Overlay panel {id} drag started ({(resizing ? "corner, resize" : "move")})";
 
@@ -116,6 +163,19 @@ public sealed class PanelArming
     public static string Placed(string id, PanelPlacement? placement) => placement is null
         ? $"Overlay panel {id} reset to its default spot"
         : string.Create(CultureInfo.InvariantCulture, $"Overlay panel {id} placed at {placement.X:0.###}, {placement.Y:0.###}, size {placement.Scale:0.##}");
+}
+
+/// <summary>What a left press on a panel starts (<see cref="PanelArming.Press"/>).</summary>
+public enum PanelPress
+{
+    /// <summary>Nothing: the press is the content's or the game's.</summary>
+    None,
+
+    /// <summary>A move or resize, from this press.</summary>
+    Drag,
+
+    /// <summary>The content's click, unless the press moves <see cref="PanelArming.DragDistance"/> first: then a drag.</summary>
+    Pending,
 }
 
 /// <summary>What <see cref="PanelArming.Apply"/> reads and sets on a movable panel (each UI's <c>MovablePanel</c>).</summary>

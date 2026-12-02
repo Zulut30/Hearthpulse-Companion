@@ -66,8 +66,16 @@ public static class SimCoverage
     /// </summary>
     private static readonly Dictionary<string, string> InputGaps = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Empty for now. Blood Golem Sticker was here until E3 (2026-11-19) found "its Blood Gems" in the dying Quilboar's
-        // tags 4235/4236 (Effects/player/BloodGolemSticker.cs).
+        // Blood Golem Sticker was here until E3 (2026-11-19) found "its Blood Gems" in the dying Quilboar's tags 4235/4236
+        // (Effects/player/BloodGolemSticker.cs).
+        // Patch 37.2 (R11 of the task bgsim-37-2): Cunning Chameleon's "Copy its Deathrattle until next turn" leaves the
+        // enchantment Cunning ("Copied Deathrattle from 0."; one id for the normal and the golden Chameleon), which does not
+        // name the minion it copied; the log of 02.12 has no BG37_321e.
+        ["BG37_321e"] = "источник скопированного Deathrattle не виден в захвате (R11)",
+        // Timewarped Graverobber's Activate leaves Fading Reflection ("Deathrattle: Summon a copy of 0.", golden "2 copies"):
+        // the enchantment does not name the destroyed minion it summons (R11; P4 left it unregistered).
+        ["BG37_Giant_825e"] = "источник копии Graverobber (уничтоженное существо) не виден в захвате (R11)",
+        ["BG37_Giant_825_Ge"] = "источник копий Graverobber (уничтоженное существо) не виден в захвате (R11)",
     };
 
     /// <summary>
@@ -80,6 +88,10 @@ public static class SimCoverage
         ["BG36_246"] = (["BG36_241"], "разрешается в TavernSpells через CastSpell: каст Crimson Vindicator (BG36_241)"),
         ["BG28_518"] = (["BG34_925"], "разрешается в TavernSpells через CastSpell: каст Seafloor Recruiter (BG34_925)"),
         ["BG28_888"] = (["BG36_640"], "разрешается в TavernSpells через CastSpell: каст Gatekeeper Amalgam (BG36_640)"),
+        // Patch 37.2: spells a minion casts in combat, resolved by the caster's effect (their resolvers: cards P3 and P4).
+        ["BG33_817"] = (["BG37_173"], "разрешается через CastSpell: каст Surging Sanctifier (BG37_173)"),
+        ["BG37_320"] = (["BG34_Giant_362", "BG37_Giant_303"],
+            "разрешается через CastSpell: каст Timewarped Goldrinn (BG34_Giant_362), Timewarped Cage Gnawer (BG37_Giant_303)"),
         // Effects/attack/BloodGems.cs → Fight.PlayBloodGem, called by Bonker, Prodigious Tusker, Razorfen Vineweaver, Tusked
         // Camper and Geomagus Roogug. In a real log a gem a minion plays is BG20_GEM_No_Impact, not a cast.
         ["BG20_GEM"] = (["BG20_104", "BG33_430", "BG33_883", "BG33_886", "BG28_583"],
@@ -88,9 +100,18 @@ public static class SimCoverage
 
     public static string Code(CoverageStatus status) => Codes[(int)status];
 
-    /// <summary>How a spell resolved inside another card's effect is simulated, or null (see <see cref="ResolvedInline"/>).</summary>
-    public static string? InlineResolution(string? cardId) =>
-        cardId is { Length: > 0 } && ResolvedInline.TryGetValue(cardId, out var inline) ? inline.Note : null;
+    /// <summary>
+    /// How a spell resolved inside another card's effect is simulated, or null (see <see cref="ResolvedInline"/>): only while
+    /// one of its casters has a registered effect (a caster a later package implements leaves the spell's own status).
+    /// </summary>
+    public static string? InlineResolution(string? cardId, EffectRegistry? effects = null)
+    {
+        effects ??= EffectRegistry.Default;
+        return cardId is { Length: > 0 } && ResolvedInline.TryGetValue(cardId, out var inline)
+               && inline.Casters.Any(c => effects.Get(c, golden: false) is not null)
+            ? inline.Note
+            : null;
+    }
 
     public static string Code(UnsimulatedReason reason) => reason switch
     {
@@ -125,9 +146,9 @@ public static class SimCoverage
             return new Coverage(CoverageStatus.MissingInput, gap);
         }
 
-        if (effect is null && ResolvedInline.TryGetValue(cardId, out var inline) && inline.Casters.Any(c => effects.Get(c, golden: false) is not null))
+        if (effect is null && InlineResolution(cardId, effects) is { } inline)
         {
-            return new Coverage(CoverageStatus.Implemented, inline.Note);
+            return new Coverage(CoverageStatus.Implemented, inline);
         }
 
         if (CombatRelevance.Find(cardId) is not { } row)

@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
@@ -55,6 +56,68 @@ public sealed partial class LocBindingTests
             Assert.True(mark.Bounds.Width > 0);
             Assert.Equal(string.Empty, model.OddsNote);
             Assert.Equal(plain, marked);
+        }
+        finally
+        {
+            window.Close();
+            Loc.Instance.SetLanguage(Loc.English);
+            app.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>
+    /// The Avalonia odds panel as the overlay shows it (AC6): two rows at most 64 high and at most 420 wide in its widest
+    /// state; only the mark, the skull chips and the caps' glyphs take the pointer, the chips named for whose death they
+    /// count; compact (its tag's button), the top row alone with the red edge.
+    /// </summary>
+    [Fact]
+    public void Avalonia_odds_panel_is_two_rows_and_compact_keeps_the_top_row() => Headless.Run(OddsRows);
+
+    private static void OddsRows()
+    {
+        var app = Application.Current!;
+        var theme = Theme();
+        var window = new Window { Width = 1920, Height = 1080 };
+        window.Resources["UiFont"] = Avalonia.Media.FontFamily.Default;
+        try
+        {
+            Loc.Instance.SetLanguage(Loc.Russian);
+            var model = new OverlayViewModel();
+            var view = new OverlayView { DataContext = model };
+            window.Content = view;
+            window.Show();
+            view.Fit(1920, 1080);
+            var widest = new CombatOdds(0.355, 0.324, 0.321, 1)
+            {
+                Runs = 4000, Estimated = 1, LethalDealt = 0.197, LethalTaken = 0.311, DamageCap = 15,
+                DamageDealt = new DamageSpread(13, 10, 15, 15, [1]), DamageTaken = new DamageSpread(14, 12, 15, 15, [1]),
+            };
+            OddsUpdate(model, widest, [new EstimatedItem(SimInputs.BloodGemBonus, 2, 3, "hidden from the player: our own value", true)]);
+            Assert.True(model.ShowOdds);
+            OddsLayout(window, view);
+            var panel = view.GetVisualDescendants().OfType<OddsPanel>().Single();
+            var card = panel.FindControl<Border>("OddsCard")!;
+            var full = OddsLayout(window, card);
+            Assert.InRange(full.Height, 40, 64);
+            Assert.InRange(full.Width, 320, 420);
+            foreach (var name in new[] { "EstimateMark", "DealtCap", "TakenCap", "KillChip", "LethalChip" })
+            {
+                var mark = panel.FindControl<Border>(name)!;
+                Assert.True(mark.IsVisible, name);
+                Assert.True(OverlayHit.GetInteractive(mark), name);
+            }
+
+            Assert.Equal("Вы добиваете", AutomationProperties.GetName(panel.FindControl<Border>("KillChip")!));
+            Assert.Equal("Вы погибнете", AutomationProperties.GetName(panel.FindControl<Border>("LethalChip")!));
+            Assert.Equal(model.OddsNote, ToolTip.GetTip(panel.FindControl<Border>("DealtCap")!));
+            Assert.Equal("Ничья " + OverlayFormat.Percent(0.324), panel.FindControl<TextBlock>("TieLine")!.Text);
+
+            view.GetVisualDescendants().OfType<MovablePanel>().Single(p => p.Id == "odds").ApplyLook(new PanelLook { Compact = true });
+            var compact = OddsLayout(window, card);
+            Assert.False(panel.FindControl<Grid>("Details")!.IsVisible);
+            Assert.InRange(compact.Height, 30, full.Height - 14);
+            Assert.Contains("lethal", card.Classes);
         }
         finally
         {

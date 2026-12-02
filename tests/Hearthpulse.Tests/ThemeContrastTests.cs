@@ -22,7 +22,8 @@ public sealed class ThemeContrastTests
         ("OnAccent", ["Accent", "PrimaryFill", "PrimaryFillHover"], 4.5),
         ("OnSecondaryContainer", ["SecondaryContainer", "GhostFill"], 4.5),
         ("OnAccentContainer", ["AccentContainer"], 4.5),
-        ("Faint", ["Bg", "Surface", "Surface2", "CardFill"], 3.0),
+        // Faint also draws the counters' move grip at rest on the overlay card: graphics that say the panel moves without Ctrl
+        ("Faint", ["Bg", "Surface", "Surface2", "CardFill", "OverlayCardFill", "OverlayPanelSolid"], 3.0),
         // V3 card rows: a legendary name (and its star) in the rarity colour on the row's plate
         ("RarityLegendary", ["Row", "OverlayBadgeShade"], 4.5),
     ];
@@ -55,6 +56,40 @@ public sealed class ThemeContrastTests
                         {
                             failures.Add($"{text} on {surface} #{ThemePalette.Map(bg, theme):X8}: {ratio:0.00}");
                         }
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(failures);
+    }
+
+    /// <summary>
+    /// Battlegrounds icons are graphics on the overlay's plates and keep 3:1 there (WCAG 1.4.11) in every preset: the
+    /// keyword marks in the game's colours, which no theme moves (laid over the plate at their own alpha), and the tribe
+    /// glyphs' flat gold and its edge, which follow the theme.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void Battlegrounds_icons_keep_three_to_one_on_the_overlay_plates(string preset)
+    {
+        var theme = Theme(preset);
+        var colours = Colours();
+        var marks = new[] { "KeywordShield", "KeywordTaunt", "KeywordWindfury", "KeywordReborn", "KeywordPoison", "KeywordStealth" }
+            .SelectMany(k => colours[k].Select(c => (Key: k, Colour: c)))
+            .Concat(new[] { "GlyphGoldFlat", "GlyphGoldEdge" }.SelectMany(k => colours[k].Select(c => (Key: k, Colour: ThemePalette.Map(c, theme)))))
+            .ToList();
+        var failures = new List<string>();
+        foreach (var surface in new[] { "OverlayPanelSolid", "OverlayBadgeShade" })
+        {
+            foreach (var plate in colours[surface].Select(c => ThemePalette.Map(c, theme) | 0xFF000000))
+            {
+                foreach (var (key, colour) in marks)
+                {
+                    var ratio = Contrast(Over(colour, plate, (colour >> 24) / 255.0), plate);
+                    if (ratio < 3.0)
+                    {
+                        failures.Add($"{key} on {surface} #{plate:X8}: {ratio:0.00}");
                     }
                 }
             }

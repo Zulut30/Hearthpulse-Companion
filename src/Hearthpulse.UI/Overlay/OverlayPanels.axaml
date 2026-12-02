@@ -5,6 +5,9 @@
                     xmlns:i="using:Hearthpulse.UI.Infrastructure">
     <!-- The overlay's converters, row and badge templates and row panels. The view includes it; a panel control
          (Overlay/*Panel) that needs these keys includes it too. Same keys as the WPF OverlayPanels.xaml. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Hearthpulse.UI/Overlay/BgLook.axaml" />
+    </ResourceDictionary.MergedDictionaries>
     <i:Truthy x:Key="Truthy" />
     <i:KeyBrush x:Key="KeyBrush" />
     <i:SignBrush x:Key="SignBrush" />
@@ -165,17 +168,27 @@
         </Border>
     </DataTemplate>
 
-    <!-- Battlegrounds counter chip: art, title over value; a click opens its details under the row, the cross hides it -->
+    <!-- A Battlegrounds counter chip's tooltip: the counter, then how to move the panel -->
+    <DataTemplate x:Key="BgCounterTipTemplate" x:DataType="o:CounterChip">
+        <StackPanel>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CounterTipTemplate}" />
+            <TextBlock Text="{i:Loc Overlay.Move.ChipTip}" Width="232" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                       Margin="0,4,0,2" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Battlegrounds counter chip: art, title over value; a click opens its details under the row, the cross hides it. The
+         button fills the chip, edges included; its content keeps the cross's room on the right. -->
     <DataTemplate x:Key="BgCounterTemplate" x:DataType="o:CounterChip">
-        <Border Classes="bgCounterChip" Classes.open="{Binding Expanded}" BorderThickness="1" CornerRadius="8" Padding="5,4,6,4" Margin="0,0,6,6"
+        <Border Classes="bgCounterChip" Classes.open="{Binding Expanded}" BorderThickness="1" CornerRadius="8" Margin="0,0,6,6"
                 Cursor="Hand" ToolTip.ShowDelay="250">
             <ToolTip.Tip>
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CounterTipTemplate}" />
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BgCounterTipTemplate}" />
             </ToolTip.Tip>
-            <Grid ColumnDefinitions="Auto,Auto">
-                <Button Background="Transparent" BorderThickness="0" Padding="0" Focusable="False" AutomationProperties.Name="{Binding Title}"
+            <Grid>
+                <Button Classes="bare" Focusable="False" AutomationProperties.Name="{Binding Title}"
                         Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).ToggleBgCounter}" CommandParameter="{Binding Id}">
-                    <Grid ColumnDefinitions="Auto,Auto">
+                    <Grid ColumnDefinitions="Auto,Auto" Margin="5,4,28,4">
                         <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource Surface3}" VerticalAlignment="Center" i:CardArt.Portrait="{Binding IconCardId}" />
                         <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Title}" FontSize="10.5" Foreground="{StaticResource Muted}" MaxWidth="112" TextWrapping="Wrap" MaxLines="2"
@@ -189,7 +202,8 @@
                         </StackPanel>
                     </Grid>
                 </Button>
-                <Button Grid.Column="1" Classes="icon hideCounter" Content="&#xF0156;" FontSize="{StaticResource FontSizeMicro}" Width="18" Height="18" Margin="4,0,0,0" VerticalAlignment="Top"
+                <Button Classes="icon hideCounter" Content="&#xF0156;" FontSize="{StaticResource FontSizeMicro}" Width="18" Height="18" Margin="0,4,6,0"
+                        HorizontalAlignment="Right" VerticalAlignment="Top"
                         Focusable="False" ToolTip.Tip="{i:Loc Overlay.BgCounter.HideTip}" AutomationProperties.Name="{i:Loc Overlay.Counter.HideName}"
                         Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).HideBgCounter}" CommandParameter="{Binding Id}" />
             </Grid>
@@ -207,7 +221,7 @@
     </DataTemplate>
 
     <DataTemplate x:Key="CombatTemplate" x:DataType="o:CombatDot">
-        <Border Width="8" Height="8" CornerRadius="4" Margin="0,0,4,0" Background="{Binding Result, Converter={StaticResource KeyBrush}}" />
+        <Border Width="10" Height="10" CornerRadius="5" Margin="0,0,4,0" Background="{Binding Result, Converter={StaticResource KeyBrush}}" />
     </DataTemplate>
 
     <!-- Hero pick: compact badge centred above each hero portrait (its slot, one hero step of the game, comes from the row: PickRowLayout) -->

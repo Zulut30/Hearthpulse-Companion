@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless;
@@ -7,13 +8,154 @@ using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Localization;
+using Hearthpulse.Core.Tracking;
+using Hearthpulse.Core.Tracking.Counters;
 using Hearthpulse.UI.Overlay;
 
 namespace Hearthpulse.Tests;
 
 public sealed partial class LocBindingTests
 {
+    /// <summary>
+    /// The Avalonia Battlegrounds counters (AC14), with the pointer: the grip drags the panel without Ctrl or unlocking and
+    /// saves its place; locked, a chip clicks and a drag from it moves nothing; armed (Ctrl), a press that does not move is
+    /// still the chip's click (no shield over the chips), one that moves 4 units drags the panel and the chip does not
+    /// click; the tag's buttons still click. The chip clicks to its very edge, and its tooltip says how to move the panel.
+    /// </summary>
+    [Fact]
+    public void Avalonia_counters_move_by_their_grip_and_from_a_chip_only_once_the_press_moves() => Headless.Run(CountersMove);
+
+    private static void CountersMove()
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var app = Application.Current!;
+        var theme = Theme();
+        var window = new Window { Width = 1920, Height = 1080 };
+        // The overlay's UI font is Inter, which the app registers at startup and the headless platform does not have.
+        window.Resources["UiFont"] = Avalonia.Media.FontFamily.Default;
+        // Moves with the left button held, as a real drag sends them: a pending press lets go once the button is up.
+        const RawInputModifiers Held = RawInputModifiers.LeftMouseButton;
+        try
+        {
+            var model = new OverlayViewModel();
+            var view = new OverlayView { DataContext = model };
+            window.Content = view;
+            window.Show();
+            view.Fit(1920, 1080);
+            var counter = new CounterView("bg-test", "Tavern spells", "+3/+3", null, false, null, "Tavern spells cast", ["2 this game"], true);
+            var bg = new BattlegroundsView(11, 5, 6, "TB_BaconShop_HERO_72", 5, 2, 6, false, false, false, [], ["BEAST"], true, [], [], [], [], null, 0, [], [])
+            {
+                Counters = [counter],
+            };
+            model.Update(LiveSnapshot.Empty with { InGame = true, Battlegrounds = bg }, CardDb.Empty, new AppSettings { ShowTurnTimer = false }, null);
+            Settle();
+            var panel = view.GetLogicalDescendants().OfType<MovablePanel>().Single(p => p.Id == "bg-counters");
+            Assert.True(panel.IsVisible);
+            Assert.True(panel.DragsFromContent);
+            var grip = Assert.Single(panel.GetVisualDescendants().OfType<Border>(), b => b.Name == "BgCountersGrip");
+            Assert.True(MovablePanel.GetMoveHandle(grip));
+            Assert.True(OverlayHit.GetInteractive(grip));
+            Assert.Equal("Drag to move the counters", ToolTip.GetTip(grip));
+            Assert.Equal("Move counters", AutomationProperties.GetName(grip));
+            Assert.Single(panel.GetVisualDescendants().OfType<Button>(), b => AutomationProperties.GetName(b) == "Tavern spells");
+
+            // The grip, locked: the panel follows the pointer and its place is saved.
+            var start = Center(grip);
+            var before = Spot();
+            window.MouseDown(start, MouseButton.Left);
+            Assert.True(panel.IsDragging);
+            window.MouseMove(start + new Point(120, -80), Held);
+            window.MouseUp(start + new Point(120, -80), MouseButton.Left);
+            Settle();
+            Assert.False(panel.IsDragging);
+            Assert.InRange(Spot().X - before.X, 108, 132);
+            Assert.InRange(before.Y - Spot().Y, 68, 92);
+            Assert.True(view.Settings.Panels.ContainsKey("bg-counters"));
+
+            // Locked: the chip clicks (its details open); a drag from it moves nothing.
+            var moved = Spot();
+            var press = Center(Chip());
+            window.MouseDown(press, MouseButton.Left);
+            window.MouseMove(press + new Point(10, 0), Held);
+            Assert.False(panel.IsDragging);
+            window.MouseUp(press + new Point(10, 0), MouseButton.Left);
+            Settle();
+            Assert.NotNull(model.BgCounterOpen);
+            Assert.Equal(moved, Spot());
+
+            // The chip's edge is the chip too: a click 2 units inside its frame closes the details.
+            var frame = Frame();
+            var edge = frame.TranslatePoint(new Point(2, frame.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(edge, MouseButton.Left);
+            window.MouseUp(edge, MouseButton.Left);
+            Settle();
+            Assert.Null(model.BgCounterOpen);
+            var tip = Assert.IsType<ContentControl>(ToolTip.GetTip(Frame()));
+            var tipText = tip.ContentTemplate!.Build(tip.Content)!.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+            Assert.Contains("To move the counters, drag the grip on the left, or hold Ctrl and drag a counter", tipText);
+
+            // Armed with Ctrl: a press that does not move is the chip's click (the details open again)...
+            Assert.True(view.UpdateDragArm(panel.TranslatePoint(new Point(10, 10), view)!.Value, controlDown: true));
+            Settle();
+            Assert.True(panel.IsDragArmed);
+            press = Center(Chip());
+            window.MouseDown(press, MouseButton.Left);
+            Assert.False(panel.IsDragging);
+            window.MouseUp(press, MouseButton.Left);
+            Settle();
+            Assert.NotNull(model.BgCounterOpen);
+
+            // ...2 units is still a click in waiting, 4 a drag that takes the press from the chip (the details stay open).
+            window.MouseDown(press, MouseButton.Left);
+            window.MouseMove(press + new Point(2, 0), Held);
+            Assert.False(panel.IsDragging);
+            window.MouseMove(press + new Point(60, 0), Held);
+            Assert.True(panel.IsDragging);
+            window.MouseUp(press + new Point(60, 0), MouseButton.Left);
+            Settle();
+            Assert.False(panel.IsDragging);
+            Assert.NotNull(model.BgCounterOpen);
+            Assert.InRange(Spot().X - moved.X, 48, 72);
+
+            // The tag's buttons click rather than drag.
+            var larger = Part<Button>(panel, "PART_Larger");
+            Assert.True(larger.IsEffectivelyVisible);
+            window.MouseDown(Center(larger), MouseButton.Left);
+            Assert.False(panel.IsDragging);
+            window.MouseUp(Center(larger), MouseButton.Left);
+            Settle();
+            Assert.Equal(PanelSnap.ScaleText(PanelLayout.StepScale(1, up: true)), panel.ScaleText);
+
+            Point Center(Control control) => control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+
+            // A click rebuilds the chips (their open state is part of each): the chip as it is now.
+            Button Chip() => panel.GetVisualDescendants().OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Tavern spells");
+
+            Border Frame() => Chip().GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("bgCounterChip"));
+
+            Point Spot() => panel.TranslatePoint(default, view)!.Value;
+        }
+        finally
+        {
+            window.Close();
+            app.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        // Hit tests read the last rendered frame: render after the layout pass.
+        void Settle()
+        {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
+        static T Part<T>(Control panel, string name) where T : Control =>
+            Assert.Single(panel.GetVisualDescendants().OfType<T>(), c => c.Name == name);
+    }
+
     /// <summary>
     /// The Avalonia overlay during a game: Ctrl over a panel arms it (frame, move hint, corner marker) and the overlay
     /// takes the mouse there; let go, the panel lets clicks through again. Dragging the marker resizes the panel in wheel

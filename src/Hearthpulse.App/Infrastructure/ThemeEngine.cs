@@ -22,7 +22,7 @@ public static partial class ThemeEngine
     private static string? _source;
 
     /// <summary>Brushes whose colour carries meaning never change.</summary>
-    [GeneratedRegex("x:Key=\"(Positive|Negative|Info|Rarity|Tier|ManaGem|PoolStat)")]
+    [GeneratedRegex("x:Key=\"(Positive|Negative|Info|Rarity|Tier|ManaGem|PoolStat|Keyword)")]
     private static partial Regex FixedKey();
 
     [GeneratedRegex("#([0-9A-Fa-f]{8}|[0-9A-Fa-f]{6})\\b")]

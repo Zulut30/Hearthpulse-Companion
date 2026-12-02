@@ -13,10 +13,11 @@ using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The combat odds' estimate mark in both hosts: "≈" at the share bar's end when the simulator estimated values the player
+/// The combat odds' estimate mark in both hosts: "≈" after the loss share when the simulator estimated values the player
 /// cannot see (<see cref="CombatOdds.Estimated"/>) or left effects out (<see cref="CombatOdds.Unsimulated"/>), a tooltip
 /// saying how many effects and naming the estimates without their values (O-24); in WPF the mark takes the pointer for
-/// its tooltip and leaves the card's size alone.
+/// its tooltip and leaves the card's size alone. And the panel of AC6 (TASK-2026-12-02): whole percents, gaps on the
+/// bar, one grow-in per fight, two rows within 64 high and 420 wide.
 /// </summary>
 public sealed class OddsEstimateTests : IDisposable
 {
@@ -172,6 +173,110 @@ public sealed class OddsEstimateTests : IDisposable
         Assert.True(mark.ActualWidth > 0);
         Assert.Equal(plain, marked);
     });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Odds_are_whole_percents_with_a_decimal_near_the_ends_and_open_bounds(bool wpf)
+    {
+        static string Pct(double share, int decimals = 0) => Hearthpulse.App.Overlay.OverlayFormat.Percent(share, decimals);
+        static (string Win, string Tie, string Loss) Shares(dynamic model) => ((string)model.OddsWin, (string)model.OddsTie, (string)model.OddsLoss);
+
+        Assert.Equal((Pct(0.6612), Pct(0.0042, 1), Pct(0.3346)), Shares(Model(wpf, View(new CombatOdds(0.6612, 0.0042, 0.3346, 0) { Runs = 4000 }, []))));
+        // 0.97 % rounds to a whole 1 %, 0.94 % keeps its decimal; near 100 % one decimal, never "100 %".
+        Assert.Equal((Pct(0.9851), Pct(0.0097), Pct(0.0052, 1)), Shares(Model(wpf, View(new CombatOdds(0.9851, 0.0097, 0.0052, 0) { Runs = 4000 }, []))));
+        Assert.Equal((Pct(0.9957, 1), Hearthpulse.App.Overlay.OverlayFormat.Below(0.001, 1), Pct(0.0042, 1)),
+            Shares(Model(wpf, View(new CombatOdds(0.9957, 0.0001, 0.0042, 0) { Runs = 4000 }, []))));
+        Assert.Equal(Hearthpulse.App.Overlay.OverlayFormat.Above(0.999, 1), (string)Model(wpf, View(new CombatOdds(0.99996, 0, 0.00004, 0) { Runs = 4000 }, [])).OddsWin);
+        // An exact board (no simulation) may say 100 %.
+        Assert.Equal(Pct(1), (string)Model(wpf, View(new CombatOdds(1, 0, 0, 0), [])).OddsWin);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_bar_has_a_gap_only_between_shares_that_are_there(bool wpf)
+    {
+        static (bool AfterWin, bool AfterTie) Gaps(dynamic model) => ((bool)model.OddsWinGap, (bool)model.OddsTieGap);
+
+        Assert.Equal((true, true), Gaps(Model(wpf, View(Odds(estimated: 0), []))));
+        Assert.Equal((true, false), Gaps(Model(wpf, View(new CombatOdds(0.6, 0, 0.4, 0) { Runs = 4000 }, []))));
+        Assert.Equal((false, true), Gaps(Model(wpf, View(new CombatOdds(0, 0.3, 0.7, 0) { Runs = 4000 }, []))));
+        Assert.Equal((false, false), Gaps(Model(wpf, View(new CombatOdds(1, 0, 0, 0), []))));
+    }
+
+    /// <summary>The bar grows in once per fight: the first odds of a fight count it, its refinements do not.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_fight_is_counted_once_for_the_bar_to_grow_in(bool wpf)
+    {
+        var model = Model(wpf, View(Odds(estimated: 0), []));
+        Assert.Equal(1, (int)model.OddsFight);
+        Update(model, View(Odds(estimated: 0) with { Runs = 8000 }, []));
+        Assert.Equal(1, (int)model.OddsFight);
+
+        // The recruit turn between fights has no odds; the next fight counts again.
+        Update(model, View(Odds(estimated: 0), []) with { InCombat = false, CombatOdds = null });
+        Assert.Equal(1, (int)model.OddsFight);
+        Update(model, View(Odds(estimated: 0), []));
+        Assert.Equal(2, (int)model.OddsFight);
+    }
+
+    /// <summary>
+    /// The WPF panel's size (AC6): two rows at most 64 high; the widest state (both skull chips, a cap's glyph by both
+    /// ranges, the mark, two-digit ranges, in Russian) within the card's 420 (the old card reached 494) with its bottom
+    /// row whole on one line; only the mark, the skulls and the caps take the pointer; compact, the top row alone with the
+    /// red edge.
+    /// </summary>
+    [Fact]
+    public void Wpf_panel_is_two_rows_and_its_widest_state_fits() => WpfThread.RunThemed(() =>
+    {
+        Loc.Instance.SetLanguage(Loc.Russian);
+        var model = new WpfOverlay();
+        Update(model, View(Odds(estimated: 0), []));
+        // At its own height, as in the panel that hosts it on the overlay.
+        var panel = new Hearthpulse.App.Overlay.OddsPanel { DataContext = model, VerticalAlignment = VerticalAlignment.Top };
+        var card = (Border)panel.FindName("OddsCard");
+        var details = (FrameworkElement)panel.FindName("Details");
+        var plain = Layout(panel, card);
+        Assert.InRange(plain.Height, 40, 64);
+        Assert.InRange(plain.Width, 320, 420);
+
+        Update(model, View(Widest(), [Item(SimInputs.BloodGemBonus)]));
+        var widest = Layout(panel, card);
+        Assert.InRange(widest.Height, 40, 64);
+        Assert.InRange(widest.Width, 320, 420);
+        var marks = new[] { "EstimateMark", "DealtCap", "TakenCap", "KillChip", "LethalChip" }.Select(n => (FrameworkElement)panel.FindName(n)).ToList();
+        Assert.All(marks, m => Assert.Equal(Visibility.Visible, m.Visibility));
+        Assert.All(marks, m => Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(m)));
+        Assert.Equal(("Вы добиваете", "Вы погибнете"), (AutomationProperties.GetName(marks[3]), AutomationProperties.GetName(marks[4])));
+        Assert.Equal(model.OddsNote, ((FrameworkElement)panel.FindName("TakenCap")).ToolTip);
+        // The bottom row on one line: its own width with the card's padding (12 a side) and edge (1 a side).
+        details.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Assert.True(details.DesiredSize.Width + 26 <= 420, details.DesiredSize.ToString());
+
+        Hearthpulse.App.Overlay.MovablePanel.SetCompact(panel, true);
+        var compact = Layout(panel, card);
+        Assert.Equal(Visibility.Collapsed, details.Visibility);
+        Assert.InRange(compact.Height, 30, plain.Height - 14);
+        Assert.Equal(Application.Current.FindResource("Negative"), card.BorderBrush);
+    });
+
+    /// <summary>
+    /// Everything at once, as the render's widest scene: a kill chance and a lethal risk, ranges up to the hero damage cap
+    /// (15) both ways, one effect not simulated.
+    /// </summary>
+    private static CombatOdds Widest() => new(0.355, 0.324, 0.321, 1)
+    {
+        Runs = 4000,
+        Estimated = 1,
+        LethalDealt = 0.197,
+        LethalTaken = 0.311,
+        DamageCap = 15,
+        DamageDealt = new DamageSpread(13, 10, 15, 15, [1]),
+        DamageTaken = new DamageSpread(14, 12, 15, 15, [1]),
+    };
 
     private static Size Layout(UIElement panel, FrameworkElement card)
     {

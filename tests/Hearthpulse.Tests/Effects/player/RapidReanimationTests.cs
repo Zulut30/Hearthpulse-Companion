@@ -36,6 +36,36 @@ public sealed class RapidReanimationTests
     }
 
     [Fact]
+    public void The_exact_copy_of_a_beast_does_not_get_the_beast_bonus_it_already_shows()
+    {
+        // Review m1: the player's Beasts have +21/+17 this game (BG34_Giant_362pe, as at L503742); the destroyed Beast 30/30
+        // showed it already, so its exact copy is 30/30, not 51/47. A Beast summoned fresh would get the bonus.
+        var beast = Minion(9, 13, cardId: "COPY", tribes: Tribe.Beast) with { Attack = 30, Health = 30, MaxHealth = 30 };
+        var ours = Teron(Side(FullBoard()), beast) with
+        {
+            PlayerEnchantments = [new SimEnchantment(SimInputs.BeastArmyPlayerEnchantment) { ScriptData1 = 21, ScriptData2 = 17 }],
+        };
+
+        var result = Fight(ours, Side(Minion(1, 100, cardId: "WALL")), oursFirst: true, Effects(typeof(RapidReanimation)));
+
+        Assert.Equal("summoned our COPY 30/30 at 6", Assert.Single(result.Lines("summoned our ")));
+    }
+
+    [Fact]
+    public void A_reborn_copy_takes_the_room_first_and_the_copy_comes_after_the_next_death_phase()
+    {
+        // Decision R7: the owed copy comes at the end of a death phase that leaves room, after its Reborn copies. M0 (Reborn)
+        // dies first and its copy fills the board again; when that copy dies too, the 9/8 comes.
+        var ours = Teron(Side([Minion(1, 1, Keyword.Reborn, "R"), .. FullBoard().Skip(1)]), Minion(9, 8, cardId: "COPY"));
+
+        var result = Fight(ours, Side(Minion(1, 100, cardId: "WALL")), oursFirst: true, Effects(typeof(RapidReanimation)));
+
+        var reborn = result.IndexOf("reborn our R");
+        Assert.True(reborn >= 0 && result.IndexOf("summoned our COPY") > result.IndexOf("our R 1/0 dies"), string.Join('\n', result.Log));
+        Assert.Single(result.Lines("summoned our "));
+    }
+
+    [Fact]
     public void Nothing_is_owed_when_the_copy_is_already_on_the_board_or_there_was_space()
     {
         // With space at Start of Combat the copy came back before the capture (CREATOR = the hero power).

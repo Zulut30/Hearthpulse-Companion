@@ -330,8 +330,18 @@ public sealed partial class Fight
             if (Tracing) Trace($"no room to summon {minion.CardId} for {(side.IsOpponent ? "them" : "us")}");
             if (side.IsFull)
             {
-                // "Whenever you would summon a minion that doesn't fit in your warband" (Mug of the Sire).
-                Raise(side, Hook.SummonDidNotFit, null);
+                // "Whenever you would summon a minion that doesn't fit in your warband" (Mug of the Sire); the hooks read
+                // which one through ExcessSummon.
+                var previous = ExcessSummon;
+                ExcessSummon = minion;
+                try
+                {
+                    Raise(side, Hook.SummonDidNotFit, null);
+                }
+                finally
+                {
+                    ExcessSummon = previous;
+                }
             }
 
             return null;

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Threading;
@@ -14,11 +15,27 @@ namespace Hearthpulse.Tests;
 public sealed partial class LocBindingTests
 {
     /// <summary>
-    /// The Avalonia leaderboard badges stand on the calibrated tiles and bind the tier, the main tribe and its count:
-    /// nothing about a board never seen, the dead faded, no badge for the player.
+    /// The Avalonia leaderboard badges (task TASK-2026-12-02 AC2) stand on the calibrated tiles: the tier shield of every
+    /// player still in, the player's own too, and the main tribe's medallion, both centred on the tile within 2 units in
+    /// solo and in Duos, the medallion faded once its board is three turns old, no words on the screen.
     /// </summary>
     [Fact]
-    public void Bg_badges_stand_on_the_leaderboard_tiles_and_bind_tier_and_tribe() => Headless.Run(BgBadgesBindings);
+    public void Bg_badges_draw_the_tier_shield_and_the_tribe_medallion_on_the_leaderboard_tiles() => Headless.Run(BgBadgesBindings);
+
+    /// <summary>
+    /// The Avalonia hover popup (AC8): the header's numbers, the fight dots 10 across, the tribe icon, and one 72 x 92 token per
+    /// minion showing exactly the effects of its keywords, Mega-Windfury's three swirls in place of Windfury's two.
+    /// </summary>
+    [Fact]
+    public void Lobby_popup_draws_each_token_with_exactly_its_keyword_effects() => Headless.Run(LobbyPopupBindings);
+
+    private static readonly CardDb BadgeCards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+        [
+          {"id":"BG_MURLOC","dbfId":21,"name":"Murloc","type":"MINION","races":["MURLOC"]},
+          {"id":"BG_NEUTRAL","dbfId":22,"name":"Neutral","type":"MINION"},
+          {"id":"HERO_ME","dbfId":26,"name":"Me","type":"HERO"}
+        ]
+        """)));
 
     private static void BgBadgesBindings()
     {
@@ -28,53 +45,153 @@ public sealed partial class LocBindingTests
         var window = new Window { Width = 1920, Height = 1080 };
         try
         {
-            var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
-                [
-                  {"id":"BG_MURLOC","dbfId":21,"name":"Murloc","type":"MINION","races":["MURLOC"]},
-                  {"id":"HERO_ME","dbfId":26,"name":"Me","type":"HERO"}
-                ]
-                """)));
             BgMinion murloc = new("BG_MURLOC", "Murloc", 2, 2, false, 1, []);
+            // Alice's board was seen on turn 6.
             var fought = new BgOpponent(2, "HERO_A", "Alice", 20, 0, 4, 1, false, 0, [murloc, murloc, murloc], 6, "Win", 3, false);
-            var unseen = new BgOpponent(3, "HERO_B", "Bob", 0, 0, 2, 3, true, 0, [], 0, null, 0, false);
-            var view = new BattlegroundsView(7, 5, 6, "HERO_ME", 20, 0, 2, false, false, false, [], ["MURLOC", "BEAST"], true,
-                [fought, unseen], [], [], [murloc], null, 0, [], []);
+            var dead = new BgOpponent(3, "HERO_B", "Bob", 0, 0, 2, 3, true, 0, [], 0, null, 0, false);
+            BattlegroundsView View(int turn, bool duos) => new(turn, 5, 6, "HERO_ME", 20, 0, 2, duos, false, false, [], ["MURLOC", "BEAST"], true,
+                [fought, dead], [], [], [murloc], null, 0, [], []);
             var settings = new AppSettings();
             var model = new OverlayViewModel();
             model.ArrangeLeaderboard(1920, 1080, settings);
-            model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, cards, settings, null);
 
             var layer = new BgBadgesLayer { DataContext = model };
             window.Content = layer;
             window.Show();
-            Dispatcher.UIThread.RunJobs();
+            foreach (var (duos, turn, stale) in new[] { (false, 7, false), (true, 7, false), (false, 9, true) })
+            {
+                model.Update(LiveSnapshot.Empty with { Battlegrounds = View(turn, duos), InGame = true, HearthstoneRunning = true }, BadgeCards, settings, null);
+                Dispatcher.UIThread.RunJobs();
+                layer.UpdateLayout();
+                var tested = $"duos {duos}, turn {turn}";
 
-            Assert.False(layer.IsHitTestVisible);
-            var items = layer.GetVisualDescendants().OfType<ContentPresenter>().Where(p => p.DataContext is BgBadge).ToList();
-            // The player (second place) has none, nor Bob, who is out.
-            Assert.Single(items);
-            var slot = 0.69 / 8 * 1080;
-            Assert.Equal(240 + (0.112 * 1080), Canvas.GetLeft(items[0]), 6);
-            Assert.Equal(162, Canvas.GetTop(items[0]), 6);
-            // Layout rounding moves the laid-out box by under a unit.
-            Assert.InRange(items[0].Bounds.Height, slot - 1, slot + 1);
-            Assert.InRange(items[0].Bounds.X, 240 + (0.112 * 1080) - 1, 240 + (0.112 * 1080) + 1);
+                Assert.False(layer.IsHitTestVisible);
+                var items = layer.GetVisualDescendants().OfType<ContentPresenter>().Where(p => p.DataContext is BgBadge).ToList();
+                // Alice and the player (second place); not Bob, who is out.
+                Assert.Equal([1, 2], items.Select(i => ((BgBadge)i.DataContext!).Place));
+                foreach (var item in items)
+                {
+                    var badge = (BgBadge)item.DataContext!;
+                    var (top, height) = LeaderboardGeometry.Tile(badge.Place - 1, 1080, settings, duos);
+                    var centre = top + (height / 2);
+                    Assert.Equal(240 + (0.112 * 1080), Canvas.GetLeft(item), 6);
+                    Assert.Equal(top, Canvas.GetTop(item), 6);
 
-            string[] Visible(Control item) => item.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? string.Empty).ToArray();
-            // Alice: "Tavern 4" and her three murlocs of three, in words.
-            Assert.Equal(["Tavern", "4", "Murlocs: 3 of 3"], Visible(items[0]));
-            var badges = layer.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("bgBadge")).ToList();
-            // One label, nothing held empty beside it.
-            Assert.Empty(badges[0].ColumnDefinitions);
-            // Centred on the tile.
-            var label = badges[0].GetVisualDescendants().OfType<Control>().Single(b => b.Name == "Label");
-            var centre = label.TranslatePoint(new Point(0, label.Bounds.Height / 2), layer)!.Value.Y;
-            Assert.InRange(centre, 162 + (slot / 2) - 1, 162 + (slot / 2) + 1);
+                    var shield = item.GetVisualDescendants().OfType<BgIcon>().Single(i => i.Name == "Tier");
+                    Assert.Equal(badge.Tier, shield.Tier);
+                    Assert.Equal((26.0, 31.0), (shield.Bounds.Width, shield.Bounds.Height));
+                    Assert.InRange(Middle(shield, layer), centre - 2, centre + 2);
+                    Assert.Equal(Loc.F("Overlay.BgIcon.Tier", badge.Tier), AutomationProperties.GetName(shield));
+
+                    var medallion = item.GetVisualDescendants().OfType<TribeMedallion>().Single();
+                    Assert.Equal(badge.HasTribe, medallion.IsEffectivelyVisible);
+                    if (badge.HasTribe)
+                    {
+                        Assert.Equal(("MURLOC", 28.0, 28.0), (medallion.Tribe, medallion.Bounds.Width, medallion.Bounds.Height));
+                        Assert.InRange(Middle(medallion, layer), centre - 2, centre + 2);
+                        Assert.Equal(30, medallion.TranslatePoint(default, shield.GetVisualParent()!)!.Value.X, 6);
+                        Assert.Equal("Murlocs: 3 of 3", AutomationProperties.GetName(medallion));
+                        Assert.Equal(stale ? 0.6 : 1.0, medallion.Opacity);
+                    }
+
+                    // On the screen only the tier's number: no "Tavern", no tribe or count in words.
+                    Assert.Equal([badge.Tier.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                        item.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+                    Assert.True(item.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Label").Bounds is { Width: <= OverlayViewModel.BgBadgeLabelWidth, Height: <= OverlayViewModel.BgBadgeLabelHeight },
+                        tested);
+                }
+            }
 
             settings.ShowBgLeaderboardBadges = false;
-            model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, cards, settings, null);
+            model.Update(LiveSnapshot.Empty with { Battlegrounds = View(7, false), InGame = true, HearthstoneRunning = true }, BadgeCards, settings, null);
             Dispatcher.UIThread.RunJobs();
             Assert.False(layer.GetVisualDescendants().OfType<ItemsControl>().Single().IsVisible);
+        }
+        finally
+        {
+            window.Close();
+            app.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        static double Middle(Control control, Visual root) => control.TranslatePoint(new Point(0, control.Bounds.Height / 2), root)!.Value.Y;
+    }
+
+    private static void LobbyPopupBindings()
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var app = Application.Current!;
+        var theme = Theme();
+        var window = new Window { Width = 1920, Height = 1080 };
+        try
+        {
+            static BgMinion M(string name, params string[] keywords) => new("BG_MURLOC", name, 3, 5, false, 2, keywords);
+            IReadOnlyList<BgMinion> board =
+            [
+                M("Plain"), M("T", "TAUNT"), M("DS", "DIVINE_SHIELD"), M("W", "WINDFURY"), M("MW", "WINDFURY", "MEGA_WINDFURY"),
+                M("RS", "REBORN", "STEALTH"), M("PV", "POISONOUS", "VENOMOUS"),
+            ];
+            // Seen on turn 6, three turns before turn 9: the tokens fade.
+            var bob = new BgOpponent(5, "HERO_BOB", "Bob", 9, 4, 4, 1, false, 0, board, 6, "Win", 6, IsNextOpponent: true);
+            var view = new BattlegroundsView(9, 4, 6, "HERO_ME", 20, 0, 2, false, false, false, [], ["MURLOC"], true, [bob],
+                [new CombatRecord(4, 5, "HERO_BOB", "Loss", 3, 0), new CombatRecord(6, 5, "HERO_BOB", "Win", 0, 6)], [], [], null, 0, [], []);
+            var model = new OverlayViewModel();
+            model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, BadgeCards, new AppSettings(), null);
+            model.HoverLeaderboard(1);
+
+            var panel = new LobbyPopupPanel { DataContext = model, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+            window.Content = panel;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            panel.UpdateLayout();
+
+            Assert.Equal(560, panel.Bounds.Width, 6);
+            var tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
+            Assert.Equal(7, tokens.Count);
+            Assert.All(tokens, t => Assert.Equal((72.0, 92.0), (t.Bounds.Width, t.Bounds.Height)));
+            string[] effects = ["TauntShield", "ShieldBubble", "WindSwirls", "MegaSwirls", "RebornHaze", "PoisonDrop", "VenomDrop", "StealthVeil"];
+            string[] Shown(Control token) => effects.Where(name => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name).IsEffectivelyVisible).ToArray();
+            Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindSwirls"], ["MegaSwirls"], ["RebornHaze", "StealthVeil"], ["PoisonDrop"]], tokens.Select(Shown));
+            // Seven tokens fill the plate's 516 with 2 between them: the health of one never touches the next one's attack.
+            Control Part(Control token, string name) => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+            double Left(Control c) => c.TranslatePoint(default, panel)!.Value.X;
+            Assert.All(tokens.Zip(tokens.Skip(1)), pair =>
+            {
+                Assert.Equal(74, Left(pair.Second) - Left(pair.First), 3);
+                var health = Part(pair.First, "HealthBadge");
+                Assert.True(Left(Part(pair.Second, "AttackBadge")) - (Left(health) + health.Bounds.Width) >= 2 - 0.001);
+            });
+            Assert.All(tokens, t => Assert.Equal(2, t.GetVisualDescendants().OfType<BgIcon>().Single().Tier));
+            Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", AutomationProperties.GetName(tokens[4]));
+            // Three turns old: the board fades.
+            Assert.Equal(0.6, panel.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "Board").Opacity);
+
+            // The header: place 1 on the portrait in the first place's gold, 9 health in the danger colour, 4 armor, the
+            // words kept for UI Automation; the "next opponent" plate.
+            var texts = panel.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToList();
+            Assert.Contains(texts, t => t.Text == "9" && t.Classes.Contains("low"));
+            Assert.Contains(texts, t => t.Text == "4" && !t.Classes.Contains("low"));
+            Assert.Contains(texts, t => t.Text == "1");
+            Assert.Contains("first", panel.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Place").Classes);
+            Assert.DoesNotContain(texts, t => t.Text?.Contains("HP", StringComparison.Ordinal) == true);
+            Assert.Equal("Place 1 · 9 HP + 4 armor", AutomationProperties.GetName(panel.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "Health")));
+            Assert.Contains(texts, t => t.Text == Loc.T("Overlay.LobbyPopup.Next"));
+            // The fights as dots 10 across, the main tribe as its icon beside its words.
+            var dots = panel.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.ItemsSource == model.Lobby!.History).GetVisualDescendants().OfType<Border>().Where(d => d.DataContext is CombatDot).ToList();
+            Assert.Equal(2, dots.Count);
+            Assert.All(dots, d => Assert.Equal((10.0, 10.0), (d.Bounds.Width, d.Bounds.Height)));
+            Assert.Contains(panel.GetVisualDescendants().OfType<BgIcon>(), i => i.Tribe == "MURLOC" && i.IsEffectivelyVisible);
+            Assert.Contains(texts, t => t.Text == "Murlocs: 7 of 7");
+
+            // One keyword a token, so each effect is tied to its own flag: the hollow drop only for Venomous, the full one only
+            // for Poisonous, the veil only for Stealth, the haze only for Reborn.
+            bob = bob with { LastBoard = [M("V", "VENOMOUS"), M("P", "POISONOUS"), M("S", "STEALTH"), M("R", "REBORN")] };
+            model.Update(LiveSnapshot.Empty with { Battlegrounds = view with { Opponents = [bob] }, InGame = true, HearthstoneRunning = true }, BadgeCards, new AppSettings(), null);
+            model.HoverLeaderboard(1);
+            Dispatcher.UIThread.RunJobs();
+            panel.UpdateLayout();
+            tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
+            Assert.Equal([["VenomDrop"], ["PoisonDrop"], ["StealthVeil"], ["RebornHaze"]], tokens.Select(Shown));
         }
         finally
         {

@@ -60,6 +60,13 @@ public sealed partial record SimSide
 public sealed partial record SimMinion
 {
     /// <summary>
+    /// The stats come from the capture (a hand card, a minion a player card removed before the fight): they already show
+    /// the player's "this game" bonuses made before the fight, which a summon of it does not get again
+    /// (<see cref="Side.AddBeforeFightSummonBuff"/>). Set in the fight only, never saved.
+    /// </summary>
+    internal bool ShowsGameBonuses { get; init; }
+
+    /// <summary>
     /// What Reborn brings back: a fresh copy of the card with its printed Attack, 1 Health and its printed keywords
     /// (not buffs, not enchantments), golden if the minion was golden, without Reborn. Its maximum Health is the printed
     /// Health, so it is a damaged minion (Power.log: HEALTH = printed, DAMAGE = printed - 1; rules-evidence 4e, 12 copies).

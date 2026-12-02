@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Hearthpulse.Core.Battlegrounds.Effects;
 
 namespace Hearthpulse.Core.Battlegrounds;
 
@@ -124,3 +125,20 @@ public sealed record SimEstimate(string Input, int Value1, int Value2, string Ba
 
 /// <summary>One estimated input of a side (<see cref="CombatSimulator.ExplainEstimates"/>).</summary>
 public sealed record EstimatedItem(string Input, int Value1, int Value2, string Basis, bool IsOpponent);
+
+public static partial class CombatSimulator
+{
+    /// <summary>An effect of the opponent's minion (its card's or an enchantment's) needs a value their side does not show.</summary>
+    private static bool LacksOpponentInput(SimSide side, SimMinion m, EffectRegistry effects)
+    {
+        foreach (var effect in effects.EffectsFor(m))
+        {
+            if (effect.LacksOpponentInput(side))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

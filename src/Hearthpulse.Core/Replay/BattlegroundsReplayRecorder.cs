@@ -314,6 +314,12 @@ public sealed partial class BattlegroundsReplayRecorder
             var ours = attacker.Side == 'L';
             var defender = ours ? _opponentHero : OwnHero(game);
             _heroAttack = new HeroAttack(ours, defender, Durability(defender), depth);
+            if (_step is null)
+            {
+                // The hero attack (no step when nested in the game's block) ends the fight: what came since the last
+                // step, such as a minion reborn after the deaths, is still that step's, ahead of the combat's end line.
+                Flush();
+            }
         }
 
         if (depth > _base)

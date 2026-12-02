@@ -20,10 +20,14 @@ namespace Hearthpulse.UI.Overlay;
 /// <summary>
 /// The opponent the mouse is on in the leaderboard, shown in the "lobby-popup" panel at the top centre (where the odds
 /// sit; they hide meanwhile, see <see cref="Lobby"/>). Only what the player saw: the leaderboard's place and health,
-/// and the player's own fights with them - the last one, the board last seen with how long ago and its main tribe.
+/// and the player's own fights with them - the last one, the board last seen with how long ago, its main tribe and each
+/// minion's keywords as they were when it was seen.
 /// </summary>
 public sealed partial class OverlayViewModel
 {
+    /// <summary>A board seen this many turns ago or earlier is old news: its tribe medallion and its tokens fade.</summary>
+    public const int StaleBoardTurns = 3;
+
     private string _lobbyKey = string.Empty;
 
     /// <summary>The "lobby-popup" panel shows: the mouse is on an opponent's tile.</summary>
@@ -90,8 +94,9 @@ public sealed partial class OverlayViewModel
         var seen = opponent.LastBoardTurn > 0;
         var turnsAgo = bg.Turn - opponent.LastBoardTurn;
         // The tribe most of the board shares (as on the lobby panels), once it is at least two minions.
-        var tribe = MainTribe(opponent.LastBoard, bg.Races) is { Count: >= 2 } main
-            ? Loc.F("Overlay.LeaderboardBadge.TribeCount", main.Tribe.Plural, main.Count, opponent.LastBoard.Count)
+        (TribeIcon Tribe, int Count)? main = MainTribe(opponent.LastBoard, bg.Races) is { Count: >= 2 } found ? found : null;
+        var tribe = main is { } shared
+            ? Loc.F("Overlay.LeaderboardBadge.TribeCount", shared.Tribe.Plural, shared.Count, opponent.LastBoard.Count)
             : string.Empty;
         return new LobbyPopup(
             opponent.HeroCardId,
@@ -99,8 +104,13 @@ public sealed partial class OverlayViewModel
             summary,
             opponent.IsNextOpponent && !opponent.Dead,
             opponent.Dead,
-            opponent.LastBoard.Select(m => new LobbyMinion(m.CardId, m.Name, m.Attack, m.Health, m.Golden, m.TechLevel)).ToList())
+            opponent.LastBoard.Select(ToLobbyMinion).ToList())
         {
+            Place = opponent.Place,
+            Health = opponent.Health,
+            Armor = opponent.Armor,
+            TribeKey = main?.Tribe.Key ?? string.Empty,
+            Stale = seen && turnsAgo >= StaleBoardTurns,
             LastResult = opponent.LastResult switch
             {
                 "Win" => Loc.F("Overlay.LobbyPopup.Won", opponent.LastDamage),
@@ -115,6 +125,15 @@ public sealed partial class OverlayViewModel
             BoardNote = !seen ? Loc.T("Overlay.LobbyPopup.BoardNotSeen") : opponent.LastBoard.Count == 0 ? Loc.T("Overlay.LobbyPopup.EmptyBoard") : string.Empty,
         };
     }
+
+    /// <summary>
+    /// A minion of the board last seen with exactly the keywords it had then (the tracker reads them when the fight shows
+    /// the board), those the popup draws an effect for.
+    /// </summary>
+    private static LobbyMinion ToLobbyMinion(BgMinion minion) => new(minion.CardId, minion.Name, minion.Attack, minion.Health, minion.Golden, minion.TechLevel)
+    {
+        Keywords = minion.Keywords.Where(k => BgIconSet.Keyword(k) is not null).Distinct(StringComparer.Ordinal).ToList(),
+    };
 
     /// <summary>The fights with this opponent so far this game, oldest first.</summary>
     private List<CombatRecord> FightsWith(BgOpponent opponent) =>

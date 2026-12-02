@@ -96,7 +96,7 @@ public sealed partial class SimMatrixTests
     [InlineData("BG20_GEM", CoverageStatus.Implemented)] // Blood Gem: played by the minion effects through BloodGems.Play
     [InlineData("BG28_518", CoverageStatus.Implemented)] // Chef's Choice: Seafloor Recruiter's Rally casts it (spell pipeline)
     [InlineData("BG28_888", CoverageStatus.Implemented)] // Misplaced Tea Set: Gatekeeper Amalgam casts it (spell pipeline)
-    [InlineData("BG28_603", CoverageStatus.Implemented)] // Boon of Beetles: "When you have space in combat, summon..." (E5)
+    [InlineData("BG28_603", CoverageStatus.Implemented)] // Boon of Beetles: "Once you have space in combat, summon..." (E5; 37.2 text)
     [InlineData("BG28_897", CoverageStatus.NoEffect)] // Tavern Dish Banana: nothing in the pool casts it in combat
     [InlineData("BG28_573", CoverageStatus.Resolved)] // Upper Hand: Start of Combat
     public void Tavern_spells_are_judged_by_who_casts_them_in_combat(string cardId, CoverageStatus status) =>
@@ -178,6 +178,22 @@ public sealed partial class SimMatrixTests
         ["Заклинания таверны"] = CoverageKind.Spell,
         ["Только Duos"] = CoverageKind.DuosOnly,
     };
+
+    [Theory]
+    [InlineData("BG37_321", "BG37_321e")] // Cunning Chameleon: Cunning, "Copied Deathrattle from {0}"
+    [InlineData("BG37_Giant_825", "BG37_Giant_825e")] // Timewarped Graverobber: Fading Reflection, "Summon a copy of {0}"
+    [InlineData("BG37_Giant_825", "BG37_Giant_825_Ge")] // golden: "Summon 2 copies of {0}"
+    public void Copied_deathrattles_without_a_source_are_missing_input(string minion, string enchantment)
+    {
+        // Patch 37.2, R11: the enchantment does not name the minion it copies, and the capture holds only its id.
+        var coverage = SimCoverage.Classify(enchantment, CoverageKind.Enchantment);
+        Assert.Equal(CoverageStatus.MissingInput, coverage.Status);
+        Assert.Contains("R11", coverage.Note, StringComparison.Ordinal);
+
+        var holder = SimMinion.Create(minion, 9, 3) with { HasUnsimulatedEffect = true, Enchantments = [enchantment] };
+        var item = Assert.Single(CombatSimulator.Explain(new SimSide([holder]), isOpponent: false));
+        Assert.Equal("missing_input", item.Code);
+    }
 
     [Fact]
     public void Explain_counts_what_the_odds_count()
