@@ -64,6 +64,40 @@ public sealed class ThemeContrastTests
     }
 
     /// <summary>
+    /// Battlegrounds icons are graphics on the overlay's plates and keep 3:1 there (WCAG 1.4.11) in every preset: the
+    /// keyword marks in the game's colours, which no theme moves (laid over the plate at their own alpha), and the tribe
+    /// glyphs' flat gold and its edge, which follow the theme.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void Battlegrounds_icons_keep_three_to_one_on_the_overlay_plates(string preset)
+    {
+        var theme = Theme(preset);
+        var colours = Colours();
+        var marks = new[] { "KeywordShield", "KeywordTaunt", "KeywordWindfury", "KeywordReborn", "KeywordPoison", "KeywordStealth" }
+            .SelectMany(k => colours[k].Select(c => (Key: k, Colour: c)))
+            .Concat(new[] { "GlyphGoldFlat", "GlyphGoldEdge" }.SelectMany(k => colours[k].Select(c => (Key: k, Colour: ThemePalette.Map(c, theme)))))
+            .ToList();
+        var failures = new List<string>();
+        foreach (var surface in new[] { "OverlayPanelSolid", "OverlayBadgeShade" })
+        {
+            foreach (var plate in colours[surface].Select(c => ThemePalette.Map(c, theme) | 0xFF000000))
+            {
+                foreach (var (key, colour) in marks)
+                {
+                    var ratio = Contrast(Over(colour, plate, (colour >> 24) / 255.0), plate);
+                    if (ratio < 3.0)
+                    {
+                        failures.Add($"{key} on {surface} #{plate:X8}: {ratio:0.00}");
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(failures);
+    }
+
+    /// <summary>
     /// Cards are 90 % opaque over the page's hero (V3 backdrop A): text still reads where the brightest art, white at the
     /// hero's opacity over the plate, shows through a card.
     /// </summary>

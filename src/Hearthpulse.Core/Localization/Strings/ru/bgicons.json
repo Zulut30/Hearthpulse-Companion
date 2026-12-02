@@ -1,0 +1,16 @@
+{
+  "Overlay.BgIcon.Tribe.MIXED": "Смешанные расы",
+  "Overlay.BgIcon.Tribe.ALL": "Все расы",
+  "Overlay.BgIcon.Keyword.TAUNT": "Провокация",
+  "Overlay.BgIcon.Keyword.DIVINE_SHIELD": "Божественный щит",
+  "Overlay.BgIcon.Keyword.POISONOUS": "Яд",
+  "Overlay.BgIcon.Keyword.VENOMOUS": "Токсичность",
+  "Overlay.BgIcon.Keyword.REBORN": "Перерождение",
+  "Overlay.BgIcon.Keyword.WINDFURY": "Неистовство ветра",
+  "Overlay.BgIcon.Keyword.MEGA_WINDFURY": "Меганеистовство ветра",
+  "Overlay.BgIcon.Keyword.STEALTH": "Маскировка",
+  "Overlay.BgIcon.Tier": "Уровень таверны {0}",
+  "Overlay.BgIcon.Missing": "{0}: нет в этом лобби",
+  "Overlay.BgIcon.Guessed": "{0}: ещё не подтверждено",
+  "Overlay.BgIcon.Mark": "Тир {0}, среднее место {1}"
+}

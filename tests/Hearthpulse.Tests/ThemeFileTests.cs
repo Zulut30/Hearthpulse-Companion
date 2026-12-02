@@ -78,6 +78,33 @@ public sealed class ThemeFileTests
         Assert.Empty(avalonia.Except(wpf));
     }
 
+    /// <summary>
+    /// The Battlegrounds keyword colours and the triple glow are the game's, the same in every theme (both engines leave
+    /// keys starting with Keyword or Tier alone): both theme files give them the same values, and their gradients name
+    /// only colour keys of those prefixes (a WPF stop line with a hex of its own would be recoloured).
+    /// </summary>
+    [Fact]
+    public void Keyword_and_triple_colours_are_the_same_in_both_themes_and_name_only_fixed_colours()
+    {
+        static Dictionary<string, string> Fixed(string file) =>
+            XDocument.Load(RepoFile(file)).Root!.Descendants()
+                .Where(e => e.Parent?.Name.LocalName == "ResourceDictionary"
+                            && (string?)e.Attribute(X + "Key") is { } key && (key.StartsWith("Keyword", StringComparison.Ordinal) || key.StartsWith("TierTriple", StringComparison.Ordinal)))
+                .ToDictionary(e => (string)e.Attribute(X + "Key")!, e => string.Join(" ",
+                    e.Name.LocalName, e.Value.Trim(), (string?)e.Attribute("Color"), (string?)e.Attribute("Opacity"),
+                    string.Join(",", e.Elements().Select(s => (string?)s.Attribute("Color") + "@" + (string?)s.Attribute("Offset")))));
+
+        var wpf = Fixed("src/Hearthpulse.App/Themes/Theme.xaml");
+        Assert.Contains("KeywordShield", wpf.Keys);
+        Assert.Contains("TierTripleGlow", wpf.Keys);
+        Assert.Equal(wpf, Fixed("src/Hearthpulse.UI/Themes/Theme.axaml"));
+        var stops = XDocument.Load(RepoFile("src/Hearthpulse.App/Themes/Theme.xaml")).Root!.Elements()
+            .Where(e => ((string?)e.Attribute(X + "Key"))?.StartsWith("Keyword", StringComparison.Ordinal) is true || (string?)e.Attribute(X + "Key") == "TierTripleGlow")
+            .SelectMany(e => e.Elements()).Select(s => (string)s.Attribute("Color")!).ToList();
+        Assert.NotEmpty(stops);
+        Assert.All(stops, colour => Assert.Matches("^\\{StaticResource (Keyword|TierTriple)[A-Za-z]*Color\\}$", colour));
+    }
+
     [Fact]
     public void Every_preset_has_its_motif_in_both_themes()
     {

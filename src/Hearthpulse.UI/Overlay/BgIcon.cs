@@ -1,0 +1,440 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Automation.Peers;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Hearthpulse.Core.Localization;
+using Hearthpulse.UI.Controls;
+using Hearthpulse.UI.Infrastructure;
+using Path = Avalonia.Controls.Shapes.Path;
+
+namespace Hearthpulse.UI.Overlay;
+
+/// <summary>The path data of <see cref="BgIconSet"/>, parsed once per path: every icon shares them (UI thread).</summary>
+public static class BgIcons
+{
+    private static readonly ConcurrentDictionary<string, Geometry> Parsed = new(StringComparer.Ordinal);
+
+    public static Geometry Parse(string data) => Parsed.GetOrAdd(data, static d => StreamGeometry.Parse(d));
+
+    /// <summary>The theme's font family or size under <paramref name="key"/>.</summary>
+    internal static T? Resource<T>(string key) =>
+        Application.Current is { } app && app.TryGetResource(key, app.ActualThemeVariant, out var value) && value is T found ? found : default;
+
+    internal static double FontSize(string key) => Resource<double>(key) is var size and > 0 ? size : 12;
+
+    /// <summary>Gives <paramref name="element"/> its automation name unless the markup set one of its own.</summary>
+    internal static void Label(Control element, ref string own, string name)
+    {
+        var current = AutomationProperties.GetName(element);
+        if (string.IsNullOrEmpty(current) || string.Equals(current, own, StringComparison.Ordinal))
+        {
+            element.SetCurrentValue(AutomationProperties.NameProperty, name);
+        }
+
+        own = name;
+    }
+
+    /// <summary>An icon is one picture for UI Automation: the parts it is drawn from stay out of the tree.</summary>
+    internal sealed class ImagePeer(Control owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
+
+        protected override string GetClassNameCore() => Owner.GetType().Name;
+
+        protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() => null;
+
+        protected override bool IsContentElementCore() => true;
+
+        protected override bool IsControlElementCore() => true;
+    }
+}
+
+/// <summary>
+/// A Battlegrounds icon (task K6): a tribe in the theme's gold (<see cref="GoldGlyph"/>), a keyword's mark in the game's
+/// colour, or the tavern tier's shield with its number. Set exactly one of <see cref="Tribe"/>, <see cref="Keyword"/> and
+/// <see cref="Tier"/>; an unknown key draws nothing and takes no room. <see cref="Muted"/> is a tribe missing from the
+/// lobby: the icon at 45 % under a stroke. The icon names itself for UI Automation. Same as the WPF BgIcon.
+/// </summary>
+public sealed class BgIcon : Decorator
+{
+    public static readonly StyledProperty<string?> TribeProperty = AvaloniaProperty.Register<BgIcon, string?>(nameof(Tribe));
+
+    public static readonly StyledProperty<string?> KeywordProperty = AvaloniaProperty.Register<BgIcon, string?>(nameof(Keyword));
+
+    public static readonly StyledProperty<int> TierProperty = AvaloniaProperty.Register<BgIcon, int>(nameof(Tier));
+
+    public static readonly StyledProperty<double> SizeProperty = AvaloniaProperty.Register<BgIcon, double>(nameof(Size), 18);
+
+    public static readonly StyledProperty<bool> MutedProperty = AvaloniaProperty.Register<BgIcon, bool>(nameof(Muted));
+
+    private string _ownName = string.Empty;
+
+    /// <summary>A tribe (<c>Races.ById</c> name, <see cref="BgIconSet.Mixed"/> or ALL).</summary>
+    public string? Tribe { get => GetValue(TribeProperty); set => SetValue(TribeProperty, value); }
+
+    /// <summary>A keyword (TAUNT, DIVINE_SHIELD, POISONOUS, VENOMOUS, REBORN, WINDFURY, MEGA_WINDFURY, STEALTH).</summary>
+    public string? Keyword { get => GetValue(KeywordProperty); set => SetValue(KeywordProperty, value); }
+
+    /// <summary>A tavern tier, 1 to 7 (0: none).</summary>
+    public int Tier { get => GetValue(TierProperty); set => SetValue(TierProperty, value); }
+
+    /// <summary>The icon's side in units (the shield's height; it is 20/24 of that wide).</summary>
+    public double Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
+
+    /// <summary>A tribe missing from the lobby.</summary>
+    public bool Muted { get => GetValue(MutedProperty); set => SetValue(MutedProperty, value); }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TribeProperty || change.Property == KeywordProperty || change.Property == TierProperty
+            || change.Property == SizeProperty || change.Property == MutedProperty)
+        {
+            Build();
+        }
+    }
+
+    private void Build()
+    {
+        var size = Size > 0 ? Size : 18;
+        Control? icon = null;
+        var name = string.Empty;
+        if (BgIconSet.Tribe(Tribe) is { } tribe)
+        {
+            icon = tribe.PathData is { } glyph ? new GoldGlyph { Glyph = BgIcons.Parse(glyph), Width = size, Height = size } : Mdi(tribe, size);
+            name = BgIconSet.Name("tribe", Tribe!);
+        }
+        else if (BgIconSet.Keyword(Keyword) is { PathData: { } mark } keyword)
+        {
+            var path = new Path { Data = BgIcons.Parse(mark), Width = 24, Height = 24, Fill = ThemeBrushes.Get(keyword.BrushKey) };
+            icon = new Viewbox { Width = size, Height = size, Child = path };
+            name = BgIconSet.Name("keyword", Keyword!);
+        }
+        else if (BgIconSet.IsTier(Tier))
+        {
+            icon = Shield(Tier, size);
+            name = BgIconSet.Name("tier", Tier.ToString(CultureInfo.InvariantCulture));
+        }
+
+        Child = icon is not null && Muted ? Struck(icon) : icon;
+        BgIcons.Label(this, ref _ownName, name);
+    }
+
+    private static TextBlock Mdi(BgIconShape shape, double size) => new()
+    {
+        Text = shape.MdiGlyph,
+        FontFamily = BgIcons.Resource<FontFamily>("IconFont") ?? FontFamily.Default,
+        FontSize = size,
+        Width = size,
+        Height = size,
+        LineHeight = size,
+        TextAlignment = TextAlignment.Center,
+        Foreground = ThemeBrushes.Get(shape.BrushKey),
+    };
+
+    /// <summary>The tier shield (design section 1.2) with the number raised 2 units over its point.</summary>
+    private static Grid Shield(int tier, double size)
+    {
+        var outline = new Path
+        {
+            Data = BgIcons.Parse(BgIconSet.ShieldPath),
+            Stretch = Stretch.Fill,
+            StrokeThickness = size >= 24 ? 1.5 : 1,
+            Fill = ThemeBrushes.Get(BgIconSet.ShieldFill),
+            Stroke = ThemeBrushes.Get(BgIconSet.TierShield.BrushKey),
+        };
+        var number = new TextBlock
+        {
+            Text = tier.ToString(CultureInfo.InvariantCulture),
+            FontFamily = BgIcons.Resource<FontFamily>("DisplayFont") ?? FontFamily.Default,
+            FontSize = BgIcons.FontSize(BgIconSet.ShieldNumberSize(size)),
+            FontWeight = FontWeight.Bold,
+            Foreground = ThemeBrushes.Get(BgIconSet.ShieldNumber),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 2),
+        };
+        return new Grid { Width = Math.Round(size * 20 / 24), Height = size, Children = { outline, number } };
+    }
+
+    /// <summary>The icon at 45 % with a stroke from its top right to its bottom left corner.</summary>
+    private static Grid Struck(Control icon)
+    {
+        icon.Opacity = BgIconSet.MutedOpacity;
+        var stroke = new Line
+        {
+            StartPoint = new Point(icon.Width, 0),
+            EndPoint = new Point(0, icon.Height),
+            StrokeThickness = 1.5,
+            StrokeLineCap = PenLineCap.Round,
+            Stroke = ThemeBrushes.Get("Muted"),
+        };
+        return new Grid { Width = icon.Width, Height = icon.Height, Children = { icon, stroke } };
+    }
+}
+
+/// <summary>
+/// A tribe on a round plate (design section 1.1): <see cref="Size"/> 24 in the bar (glyph 16), 28 at the leaderboard
+/// (glyph 18). <see cref="Missing"/>: not in the lobby (faint rim, muted struck glyph); <see cref="Guessed"/>: seen in the
+/// tavern, not confirmed (dashed rim). An unknown tribe draws nothing. Same as the WPF TribeMedallion.
+/// </summary>
+public sealed class TribeMedallion : Decorator
+{
+    public static readonly StyledProperty<string?> TribeProperty = AvaloniaProperty.Register<TribeMedallion, string?>(nameof(Tribe));
+
+    public static readonly StyledProperty<double> SizeProperty = AvaloniaProperty.Register<TribeMedallion, double>(nameof(Size), 24);
+
+    public static readonly StyledProperty<bool> MissingProperty = AvaloniaProperty.Register<TribeMedallion, bool>(nameof(Missing));
+
+    public static readonly StyledProperty<bool> GuessedProperty = AvaloniaProperty.Register<TribeMedallion, bool>(nameof(Guessed));
+
+    private readonly BgIcon _glyph = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private string _ownName = string.Empty;
+
+    static TribeMedallion()
+    {
+        AffectsMeasure<TribeMedallion>(TribeProperty, SizeProperty);
+        AffectsRender<TribeMedallion>(TribeProperty, SizeProperty, MissingProperty, GuessedProperty);
+    }
+
+    public TribeMedallion()
+    {
+        Child = _glyph;
+        Build();
+    }
+
+    public string? Tribe { get => GetValue(TribeProperty); set => SetValue(TribeProperty, value); }
+
+    /// <summary>The plate's diameter in units.</summary>
+    public double Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
+
+    /// <summary>The tribe is not in this lobby.</summary>
+    public bool Missing { get => GetValue(MissingProperty); set => SetValue(MissingProperty, value); }
+
+    /// <summary>The lobby's tribes were guessed from the tavern and are not confirmed yet.</summary>
+    public bool Guessed { get => GetValue(GuessedProperty); set => SetValue(GuessedProperty, value); }
+
+    private bool Shown => BgIconSet.Tribe(Tribe) is not null && Size > 0;
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == TribeProperty || change.Property == SizeProperty || change.Property == MissingProperty || change.Property == GuessedProperty)
+        {
+            Build();
+        }
+    }
+
+    private void Build()
+    {
+        _glyph.Tribe = Tribe;
+        _glyph.Size = BgIconSet.MedallionGlyph(Size);
+        _glyph.Muted = Missing;
+        var name = Shown ? BgIconSet.Name("tribe", Tribe!) : string.Empty;
+        if (name.Length > 0 && (Missing || Guessed))
+        {
+            name = Loc.F(Missing ? "Overlay.BgIcon.Missing" : "Overlay.BgIcon.Guessed", name);
+        }
+
+        BgIcons.Label(this, ref _ownName, name);
+    }
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        base.MeasureOverride(availableSize);
+        return Shown ? new Size(Size, Size) : default;
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        if (!Shown)
+        {
+            return;
+        }
+
+        var rim = new Pen(ThemeBrushes.Get(Missing ? "OverlayBorder" : "GoldTrim"), 1, Guessed ? new DashStyle([2, 2], 0) : null);
+        var radius = (Size / 2) - 0.5;
+        context.DrawEllipse(ThemeBrushes.Get("OverlayBadgeShade"), rim, new Point(Bounds.Width / 2, Bounds.Height / 2), radius, radius);
+    }
+}
+
+/// <summary>
+/// The tier medal (design section 1.3): the letter on a tier-coloured cookie over a capsule with the average place;
+/// Small is the cookie alone. No <see cref="Letter"/>: a grey cookie with a dash and <see cref="Value"/> as a muted note
+/// ("not enough data"). <see cref="Best"/>: the "best pick" ribbon, gold edge and halo. Same as the WPF TierMark.
+/// </summary>
+public sealed class TierMark : Decorator
+{
+    public static readonly StyledProperty<TierMarkSize> SizeProperty = AvaloniaProperty.Register<TierMark, TierMarkSize>(nameof(Size), TierMarkSize.Medium);
+
+    public static readonly StyledProperty<string?> LetterProperty = AvaloniaProperty.Register<TierMark, string?>(nameof(Letter));
+
+    public static readonly StyledProperty<string?> ValueProperty = AvaloniaProperty.Register<TierMark, string?>(nameof(Value));
+
+    public static readonly StyledProperty<bool> BestProperty = AvaloniaProperty.Register<TierMark, bool>(nameof(Best));
+
+    private string _ownName = string.Empty;
+
+    public TierMark() => Build();
+
+    public TierMarkSize Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
+
+    /// <summary>S, A, B, C or D; empty when there is no tier to show.</summary>
+    public string? Letter { get => GetValue(LetterProperty); set => SetValue(LetterProperty, value); }
+
+    /// <summary>The average place ("3,62"), or the note that stands for it ("not enough data").</summary>
+    public string? Value { get => GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
+
+    /// <summary>The best pick of "Mark the best".</summary>
+    public bool Best { get => GetValue(BestProperty); set => SetValue(BestProperty, value); }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        if (change.Property == SizeProperty || change.Property == LetterProperty || change.Property == ValueProperty || change.Property == BestProperty)
+        {
+            Build();
+        }
+    }
+
+    private void Build()
+    {
+        var size = BgIconSet.Mark(Size);
+        var graded = !string.IsNullOrEmpty(Letter);
+        // Transparent, not empty: a tooltip on the mark takes the mouse over its whole box.
+        var root = new Grid { Background = Brushes.Transparent };
+        if (size.CapsuleWidth > 0)
+        {
+            if (Best)
+            {
+                root.Children.Add(new Ellipse
+                {
+                    Width = size.Medal * 1.6,
+                    Height = size.Medal * 1.6,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(-size.Medal * 0.3, -size.Medal, 0, -size.Medal),
+                    IsHitTestVisible = false,
+                    Fill = ThemeBrushes.Get("BestHalo"),
+                });
+            }
+
+            root.Children.Add(Capsule(size, graded));
+        }
+
+        root.Children.Add(Medal(size, graded));
+        Child = root;
+        var name = graded ? Loc.F("Overlay.BgIcon.Mark", Letter, Value ?? string.Empty) : Value ?? string.Empty;
+        BgIcons.Label(this, ref _ownName, name);
+    }
+
+    private Grid Capsule(TierMarkMetrics size, bool graded)
+    {
+        var value = new TextBlock { Text = Value, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        if (graded)
+        {
+            value.FontFamily = BgIcons.Resource<FontFamily>("DisplayFont") ?? FontFamily.Default;
+            value.FontWeight = FontWeight.ExtraBold;
+            value.FontSize = BgIcons.FontSize(size.NumberSize);
+            value.FontFeatures = [new FontFeature { Tag = "tnum", Value = 1 }];
+            value.Foreground = ThemeBrushes.Get("Text");
+        }
+        else
+        {
+            value.FontSize = BgIcons.FontSize(size.NoteSize);
+            value.Foreground = ThemeBrushes.Get("Muted");
+        }
+
+        var capsule = new Border
+        {
+            MinWidth = size.CapsuleWidth,
+            Height = size.CapsuleHeight,
+            CornerRadius = new CornerRadius(size.CapsuleHeight / 2),
+            BorderThickness = new Thickness(Best ? 1.5 : 1),
+            Padding = new Thickness(size.PadLeft, 0, size.PadRight, 0),
+            Background = ThemeBrushes.Get("OverlayPanelSolid"),
+            BorderBrush = ThemeBrushes.Get(Best ? "BestEdge" : "OverlayBorder"),
+            Child = value,
+        };
+        var host = new Grid
+        {
+            Margin = new Thickness(size.CapsuleLeft, 0, 0, 0),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { capsule },
+        };
+        if (Best)
+        {
+            host.Children.Add(Ribbon());
+        }
+
+        return host;
+    }
+
+    /// <summary>"Best pick" over the middle of the capsule's top edge, as on the hero pick badge.</summary>
+    private static Border Ribbon()
+    {
+        var onAccent = ThemeBrushes.Get("OnAccent");
+        var label = BgIcons.FontSize("FontSizeLabel");
+        return new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, -12, 0, 0),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(8, 0, 8, 0),
+            IsHitTestVisible = false,
+            Background = ThemeBrushes.Get("PrimaryFill"),
+            Child = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Children =
+                {
+                    new TextBlock
+                    {
+                        Text = "\U000F0AE2", FontFamily = BgIcons.Resource<FontFamily>("IconFont") ?? FontFamily.Default, FontSize = label,
+                        Foreground = onAccent, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center,
+                    },
+                    new TextBlock
+                    {
+                        Text = Loc.T("Overlay.Badge.BestPick"), FontSize = label, FontWeight = FontWeight.Bold, Foreground = onAccent,
+                        VerticalAlignment = VerticalAlignment.Center,
+                    },
+                },
+            },
+        };
+    }
+
+    private Grid Medal(TierMarkMetrics size, bool graded) => new()
+    {
+        Width = size.Medal,
+        Height = size.Medal,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Center,
+        Children =
+        {
+            new Scallop { Lobes = 9, Depth = 0.1, Fill = ThemeBrushes.Get(graded ? DisplayRules.BrushKey(Letter) : "Surface4") },
+            new TextBlock
+            {
+                Text = graded ? Letter : "–",
+                FontFamily = BgIcons.Resource<FontFamily>("DisplayFont") ?? FontFamily.Default,
+                FontSize = BgIcons.FontSize(size.LetterSize),
+                FontWeight = size.CapsuleWidth > 0 ? FontWeight.ExtraBold : FontWeight.Bold,
+                Foreground = ThemeBrushes.Get(graded ? "Ink" : "Muted"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        },
+    };
+}

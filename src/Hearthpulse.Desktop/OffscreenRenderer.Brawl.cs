@@ -47,6 +47,7 @@ internal static partial class OffscreenRenderer
         if (RenderOnly("metatiers")) await RenderMetaTiersAsync(main, view, host, folder);
         if (RenderOnly("bgtabs")) await RenderBgTabsAsync(main, view, host, folder);
         if (RenderOnly("bgown")) await RenderBgOwnAsync(main, view, host, folder);
+        if (RenderOnly("bgicons")) await RenderBgIconsAsync(folder);
         if (RenderOnly("collection")) await RenderCollectionAsync(main, view, host, folder);
         if (RenderOnly("collectionpage")) await RenderCollectionPageAsync(main, view, host, folder);
         if (RenderOnly("narrow")) await RenderNarrowPagesAsync(main, view, host, folder);
