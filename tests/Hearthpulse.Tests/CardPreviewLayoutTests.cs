@@ -67,6 +67,21 @@ public sealed class CardPreviewLayoutTests
     }
 
     [Fact]
+    public void A_battlegrounds_preview_is_280_wide_in_the_renders_proportions_and_stays_inside()
+    {
+        // Constructed previews keep their size; a Battlegrounds one is drawn from its 512 px render at 280.
+        Assert.Equal((236.0, 236 * 388 / 256.0), (CardPreviewLayout.CardWidth, CardPreviewLayout.CardHeight));
+        Assert.Equal(280, CardPreviewLayout.BattlegroundsCardWidth);
+        Assert.Equal(424.375, CardPreviewLayout.BattlegroundsCardHeight, 3);
+
+        // A pool card at the host's right edge and low down: left of the card, pulled up inside the host.
+        var (left, top) = CardPreviewLayout.Place(CardPreviewPlacement.Adjacent, new(1100, 600, 84, 116), CardPreviewLayout.BattlegroundsCardWidth,
+            CardPreviewLayout.BattlegroundsCardHeight, 1200, 800, NotAsked, NotAsked);
+        Assert.Equal(1100 - 4 - 280, left);
+        Assert.Equal(800 - CardPreviewLayout.Edge - CardPreviewLayout.BattlegroundsCardHeight, top, 3);
+    }
+
+    [Fact]
     public void A_host_smaller_than_the_preview_keeps_it_at_the_top_left()
     {
         var at = CardPreviewLayout.Place(CardPreviewPlacement.Below, new(50, 50, 20, 20), Width, Height, 200, 300, NotAsked, NotAsked);

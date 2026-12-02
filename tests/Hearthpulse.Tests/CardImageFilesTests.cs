@@ -20,6 +20,7 @@ public sealed class CardImageFilesTests
     [InlineData(ArtKind.Splash, "512x/EX1_001.jpg", "splash/EX1_001.jpg")]
     [InlineData(ArtKind.Card, "render/latest/ruRU/256x/EX1_001.png", "card/ruRU/EX1_001.png")]
     [InlineData(ArtKind.BattlegroundsCard, "bgs/latest/ruRU/256x/EX1_001.png", "battlegroundscard/EX1_001.png")]
+    [InlineData(ArtKind.BattlegroundsZoom, "bgs/latest/ruRU/512x/EX1_001.png", "battlegroundszoom/ruRU/EX1_001.png")]
     public void Each_kind_comes_from_its_address_and_lives_in_its_folder(ArtKind kind, string url, string file)
     {
         var (u, f) = CardImageFiles.Art(kind, "EX1_001", "ruRU", Path.Combine("cache", "images"));

@@ -95,19 +95,30 @@ public sealed class BgBarTests : IDisposable
 
         Assert.Equal("Нанесёте 8–16", (string)model.OddsDamageWin);
         Assert.Equal("Получите 9–17", (string)model.OddsDamageLoss);
+        // The bottom row: the damage under each share, the tie share between them.
+        Assert.Equal(("Нанесёте 8–16", "Получите 9–17"), ((string)model.OddsWinLine, (string)model.OddsLossLine));
+        Assert.Equal("Ничья " + Hearthpulse.App.Overlay.OverlayFormat.Percent(0.324), (string)model.OddsTieShare);
         // The "≈" mark says the odds are not exact; its tooltip says why (O-24).
         Assert.Equal(string.Empty, (string)model.OddsNote);
         Assert.True((bool)model.OddsEstimated);
         Assert.Equal("1 эффект не учтён", (string)model.OddsEstimatedTip);
-        // The cells carry the label, the value is just the share.
-        Assert.Equal(Hearthpulse.App.Overlay.OverlayFormat.Percent(0.311, 1), (string)model.OddsLethal);
-        Assert.Equal(Hearthpulse.App.Overlay.OverlayFormat.Percent(0.197, 1), (string)model.OddsKill);
+        // The skull chips carry the share only; their names and tooltips say whose death it is.
+        Assert.Equal(Hearthpulse.App.Overlay.OverlayFormat.Percent(0.311), (string)model.OddsLethal);
+        Assert.Equal(Hearthpulse.App.Overlay.OverlayFormat.Percent(0.197), (string)model.OddsKill);
         Assert.True((bool)model.LethalDanger);
 
         Loc.Instance.SetLanguage(Loc.English);
         model = Model(wpf, View(["BEAST"], Odds()));
         Assert.Equal(("You deal 8–16", "You take 9–17"), ((string)model.OddsDamageWin, (string)model.OddsDamageLoss));
+        Assert.Equal("Tie " + Hearthpulse.App.Overlay.OverlayFormat.Percent(0.324), (string)model.OddsTieShare);
         Assert.Equal("1 effect not simulated", (string)model.OddsEstimatedTip);
+
+        // No damage range (that result never came up): the result's name, so colour is never the only sign.
+        model = Model(wpf, View(["BEAST"], Odds() with { DamageDealt = null, DamageTaken = null }));
+        Assert.Equal(("Win", "Loss"), ((string)model.OddsWinLine, (string)model.OddsLossLine));
+        Loc.Instance.SetLanguage(Loc.Russian);
+        model = Model(wpf, View(["BEAST"], Odds() with { DamageDealt = null, DamageTaken = null }));
+        Assert.Equal(("Победа", "Поражение"), ((string)model.OddsWinLine, (string)model.OddsLossLine));
     }
 
     [Theory]
@@ -126,10 +137,17 @@ public sealed class BgBarTests : IDisposable
         // The game cuts the damage at the cap, so a range it cuts ends on it: 9-17 under a cap of 17 says so, and so does
         // a range only the damage you deal reaches (8-16 under 16, the damage you take 9-12). A cap neither reaches says
         // nothing (Q1 of the release cleanup QA).
-        string Note(CombatOdds odds) => (string)Model(wpf, View(["BEAST"], odds)).OddsNote;
-        Assert.Equal("Hero damage capped at 17", Note(Odds(unsimulated: 0, cap: 17)));
-        Assert.Equal("Hero damage capped at 16", Note(Odds(unsimulated: 0, cap: 16, taken: 12)));
-        Assert.Equal(string.Empty, Note(Odds(unsimulated: 0, cap: 18)));
+        // The note is the tooltip of the cap's glyph, shown by each range the cap cuts.
+        (string Note, bool Dealt, bool Taken) Cap(CombatOdds odds)
+        {
+            var capped = Model(wpf, View(["BEAST"], odds));
+            return ((string)capped.OddsNote, (bool)capped.OddsDealtCapped, (bool)capped.OddsTakenCapped);
+        }
+
+        Assert.Equal(("Hero damage capped at 17", false, true), Cap(Odds(unsimulated: 0, cap: 17)));
+        Assert.Equal(("Hero damage capped at 16", true, false), Cap(Odds(unsimulated: 0, cap: 16, taken: 12)));
+        Assert.Equal(("Hero damage capped at 16", true, true), Cap(Odds(unsimulated: 0, cap: 16)));
+        Assert.Equal((string.Empty, false, false), Cap(Odds(unsimulated: 0, cap: 18)));
         var both = Model(wpf, View(["BEAST"], Odds(unsimulated: 2, cap: 17)));
         Assert.Equal("Hero damage capped at 17", (string)both.OddsNote);
         Assert.Equal("2 effects not simulated", (string)both.OddsEstimatedTip);

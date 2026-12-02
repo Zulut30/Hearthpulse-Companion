@@ -134,7 +134,6 @@
   "Overlay.Discover.CloseCall": "{0}  ·  варианты близки, явно лучшего нет",
 
   "Overlay.Odds.Win": "Победа",
-  "Overlay.Odds.Tie": "Ничья",
   "Overlay.Odds.Loss": "Поражение",
   "Overlay.Odds.KillLabel": "Вы добиваете",
   "Overlay.Odds.LethalLabel": "Вы погибнете",

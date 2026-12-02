@@ -106,6 +106,15 @@ internal static class CardPreviewLayout
     /// <summary>The big card's height (the renders are 256 x 388).</summary>
     public const double CardHeight = CardWidth * 388 / 256;
 
+    /// <summary>
+    /// A Battlegrounds card's preview, a little larger: its 512 px render drawn at 280 stays sharp from 1080p (280 px) to
+    /// 4K (560 px). Constructed previews keep <see cref="CardWidth"/>.
+    /// </summary>
+    public const double BattlegroundsCardWidth = 280;
+
+    /// <summary>The Battlegrounds preview's height (the render's 256 x 388 proportions).</summary>
+    public const double BattlegroundsCardHeight = BattlegroundsCardWidth * 388 / 256;
+
     /// <summary>Related cards shown at most; a card with more shows none (its preview stays one card).</summary>
     public const int MaxRelated = 12;
 
