@@ -47,7 +47,8 @@ public sealed partial class Fight
         {
             target.DivineShield = false;
             if (Tracing) Trace($"{Name(target)} loses Divine Shield");
-            Emit(new DamageEvent(source, target, 0, Killed: false, ShieldLost: true));
+            // The event carries the damage the shield prevented (AfterFriendlyShieldPrevented).
+            Emit(new DamageEvent(source, target, amount, Killed: false, ShieldLost: true));
             return 0;
         }
 
@@ -114,6 +115,7 @@ public sealed partial class Fight
         if (e.ShieldLost)
         {
             Raise(e.Target.Side, Hook.ShieldLost, e.Target);
+            Raise(e.Target.Side, Hook.FriendlyShieldPrevented, e.Target, e.Source, e.Amount);
             return;
         }
 

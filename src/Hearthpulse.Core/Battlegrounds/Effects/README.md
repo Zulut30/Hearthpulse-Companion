@@ -52,6 +52,7 @@ internal sealed class HarmlessBonehead : CombatEffect
 | `AfterFriendlyDealtDamage(f, self, dealer, victim, amount)` | a friendly minion dealt damage |
 | `AfterKill(f, self, victim)` | self's damage or destroy killed `victim` |
 | `OnFriendlyShieldLost(f, self, unit)` | a friendly minion lost Divine Shield |
+| `AfterFriendlyShieldPrevented(f, self, unit, source, prevented)` | a friendly minion's Divine Shield absorbed a hit of `prevented` > 0 damage; after `OnFriendlyShieldLost` |
 | `Deathrattle(f, self)` | self died (already off the board) or `TriggerDeathrattles` was called; runs once per trigger |
 | `ExtraDeathrattles(f, self)` | extra triggers for friendly deathrattles while self is alive (Titus: 1, golden 2) |
 | `OnFriendlyDeathrattle(f, self, source)` | after each friendly deathrattle trigger |
@@ -73,6 +74,7 @@ internal sealed class HarmlessBonehead : CombatEffect
 | `AfterFriendlyBattlecry(f, self, source)` | after each friendly Battlecry trigger in combat, multipliers included ("after you trigger a Battlecry") |
 | `ExtraSpellCasts(f, self, spellId, target)` | extra casts of a spell the owner casts in combat while self is alive (Balinda: 1 for a friendly target, golden 2); the largest wins |
 | `AfterFriendlyGainedStats(f, self, unit, atk, hp)` | a friendly minion gained stats from `Fight.Buff` (the positive part; auras and summon buffs are not reported): Mishmash |
+| `OnFriendlyGainedBonusKeyword(f, self, unit, keyword)` | a friendly minion (possibly self) was given a Bonus Keyword it lacked by `GiveKeywords`: once per keyword, in the order Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; not for keywords it was summoned or reborn with, nor `KeepDivineShield` |
 
 Properties: `NeedsHand` (the effect reads its owner's hand; stays "not simulated" for the opponent),
 `ImmuneWhileAttacking` (the engine prevents all damage to the unit while its own attack resolves: Invulnerability),
@@ -105,7 +107,10 @@ returns to 0 when Avenge fires).
   All return null once the side has 7 minions (extra summons are lost). Token stats: `Tokens.*`
   (`Tokens.Make(id, atk, hp, tribe, golden, keywords)` for others).
 - Stats and keywords: `Buff(unit, atk, hp)`, `SetStats`, `GiveKeywords`, `RemoveKeywords`; for "your X have +a/+b
-  (including ones summoned later this combat)" also call `side.AddSummonBuff(tribe, atk, hp)`.
+  (including ones summoned later this combat)" also call `side.AddSummonBuff(tribe, atk, hp)`, or for "Your <tribe> have
+  +X/+Y this game" `TribeArmy.Give(fight, side, tribe, atk, hp)` (both at once). A Divine Shield that takes several hits
+  is handed back with `KeepDivineShield` (not a gained keyword). Season 15 Bonus Keywords: `BonusKeywords.All`,
+  `BonusKeywords.Of(unit)` (Mega-Windfury counts as Windfury), `BonusKeywords.Distinct(side)`.
 - Damage: `DealDamage(source, target, amount)` (Divine Shield, Poisonous and Venomous apply; the target dies at the
   next death phase), `Destroy(target, source)`, `unit.Killer`.
 - Attacks: `GiveImmuneForThisAttack(attacker)` ("Immune while Attacking" for one attack only: Eclipsion Illidari),

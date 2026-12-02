@@ -309,7 +309,7 @@ public static class SimInputs
             .GetOrAdd(lobby, static (tribes, source) => source.Where(m => m.Tribes == Tribe.None || (m.Tribes & tribes) != 0).ToArray(), pool);
     }
 
-    private static bool IsDeity(string cardId) => cardId == Tokens.CThunId || cardId == Tokens.YShaarjId;
+    private static bool IsDeity(string cardId) => Effects.Ongoing.Deity.IsDeity(cardId);
 
     /// <summary>The Deity <paramref name="deityCardId"/> is on the board or died during Start of Combat: it awoke already.</summary>
     private static bool DeityAwake(SimSide side, string deityCardId)

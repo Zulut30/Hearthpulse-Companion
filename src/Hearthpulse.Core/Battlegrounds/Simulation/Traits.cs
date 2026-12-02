@@ -1,3 +1,5 @@
+using System.Collections.Frozen;
+
 namespace Hearthpulse.Core.Battlegrounds;
 
 /// <summary>Minion types. A minion can have several; "ALL" (Amalgam-style) sets every bit.</summary>
@@ -32,6 +34,8 @@ public enum Keyword
     Windfury = 1 << 5,
     MegaWindfury = 1 << 6,
     Stealth = 1 << 7,
+    /// <summary>Season 15 (patch 37.2): takes half damage when attacked (rounded up).</summary>
+    Resilient = 1 << 8,
 }
 
 /// <summary>Card mechanics that effects ask about (e.g. "a friendly Rally minion", "your left-most Deathrattle").</summary>
@@ -104,6 +108,7 @@ public static class Traits
                 "WINDFURY" => Keyword.Windfury,
                 "MEGA_WINDFURY" => Keyword.MegaWindfury,
                 "STEALTH" => Keyword.Stealth,
+                "RESILIENT" => Keyword.Resilient,
                 _ => Keyword.None,
             };
         }
@@ -135,6 +140,23 @@ public static class Traits
 
         return result;
     }
+
+    /// <summary>
+    /// Cards that print Resilient, by normal or golden id. HearthstoneJSON of build 258741 gives them no RESILIENT mechanic
+    /// (Hardy Felhound's mechanics are null), and the card database may hold another locale's text, so the list is kept by
+    /// hand from the enUS text of that build; a minion's current Resilient is its KEYWORD_RESILIENT tag.
+    /// </summary>
+    private static readonly FrozenSet<string> ResilientCards = FrozenSet.ToFrozenSet(
+    [
+        "BG37_005", "BG37_005_G", // Hardy Felhound
+        "BG37_006", "BG37_006_G", // Nonchalant Napper
+        "BG37_008", "BG37_008_G", // Imp-erial
+        "BG37_Giant_502", "BG37_Giant_502_G", // Timewarped Mosher
+        "BG37_Giant_532", "BG37_Giant_532_G", // Timewarped Bronze Gatekeeper
+    ], StringComparer.Ordinal);
+
+    /// <summary>The card prints Resilient (see <see cref="ResilientCards"/>), whether or not its mechanics say so.</summary>
+    public static bool PrintsResilient(string normalCardId) => ResilientCards.Contains(normalCardId);
 
     /// <summary>Attacks per turn for a keyword set: Mega-Windfury 4, Windfury 2, else 1.</summary>
     public static int AttacksPerTurn(Keyword keywords) =>

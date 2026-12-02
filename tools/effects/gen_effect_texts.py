@@ -12,6 +12,11 @@ anomalies, player or quests registers
 and the few extra ids below, the enUS name, text, Attack and Health from HearthstoneJSON, plus the golden version
 (battlegroundsPremiumDbfId). Text is normalised: markup, [x] and line breaks removed, whitespace collapsed.
 
+It also holds every card of the current pool (isBattlegroundsPoolMinion, isBattlegroundsPoolSpell,
+battlegroundsTimewarpCard) and every card id of the newest sets (NEW_SET_PREFIXES: enchantments and tokens included), so
+packages that add effects for a patch in parallel find their cards without regenerating the fixture (TASK-2026-12-02,
+decision R13).
+
 Usage (isolated interpreter; the card file is a download of
 https://api.hearthstonejson.com/v1/latest/enUS/cards.json, passed as an argument):
   python3 -I tools/effects/gen_effect_texts.py <cards.json> [<repo root>] [--source "<Last-Modified header>"]
@@ -27,6 +32,8 @@ EFFECT_DIRS = ["attack", "deaths", "ongoing", "spells", "timewarped", "rewards",
 # Ballistics, Caduceus Reactor: their numbers are the effects' fallback) and the Elements Spirit Raptor calls upon.
 EXTRA_IDS = ["BG20_GEM", "BG36_246", "BG28_888", "BG28_518", "BG31_HERO_801ptd", "BG31_HERO_801pte",
              "BG22_HERO_001p_t1", "BG22_HERO_001p_t2", "BG22_HERO_001p_t3", "BG22_HERO_001p_t4"]
+# Card id prefixes kept whole: the sets of the current season, whose effects are being written.
+NEW_SET_PREFIXES = ("BG37_", "BGFYM_")
 OUTPUT = os.path.join("tests", "Hearthpulse.Tests", "Fixtures", "Effects", "effect-card-texts.json")
 EFFECTS = os.path.join("src", "Hearthpulse.Core", "Battlegrounds", "Effects")
 
@@ -66,6 +73,12 @@ def effect_ids(root, tokens):
     return ids
 
 
+def pool_ids(cards):
+    return {c["id"] for c in cards
+            if c.get("isBattlegroundsPoolMinion") or c.get("isBattlegroundsPoolSpell") or c.get("battlegroundsTimewarpCard")
+            or c["id"].startswith(NEW_SET_PREFIXES)}
+
+
 def main(argv):
     args = [a for a in argv[1:] if not a.startswith("--")]
     source = ""
@@ -82,7 +95,7 @@ def main(argv):
     by_dbf = {c.get("dbfId"): c for c in cards}
 
     tokens = token_ids(root)
-    wanted = effect_ids(root, tokens) | set(tokens.values()) | set(EXTRA_IDS)
+    wanted = effect_ids(root, tokens) | set(tokens.values()) | set(EXTRA_IDS) | pool_ids(cards)
 
     out = {}
     missing = []

@@ -44,7 +44,8 @@ public sealed partial class Fight
     private const int CapturedSummonEntry = 16;
     private const int SimSummonEntry = 1 << 30;
 
-    private const Hook DamageHooks = Hook.Damaged | Hook.FriendlyDealtDamage | Hook.Kill | Hook.ShieldLost | Hook.FriendlyDamaged | Hook.VenomLost;
+    private const Hook DamageHooks = Hook.Damaged | Hook.FriendlyDealtDamage | Hook.Kill | Hook.ShieldLost | Hook.FriendlyDamaged | Hook.VenomLost
+                                     | Hook.FriendlyShieldPrevented;
 
     private EffectRegistry _registry;
     private List<string>? _log;

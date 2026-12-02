@@ -24,16 +24,46 @@ public sealed partial class Fight
         RefreshUnit(target);
     }
 
+    /// <summary>
+    /// Gives keywords. Each Bonus Keyword the minion did not have (<see cref="BonusKeywords"/>) then raises "whenever a
+    /// friendly minion gains a Bonus Keyword" (<see cref="CombatEffect.OnFriendlyGainedBonusKeyword"/>) once, in the order
+    /// Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient. Keywords a minion is summoned with do not (they are not
+    /// given), nor a Divine Shield that holds for another hit (<see cref="KeepDivineShield"/>).
+    /// </summary>
     public void GiveKeywords(Unit target, Keyword keywords)
     {
+        var had = BonusKeywords.Of(target);
         if ((keywords & Keyword.Taunt) != 0) target.Taunt = true;
         if ((keywords & Keyword.DivineShield) != 0) target.DivineShield = true;
         if ((keywords & Keyword.Poisonous) != 0) target.Poisonous = true;
         if ((keywords & Keyword.Venomous) != 0) target.Venomous = true;
         if ((keywords & Keyword.Reborn) != 0) target.Reborn = true;
         if ((keywords & Keyword.Stealth) != 0) target.Stealth = true;
+        if ((keywords & Keyword.Resilient) != 0) target.Resilient = true;
         if ((keywords & Keyword.Windfury) != 0) target.AttacksPerTurn = Math.Max(target.AttacksPerTurn, 2);
         if ((keywords & Keyword.MegaWindfury) != 0) target.AttacksPerTurn = Math.Max(target.AttacksPerTurn, 4);
+        // What this call gave, before Refresh hooks adjust state-dependent keywords ("Taunt while it has Divine Shield").
+        var gained = BonusKeywords.Of(target) & ~had;
+        RefreshUnit(target);
+        if (gained != Keyword.None && target.IsOnBoard && (target.Side.Hooks & Hook.FriendlyGainedBonusKeyword) != 0)
+        {
+            foreach (var keyword in BonusKeywords.HookOrder)
+            {
+                if ((gained & keyword) != 0)
+                {
+                    Raise(target.Side, Hook.FriendlyGainedBonusKeyword, target, amount: (int)keyword);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// A Divine Shield that takes several hits stays up after a hit (the engine broke it; this hands it back): it holds
+    /// rather than being gained again, so no "gains a Bonus Keyword" hook sees it.
+    /// </summary>
+    public void KeepDivineShield(Unit target)
+    {
+        target.DivineShield = true;
         RefreshUnit(target);
     }
 
@@ -45,6 +75,7 @@ public sealed partial class Fight
         if ((keywords & Keyword.Venomous) != 0) target.Venomous = false;
         if ((keywords & Keyword.Reborn) != 0) target.Reborn = false;
         if ((keywords & Keyword.Stealth) != 0) target.Stealth = false;
+        if ((keywords & Keyword.Resilient) != 0) target.Resilient = false;
         if ((keywords & (Keyword.Windfury | Keyword.MegaWindfury)) != 0) target.AttacksPerTurn = 1;
         RefreshUnit(target);
     }

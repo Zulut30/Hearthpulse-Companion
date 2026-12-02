@@ -26,7 +26,10 @@ internal static class Deity
     /// <summary>Friendly Aberrations that must die in one combat to awaken the Deity.</summary>
     public const int AberrationDeathsToAwaken = 4;
 
-    public static bool IsDeity(string cardId) => cardId == Tokens.CThunId || cardId == Tokens.YShaarjId;
+    /// <summary>N'Zoth (season 15 Deity), kept here rather than in <see cref="Tokens"/>.</summary>
+    public const string NZothId = "BGFYM_009";
+
+    public static bool IsDeity(string cardId) => cardId == Tokens.CThunId || cardId == Tokens.YShaarjId || cardId == NZothId;
 
     /// <summary>The sleeping Deity holder of a side (an off-board extra), or null when the side has no registered Deity.</summary>
     public static Unit? Holder(Side side)
