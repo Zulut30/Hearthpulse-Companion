@@ -44,6 +44,7 @@ public sealed class Unit
         Reborn = spec.Reborn;
         AttacksPerTurn = Math.Max(1, spec.AttacksPerTurn);
         Stealth = spec.Stealth;
+        Resilient = spec.Resilient;
         Counter = spec.ScriptData1;
         Counter2 = spec.ScriptData2;
         AvengeCount = 0;
@@ -113,6 +114,9 @@ public sealed class Unit
 
     public bool Stealth { get; set; }
 
+    /// <summary>Resilient (season 15): takes half damage when attacked.</summary>
+    public bool Resilient { get; set; }
+
     public int AttacksPerTurn { get; set; }
 
     /// <summary>Free per-fight state for effects. Starts at the captured TAG_SCRIPT_DATA_NUM_1 (0 for summoned units).</summary>
@@ -168,6 +172,7 @@ public sealed class Unit
     public Keyword Keywords =>
         (Taunt ? Keyword.Taunt : 0) | (DivineShield ? Keyword.DivineShield : 0) | (Poisonous ? Keyword.Poisonous : 0)
         | (Venomous ? Keyword.Venomous : 0) | (Reborn ? Keyword.Reborn : 0) | (Stealth ? Keyword.Stealth : 0)
+        | (Resilient ? Keyword.Resilient : 0)
         | (AttacksPerTurn >= 4 ? Keyword.MegaWindfury : AttacksPerTurn >= 2 ? Keyword.Windfury : 0);
 
     /// <summary>Its card effect first, then enchantment effects and effects gained in combat.</summary>
@@ -238,6 +243,7 @@ public sealed class Unit
             Reborn = Reborn,
             AttacksPerTurn = AttacksPerTurn,
             Stealth = Stealth,
+            Resilient = Resilient,
             MaxHealth = MaxHealth,
             Tribes = Tribes,
         };

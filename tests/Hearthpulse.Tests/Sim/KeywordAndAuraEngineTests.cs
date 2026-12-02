@@ -17,7 +17,7 @@ namespace Hearthpulse.Tests.Sim;
 public sealed class KeywordAndAuraEngineTests
 {
     private const Keyword All = Keyword.Taunt | Keyword.DivineShield | Keyword.Poisonous | Keyword.Venomous | Keyword.Reborn
-                                | Keyword.Stealth | Keyword.MegaWindfury;
+                                | Keyword.Stealth | Keyword.MegaWindfury | Keyword.Resilient;
 
     private static FightResult Stall(SimMinion ours, SimMinion theirs, params Type[] effects) =>
         Fight(Side(ours), Side(theirs), oursFirst: true, Only(effects));
@@ -98,6 +98,26 @@ public sealed class KeywordAndAuraEngineTests
         Assert.Equal(1, result.Outcome);
         Assert.Equal(3, result.Lines("their B ").Count(l => l.Contains(" takes 1 from our A", StringComparison.Ordinal)));
         Assert.Equal(50, Assert.Single(result.Ours).Health);
+    }
+
+    [Fact]
+    public void A_shield_that_absorbs_a_hit_reports_the_damage_it_prevented_after_the_shield_loss()
+    {
+        // Our A 5/50 hits their shielded S: the shield takes the 5; A then kills S. The effect damage hook on S never sees 5.
+        var result = Fight(Side(Minion(5, 50, cardId: "A")), Side(Minion(0, 4, Keyword.DivineShield, "SHIELD_WATCH")), oursFirst: true,
+                           Only(typeof(ShieldWatch)));
+
+        Assert.Equal(["lost SHIELD_WATCH", "prevented 5 on SHIELD_WATCH from A"], result.Lines("lost ").Concat(result.Lines("prevented ")));
+        Assert.True(result.IndexOf("lost SHIELD_WATCH") < result.IndexOf("prevented 5"));
+    }
+
+    [CardEffect("SHIELD_WATCH")]
+    private sealed class ShieldWatch : CombatEffect
+    {
+        public override void OnFriendlyShieldLost(Fight fight, Unit self, Unit unit) => fight.Trace($"lost {unit.CardId}");
+
+        public override void AfterFriendlyShieldPrevented(Fight fight, Unit self, Unit unit, Unit? source, int prevented) =>
+            fight.Trace($"prevented {prevented} on {unit.CardId} from {source?.CardId}");
     }
 
     [CardEffect("STRIP_ALL")]

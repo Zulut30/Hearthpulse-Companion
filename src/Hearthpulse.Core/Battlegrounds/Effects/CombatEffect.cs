@@ -270,6 +270,23 @@ public abstract class CombatEffect
     /// <summary>"Whenever you would summon a minion that doesn't fit in your warband": a summon failed on a full board.</summary>
     public virtual void OnSummonDidNotFit(Fight fight, Unit self) { }
 
+    // ---- Season 15 (patch 37.2) -------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// "Whenever a friendly minion gains a Bonus Keyword": <paramref name="unit"/> (possibly self) was just given
+    /// <paramref name="keyword"/> (one <see cref="BonusKeywords"/> flag) it did not have, by <see cref="Fight.GiveKeywords"/>.
+    /// Once per keyword gained, in the order Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; not for keywords a
+    /// minion is summoned with (tokens, reborn copies), nor for a Divine Shield that holds for another hit.
+    /// </summary>
+    public virtual void OnFriendlyGainedBonusKeyword(Fight fight, Unit self, Unit unit, Keyword keyword) { }
+
+    /// <summary>
+    /// The Divine Shield of <paramref name="unit"/> (possibly self) absorbed a hit from <paramref name="source"/> (null: no
+    /// source): <paramref name="prevented"/> &gt; 0 is the damage it would have taken. Raised with the shield loss, after
+    /// <see cref="OnFriendlyShieldLost"/>.
+    /// </summary>
+    public virtual void AfterFriendlyShieldPrevented(Fight fight, Unit self, Unit unit, Unit? source, int prevented) { }
+
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Hook overrides are found by reflection on effect classes; a trimmed or Native AOT host keeps every member of this assembly (BGSim.Server: TrimmerRootAssembly).")]
     private static Hook ScanHooks(Type type)
     {
@@ -324,6 +341,8 @@ public abstract class CombatEffect
         (nameof(AfterFriendlyVenomLost), Hook.VenomLost),
         (nameof(AfterFriendlyDamaged), Hook.FriendlyDamaged),
         (nameof(OnSummonDidNotFit), Hook.SummonDidNotFit),
+        (nameof(OnFriendlyGainedBonusKeyword), Hook.FriendlyGainedBonusKeyword),
+        (nameof(AfterFriendlyShieldPrevented), Hook.FriendlyShieldPrevented),
     ];
 }
 
@@ -391,6 +410,9 @@ internal enum Hook : long
     VenomLost = 1L << 37,
     FriendlyDamaged = 1L << 38,
     SummonDidNotFit = 1L << 39,
+    // Patch 37.2 (TASK-2026-12-02 package P1): bits 44-47.
+    FriendlyGainedBonusKeyword = 1L << 44,
+    FriendlyShieldPrevented = 1L << 45,
     // Package E7b's bits are 56-60.
     AddedBattlecries = 1L << 56,
 }

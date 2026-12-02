@@ -19,7 +19,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from bgdata import KEYWORDS, MECHANICS, TRIBES, Snapshot, flags  # noqa: E402
+from bgdata import KEYWORDS, MECHANICS, TRIBES, Snapshot, flags, mechanics as printed_mechanics  # noqa: E402
 
 EXCLUDED = {"BG36_360"}  # Dark Paradox
 
@@ -35,7 +35,7 @@ def main(source, target):
     rows.sort(key=lambda r: (r[0], r[1]))
     lines = []
     for tier, card_id, card in rows:
-        mechanics = card.get("mechanics") or []
+        mechanics = printed_mechanics(card)
         name = re.sub(r"[\r\n]", " ", card.get("name", ""))
         lines.append(
             f'        M("{card_id}", {card.get("attack") or 0}, {card.get("health") or 0}, {tier}, '

@@ -73,10 +73,17 @@ public sealed partial record SimMinion(
     /// <summary>Health gained from Blood Gems (tag 4236), see <see cref="BloodGemAttack"/>.</summary>
     public int BloodGemHealth { get; init; }
 
+    /// <summary>
+    /// Resilient (season 15): the KEYWORD_RESILIENT tag at capture, or printed on the card (<see cref="Traits.PrintsResilient"/>).
+    /// Not positional, so a capture file written before patch 37.2 reads it as false.
+    /// </summary>
+    public bool Resilient { get; init; }
+
     /// <summary>Current keywords as flags.</summary>
     public Keyword Keywords =>
         (Taunt ? Keyword.Taunt : 0) | (DivineShield ? Keyword.DivineShield : 0) | (Poisonous ? Keyword.Poisonous : 0)
         | (Venomous ? Keyword.Venomous : 0) | (Reborn ? Keyword.Reborn : 0) | (Stealth ? Keyword.Stealth : 0)
+        | (Resilient ? Keyword.Resilient : 0)
         | (AttacksPerTurn >= 4 ? Keyword.MegaWindfury : AttacksPerTurn >= 2 ? Keyword.Windfury : 0);
 
     /// <summary>
@@ -103,6 +110,7 @@ public sealed partial record SimMinion(
             BaseHealth = health,
             BaseKeywords = keywords,
             Mechanics = mechanics,
+            Resilient = (keywords & Keyword.Resilient) != 0,
         };
 }
 

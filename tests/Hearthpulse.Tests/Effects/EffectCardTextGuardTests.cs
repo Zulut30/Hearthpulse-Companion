@@ -13,15 +13,21 @@ namespace Hearthpulse.Tests.Sim;
 /// <c>Fixtures/Effects/effect-card-texts.json</c>. After a balance patch: regenerate the fixture with
 /// <c>python3 -I tools/effects/gen_effect_texts.py &lt;cards.json&gt;</c> (HearthstoneJSON latest enUS), run this test, fix the
 /// effects it names and their rows. Offline and deterministic: the test never reads the network.
+/// <para>
+/// When parallel packages update the effects for one patch (TASK-2026-12-02, patch 37.2), the fixture is regenerated once
+/// and each package keeps its rows in its own partial file (<c>EffectCardTextGuardTests.&lt;Package&gt;.cs</c>): new rows in
+/// <c>…Rows()</c>, the ids still stale on the new fixture in <c>…Pending()</c>. A pending id is skipped by the comparisons
+/// until its package fixes the effect and the row, then removed from the list (a pending id that matches fails).
+/// </para>
 /// </summary>
-public sealed class EffectCardTextGuardTests
+public sealed partial class EffectCardTextGuardTests
 {
     /// <summary>
     /// The card text each effect in Effects/attack, deaths, ongoing, spells, timewarped, rewards, anomalies, player,
     /// quests and secrets implements, with the numbers its code uses: the normal card and the golden card (hero powers and trinkets have
-    /// none). Every registered card id of those folders has a row (a new effect adds one).
+    /// none). Every registered card id of those folders has a row here or in a package's partial file (a new effect adds one).
     /// </summary>
-    private static readonly (string Id, string Normal, string? Golden)[] Rows =
+    private static readonly (string Id, string Normal, string? Golden)[] BaseRows =
     [
         // attack/
         ("BG20_104", "Rally: This plays a Blood Gem on all your other minions.", "Rally: This plays 2 Blood Gems on all your other minions."),
@@ -442,6 +448,20 @@ public sealed class EffectCardTextGuardTests
         ("BG34_Giant_201", "Whenever every third friendly Timewarped Boar dies, get a random Golden Beast.", "Whenever every third friendly Timewarped Boar dies, get 2 random Golden Beasts."),
     ];
 
+    private static readonly (string Id, string Normal, string? Golden)[] Rows =
+        [.. BaseRows, .. Engine37Rows(), .. Pool37Rows(), .. Timewarped37Rows()];
+
+    /// <summary>Ids of rows and tokens that are stale on the fixture until their package fixes them (skipped by the comparisons).</summary>
+    private static readonly HashSet<string> Pending = [.. Engine37Pending(), .. Pool37Pending(), .. Timewarped37Pending()];
+
+    /// <summary>Each package's pending ids with the file that lists them.</summary>
+    private static readonly (string File, string[] Ids)[] PendingLists =
+    [
+        ("EffectCardTextGuardTests.Engine37.cs", Engine37Pending()),
+        ("EffectCardTextGuardTests.Pool37.cs", Pool37Pending()),
+        ("EffectCardTextGuardTests.Timewarped37.cs", Timewarped37Pending()),
+    ];
+
     /// <summary>Tokens the effects summon with printed stats from <see cref="Tokens"/>: card id and factory.</summary>
     private static readonly (string Id, Func<bool, SimMinion> Make)[] TokenStats =
     [
@@ -478,31 +498,11 @@ public sealed class EffectCardTextGuardTests
     public void Every_effect_number_still_appears_in_the_latest_card_text()
     {
         var stale = new List<string>();
-        foreach (var (id, normal, golden) in Rows)
+        foreach (var row in Rows)
         {
-            if (!Cards.Value.TryGetValue(id, out var card))
+            if (!Pending.Contains(row.Id))
             {
-                stale.Add($"{id}: not in the fixture (regenerate it with tools/effects/gen_effect_texts.py)");
-                continue;
-            }
-
-            if (!card.Text.Contains(normal, StringComparison.Ordinal))
-            {
-                stale.Add($"{id} {card.Name}: expected \"{normal}\", card says \"{card.Text}\"");
-            }
-
-            if (golden is null)
-            {
-                continue;
-            }
-
-            if (card.Golden is not { } goldenCard)
-            {
-                stale.Add($"{id} {card.Name}: no golden card in the fixture");
-            }
-            else if (!goldenCard.Text.Contains(golden, StringComparison.Ordinal))
-            {
-                stale.Add($"{id} {card.Name} (golden): expected \"{golden}\", card says \"{goldenCard.Text}\"");
+                CompareText(stale, row);
             }
         }
 
@@ -515,15 +515,52 @@ public sealed class EffectCardTextGuardTests
         var stale = new List<string>();
         foreach (var (id, make) in TokenStats)
         {
-            var card = Cards.Value[id];
-            Compare(stale, $"{id} {card.Name}", make(false), card.Attack, card.Health);
-            if (card.Golden is { } golden)
+            if (!Pending.Contains(id))
             {
-                Compare(stale, $"{id} {card.Name} (golden)", make(true), golden.Attack, golden.Health);
+                CompareStats(stale, id, make);
             }
         }
 
         Assert.Empty(stale);
+    }
+
+    [Fact]
+    public void Every_pending_id_is_still_stale()
+    {
+        var fixedIds = new List<string>();
+        foreach (var (file, ids) in PendingLists)
+        {
+            foreach (var id in ids)
+            {
+                var stale = new List<string>();
+                foreach (var row in Rows.Where(row => row.Id == id))
+                {
+                    CompareText(stale, row);
+                }
+
+                foreach (var (_, make) in TokenStats.Where(token => token.Id == id))
+                {
+                    CompareStats(stale, id, make);
+                }
+
+                if (stale.Count == 0)
+                {
+                    fixedIds.Add($"{id}: matches the card now (fixed): remove it from {file}");
+                }
+            }
+        }
+
+        Assert.Empty(fixedIds);
+    }
+
+    [Fact]
+    public void Every_pending_id_has_a_row_or_token()
+    {
+        var known = Rows.Select(row => row.Id).Concat(TokenStats.Select(token => token.Id)).ToHashSet(StringComparer.Ordinal);
+        var listed = PendingLists.SelectMany(list => list.Ids).ToList();
+
+        Assert.Empty(listed.Where(id => !known.Contains(id)).Order(StringComparer.Ordinal));
+        Assert.Equal(listed.Count, Pending.Count);
     }
 
     [Fact]
@@ -553,6 +590,45 @@ public sealed class EffectCardTextGuardTests
             .Order(StringComparer.Ordinal);
 
         Assert.Empty(unguarded);
+    }
+
+    private static void CompareText(List<string> stale, (string Id, string Normal, string? Golden) row)
+    {
+        var (id, normal, golden) = row;
+        if (!Cards.Value.TryGetValue(id, out var card))
+        {
+            stale.Add($"{id}: not in the fixture (regenerate it with tools/effects/gen_effect_texts.py)");
+            return;
+        }
+
+        if (!card.Text.Contains(normal, StringComparison.Ordinal))
+        {
+            stale.Add($"{id} {card.Name}: expected \"{normal}\", card says \"{card.Text}\"");
+        }
+
+        if (golden is null)
+        {
+            return;
+        }
+
+        if (card.Golden is not { } goldenCard)
+        {
+            stale.Add($"{id} {card.Name}: no golden card in the fixture");
+        }
+        else if (!goldenCard.Text.Contains(golden, StringComparison.Ordinal))
+        {
+            stale.Add($"{id} {card.Name} (golden): expected \"{golden}\", card says \"{goldenCard.Text}\"");
+        }
+    }
+
+    private static void CompareStats(List<string> stale, string id, Func<bool, SimMinion> make)
+    {
+        var card = Cards.Value[id];
+        Compare(stale, $"{id} {card.Name}", make(false), card.Attack, card.Health);
+        if (card.Golden is { } golden)
+        {
+            Compare(stale, $"{id} {card.Name} (golden)", make(true), golden.Attack, golden.Health);
+        }
     }
 
     private static void Compare(List<string> stale, string label, SimMinion token, int? attack, int? health)

@@ -15,14 +15,34 @@ public sealed class RelevanceTests
         // (Murcules, Bassgill, Rot Hide Gnoll: back in the pool of 37.0.2). Fishbait, Tide Oracle Morgl and Water Droplet
         // are additions too, but Origin.Token: the data API has them out of the Tavern pool (seen on boards). Very Hungry
         // Winterfinner and Tarecgosa were relabelled Relevant on 2026-11-19 (real fights: hand buff, golden doubles gains).
-        Assert.Equal(305, pool.Count);
-        Assert.Equal(70, pool.Count(r => r.Relevance == Relevance.Relevant));
+        // Patch 37.2 (2026-12-02): 107 new and returning pool minions labelled by hand (R10 of the task card), 36 Relevant.
+        Assert.Equal(412, pool.Count);
+        Assert.Equal(106, pool.Count(r => r.Relevance == Relevance.Relevant));
         Assert.Equal(Origin.Token, CombatRelevance.Find("BG36_205")?.Origin);
         Assert.Equal(Relevance.Relevant, CombatRelevance.Find("BG27_023_G")?.Relevance);
         Assert.Equal(Relevance.Relevant, CombatRelevance.Find("BG26_350")?.Relevance);
         Assert.Equal(Relevance.Relevant, CombatRelevance.Find("BG25_013_G")?.Relevance);
         Assert.All(pool, r => Assert.NotEqual(string.Empty, r.GoldenCardId));
-        Assert.Equal("37.0.2.256589", CombatRelevance.Patch);
+        Assert.Equal("37.2.0.258741", CombatRelevance.Patch);
+    }
+
+    [Theory]
+    [InlineData("BG37_042", Relevance.Relevant, "MISSION_DEATHS")] // Crypt Crawler [бой]
+    [InlineData("BG37_887_G", Relevance.Relevant, "BONUS_KEYWORD_TRIGGER")] // golden Driftaway Djinni [бой]
+    [InlineData("BG37_018", Relevance.Relevant, "SOC_PERSISTENT")] // Prototype Builder: once you have space each combat
+    [InlineData("BG37_006", Relevance.None, "ATTACKED_TAVERN")] // Nonchalant Napper [рука]
+    [InlineData("BG37_863", Relevance.None, "MISSION_TAVERN")] // Greymist Infiltrator [рука]
+    [InlineData("BG37_005", Relevance.Keywords, "KEYWORDS")] // Hardy Felhound: Resilient only
+    [InlineData("BG37_325", Relevance.None, "BATTLECRY")] // Young Mukla: out of scope
+    [InlineData("BG22_402", Relevance.Resolved, "SOC")] // Mantid Queen: back in the pool, Start of Combat
+    [InlineData("BG37_Giant_811", Relevance.Relevant, "BLOOD_GEM_KEYWORD")] // Timewarped Endurer: hand label over the heuristic
+    [InlineData("BG37_Giant_302", Relevance.None, "DR_TAVERN")] // Timewarped Cub [рука]
+    [InlineData("BGFYM_009", Relevance.Relevant, "TOKEN")] // N'Zoth, the season's Deity
+    public void Patch_37_2_cards_carry_their_hand_labels(string cardId, Relevance relevance, string category)
+    {
+        var row = CombatRelevance.Find(cardId);
+        Assert.NotNull(row);
+        Assert.Equal((relevance, category), (row.Relevance, row.Category));
     }
 
     [Theory]
@@ -58,6 +78,15 @@ public sealed class RelevanceTests
     [InlineData("<b>Deathrattle:</b> Get a Blood Gem.", false)]
     [InlineData("At the end of your turn, give adjacent minions +1 Attack.", false)]
     [InlineData("<b>Rally:</b> Get a random Bounty.", false)]
+    [InlineData("Once you have space each combat, summon an Ancestral Automaton.", true)]
+    [InlineData("Whenever a friendly minion gains a <b>Bonus Keyword</b>, gain +3/+4.", true)]
+    [InlineData("<b>Mission:</b> Once 18 friendly minions die, your Undead have +10 Attack this game. <i>(18 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Once this takes 20 damage, get a Big Brann Play. <i>(20 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Once 5 friendly minions lose <b>Divine Shield</b>, get two random Magnetic Mechs. <i>(5 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Once 8 spells are cast on this, your Blood Gems give an extra +2/+3 this game. <i>(8 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Once this deals 60 damage, get a random Tier 7 minion. <i>(60 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Buy 5 cards to <b>Discover</b> a Tier 4 minion. <i>(5 left!)</i>", false)]
+    [InlineData("<b>Mission:</b> Once this minion survives combat, get a Triple Reward.", false)]
     public void Unknown_english_cards_use_the_text_heuristic(string text, bool relevant)
     {
         var card = new Card { Id = "BG99_NEW", Text = text, Mechanics = ["DEATHRATTLE"] };

@@ -49,7 +49,7 @@ internal abstract class MultiHitShield : CombatEffect
         if (--state.Remaining > 0 && self.IsOnBoard)
         {
             if (fight.Tracing) fight.Trace($"{self} Divine Shield holds ({state.Remaining} hits left)");
-            fight.GiveKeywords(self, Keyword.DivineShield);
+            fight.KeepDivineShield(self);
         }
     }
 }

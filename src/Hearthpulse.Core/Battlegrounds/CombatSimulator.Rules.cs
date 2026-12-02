@@ -92,6 +92,7 @@ public sealed partial record SimMinion
             TechLevel = TechLevel,
             ScriptData1 = fixedScriptData ? ScriptData1 : 0,
             ScriptData2 = fixedScriptData ? ScriptData2 : 0,
+            Resilient = (keywords & Keyword.Resilient) != 0,
         };
     }
 }

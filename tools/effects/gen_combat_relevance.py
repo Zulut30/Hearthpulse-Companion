@@ -40,6 +40,8 @@ import sys
 
 COMBAT_VERB = (r"(Summon|summon|Trigger|trigger|Give|give|Gain|gain|Deal|deal|Destroy|destroy|Remove|remove|Cast|cast|"
                r"plays? \d* ?(a )?Blood Gem|Reborn|Divine Shield|Attack|have \+|Blood \|4)")
+MISSION = (r"Mission: Once (\d+ friendly [A-Za-z ]+ (die|lose Divine Shield)|this is attacked|this (deals|takes) \d+ damage|"
+           r"\d+ spells are cast on this|friendly minions gain Bonus Keywords)")
 NOT_COMBAT = (r"^(Get|get|Add|You and your teammate|Your teammate|Reduce|Your Tavern spells|Gain \d+ free|"
               r"Gain .*Refresh|Give minions in the Tavern|After the Tavern)")
 
@@ -73,12 +75,16 @@ def needs_sim(raw):
     if re.search(r"is Reborn|deals damage, gain|that died this (game|combat)|Deathrattle you've triggered|Deathrattles trigger|"
                  r"while this has Divine Shield|Once this reaches", t):
         reasons.append("dynamic")
-    if re.search(r"rest of this combat|When you have space|attack immediately", t):
+    if re.search(r"rest of this combat|(When|Once) you have space|attack immediately", t):
         reasons.append("persistent_soc")
     # Additions (not in the research heuristic): damage taken, kills and friendly deaths during combat.
     if re.search(r"(Whenever|After) this takes damage|(Whenever|After) this kills|attacks and kills|"
-                 r"(Whenever|After) a friendly [A-Za-z ]*dies|loses Divine Shield", t):
+                 r"(Whenever|After) a friendly [A-Za-z ]*dies|loses Divine Shield|friendly minions? gains? (a )?Bonus Keywords?", t):
         reasons.append("combat_trigger")
+    # Season 15 missions whose progress moves in combat (patch 37.2): deaths, lost shields, attacks, damage, spells,
+    # gained keywords. A mission of the Tavern (buy, play, end of turn) or "survives combat" is not one.
+    if re.search(MISSION, t):
+        reasons.append("mission")
     return reasons
 
 
@@ -160,7 +166,7 @@ def main():
         old = heuristic.get(card["id"])
         category = old[3] if old and old[2] == relevance else "TIMEWARPED_" + (
             reasons[0].upper() if reasons else "START_OF_COMBAT" if start_of_combat else "OTHER")
-        if old and old[2] != relevance:
+        if old and old[2] != relevance and card["id"] not in seen:  # a hand label (additions) keeps its own
             relabelled.append((card["id"], card.get("name", ""), old[2], relevance))
         add(card["id"], data.golden_id(card["id"]) or (old[1] if old else ""), relevance, category, card.get("name", ""), "heuristic")
     for row in heuristic.values():

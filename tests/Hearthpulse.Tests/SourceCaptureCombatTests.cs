@@ -312,7 +312,8 @@ public sealed class SourceCaptureCombatTests : IDisposable
         // A new tribe, keyword or mechanic bit, marker, card value or player counter needs this record, the decoder and
         // the pool in the same change; until then a fight that has it would be left out.
         Assert.All(Enum.GetValues<Tribe>(), t => Assert.Equal(0, (int)t & ~SourceCaptureCombat.TribeMask));
-        Assert.All(Enum.GetValues<Keyword>(), k => Assert.Equal(0, (int)k & ~SourceCaptureCombat.BaseKeywordMask));
+        // Resilient (season 15, patch 37.2) is not on the wire yet: TASK-2026-12-02 keeps the source capture's keyword schema.
+        Assert.All(Enum.GetValues<Keyword>().Where(k => k != Keyword.Resilient), k => Assert.Equal(0, (int)k & ~SourceCaptureCombat.BaseKeywordMask));
         Assert.All(Enum.GetValues<CardMechanic>(), m => Assert.Equal(0, (int)m & ~SourceCaptureCombat.MechanicMask));
         Assert.Equal(CombatRelevance.EffectMarkers(_ => true), SourceCaptureCombat.Markers);
         // Every card value effects read leaves, Avenge (X) and its progress on hero powers and trinkets (SCORE_VALUE_1/2)

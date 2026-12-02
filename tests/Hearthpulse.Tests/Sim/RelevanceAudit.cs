@@ -44,7 +44,7 @@ internal static partial class RelevanceAudit
         ("triggers_effects", Rx(@"\b(trigger|triggers|triggered) (a |an |your )?(friendly )?(Deathrattle|Rally|Avenge)")),
         ("card_to_hand", Rx(@"\b(whenever|after|when)\b[^.]*\b(a card is|cards are) added to your hand\b")),
         ("combat", Rx(@"\bcombats?\b")),
-        ("space", Rx(@"\bwhen you have space\b")),
+        ("space", Rx(@"\b(when|once) you have space\b")), // "Once you have space each combat" since patch 37.2
     ];
 
     /// <summary>Lasting rules a sentence can set (auras, doubled triggers, damage to heroes).</summary>

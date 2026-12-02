@@ -143,7 +143,7 @@ internal sealed class AutodefenseMatrix : SecretEffect
         state.Minion = null;
         if (unit.IsAlive)
         {
-            fight.GiveKeywords(unit, Keyword.DivineShield);
+            fight.KeepDivineShield(unit);
         }
     }
 

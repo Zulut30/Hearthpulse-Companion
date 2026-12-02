@@ -19,6 +19,9 @@ namespace Hearthpulse.Bench;
 /// Inputs: the card data snapshot named by <c>HP_BENCH_BGDATA</c> (tools/effects/fetch_bg_data.py: HearthstoneJSON enUS
 /// and the Hearthpulse data API v1 libraries with <c>in_pool</c>; the same data the effect tables are generated from) and
 /// hsbg.cards from the data folder copy (HEARTHPULSE_DATA) for what the API has no pool flag for (heroes, Timewarped).
+/// Timewarped rows: the API's library and HearthstoneJSON's <c>battlegroundsTimewarpCard</c> together (the flag also marks
+/// earlier seasons' cards); trinkets left the rotation in patch 37.2 while the API still flags them, so their pool is not
+/// confirmed (task bgsim-37-2, R12).
 /// </summary>
 internal static class SimMatrix
 {
@@ -63,14 +66,41 @@ internal static class SimMatrix
         using var http = Http();
         var hsbg = BgCardDb.LoadAsync(http).GetAwaiter().GetResult();
         var meta = ReadMeta(Path.Combine(snapshot, "snapshot.json"));
-        var (heroPowerDbf, rawDarkGifts) = ReadRawCards(raw);
+        var (heroPowerDbf, rawDarkGifts, rawTimewarped) = ReadRawCards(raw);
         List<Item> Library(string name) => ReadLibrary(Path.Combine(snapshot, $"api-{name}.json"));
         var apiCards = Library("cards");
         var apiById = apiCards.GroupBy(i => i.Id, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
 
         string HsbgPool(string id) => hsbg.Count == 0 ? Unconfirmed : hsbg.Get(id) is not null ? Yes : OutOfPool;
+        // hsbg.cards lists today's Timewarped Tavern but not all of it (Timewarped Looter of 37.2 is missing): a Timewarped
+        // minion it does not list is "not confirmed" rather than out of the pool, so the matrix still counts it.
+        string TimewarpedPool(string id) => HsbgPool(id) == OutOfPool ? Unconfirmed : HsbgPool(id);
         string PoolOf(Item item) => item.InPool is { } inPool ? inPool ? Yes : OutOfPool : HsbgPool(item.Id);
         bool IsDuos(string id) => id.StartsWith("BGDUO", StringComparison.Ordinal) || hsbg.Get(id)?.IsDuosOnly == true;
+
+        // The API names some cards only "blizzard:<dbfId>" (the season's new Timewarped at 258741): counted, so none is lost
+        // silently; a golden dbfId gives its normal card.
+        var blizzard = new HashSet<string>(StringComparer.Ordinal);
+        var blizzardGolden = new HashSet<string>(StringComparer.Ordinal);
+        var blizzardUnknown = new HashSet<string>(StringComparer.Ordinal);
+        Card? CardOf(Item item)
+        {
+            var card = SnapshotCards.Resolve(cards, item.Id, out var golden);
+            if (item.Id.StartsWith(SnapshotCards.BlizzardPrefix, StringComparison.Ordinal))
+            {
+                blizzard.Add(item.Id);
+                if (card is null)
+                {
+                    blizzardUnknown.Add(item.Id);
+                }
+                else if (golden)
+                {
+                    blizzardGolden.Add(item.Id);
+                }
+            }
+
+            return card;
+        }
 
         var rows = new List<Row>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -93,9 +123,9 @@ internal static class SimMatrix
         {
             foreach (var item in Library(library))
             {
-                if (cards.Get(item.Id) is { } card)
+                if (CardOf(item) is { } card)
                 {
-                    Add(kind, card, PoolOf(item));
+                    Add(kind, card, kind == CoverageKind.Trinket ? TrinketPool(PoolOf(item)) : PoolOf(item));
                 }
             }
         }
@@ -111,25 +141,28 @@ internal static class SimMatrix
 
         foreach (var item in poolMinions.Where(i => !i.DuosOnly))
         {
-            if (cards.Get(item.Id) is { } card)
+            if (CardOf(item) is { } card)
             {
                 Add(CoverageKind.Minion, card, PoolOf(item));
             }
         }
 
-        // Timewarped minions: the API's library has no pool flag; hsbg.cards lists the current ones.
-        foreach (var item in Library("timewarped-cards").Where(i => i.Type == "minion"))
+        // Timewarped minions: the rows are the API's library (no pool flag) and HearthstoneJSON's Timewarped flag together; the
+        // flag marks every season's Timewarped, so hsbg.cards says which are in today's Timewarped Tavern.
+        var apiTimewarped = Library("timewarped-cards").Where(i => i.Type == "minion").Select(CardOf).OfType<Card>().ToList();
+        var flaggedTimewarped = rawTimewarped.Select(cards.Get).OfType<Card>().ToList();
+        var timewarped = apiTimewarped.Concat(flaggedTimewarped).DistinctBy(c => c.Id).ToList();
+        foreach (var card in timewarped)
         {
-            if (cards.Get(item.Id) is { } card)
-            {
-                Add(CoverageKind.Minion, card, HsbgPool(item.Id), note: "Timewarped");
-            }
+            Add(CoverageKind.Minion, card, TimewarpedPool(card.Id), note: "Timewarped");
         }
+
+        Console.WriteLine($"[matrix] timewarped: api {apiTimewarped.Count}, flag {flaggedTimewarped.Count}, union {timewarped.Count}");
 
         // Duos-only Tavern cards (minions and spells).
         foreach (var item in apiCards.Where(i => i.DuosOnly && i.InPool == true))
         {
-            if (cards.Get(item.Id) is { } card)
+            if (CardOf(item) is { } card)
             {
                 Add(CoverageKind.DuosOnly, card, Yes, note: item.Type == "spell" ? "заклинание" : null);
             }
@@ -138,7 +171,7 @@ internal static class SimMatrix
         // Minions seen on boards this patch (the API's community stats): tokens and generated minions no pool flag names.
         foreach (var item in Library("minions-seen"))
         {
-            if (cards.Get(item.Id) is { Type: "MINION" } card)
+            if (CardOf(item) is { Type: "MINION" } card)
             {
                 Add(CoverageKind.Minion, card, Yes, note: "на досках этого патча (статистика API), не в пуле таверны");
             }
@@ -189,7 +222,7 @@ internal static class SimMatrix
         AddLibrary(CoverageKind.Trinket, "trinkets");
         foreach (var card in cards.All.Where(c => c.Type == "BATTLEGROUND_TRINKET"))
         {
-            Add(CoverageKind.Trinket, card, HsbgPool(card.Id));
+            Add(CoverageKind.Trinket, card, TrinketPool(HsbgPool(card.Id)));
         }
 
         // Dark Gifts: the spell is offered, the enchantment it leaves on the minion is what the simulator sees.
@@ -201,7 +234,7 @@ internal static class SimMatrix
 
         foreach (var item in gifts)
         {
-            if (cards.Get(item.Id) is not { } gift)
+            if (CardOf(item) is not { } gift)
             {
                 continue;
             }
@@ -227,7 +260,7 @@ internal static class SimMatrix
         // today's game when one of their casters is.
         foreach (var item in apiCards.Where(i => i.Type == "spell" && i.InPool == true && !i.DuosOnly))
         {
-            if (cards.Get(item.Id) is { } card)
+            if (CardOf(item) is { } card)
             {
                 Add(CoverageKind.Spell, card, Yes);
             }
@@ -264,6 +297,8 @@ internal static class SimMatrix
 
         var path = Path.Combine(RepoRoot(), "docs", "bg-sim-matrix.md");
         File.WriteAllText(path, Markdown(rows, cards, meta, hsbg.Count > 0), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        Console.WriteLine($"[matrix] blizzard:<dbfId> ids: {blizzard.Count}, golden made normal {blizzardGolden.Count}, unknown " +
+                          $"{blizzardUnknown.Count}{(blizzardUnknown.Count > 0 ? ": " + string.Join(", ", blizzardUnknown.Order(StringComparer.Ordinal)) : string.Empty)}");
         Console.WriteLine($"[matrix] {rows.Count} rows -> {path}");
         var audit = Path.Combine(RepoRoot(), "tests", "Hearthpulse.Tests", "Fixtures", "SimAudit", "matrix-cards.json.gz");
         WriteAuditFixture(audit, rows, heroes, cards, meta);
@@ -337,6 +372,12 @@ internal static class SimMatrix
         buffer.CopyTo(gz);
     }
 
+    /// <summary>
+    /// A trinket's pool: trinket offers left the rotation in patch 37.2 (Timewarped Tavern on turns 6 and 9), while the API
+    /// still flags 241 trinkets <c>in_pool</c>; old logs and captures hold them, so their rows stay, "not confirmed".
+    /// </summary>
+    private static string TrinketPool(string pool) => pool == Yes ? Unconfirmed : pool;
+
     /// <summary>The caster ids a "SP_COMBAT_CAST(a,b,+3)" category names (the count of the cut ones is skipped).</summary>
     private static string[] Casters(string category) =>
         category[CombatCast.Length..].TrimEnd(')').Split(',', StringSplitOptions.RemoveEmptyEntries)
@@ -352,7 +393,9 @@ internal static class SimMatrix
         var hsbgSource = hsbgLoaded ? "hsbg.cards (кэш)" : "hsbg.cards недоступен — для героев и Timewarped пул не подтверждён";
         sb.AppendLine(CultureInfo.InvariantCulture,
             $"Таблица релевантности: патч {CombatRelevance.Patch}. Данные карт: HearthstoneJSON enUS, сборка {meta.Build} ({meta.CardsDate}, {cards.Count} карт); " +
-            $"пул: `in_pool` API данных Hearthpulse v1 (снимок {meta.FetchedAt}, `tools/effects/fetch_bg_data.py`), для героев и Timewarped — {hsbgSource}.");
+            $"пул: `in_pool` API данных Hearthpulse v1 (снимок {meta.FetchedAt}, `tools/effects/fetch_bg_data.py`), для героев и Timewarped — {hsbgSource} " +
+            $"(строки Timewarped — библиотека Timewarped API и флаг HearthstoneJSON `battlegroundsTimewarpCard`; Timewarped, которого hsbg.cards " +
+            $"не знает, — «пул не подтверждён»); тринкеты — «пул не подтверждён» (с патча 37.2 их не предлагают, а API ещё помечает `in_pool`).");
         sb.AppendLine();
         sb.AppendLine("Статусы (`SimCoverage`, те же правила, что помечают бой «not simulated»): `no_effect` — текст не меняет бой после " +
                       "снимка; `resolved` — Start of Combat, разрешился до снимка; `implemented` — есть эффект; `missing_effect` — меняет " +
@@ -409,12 +452,16 @@ internal static class SimMatrix
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).Replace('\n', ' ');
 
-    /// <summary>Hero card id → hero power dbfId, and the Dark Gift spell ids (fields CardDb does not keep).</summary>
-    private static (Dictionary<string, int> HeroPowers, List<string> DarkGifts) ReadRawCards(string path)
+    /// <summary>
+    /// Hero card id → hero power dbfId, the Dark Gift spell ids and the Timewarped minions (normal cards with
+    /// <c>battlegroundsTimewarpCard</c>): fields CardDb does not keep.
+    /// </summary>
+    private static (Dictionary<string, int> HeroPowers, List<string> DarkGifts, List<string> Timewarped) ReadRawCards(string path)
     {
         using var doc = JsonDocument.Parse(File.ReadAllBytes(path));
         var heroPowers = new Dictionary<string, int>(StringComparer.Ordinal);
         var gifts = new List<string>();
+        var timewarped = new List<string>();
         foreach (var card in doc.RootElement.EnumerateArray())
         {
             if (!card.TryGetProperty("id", out var id) || id.GetString() is not { } cardId)
@@ -432,9 +479,15 @@ internal static class SimMatrix
             {
                 gifts.Add(cardId);
             }
+
+            if (SnapshotCards.Flag(card, "battlegroundsTimewarpCard")
+                && card.TryGetProperty("type", out var minion) && minion.GetString() == "MINION" && !card.TryGetProperty("battlegroundsNormalDbfId", out _))
+            {
+                timewarped.Add(cardId);
+            }
         }
 
-        return (heroPowers, gifts);
+        return (heroPowers, gifts, timewarped);
     }
 
     /// <summary>The items of an API v1 library file <c>{"data": [...]}</c> (base cards only; golden variants are skipped).</summary>

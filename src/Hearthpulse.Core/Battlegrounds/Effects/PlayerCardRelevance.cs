@@ -2,9 +2,10 @@ namespace Hearthpulse.Core.Battlegrounds.Effects;
 
 /// <summary>
 /// Player-level cards the generated minion table does not cover, labelled by hand from their English card text (patch
-/// 37.0, HearthstoneJSON): hero powers, trinkets and Dark Gift enchantments whose effect acts in a fight after the
-/// boards are captured. A row marked <see cref="Relevance.Relevant"/> without a registered effect makes the fight
-/// "not simulated" (hero powers and trinkets used not to count at all). Dark Gifts whose granted Deathrattle or Rally
+/// 37.0, HearthstoneJSON; checked again against 37.2.0.258741): hero powers, trinkets and Dark Gift enchantments whose
+/// effect acts in a fight after the boards are captured. A row marked <see cref="Relevance.Relevant"/> without a
+/// registered effect makes the fight "not simulated" (hero powers and trinkets used not to count at all). Dark Gifts
+/// whose granted Deathrattle or Rally
 /// only acts in the Tavern are <see cref="Relevance.None"/>: they explain the granted marker on the minion, so it is not
 /// flagged. Start of Combat cards resolved before capture and Tavern-only cards are left out (unknown extras are not
 /// counted). Hero powers: those of heroes in the API's hero list; trinkets: those with a combat trigger found by hand.
@@ -33,6 +34,13 @@ internal static class PlayerCardTable
         Tavern("BG36_MidGameEffect_000t66e", "GIFT_RALLY_TAVERN", "Demonology"),
         Tavern("BG36_MidGameEffect_000t80e", "GIFT_RALLY_TAVERN", "Consanguinity"),
 
+        // ---- Patch 37.2: Cunning Chameleon's Activate leaves Cunning (BG37_321e), a copied Deathrattle until next turn, and
+        // Timewarped Graverobber's leaves Fading Reflection ("Deathrattle: Summon a copy of" the minion it destroyed). Their
+        // source is not in the capture, so they stay missing_input (SimCoverage.InputGaps, R11 of the task bgsim-37-2).
+        Relevant("BG37_321e", "ENCH_DR_COPY", "Cunning"),
+        Relevant("BG37_Giant_825e", "ENCH_DR_COPY", "Fading Reflection"),
+        Relevant("BG37_Giant_825_Ge", "ENCH_DR_COPY", "Fading Reflection"),
+
         // ---- Jim Raynor's Battlecruiser upgrades (relevance audit 2026-11-19): the enchantment an upgrade leaves on the
         // Battlecruiser. The Rally's and the Deathrattle's number is the enchantment's, kept in the capture
         // (SimMinion.EnchantmentValues, format 2; Effects/ongoing/BattlecruiserUpgrades).
@@ -47,7 +55,10 @@ internal static class PlayerCardTable
         Relevant("BG22_HERO_305p", "HP_AVENGE_SUMMON", "Broodmother"),
         Relevant("BG23_HERO_201p", "HP_SPACE_SUMMON", "Tentacular"),
         Relevant("BG20_HERO_100p", "HP_KILL_BUFF", "Glory of Combat"),
-        // Relevance audit 2026-11-19: "When you have space next combat, fire it at a random enemy minion" acts after the
+        // Patch 37.2: "Start of Combat: Destroy it. Once you have space, resummon an exact copy": the copy waits for the
+        // first death phase that leaves room when the board is full (labelled by the text generator before).
+        Relevant("BG25_HERO_103p", "HP_SPACE_SUMMON", "Rapid Reanimation"),
+        // Relevance audit 2026-11-19: "Once you have space next combat, fire it at a random enemy minion" (37.2) acts after the
         // capture when the board is full at Start of Combat; what "fire it" does is not established (no log): the effect
         // reports missing_input then (Effects/player/ProgressCards, LockAndLoad).
         Relevant("BG22_HERO_000p_Alt", "HP_SPACE_FIRE", "Lock and Load"),
@@ -108,5 +119,10 @@ internal static class PlayerCardTable
         // Relevance audit 2026-11-19: an aura that reaches Undead summoned in combat; a summon when there is space.
         Relevant("BG30_MagicItem_989t", "TR_AURA", "Artisanal Urn"),
         Relevant("BG30_MagicItem_303", "TR_SPACE_SUMMON", "Automaton Portrait"),
+        // Patch 37.2: the other "Once you have space" trinkets, labelled by the text generator before.
+        Relevant("BG30_MagicItem_440", "TR_SPACE_SUMMON", "Boom Controller"),
+        Relevant("BG30_MagicItem_822", "TR_SPACE_SUMMON", "Twin Sky Lanterns"),
+        Relevant("BG30_MagicItem_822t2", "TR_SPACE_SUMMON", "Twin Sky Lanterns"),
+        Relevant("BG32_MagicItem_960", "TR_SPACE_SUMMON", "Crocheted Sungill"),
     ];
 }
