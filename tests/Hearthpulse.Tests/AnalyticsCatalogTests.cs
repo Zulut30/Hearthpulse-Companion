@@ -16,7 +16,7 @@ public sealed partial class AnalyticsCatalogTests
     // names its line, its interval, the number its rows are ordered by and how it is withdrawn.
     private static readonly string[] RecordText = ["title", "line", "statistics", "rankable", "withdrawal"];
 
-    // Task contract K5: the twelve record views of wave 2, the metric each computes, its line, and whether its data counts
+    // Task contract K5: the record views of wave 2 and later, the metric each computes, its line, and whether its data counts
     // the rows under the threshold in `suppressed`. A package of wave 2 switches its block (status, rulesVersion, api) and
     // its status line; these pairs do not move, so a metric or its view cannot drop out of the catalog unseen.
     private static readonly (string View, string Metric, string Line, bool Suppressed)[] K5 =
@@ -33,6 +33,9 @@ public sealed partial class AnalyticsCatalogTests
         ("bg-comps", "bg.comp.records", "battlegrounds", true),
         ("bg-tierups", "bg.tierup.records", "battlegrounds", false),
         ("arena-classes", "arena.class.runs", "arena", true),
+        // TASK-2026-12-02-bg-overlay-redesign, contract K4.
+        ("bg-curves", "bg.curve.records", "battlegrounds", true),
+        ("bg-heropower", "bg.heropower.records", "battlegrounds", true),
     ];
 
     // ADR 0014: game records are the main path. Where a capture metric and a record metric describe one product, the
@@ -248,7 +251,7 @@ public sealed partial class AnalyticsCatalogTests
     // AC8: the catalog defines every view of K5 for its metric and line. Removing a metric, or only its view, fails here
     // instead of when the package of that view finds no block to switch.
     [Fact]
-    public void The_catalog_defines_exactly_the_twelve_record_views_of_contract_K5()
+    public void The_catalog_defines_exactly_the_record_views_of_contract_K5()
     {
         using var doc = Catalog();
         var views = doc.RootElement.GetProperty("metrics").EnumerateArray().Where(m => m.TryGetProperty("view", out _))

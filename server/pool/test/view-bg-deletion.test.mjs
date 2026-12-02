@@ -1,11 +1,14 @@
-// A forget and the four Battlegrounds views (TASK-2026-11-26-pro-collection D1; A6 round 8, docs/analytics-records.md
+// A forget and the Battlegrounds views (TASK-2026-11-26-pro-collection D1; A6 round 8, docs/analytics-records.md
 // "Deletion"): the forget of an installation whose records a view took withdraws that view as a whole until the next
-// publication. The four views take every record of both modes, so a forget of a Battlegrounds installation takes all
-// four, in every mode and MMR range; the next publication counts without it. Every expectation is worked out by hand.
+// publication. The views take every record of both modes (bg-heropower those with hp, every record of this scene), so a
+// forget of a Battlegrounds installation takes all of them, in every mode and MMR range; the next publication counts
+// without it. Every expectation is worked out by hand.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as comps from '../node/records/views/bg-comps.mjs';
+import * as curves from '../node/records/views/bg-curves.mjs';
 import * as heroes from '../node/records/views/bg-heroes.mjs';
+import * as heropower from '../node/records/views/bg-heropower.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';
 import * as trinkets from '../node/records/views/bg-trinkets.mjs';
 import { battlegrounds, recordsKit } from './records-kit.mjs';
@@ -13,7 +16,9 @@ import { meanByHand, placementByHand, rateByHand, repeat } from './bg-records-ki
 
 const H = n => `TB_BaconShop_HERO_0${n}`;
 const T = n => `BG30_MagicItem_40${n}`;
-const KEYS = ['bg-comps', 'bg-heroes', 'bg-tierups', 'bg-trinkets'];
+const KEYS = ['bg-comps', 'bg-curves', 'bg-heroes', 'bg-heropower', 'bg-tierups', 'bg-trinkets'];
+// Every game presses its hero power on turn 2 and fights on turns 1 and 2, so bg-heropower takes every record too.
+const PRESSES = { hp: [[2, 'TB_BaconShop_HP_001']], combats: [[1, 'W', 0, 3], [2, 'L', 3, 0]] };
 
 /**
  * Solo without a rating: installations 1-6, two games each at the installation's number as place, H1 picked from H1 and
@@ -24,19 +29,19 @@ const KEYS = ['bg-comps', 'bg-heroes', 'bg-tierups', 'bg-trinkets'];
 function scene(kit) {
   for (let n = 1; n <= 6; n++) {
     const game = () => battlegrounds({ offered: [H(1), H(2)], picked: H(1), placement: n, comp: 'MURLOC', tierups: [[2, 2], [4, 3]],
-      trinkets: { o: [T(1), T(2)], p: [T(1)] } });
+      trinkets: { o: [T(1), T(2)], p: [T(1)] }, ...PRESSES });
     kit.add(n, game(), game());
   }
   for (let n = 21; n <= 25; n++) {
-    kit.add(n, ...[5, 7].map(placement => battlegrounds({ offered: [H(5), H(6)], picked: H(5), placement, comp: 'DEMON', tierups: [], mmr: 6000 })));
+    kit.add(n, ...[5, 7].map(placement => battlegrounds({ offered: [H(5), H(6)], picked: H(5), placement, comp: 'DEMON', tierups: [], mmr: 6000, ...PRESSES })));
   }
   for (let n = 11; n <= 15; n++) {
-    kit.add(n, ...[1, 4].map(placement => battlegrounds({ offered: [H(3), H(4)], picked: H(3), placement, comp: 'DEMON', tierups: [[2, 2]] }, { mode: 'duos' })));
+    kit.add(n, ...[1, 4].map(placement => battlegrounds({ offered: [H(3), H(4)], picked: H(3), placement, comp: 'DEMON', tierups: [[2, 2]], ...PRESSES }, { mode: 'duos' })));
   }
 }
 
-test('a forget of a Battlegrounds installation withdraws all four views in every mode and MMR range; the next publication counts without it', () => {
-  const kit = recordsKit({ views: [heroes, trinkets, comps, tierups] });
+test('a forget of a Battlegrounds installation withdraws every Battlegrounds view in every mode and MMR range; the next publication counts without it', () => {
+  const kit = recordsKit({ views: [heroes, trinkets, comps, tierups, heropower, curves] });
   scene(kit);
   assert.equal(kit.refresh().built, true);
   const SOLO = { mode: 'solo' };
@@ -87,5 +92,12 @@ test('a forget of a Battlegrounds installation withdraws all four views in every
   // Tiers 2 and 3: the same 10 games, turns 2 and 4; the mean place held in 1..8.
   const tier = (t, turn) => ({ tier: t, games: 10, installs: 5, turn: meanByHand(repeat([turn], 10)), placement: meanByHand(places, 0.3, [1, 8]), quality: 'ok' });
   assert.deepEqual(solo['bg-tierups'].rows, [tier(2, 2), tier(3, 4)]);
+  // H1's hero power: pressed on turn 2 in each of its 10 games, which fought on turns 1 and 2. The tiers of the same 10
+  // games: tier 2 on turn 2 and tier 3 on turn 4, every game that reached each; none reached tier 4, so no curve.
+  const h1 = solo['bg-heropower'].rows.find(r => r.hero === H(1));
+  assert.deepEqual([h1.games, h1.installs, h1.used, h1.first, h1.turns.slice(0, 3), h1.placement],
+    [10, 5, rateByHand(10, 10), meanByHand(repeat([2], 10)), [rateByHand(0, 10), rateByHand(10, 10), null], placementByHand(places)]);
+  const reached = (t, turn) => ({ tier: t, turn, games: 10, installs: 5, share: rateByHand(10, 10), placement: placementByHand(places), quality: 'ok' });
+  assert.deepEqual([solo['bg-curves'].tiers, solo['bg-curves'].curves], [[reached(2, 2), reached(3, 4)], []]);
   assert.deepEqual(others(), before, 'the slices without installation 1 as they were');
 });

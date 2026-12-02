@@ -44,7 +44,7 @@ computation of an implemented metric is a new `rulesVersion`.
 | Arena | `arena.run.wins` | needs fields |
 | Mulligan | `mulligan.keep` | needs fields |
 | Mulligan | `mulligan.pair_winrate` (`mull-pairs-1`) | **implemented** |
-| Constructed meta, and the record views of the other areas | `mulligan.card`, `constructed.archetype`, `constructed.class`, `constructed.matchup`, `constructed.deck`, `constructed.card`, `constructed.choice`, `bg.hero.records`, `bg.trinket.records`, `bg.comp.records`, `bg.tierup.records`, `arena.class.runs` | in each [section below](#metrics-over-game-records) |
+| Constructed meta, and the record views of the other areas | `mulligan.card`, `constructed.archetype`, `constructed.class`, `constructed.matchup`, `constructed.deck`, `constructed.card`, `constructed.choice`, `bg.hero.records`, `bg.trinket.records`, `bg.comp.records`, `bg.tierup.records`, `bg.curve.records`, `bg.heropower.records`, `arena.class.runs` | in each [section below](#metrics-over-game-records) |
 
 Statuses: `implemented` — computed end to end; `defined` — every field exists (`have`/`derived`), no computation yet;
 `needs_fields` — a field is `add` (a later F1 round) or `unavailable`, so the number does not exist yet.
@@ -231,6 +231,8 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 | `bg.trinket.records` | `bg-trinkets` | `mode`, `mmr` | D1 · `bg-rec-trinket-1` |
 | `bg.comp.records` | `bg-comps` | `mode`, `mmr` | D1 · `bg-rec-comp-1` |
 | `bg.tierup.records` | `bg-tierups` | `mode`, `mmr` | D1 · `bg-rec-tierup-1` |
+| `bg.curve.records` | `bg-curves` | `mode`, `mmr` | C2 of TASK-2026-12-02-bg-overlay-redesign · `bg-rec-curve-1` |
+| `bg.heropower.records` | `bg-heropower` | `mode`, `mmr` | C2 of TASK-2026-12-02-bg-overlay-redesign · `bg-rec-heropower-1` |
 | `arena.class.runs` | `arena-classes` | `kind` (`arena` or `underground`) | E1 · `arena-run-1` |
 
 ### `mulligan.card`: the mulligan guide per card
@@ -428,6 +430,43 @@ t, a Battlegrounds round (1 the first shop, 0 before it; never rankable); `place
 held with its interval within the places (1–8, Duos 1–4). The rows are different sets of games. Rows are the tiers in order. Display: U3, the Battlegrounds page. Known limit:
 the tier-2 row and the comps of `bg.comp.records` differ by the games either leaves out, an older app's without a comp
 or the games back from a reconnect without a whole list (see there).
+
+### `bg.curve.records`: tavern curves from records
+
+Status: implemented (rules `bg-rec-curve-1`).
+
+Battlegrounds game records; slices: mode, MMR range, every record as in `bg.tierup.records`, and only a whole list of
+tier-ups counts, by the same rule. `tiers`: for tier t (2–6) and turn k, the games that reached t on turn k, with
+`share` of the games that reached t and `placement` of their own; "3 on 3" is the row (3, 3). `curves`: the games that
+reached tier 4 by the turns of tiers 2, 3 and 4 (`2-3-5`), with `share` of the games that reached tier 4 and
+`placement`. A turn is a Battlegrounds round and a free tier-up counts on its turn, as in `bg.tierup.records`. The
+games that reached a tier carry that view's coordinates (the same records: one fate); the turns of a tier split its
+games and the curves split the games of their turn of tier 4, so a row whose rest would be the games of fewer than 5
+installations goes with the smallest published row beside it. Rows under the threshold count in one `suppressed` for
+both lists. An association between a curve and the place, not the curve's effect. Order: tiers by tier and turn;
+curves by `placement`, the rest by games. Display: none yet (a later task); the app reads it with
+`OwnBattlegrounds.LoadCurvesAsync`. Known limit: a curve is checked against its turn of tier 4, not against the turns
+of tiers 2 and 3 it also lies in, so a turn of tier 3 minus the curves through it can be its games that never reached
+tier 4; the noise is all that keeps that difference inexact.
+
+### `bg.heropower.records`: hero power presses from records
+
+Status: implemented (rules `bg-rec-heropower-1`).
+
+Battlegrounds game records with `bg.hp`, which the app sends for a game it saw from the hero pick; slices: mode, MMR
+range, those records only (a record without the field counts nowhere, not even in the totals); a row is the hero
+played (`bg.picked`). `used`: the hero's games with a press / its games; `uses`: presses a game, zeros included;
+`first`: the turn of the first press among the games with one; `turns[t − 1]` (t = 1–12): the games with a press on
+turn t / the hero's games still playing on turn t (their last fight in `bg.combats` on t or later); `placement`: the
+places of its games. A press is the PLAY block of a hero power the player controls, in the tavern: a passive power and
+one that goes off by itself (start of turn, start of combat) give none, and their `used` is 0. The games with a press
+and those still playing on a turn are checked against the hero's games. `quality` reads `used`, `uses` and
+`placement`; `first` and each turn are null by their own thresholds. Order: `placement`, the rest by games. Display:
+none yet (a later task); the app reads it with `OwnBattlegrounds.LoadHeroPowersAsync`. Known limit: the slice is
+under a coordinate of its own (`hp`), since under the other views' it would share their fate while its records differ,
+so it is never checked against them: while some records come from apps without the field, a hero's places here and
+its picks' places in `bg.hero.records` differ by the places of its games without it, and the noise is all that keeps
+that difference inexact.
 
 ### `arena.class.runs`: Arena classes by finished runs
 

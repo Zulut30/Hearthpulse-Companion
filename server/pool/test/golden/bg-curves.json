@@ -1,0 +1,187 @@
+{
+  "v": 1,
+  "view": "bg-curves",
+  "rules": "bg-rec-curve-1",
+  "answers": [
+    {
+      "query": {"mode":"solo"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-curves",
+        "metric": "bg.curve.records",
+        "rulesVersion": "bg-rec-curve-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 35,
+          "installs": 10,
+          "quality": "ok",
+          "suppressed": 0,
+          "tiers": [
+            {
+              "tier": 2,
+              "turn": 2,
+              "games": 20,
+              "installs": 10,
+              "share": {"num":20,"den":20,"value":1,"low":0.839,"high":1,"rankable":false},
+              "placement": {"n":20,"mean":4,"low":3.101,"high":4.899,"dist":[0,10,0,0,0,10,0,0],"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "tier": 3,
+              "turn": 3,
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":2,"low":2,"high":2,"dist":[0,10,0,0,0,0,0,0],"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "tier": 3,
+              "turn": 4,
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":6,"low":6,"high":6,"dist":[0,0,0,0,0,10,0,0],"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "tier": 4,
+              "turn": 5,
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":2,"low":2,"high":2,"dist":[0,10,0,0,0,0,0,0],"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "tier": 4,
+              "turn": 6,
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":6,"low":6,"high":6,"dist":[0,0,0,0,0,10,0,0],"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "tier": 5,
+              "turn": 7,
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2,"low":2,"high":2,"dist":[0,10,0,0,0,0,0,0],"rankable":true},
+              "quality": "ok"
+            }
+          ],
+          "curves": [
+            {
+              "curve": "2-3-5",
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":2,"low":2,"high":2,"dist":[0,10,0,0,0,0,0,0],"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "curve": "2-4-6",
+              "games": 10,
+              "installs": 10,
+              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":6,"low":6,"high":6,"dist":[0,0,0,0,0,10,0,0],"rankable":true},
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"duos"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-curves",
+        "metric": "bg.curve.records",
+        "rulesVersion": "bg-rec-curve-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 10,
+          "installs": 5,
+          "quality": "ok",
+          "suppressed": 0,
+          "tiers": [
+            {
+              "tier": 2,
+              "turn": 2,
+              "games": 10,
+              "installs": 5,
+              "share": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2.5,"low":1.52,"high":3.48,"dist":[5,0,0,5],"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "tier": 3,
+              "turn": 3,
+              "games": 10,
+              "installs": 5,
+              "share": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2.5,"low":1.52,"high":3.48,"dist":[5,0,0,5],"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "tier": 4,
+              "turn": 5,
+              "games": 10,
+              "installs": 5,
+              "share": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2.5,"low":1.52,"high":3.48,"dist":[5,0,0,5],"rankable":false},
+              "quality": "ok"
+            }
+          ],
+          "curves": [
+            {
+              "curve": "2-3-5",
+              "games": 10,
+              "installs": 5,
+              "share": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2.5,"low":1.52,"high":3.48,"dist":[5,0,0,5],"rankable":false},
+              "quality": "ok"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"solo","mmr":"8000+"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-curves",
+        "metric": "bg.curve.records",
+        "rulesVersion": "bg-rec-curve-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {"games":null,"installs":null,"quality":"small_sample","suppressed":null,"tiers":[],"curves":[]}
+      }
+    }
+  ]
+}
