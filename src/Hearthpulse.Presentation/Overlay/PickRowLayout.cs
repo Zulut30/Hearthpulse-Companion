@@ -24,8 +24,11 @@ public sealed record PickRowLayout(double Pitch, double Card, int Slots, double 
     /// <summary>The least room left between two neighbouring badges, in the badge's own units.</summary>
     public const double Gap = 12;
 
-    /// <summary>Hero pick: HDT's hero step, a 232-wide badge, four heroes at most, the row's centre 7 right of the screen's.</summary>
-    public static PickRowLayout Heroes { get; } = new(340, 232, 4, 7, 212, 104);
+    /// <summary>
+    /// Hero pick: HDT's hero step, the large tier medal (156 x 56, 8 under the row's top), four heroes at most, the row's
+    /// centre 7 right of the screen's.
+    /// </summary>
+    public static PickRowLayout Heroes { get; } = new(340, 156, 4, 7, 212, 64);
 
     /// <summary>
     /// Trinket pick: HDT's trinket step, a 196-wide badge, four trinkets at most, the row's centre 10 right of the

@@ -1,0 +1,22 @@
+{
+  "Overlay.BgPicks.PlaceTip": "{0} · average place {1} in this lobby, {2} overall",
+  "Overlay.BgPicks.PlaceTipPlain": "{0} · average place {1}",
+  "Overlay.BgPicks.FewData": "few games",
+  "Overlay.BgPicks.TripleTip": "Triple: you have two copies, this one makes it golden",
+  "Overlay.BgPicks.PairTip": "Pair: you already have one copy",
+  "Overlay.BgPicks.SynergyTip": "Synergy: fits your board's main tribe, {0}",
+  "Overlay.BgPicks.BestStatsTip": "Best stats on offer",
+  "Overlay.BgPicks.BestTip": "Best buy",
+  "Overlay.BgPicks.PlacementTip": "Players who bought it placed {0} on average. Hearthpulse data",
+  "Overlay.BgPicks.TimewarpTavern": "Timewarped Tavern",
+  "Overlay.BgPicks.TimewarpAllTribes": "Across all boards: too few games with your board's tribe yet",
+  "Overlay.BgPicks.TimewarpRough": "The place may be off by more than ±0.3: a rough letter",
+  "Overlay.BgPicks.TimewarpFew": "Not enough data: the letter appears once players of at least five installations have taken it in 10 games",
+  "Overlay.BgPicks.TimewarpNoData": "No numbers for the Timewarped cards",
+  "Overlay.BgPicks.State.NotConfigured": "No Timewarped tiers: the stats pool isn't set up",
+  "Overlay.BgPicks.State.Offline": "Can't reach Hearthpulse: tiers aren't loaded",
+  "Overlay.BgPicks.State.NotPublished": "No stats yet: tiers appear once enough games are played",
+  "Overlay.BgPicks.State.Rebuilding": "Tiers are being recounted: new ones come with the next count",
+  "Overlay.BgPicks.State.NoWindow": "No tiers for the current patch yet",
+  "Overlay.BgPicks.State.Unsupported": "Tiers aren't counted for this mode"
+}

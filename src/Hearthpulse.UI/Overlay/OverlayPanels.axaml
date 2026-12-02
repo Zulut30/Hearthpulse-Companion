@@ -213,45 +213,13 @@
         <Border Width="8" Height="8" CornerRadius="4" Margin="0,0,4,0" Background="{Binding Result, Converter={StaticResource KeyBrush}}" />
     </DataTemplate>
 
-    <!-- Hero pick: compact badge centred above each hero portrait (its slot, one hero step of the game, comes from the row: PickRowLayout) -->
+    <!-- Hero pick: the large tier medal centred above each hero portrait (its slot, one hero step of the game, comes from
+         the row: PickRowLayout), the letter and the number only; the rest is its tooltip. Recommended is true only in
+         "Mark the best": the ribbon, gold edge and halo. -->
     <DataTemplate x:Key="HeroPickTemplate" x:DataType="o:HeroPickCard">
-        <Panel Classes="pick" Classes.best="{Binding Recommended}" Classes.noData="{Binding !HasMeta}">
-            <Border Classes="overlayCard solid pickCard" HorizontalAlignment="Center"
-                    Width="232" Padding="10,8" Margin="0,8,0,0">
-              <StackPanel>
-                <Grid ColumnDefinitions="Auto,*">
-                    <Panel Width="44" Height="44" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{Binding TierTip}" o:OverlayHit.Interactive="True">
-                        <c:Scallop Fill="{Binding Tier, Converter={StaticResource KeyBrush}}" Lobes="9" Depth="0.1" />
-                        <TextBlock Text="{Binding Tier}" FontFamily="{DynamicResource DisplayFont}" FontSize="22" FontWeight="Bold" Foreground="{StaticResource Ink}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Panel>
-                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
-                        <!-- The note takes what the number and the lobby shift leave and ends in an ellipsis: a stack cut it mid-letter -->
-                        <DockPanel>
-                            <TextBlock DockPanel.Dock="Left" Text="{Binding Place}" Classes="number" FontSize="18" />
-                            <TextBlock DockPanel.Dock="Left" Text="{Binding Delta}" FontSize="10.5" FontWeight="SemiBold" Margin="5,0,0,3" VerticalAlignment="Bottom"
-                                       Foreground="{Binding DeltaValue, Converter={StaticResource SignBrush}}" />
-                            <TextBlock Text="{Binding PlaceNote}" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="6,0,0,3" VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" />
-                        </DockPanel>
-                        <!-- How often players pick the hero is in the tier badge's tooltip: it says nothing of the hero's strength -->
-                        <TextBlock Text="{Binding Personal}" FontSize="{StaticResource FontSizeSmall}" TextTrimming="CharacterEllipsis"
-                                   IsVisible="{Binding Personal, Converter={StaticResource Truthy}}" />
-                    </StackPanel>
-                </Grid>
-                <!-- The hero's own best comps the lobby allows (none when every hero would name the same two); their tier,
-                     difficulty and advice are in the tooltip -->
-                <TextBlock Text="{Binding Comps}" FontSize="10.5" Foreground="{StaticResource Muted}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Background="Transparent" ToolTip.Tip="{Binding CompsTip}" o:OverlayHit.Interactive="True"
-                           IsVisible="{Binding Comps, Converter={StaticResource Truthy}}" />
-              </StackPanel>
-            </Border>
-            <Border Classes="bestTag" HorizontalAlignment="Center" VerticalAlignment="Top" Background="{StaticResource Accent}" CornerRadius="5" Padding="8,1">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xF0AE2;" Classes="icon" FontSize="{StaticResource FontSizeMicro}" Foreground="{StaticResource OnAccent}" Margin="0,0,4,0" />
-                    <TextBlock Text="{i:Loc Overlay.Badge.BestPick}" FontSize="9.5" FontWeight="Bold" Foreground="{StaticResource OnAccent}" />
-                </StackPanel>
-            </Border>
-        </Panel>
+        <o:TierMark Classes="pickCard" Size="Large" Letter="{Binding Tier}" Value="{Binding Place}" Best="{Binding Recommended}"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0"
+                    ToolTip.Tip="{Binding TierTip}" ToolTip.ShowDelay="250" o:OverlayHit.Interactive="True" />
     </DataTemplate>
 
     <!-- Trinket pick: compact badge above each offered trinket (its slot, one trinket step of the game, comes from the row: PickRowLayout) -->
@@ -292,20 +260,56 @@
         </Panel>
     </DataTemplate>
 
-    <!-- Tavern: buy hint pinned above one shop minion: reasons, plus how players who bought it placed -->
+    <!-- Tavern (design section 6): a capsule of marks over one minion, centred in its slot (one step of the row): the
+         copies as three dots (two filled: a pair; three gold with a gold edge: a triple), the board's tribe for a
+         synergy, the flexed arm for the best stats, then the buyers' place. "Mark the best" turns the best buy gold
+         with a star (OverlayPanelStyles: Border.shopBadge). The marks in words are its tooltip. -->
     <DataTemplate x:Key="ShopBadgeTemplate" x:DataType="o:ShopBadge">
-        <Border Classes="shopBadge" Classes.best="{Binding Best}" Classes.dataOnly="{Binding !Label.Length}" Width="126" MinHeight="26" CornerRadius="6" Padding="8,3" BorderThickness="1"
-                HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="{Binding Left, Converter={StaticResource LeftMargin}}">
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <TextBlock Name="Buy" Text="{i:Loc Overlay.Badge.Buy}" FontSize="{StaticResource FontSizeSmall}" FontWeight="Bold" Margin="0,0,5,0" />
-                    <TextBlock Name="Lbl" Text="{Binding Label}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="100"
-                               IsVisible="{Binding Label, Converter={StaticResource Truthy}}" />
+        <Panel Width="138" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="{Binding Left, Converter={StaticResource LeftMargin}}">
+            <Border Classes="shopBadge" Classes.triple="{Binding Triple}" Classes.best="{Binding Best}"
+                    Height="24" MinWidth="40" MaxWidth="126" CornerRadius="12" Padding="8,0"
+                    HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="250" AutomationProperties.Name="{Binding Label}"
+                    o:OverlayHit.Interactive="True">
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Name="Star" Text="&#xF0AE2;" Classes="icon" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center" IsVisible="{Binding Best}" />
+                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" IsVisible="{Binding Copies, Converter={StaticResource Truthy}}">
+                        <Ellipse Name="Dot1" Width="8" Height="8" />
+                        <Ellipse Name="Dot2" Width="8" Height="8" />
+                        <Ellipse Name="Dot3" Width="8" Height="8" />
+                    </StackPanel>
+                    <o:BgIcon Tribe="{Binding Tribe}" Size="16" VerticalAlignment="Center" IsVisible="{Binding Tribe, Converter={StaticResource Truthy}}" />
+                    <TextBlock Name="Arm" Text="&#xF0FD7;" Classes="icon" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center" IsVisible="{Binding BestStats}" />
+                    <Rectangle Name="Rule" Width="1" Height="12" VerticalAlignment="Center" IsVisible="{Binding Divided}" />
+                    <TextBlock Name="Place" Text="{Binding Placement}" FontFamily="{DynamicResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
+                               VerticalAlignment="Center" IsVisible="{Binding Placement, Converter={StaticResource Truthy}}" />
                 </StackPanel>
-                <TextBlock Name="Data" Text="{Binding Placement}" HorizontalAlignment="Center"
-                           IsVisible="{Binding Placement, Converter={StaticResource Truthy}}" />
-            </StackPanel>
-        </Border>
+            </Border>
+        </Panel>
+    </DataTemplate>
+
+    <!-- Tavern (design section 6, AC12): the gold ring around a minion whose purchase makes a triple, centred on its slot.
+         Static: it comes with the shop and never pulses during the turn; the mouse passes through it to the game. -->
+    <DataTemplate x:Key="ShopGlowTemplate" x:DataType="o:ShopGlow">
+        <Panel Width="148" Height="188" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
+               Margin="{Binding Left, Converter={StaticResource LeftMargin}}">
+            <Ellipse Fill="{StaticResource TierTripleGlow}" />
+            <Ellipse Width="132" Height="172" Stroke="{StaticResource TierS}" StrokeThickness="2" Opacity="0.8" />
+        </Panel>
+    </DataTemplate>
+
+    <!-- The Timewarped tavern (design section 11, AC11c): the medium tier medal over one option, centred in its slot of
+         the tavern row; a rough letter dimmed, the numbers of every board marked with the all-tribes glyph. The medal
+         stands above the cards, as the capsules do, so its tooltip takes no click from them. -->
+    <DataTemplate x:Key="TimewarpMarkTemplate" x:DataType="o:TimewarpMark">
+        <Panel Width="138" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="{Binding Left, Converter={StaticResource LeftMargin}}">
+            <o:TierMark Classes="timewarpMark" Classes.rough="{Binding Rough}" Size="Medium" Letter="{Binding Letter}" Value="{Binding Value}" Best="{Binding Best}"
+                        HorizontalAlignment="Center" ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="250" o:OverlayHit.Interactive="True" />
+            <Border Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top"
+                    Background="{DynamicResource OverlayBadgeShade}" IsHitTestVisible="False" IsVisible="{Binding AllTribes}">
+                <o:BgIcon Tribe="ALL" Size="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
+        </Panel>
     </DataTemplate>
 
     <!-- Discover-style choice (hero power, spell, triple reward, Dark Gift…): one badge above each option (slot = 340 units) -->
@@ -320,14 +324,6 @@
                             <c:Scallop Name="Cookie" Lobes="8" Depth="0.1" />
                             <TextBlock Name="RankText" FontFamily="{DynamicResource DisplayFont}" FontSize="{StaticResource FontSizeLead}" FontWeight="Bold"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"><Run Text="#" FontSize="{StaticResource FontSizeMicro}" /><Run Text="{Binding Rank, Mode=OneWay}" /></TextBlock>
-                        </Panel>
-                        <!-- Otherwise no ranking: the option's tavern tier, drawn like the top bar's tier chips -->
-                        <Panel IsVisible="{Binding Rank, Converter={StaticResource Truthy}, ConverterParameter=!}">
-                            <Border Width="28" Height="28" CornerRadius="14" Margin="0,0,9,0" Background="{StaticResource Surface3}"
-                                    IsVisible="{Binding Tier, Converter={StaticResource Truthy}}" ToolTip.Tip="{i:Loc Overlay.Common.TavernTier}">
-                                <TextBlock Text="{Binding Tier}" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource Text}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
                         </Panel>
                     </Panel>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">

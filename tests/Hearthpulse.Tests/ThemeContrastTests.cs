@@ -98,6 +98,44 @@ public sealed class ThemeContrastTests
     }
 
     /// <summary>
+    /// The tavern capsule (overlay redesign, design section 6, AC5): its place reads at 4.5:1 and its marks - the copies'
+    /// dots (filled, gold and the hollow one), the flexed arm - stand out at 3:1, on the neutral capsule and, as
+    /// <c>OnAccent</c>, on the best buy's gold one.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Presets))]
+    public void Tavern_capsule_marks_keep_their_contrast(string preset)
+    {
+        var theme = Theme(preset);
+        var colours = Colours();
+        uint Themed(string key, uint colour) => key.StartsWith("Tier", StringComparison.Ordinal) ? colour : ThemePalette.Map(colour, theme);
+        var failures = new List<string>();
+        foreach (var (surface, marks) in new[]
+                 {
+                     ("OverlayPanelSolid", new[] { ("Text", 4.5), ("Muted", 3.0), ("Faint", 3.0), ("TierS", 3.0) }),
+                     ("Accent", new[] { ("OnAccent", 4.5) }),
+                 })
+        {
+            foreach (var plate in colours[surface].Select(c => ThemePalette.Map(c, theme) | 0xFF000000))
+            {
+                foreach (var (key, least) in marks)
+                {
+                    foreach (var colour in colours[key].Select(c => Themed(key, c)))
+                    {
+                        var ratio = Contrast(Over(colour, plate, (colour >> 24) / 255.0), plate);
+                        if (ratio < least)
+                        {
+                            failures.Add($"{key} on {surface} #{plate:X8}: {ratio:0.00}");
+                        }
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(failures);
+    }
+
+    /// <summary>
     /// Cards are 90 % opaque over the page's hero (V3 backdrop A): text still reads where the brightest art, white at the
     /// hero's opacity over the plate, shows through a card.
     /// </summary>

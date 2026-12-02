@@ -58,7 +58,7 @@ public sealed class PickRowLayoutTests
 
         foreach (var (pitch, card, shift, slot, zoom, row, badges) in new[]
                  {
-                     (340.0, 232.0, 7.0, (double)model.HeroPickSlot, (double)model.HeroPickZoom, (double)model.HeroRowWidth,
+                     (340.0, 156.0, 7.0, (double)model.HeroPickSlot, (double)model.HeroPickZoom, (double)model.HeroRowWidth,
                          wpf ? WpfRow.Heroes.OnScreen(count, 1920, 1080, scale) : AvaRow.Heroes.OnScreen(count, 1920, 1080, scale)),
                      (277.0, 196.0, 10.0, (double)model.TrinketPickSlot, (double)model.TrinketPickZoom, (double)model.TrinketRowWidth,
                          wpf ? WpfRow.Trinkets.OnScreen(count, 1920, 1080, scale) : AvaRow.Trinkets.OnScreen(count, 1920, 1080, scale)),
@@ -78,6 +78,34 @@ public sealed class PickRowLayoutTests
                 // Never wider than its step, and as wide as the scale asks while that fits.
                 Assert.Equal(Math.Min(card * scale, pitch * card / (card + WpfRow.Gap)), right - left, 6);
                 Assert.True(i == 0 || left - badges[i - 1].Right >= WpfRow.Gap * zoom * scale - 1e-6);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The hero medal (task AC1) on 16:9, 16:10 and 4:3 screens at overlay scales 0.8 to 1.5: whole on the screen,
+    /// centred over its hero and never wider than the game's step between two heroes.
+    /// </summary>
+    [Theory]
+    [InlineData(1920, 1080)]
+    [InlineData(1920, 1200)]
+    [InlineData(1440, 1080)]
+    public void Hero_medals_fit_the_heroes_step_on_every_screen_shape(int width, int height)
+    {
+        foreach (var scale in new[] { 0.8, 1.0, 1.2, 1.5 })
+        {
+            foreach (var count in new[] { 2, 3, 4 })
+            {
+                var unit = height / 1080.0;
+                var medals = WpfRow.Heroes.OnScreen(count, width, height, scale);
+                Assert.Equal(medals, AvaRow.Heroes.OnScreen(count, width, height, scale));
+                for (var i = 0; i < count; i++)
+                {
+                    var (left, right, centre) = medals[i];
+                    Assert.True(left >= 0 && right <= width, $"{width}x{height}, scale {scale}: medal {i} at {left:0.#}..{right:0.#}");
+                    Assert.True(right - left <= (WpfRow.Heroes.Pitch * unit) + GeometryEpsilon, $"{width}x{height}, scale {scale}: medal {i} is {right - left:0.#} wide");
+                    Assert.Equal((width / 2.0) + (7 * unit) + ((i - ((count - 1) / 2.0)) * 340 * unit), centre, 6);
+                }
             }
         }
     }
@@ -157,14 +185,14 @@ public sealed class PickRowLayoutTests
                     foreach (var count in new[] { 2, 4 })
                     {
                         var (root, _) = Overlay(scale, HeroPick(count));
-                        var cards = Named<Border>(Panel(root, "hero-row"), "Card").Select(c => Bounds(c, root)).OrderBy(b => b.Left).ToList();
+                        var cards = Named<TierMark>(Panel(root, "hero-row"), "Card").Select(c => Bounds(c, root)).OrderBy(b => b.Left).ToList();
                         var expected = WpfRow.Heroes.OnScreen(count, 1920, 1080, scale);
                         var tested = $"{language}, scale {scale}, {count} heroes";
                         Assert.Equal(count, cards.Count);
                         for (var i = 0; i < count; i++)
                         {
                             Assert.True(cards[i].Left >= 0 && cards[i].Right <= 1920, $"{tested}: badge {i} at {cards[i].Left:0.#}..{cards[i].Right:0.#}");
-                            Assert.True(Math.Abs(((cards[i].Left + cards[i].Right) / 2) - expected[i].Centre) <= 1.5 + GeometryEpsilon, $"{tested}: badge {i} is centred at {(cards[i].Left + cards[i].Right) / 2:R}, its hero at {expected[i].Centre:R}");
+                            Assert.True(Math.Abs(((cards[i].Left + cards[i].Right) / 2) - expected[i].Centre) <= 1.5 + GeometryEpsilon, $"{tested}: badge {i} at {cards[i].Left:R}..{cards[i].Right:R} is centred at {(cards[i].Left + cards[i].Right) / 2:R}, its hero at {expected[i].Centre:R} ({expected[i].Left:R}..{expected[i].Right:R})");
                             Assert.InRange(cards[i].Width - (expected[i].Right - expected[i].Left), -1.5 - GeometryEpsilon, 1.5 + GeometryEpsilon);
                             // From the row's top (212 of 1080) down no further than the bound the labels' rule relies on.
                             Assert.InRange(cards[i].Top, 212, 212 + (10 * scale));

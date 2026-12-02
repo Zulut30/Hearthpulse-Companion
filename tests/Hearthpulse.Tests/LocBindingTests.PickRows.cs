@@ -25,6 +25,103 @@ public sealed partial class LocBindingTests
     public void Avalonia_pick_badges_stay_on_the_screen_over_their_cards_and_clear_of_the_labels() => Headless.Run(PickRows);
 
     /// <summary>
+    /// The Avalonia tavern row on a 1920 x 1080 game (overlay redesign, task AC5, AC7, AC11c, AC12): with three, five and
+    /// seven minions each capsule and the triple's gold ring are centred on their minion's slot of the game (138 apart
+    /// round the screen's centre); the ring lets the mouse through to the game while a capsule takes it for its tooltip;
+    /// with the Timewarped tavern open on four or five options, its medals stand on the same slots and the capsules and
+    /// rings are gone.
+    /// </summary>
+    [Fact]
+    public void Avalonia_tavern_marks_stand_on_the_slots_of_the_tavern() => Headless.Run(TavernRow);
+
+    private static void TavernRow()
+    {
+        var app = Application.Current!;
+        var theme = Theme();
+        Loc.Instance.SetLanguage(Loc.English);
+        try
+        {
+            static double Slot(int slot, int count) => 960 + ((slot - ((count - 1) / 2.0)) * 138);
+            var board = Enumerable.Range(0, 3).Select(_ => new BgMinion("BG_ELEMENTAL", "Elemental", 2, 2, false, 1, [])).ToList();
+            foreach (var count in new[] { 3, 5, 7 })
+            {
+                var view = new BattlegroundsView(6, 3, 6, "HERO_ME", 30, 0, 1, false, false, false, [], ["DEMON", "BEAST", "MURLOC", "QUILBOAR", "ELEMENTAL"], true,
+                    [], [], [], board, null, 0, [.. Enumerable.Range(0, count).Select(i => new BgMinion($"BG_SHOP_{i}", $"Minion {i}", 2, 2, false, 2, []))], [])
+                {
+                    ShopAdvice = [new ShopPick("BG_SHOP_0", "Minion 0", 2, 50, "Pair · Board synergy", false, 0) { Placement = 4.12 }, new ShopPick($"BG_SHOP_{count - 1}", "Last", 2, 50, "Triple", false, count - 1)],
+                };
+                var (window, overlay) = PickOverlay(1, view);
+                try
+                {
+                    var capsules = Shown<Border>(overlay, "tavern-row").Where(b => b.Classes.Contains("shopBadge")).Select(b => (Control: b, Box: OnScreen(b, overlay))).OrderBy(b => b.Box.Left).ToList();
+                    Assert.Equal(2, capsules.Count);
+                    Assert.True(Math.Abs(capsules[0].Box.Center.X - Slot(0, count)) <= 1.5, $"{count} minions: the first capsule is centred at {capsules[0].Box.Center.X:0.#}");
+                    Assert.True(Math.Abs(capsules[1].Box.Center.X - Slot(count - 1, count)) <= 1.5, $"{count} minions: the last capsule is centred at {capsules[1].Box.Center.X:0.#}");
+                    Assert.All(capsules, c => Assert.True(c.Box.Height == 24 && c.Box.Width <= 126 && c.Box.Bottom <= 314.5, $"{count} minions: a capsule at {c.Box}"));
+                    Assert.True(overlay.IsInteractiveAt(capsules[0].Box.Center));
+
+                    var ring = Assert.Single(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>(),
+                        e => e.IsEffectivelyVisible && e.Bounds.Width == OverlayViewModel.TripleGlowWidth);
+                    var box = OnScreen(ring, overlay);
+                    Assert.True(Math.Abs(box.Center.X - Slot(count - 1, count)) <= 6, $"{count} minions: the ring is centred at {box.Center.X:0.#}");
+                    Assert.Equal(274 + OverlayViewModel.TripleGlowTop, box.Top, 1);
+                    Assert.False(overlay.IsInteractiveAt(new Point(box.Center.X, box.Bottom - 10)));
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+
+            foreach (var count in new[] { 4, 5 })
+            {
+                var view = new BattlegroundsView(8, 4, 6, "HERO_ME", 30, 0, 1, false, false, false, [], ["DEMON", "BEAST", "MURLOC", "QUILBOAR", "ELEMENTAL"], true,
+                    [], [], [], board, null, 0, [.. Enumerable.Range(0, 5).Select(i => new BgMinion($"BG_SHOP_{i}", $"Minion {i}", 2, 2, false, 2, []))], [])
+                {
+                    ShopAdvice = [new ShopPick("BG_SHOP_0", "Minion 0", 2, 50, "Triple", false, 0)],
+                    DiscoverOptions = [.. Enumerable.Range(0, count).Select(i => new BgDiscoverOption($"BG_TW_{i}", $"Timewarped {i}", 3, null))],
+                    DiscoverAdvice = [.. Enumerable.Range(0, count).Select(i => new ShopPick($"BG_TW_{i}", $"Timewarped {i}", 3, 50, string.Empty, false, i))],
+                    DiscoverSourceCardId = Core.Battlegrounds.BgTimewarp.TavernSource,
+                    Timewarp = new BgTimewarpView(new BgTableTribe("ELEMENTAL", 3, 3),
+                        [.. Enumerable.Range(0, count).Select(i => new BgTimewarpCard($"BG_TW_{i}", $"Timewarped {i}", 3, i, "A", 3.9, 0.3, 120, i != 1, i == 2))], [])
+                    {
+                        State = Core.Pool.Own.OwnStatsState.Ok,
+                    },
+                };
+                var (window, overlay) = PickOverlay(1, view);
+                try
+                {
+                    var medals = Shown<TierMark>(overlay, "tavern-row").Select(m => OnScreen(m, overlay)).OrderBy(b => b.Left).ToList();
+                    Assert.Equal(count, medals.Count);
+                    for (var i = 0; i < count; i++)
+                    {
+                        Assert.True(Math.Abs(medals[i].Center.X - Slot(i, count)) <= 1.5, $"{count} options: medal {i} is centred at {medals[i].Center.X:0.#}");
+                        Assert.True(medals[i].Width <= 138 && medals[i].Bottom <= 314.5, $"{count} options: medal {i} at {medals[i]}");
+                    }
+
+                    Assert.DoesNotContain(Shown<Border>(overlay, "tavern-row"), b => b.Classes.Contains("shopBadge"));
+                    Assert.Empty(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>());
+                }
+                finally
+                {
+                    window.Close();
+                }
+            }
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage(Loc.English);
+            app.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>The controls of a type shown in an overlay panel.</summary>
+    private static List<T> Shown<T>(OverlayView overlay, string panel) where T : Control =>
+        [.. overlay.GetLogicalDescendants().OfType<MovablePanel>().Single(p => p.Id == panel)
+            .GetVisualDescendants().OfType<T>().Where(c => c.IsEffectivelyVisible)];
+
+    /// <summary>
     /// The size slider of the Avalonia Overlay settings reaches what the settings allow, and building the page leaves a
     /// saved 160% alone (it went to 140%: the slider stopped there and wrote its own end back).
     /// </summary>
@@ -204,9 +301,9 @@ public sealed partial class LocBindingTests
     }
 
     /// <summary>The badge cards of a pick row, left to right.</summary>
-    private static List<Border> PickCards(OverlayView overlay, string panel) =>
+    private static List<Control> PickCards(OverlayView overlay, string panel) =>
         [.. overlay.GetLogicalDescendants().OfType<MovablePanel>().Single(p => p.Id == panel)
-            .GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("pickCard") && b.IsEffectivelyVisible)
+            .GetVisualDescendants().OfType<Control>().Where(b => b.Classes.Contains("pickCard") && b.IsEffectivelyVisible)
             .OrderBy(b => OnScreen(b, overlay).Left)];
 
     /// <summary>A control's bounds in the overlay's own pixels (the surface's scale applied).</summary>
