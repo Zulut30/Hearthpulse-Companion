@@ -5,6 +5,9 @@
                     xmlns:i="using:Hearthpulse.UI.Infrastructure">
     <!-- The overlay's converters, row and badge templates and row panels. The view includes it; a panel control
          (Overlay/*Panel) that needs these keys includes it too. Same keys as the WPF OverlayPanels.xaml. -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://Hearthpulse.UI/Overlay/BgLook.axaml" />
+    </ResourceDictionary.MergedDictionaries>
     <i:Truthy x:Key="Truthy" />
     <i:KeyBrush x:Key="KeyBrush" />
     <i:SignBrush x:Key="SignBrush" />

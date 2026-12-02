@@ -53,6 +53,13 @@ Theme.xaml through `ThemePalette.Map` (see SKILL.md), so never copy these hex va
 | ManaGem | #3D7BE0 | flat mana blue (fixed); cost badges draw the `ManaCost` control (`Assets/mana-gem.png`), not this brush |
 | RarityCommon/Rare/Epic/Legendary | #D8CDB8 / #5B9BFF / #B98AF5 / #FFB547 | rarity (fixed) |
 | TierS/A/B/C/D | #FFC857 / #8CCF63 / #7CC0FF / Muted / Negative | tier letters (fixed) |
+| TierTripleColor / TierTripleClearColor / TierTripleGlow | #FFC857 / #00FFC857 / ring | the triple glow over a shop minion (fixed): clear to 0.62 of the radius, the brightest at 0.78, 70 % |
+| KeywordShield(Color) / KeywordShieldFill | #FFE27A / #40FFE27A | Battlegrounds Divine Shield (fixed, like every `Keyword*`: the game's colours in all presets) |
+| KeywordTaunt / KeywordTauntFill | #C9C7C2 / #D9474542 | Taunt's stone |
+| KeywordWindfury | #D9E8F5FF | Windfury and Mega-Windfury swirls |
+| KeywordReborn(Color) / KeywordRebornWash | #6FE6D6 / clear to the colour, 40 % | Reborn |
+| KeywordPoison | #5BEB8B | Poisonous and Venomous drops (colder than `Positive`) |
+| KeywordStealth(Color) / KeywordStealthVeil | #A99FC6 / radial, clear centre, 60 % | Stealth |
 
 "Gilded Tavern" gradients (both files): `GildedText` (Display headings), `StatText` (Stat numbers), `WindowFill`,
 `ContentEdge`, `CardFill`, `CardEdge` (lit top, the rim catches the accent), `GhostFill`, `GhostEdge`, `PrimaryEdge`,

@@ -506,6 +506,39 @@
             <SolidColorBrush x:Key="TierC" Color="{StaticResource MutedColor}" />
             <SolidColorBrush x:Key="TierD" Color="{StaticResource NegativeColor}" />
 
+            <!-- Battlegrounds keyword marks and effects and the triple glow: the game's own colours, the same in every theme
+                 (keys start with Keyword or Tier, which the theme engine leaves alone). Same as the WPF tokens. -->
+            <Color x:Key="KeywordShieldColor">#FFE27A</Color>
+            <SolidColorBrush x:Key="KeywordShield" Color="{StaticResource KeywordShieldColor}" />
+            <SolidColorBrush x:Key="KeywordShieldFill" Color="#40FFE27A" />
+            <SolidColorBrush x:Key="KeywordTaunt" Color="#C9C7C2" />
+            <SolidColorBrush x:Key="KeywordTauntFill" Color="#D9474542" />
+            <SolidColorBrush x:Key="KeywordWindfury" Color="#D9E8F5FF" />
+            <Color x:Key="KeywordRebornColor">#6FE6D6</Color>
+            <Color x:Key="KeywordRebornClearColor">#006FE6D6</Color>
+            <SolidColorBrush x:Key="KeywordReborn" Color="{StaticResource KeywordRebornColor}" />
+            <LinearGradientBrush x:Key="KeywordRebornWash" StartPoint="0%,0%" EndPoint="0%,100%" Opacity="0.4">
+                <GradientStop Color="{StaticResource KeywordRebornClearColor}" Offset="0" />
+                <GradientStop Color="{StaticResource KeywordRebornColor}" Offset="1" />
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="KeywordPoison" Color="#5BEB8B" />
+            <Color x:Key="KeywordStealthColor">#A99FC6</Color>
+            <Color x:Key="KeywordStealthClearColor">#00A99FC6</Color>
+            <SolidColorBrush x:Key="KeywordStealth" Color="{StaticResource KeywordStealthColor}" />
+            <RadialGradientBrush x:Key="KeywordStealthVeil" Opacity="0.6">
+                <GradientStop Color="{StaticResource KeywordStealthClearColor}" Offset="0" />
+                <GradientStop Color="{StaticResource KeywordStealthColor}" Offset="1" />
+            </RadialGradientBrush>
+            <Color x:Key="TierTripleColor">#FFC857</Color>
+            <Color x:Key="TierTripleClearColor">#00FFC857</Color>
+            <!-- A ring: clear to 0.62 of the radius, the brightest at 0.78 (70 % with the brush's opacity), clear again at the edge -->
+            <RadialGradientBrush x:Key="TierTripleGlow" Opacity="0.7">
+                <GradientStop Color="{StaticResource TierTripleClearColor}" Offset="0" />
+                <GradientStop Color="{StaticResource TierTripleClearColor}" Offset="0.62" />
+                <GradientStop Color="{StaticResource TierTripleColor}" Offset="0.78" />
+                <GradientStop Color="{StaticResource TierTripleClearColor}" Offset="1" />
+            </RadialGradientBrush>
+
             <!-- ===== Scale (D1, hearthpulse-design): type ramp, corner radii, padding of plates. Spacing literals stay on
                  0/1/2/4/8/12/16/24/32 (and multiples of 4 from 40); DesignTokenTests counts the rest. ===== -->
             <x:Double x:Key="FontSizeMicro">10</x:Double>
