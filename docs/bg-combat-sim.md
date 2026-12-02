@@ -835,6 +835,14 @@ Glambot, Tidehunter; баланс меняется на сервере), кон�
   копия Rapid Reanimation), довоенный бонус Зверей и Undead второй раз не получает (`SimMinion.ShowsGameBonuses`);
   **допущение** — карта в руке уже несёт бонус («wherever they are»; `BG34_Giant_362e2` в логе ставится на существа в
   PLAY и SETASIDE, L741765).
+- **Лишний призыв** («Whenever you would summon an excess minion», «if it doesn't fit»): на полной доске каждый не
+  поместившийся призыв — отдельное срабатывание. Лог 02.12, L1364267 и далее: у Bloodfin Scholar соперника пять Unholy Ritual
+  («Summon two 1/1 Skeletons»), доска полна — Catacomb Crasher срабатывает дважды на ритуал (9 раз, Скелет 31 → 49).
+  Призывы нескольких существ (`Fight.SummonAt` со счётом, `TimewarpedKit.Summon`, `DeathKit.SummonInOrder`,
+  `SummonOrder.SummonAll`, Snake Trap) пробуют каждое, хук `OnSummonDidNotFit` получает его в `Fight.ExcessSummon`
+  (пакет P4). Призыв из руки (Bassgill, Sneed's New Shredder, Expert Aviator, Timewarped Bassgill) и случайные призывы
+  «пока есть место» (Ghastcoiler, Undead-напарники) на полной доске не пробуются (**допущение**: карта остаётся в руке,
+  случайное существо не создаётся).
 
 ## Правило «not simulated» для зачарований
 

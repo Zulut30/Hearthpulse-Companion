@@ -30,7 +30,8 @@ internal static class DeathKit
     /// <summary>
     /// Summons different minions one after the other where <paramref name="place"/> is, left to right: in its old slot when
     /// it has died, else to its right (each new minion right of the previous one; two plain
-    /// <see cref="Fight.SummonAt(Unit, SimMinion)"/> calls from a living minion would reverse them). Stops when the board is full.
+    /// <see cref="Fight.SummonAt(Unit, SimMinion)"/> calls from a living minion would reverse them). On a full board every
+    /// minion is still tried, each one an excess summon (<see cref="Fight.SummonsOnFullBoard"/>).
     /// </summary>
     public static void SummonInOrder(Fight fight, Unit place, IEnumerable<SimMinion> minions)
     {
@@ -41,6 +42,11 @@ internal static class DeathKit
             var summoned = fight.SummonAt(onBoard ? anchor : place, minion);
             if (summoned is null)
             {
+                if (Fight.SummonsOnFullBoard(place.Side))
+                {
+                    continue;
+                }
+
                 return;
             }
 

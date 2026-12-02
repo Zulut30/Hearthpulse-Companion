@@ -193,8 +193,8 @@ internal sealed class KaboomBotPortrait : CombatEffect
 /// <summary>
 /// Mug of the Sire (BG30_MagicItem_438t): "Whenever you would summon a minion that doesn't fit in your warband, give your
 /// minions +5 Attack." Every summon refused for a full board (<see cref="Fight.Summon(Side, SimMinion, int)"/>) gives the
-/// living friendly minions +5 Attack. A deathrattle summoning several minions stops at the first one that does not fit, so
-/// it counts once.
+/// living friendly minions +5 Attack: a deathrattle summoning several minions onto a full board counts each one that does not
+/// fit (<see cref="Fight.SummonsOnFullBoard"/>).
 /// </summary>
 [CardEffect("BG30_MagicItem_438t")]
 internal sealed class MugOfTheSire : CombatEffect

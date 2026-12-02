@@ -6,7 +6,8 @@ internal static class SummonOrder
     /// <summary>
     /// Summons <paramref name="minions"/> in order, left to right, where <paramref name="place"/> is: in its old slot when it
     /// has died (the engine's rule for deathrattle summons), else to its right. Returns the units that were summoned (fewer
-    /// when the board fills up).
+    /// when the board fills up; on a full board every minion is still tried, each one an excess summon:
+    /// <see cref="Fight.SummonsOnFullBoard"/>).
     /// </summary>
     /// <remarks>
     /// <see cref="Fight.SummonAt(Unit, SimMinion, int)"/> summons copies of one minion; this is the same for different
@@ -21,6 +22,11 @@ internal static class SummonOrder
         {
             if (fight.SummonAt(anchor, minion) is not { } unit)
             {
+                if (Fight.SummonsOnFullBoard(place.Side))
+                {
+                    continue;
+                }
+
                 break;
             }
 

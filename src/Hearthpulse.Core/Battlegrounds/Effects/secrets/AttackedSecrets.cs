@@ -48,7 +48,8 @@ internal sealed class SnakeTrap : SecretEffect
         }
 
         Use(fight, self, "Snake Trap");
-        for (var i = 0; i < 3 && !self.Side.IsFull; i++)
+        // Each snake is tried: one that does not fit is an excess summon (Fight.SummonsOnFullBoard).
+        for (var i = 0; i < 3; i++)
         {
             fight.Summon(self.Side, Tokens.Make(SnakeId, 1, 1, Tribe.Beast) with { CreatorCardId = self.CardId }, self.Side.Count);
         }

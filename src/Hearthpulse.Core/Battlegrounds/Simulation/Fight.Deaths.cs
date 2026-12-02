@@ -282,7 +282,11 @@ public sealed partial class Fight
     public Unit? SummonAt(Unit place, SimMinion minion) =>
         SummonCore(place.Side, minion, SlotOf(place), !place.IsOnBoard && place.DiedLeftOfGap, rebornFrom: null);
 
-    /// <summary>Summons <paramref name="count"/> copies left to right where <paramref name="place"/> is (see <see cref="SummonAt(Unit, SimMinion)"/>).</summary>
+    /// <summary>
+    /// Summons <paramref name="count"/> copies left to right where <paramref name="place"/> is (see <see cref="SummonAt(Unit, SimMinion)"/>).
+    /// On a full board every copy is still tried, so each one that does not fit is its own "would summon an excess minion"
+    /// (<see cref="CombatEffect.OnSummonDidNotFit"/>; see <see cref="SummonsOnFullBoard"/>).
+    /// </summary>
     public IReadOnlyList<Unit> SummonAt(Unit place, SimMinion minion, int count)
     {
         var summoned = new List<Unit>(count);
@@ -294,6 +298,11 @@ public sealed partial class Fight
                 : SummonAt(place, minion);
             if (unit is null)
             {
+                if (SummonsOnFullBoard(place.Side))
+                {
+                    continue;
+                }
+
                 break;
             }
 
@@ -303,6 +312,15 @@ public sealed partial class Fight
 
         return summoned;
     }
+
+    /// <summary>
+    /// True when a summon just refused (null) was refused for a full board: an effect that summons several minions tries the
+    /// next one too, so each one that does not fit raises "would summon an excess minion" (Catacomb Crasher, Thundering
+    /// Abomination, Saronite Colossus, Mug of the Sire) with <see cref="ExcessSummon"/> set to it. Real log 2026-12-02
+    /// (L1364267 on): on a full board each Unholy Ritual ("Summon two 1/1 Skeletons") set off Catacomb Crasher twice. A summon
+    /// refused for a chain too deep stops the effect.
+    /// </summary>
+    public static bool SummonsOnFullBoard(Side side) => side.IsFull;
 
     private static int SlotOf(Unit place)
     {

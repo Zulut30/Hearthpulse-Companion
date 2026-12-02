@@ -53,21 +53,29 @@ internal static class TimewarpedKit
 
     /// <summary>
     /// Summons <paramref name="count"/> copies of <paramref name="minion"/> where <paramref name="place"/> is (its old slot when
-    /// it has died, else to its right), left to right, without allocating. Returns how many were summoned.
+    /// it has died, else to its right), left to right, without allocating. On a full board every copy is still tried, each one
+    /// an excess summon (<see cref="Fight.SummonsOnFullBoard"/>). Returns how many were summoned.
     /// </summary>
     public static int Summon(Fight fight, Unit place, SimMinion minion, int count)
     {
         var anchor = place;
+        var summonedCount = 0;
         for (var i = 0; i < count; i++)
         {
             if (fight.SummonAt(place.IsOnBoard ? anchor : place, minion) is not { } summoned)
             {
-                return i;
+                if (Fight.SummonsOnFullBoard(place.Side))
+                {
+                    continue;
+                }
+
+                break;
             }
 
             anchor = summoned;
+            summonedCount++;
         }
 
-        return count;
+        return summonedCount;
     }
 }
