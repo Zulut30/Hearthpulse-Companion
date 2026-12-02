@@ -8,6 +8,7 @@
          window. Same keys as the Avalonia OverlayPanels.axaml (its styles are in OverlayPanelStyles.axaml). -->
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/Hearthpulse;component/Overlay/OverlayLook.xaml" />
+        <ResourceDictionary Source="/Hearthpulse;component/Overlay/BgLook.xaml" />
     </ResourceDictionary.MergedDictionaries>
     <i:VisibleWhen x:Key="Vis" />
     <i:KeyBrush x:Key="KeyBrush" />

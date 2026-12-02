@@ -155,7 +155,7 @@
   "Settings.About.TextCrossPlatform": "Hearthpulse читает лог-файлы Hearthstone и, в Windows, некоторые значения из памяти игры, только для чтения: ваш рейтинг и ранги игроков, коллекцию и пыль, рубашки, монетки и достижения, расы лобби и стоимость кнопок таверны на Полях сражений, карты драфта Арены, карту под курсором (для пула карт) и героя под курсором в таблице лидеров (имена соперников — только для их MMR, если он включён). Выключить чтение памяти можно переключателем «Читать данные из клиента игры» (Настройки → Данные). Скрытую информацию, например руку или колоду соперника, приложение не показывает. Вы используете Hearthpulse на свой риск.",
   "Settings.About.Fonts": "Шрифты: Montserrat (SIL Open Font License) · Material Design Icons (Pictogrammers, Apache 2.0).",
   "Settings.About.FontsCrossPlatform": "Шрифты: Montserrat (SIL Open Font License) · Inter (SIL Open Font License) · Material Design Icons (Pictogrammers, Apache 2.0).",
-  "Settings.About.Icons": "Значки навигации: game-icons.net, авторы Lorc и Delapouite (CC BY 3.0), в золоте.",
+  "Settings.About.Icons": "Значки навигации и рас Полей сражений: game-icons.net, авторы Lorc и Delapouite (CC BY 3.0), в золоте.",
   "Settings.About.NotAffiliated": "Не связано с Blizzard Entertainment и не одобрено ею.",
   "Settings.About.CheckNow": "Проверить сейчас",
   "Settings.About.CheckNowTip": "Спросить GitHub, вышла ли новая версия. Работает и при выключенном автообновлении.",
