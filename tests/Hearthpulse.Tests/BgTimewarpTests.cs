@@ -29,6 +29,8 @@ public sealed class BgTimewarpTests : IDisposable
     private const string Saurolisk = "BG34_Giant_202";
     private const string HeroPower = "BG37_HeroPowerSpell_000";
 
+    // HearthstoneJSON writes the Timewarp flag as a number (cards.json of 2026-11-15: 354 times "battlegroundsTimewarpCard":1);
+    // the golden copy keeps true, which the reader takes too.
     private static readonly CardDb Cards = CardDb.Parse("enUS", new MemoryStream("""
         [
           {"id":"BG_BEAST_1","dbfId":80001,"name":"Beast 1","type":"MINION","races":["BEAST"],"techLevel":1},
@@ -37,9 +39,9 @@ public sealed class BgTimewarpTests : IDisposable
           {"id":"BG_MECH","dbfId":80004,"name":"Mech","type":"MINION","races":["MECHANICAL"],"techLevel":2},
           {"id":"BG_AMALGAM","dbfId":80005,"name":"Amalgam","type":"MINION","races":["ALL"],"techLevel":4},
           {"id":"BG_UNDEAD","dbfId":80006,"name":"Undead","type":"MINION","races":["UNDEAD"],"techLevel":2},
-          {"id":"BG37_Giant_805","dbfId":80011,"name":"Timewarped Mushroom","type":"MINION","races":["UNDEAD"],"techLevel":3,"battlegroundsTimewarpCard":true},
-          {"id":"BG37_Giant_911","dbfId":80012,"name":"Timewarped Slither","type":"MINION","races":["NAGA"],"techLevel":5,"battlegroundsTimewarpCard":true},
-          {"id":"BG34_Giant_202","dbfId":80013,"name":"Timewarped Saurolisk","type":"MINION","races":["BEAST"],"techLevel":3,"battlegroundsTimewarpCard":true},
+          {"id":"BG37_Giant_805","dbfId":80011,"name":"Timewarped Mushroom","type":"MINION","races":["UNDEAD"],"techLevel":3,"battlegroundsTimewarpCard":1},
+          {"id":"BG37_Giant_911","dbfId":80012,"name":"Timewarped Slither","type":"MINION","races":["NAGA"],"techLevel":5,"battlegroundsTimewarpCard":1},
+          {"id":"BG34_Giant_202","dbfId":80013,"name":"Timewarped Saurolisk","type":"MINION","races":["BEAST"],"techLevel":3,"battlegroundsTimewarpCard":1},
           {"id":"BG34_Giant_202_G","dbfId":80014,"name":"Timewarped Saurolisk","type":"MINION","races":["BEAST"],"techLevel":3,"battlegroundsTimewarpCard":true,"battlegroundsNormalDbfId":80013},
           {"id":"BG34_Treasure_610","dbfId":80015,"name":"Timewarped Scroll","type":"BATTLEGROUND_SPELL","techLevel":3},
           {"id":"BG37_HeroPowerSpell_000","dbfId":80016,"name":"Snake Eyes' Power","type":"BATTLEGROUND_SPELL"}

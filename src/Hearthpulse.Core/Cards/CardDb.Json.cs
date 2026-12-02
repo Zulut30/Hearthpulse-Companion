@@ -156,7 +156,7 @@ public sealed partial class CardDb
                 case CardField.PoolSpell: poolSpell = ReadBool(ref reader); break;
                 case CardField.Hero: hero = ReadBool(ref reader); break;
                 case CardField.DuosExclusive: duosExclusive = ReadBool(ref reader); break;
-                case CardField.Timewarp: timewarp = ReadBool(ref reader); break;
+                case CardField.Timewarp: timewarp = ReadFlag(ref reader); break;
                 case CardField.PremiumDbfId: premiumDbfId = ReadInt(ref reader); break;
                 case CardField.NormalDbfId: normalDbfId = ReadInt(ref reader); break;
                 case CardField.SkinParentId: skinParentId = ReadInt(ref reader); break;
@@ -264,6 +264,10 @@ public sealed partial class CardDb
         SkipValue(ref reader);
         return false;
     }
+
+    /// <summary>A flag HearthstoneJSON writes as a number (<c>"battlegroundsTimewarpCard":1</c>): true for non-zero or true.</summary>
+    private static bool ReadFlag(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number ? ReadInt(ref reader) != 0 : ReadBool(ref reader);
 
     private static int ReadInt(ref Utf8JsonReader reader)
     {
