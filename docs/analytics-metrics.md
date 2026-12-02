@@ -437,17 +437,23 @@ Status: implemented (rules `bg-rec-curve-1`).
 
 Battlegrounds game records; slices: mode, MMR range, every record as in `bg.tierup.records`, and only a whole list of
 tier-ups counts, by the same rule. `tiers`: for tier t (2–6) and turn k, the games that reached t on turn k, with
-`share` of the games that reached t and `placement` of their own; "3 on 3" is the row (3, 3). `curves`: the games that
-reached tier 4 by the turns of tiers 2, 3 and 4 (`2-3-5`), with `share` of the games that reached tier 4 and
-`placement`. A turn is a Battlegrounds round and a free tier-up counts on its turn, as in `bg.tierup.records`. The
-games that reached a tier carry that view's coordinates (the same records: one fate); the turns of a tier split its
-games and the curves split the games of their turn of tier 4, so a row whose rest would be the games of fewer than 5
-installations goes with the smallest published row beside it. Rows under the threshold count in one `suppressed` for
-both lists. An association between a curve and the place, not the curve's effect. Order: tiers by tier and turn;
-curves by `placement`, the rest by games. Display: none yet (a later task); the app reads it with
-`OwnBattlegrounds.LoadCurvesAsync`. Known limit: a curve is checked against its turn of tier 4, not against the turns
-of tiers 2 and 3 it also lies in, so a turn of tier 3 minus the curves through it can be its games that never reached
-tier 4; the noise is all that keeps that difference inexact.
+`share` of the games that reached t and `placement` of their own; "3 on 3" is the row (3, 3). A turn is a
+Battlegrounds round and a free tier-up counts on its turn, as in `bg.tierup.records`. The games that reached a tier
+carry that view's coordinates (the same records: one fate); the turns of a tier split its games, so a row whose rest
+would be the games of fewer than 5 installations goes with the smallest published row beside it. Rows under the
+threshold count in `suppressed`. Order: by tier and turn. Display: none yet (a later task); the app reads it with
+`OwnBattlegrounds.LoadCurvesAsync`.
+
+**Curves are not published** (review M2 of C2, coordinator's decision 2026-12-02): `curves` is an empty list in every
+answer. A curve (the turns of tiers 2, 3 and 4 together, `2-3-5`) lies in three rows, (2, j), (3, k) and (4, m), and
+the nesting check holds a group against one coordinate at a time. With the curve held under its turn of tier 4 only,
+a turn of tier 3 minus the curves through it gave the places of its games that never reached tier 4, of one
+installation too, and only the noise kept that difference inexact. The records still carry the whole list of tier-ups
+(`bg.tierups`), so nothing is lost for later. Condition to publish them: a separate package that makes all three turns
+holders of a curve (`at2`, `at3` and `at4` each a `split` coordinate of the curve, with the groups between them and
+their links to `bg.tierup.records`), an audit (`bgAudit`) over `bg-curves` and `bg-tierups` where part of a turn's
+games never reach tier 4, and a new `rulesVersion`. Until then `server/pool/test/view-bg-curves.test.mjs` checks that
+no answer lists a curve.
 
 ### `bg.heropower.records`: hero power presses from records
 
@@ -466,7 +472,12 @@ none yet (a later task); the app reads it with `OwnBattlegrounds.LoadHeroPowersA
 with `bg.hp` (coordinate `hp`) are checked against the slice and the hero's picks of every record, the groups of
 `bg.hero.records`: while some records come without the field (older apps, reconnects, recovered games), a slice or
 hero whose games without it are the games of fewer than 5 installations or 10 games is hidden here, and
-`bg.hero.records` keeps its row, so its places minus these are never one installation's (review M1).
+`bg.hero.records` keeps its row, so its places minus these are never one installation's (review M1). Known behaviour
+(review m5): that rest hides the slice or the hero even when it is one game, so once older apps are gone a single
+reconnect or recovered game in a narrow slice (an MMR range, 7 days, one hero) empties it here while
+`bg.hero.records` shows it. Kept as is for now. Before the package that shows this view, measure in production the
+share of Battlegrounds records without `bg.hp` by slice and hero, and decide from it whether to accept this or change
+the view (for example, a hero's places from all its picks and the presses from the records with `bg.hp`).
 
 ### `arena.class.runs`: Arena classes by finished runs
 
