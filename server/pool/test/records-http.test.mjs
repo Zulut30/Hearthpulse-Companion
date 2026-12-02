@@ -117,9 +117,10 @@ test('AC6 on the service: the minute upkeep that deletes nothing keeps the views
     const a = await (await get(f.pool, `/v2/analytics/records/${path}`)).json();
     assert.deepEqual([a.available, a.reason, a.data], [false, 'rebuilding', null], path);
   }
+  // The forget withdrew the summary and the pair table of the day as well (A12 round 3).
   assert.deepEqual(recordLines, [{ ok: true, status: 'records_noise_key', change: 'made' },
-    { ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 }],
-    'a line a view, after the forget committed');
+    { ok: true, status: 'records_withdrawn', view: 'test-trace', withdrawals: 1 }, { ok: true, status: 'records_withdrawn', view: 'test-winrate', withdrawals: 1 },
+    { ok: true, status: 'events_withdrawn' }], 'a line a view, after the forget committed');
   assert.deepEqual((await (await get(f.pool, '/healthz')).json()).records.withdrawals, { 'test-trace': 1, 'test-winrate': 1 });
   assert.equal((await f.pool.refreshRecords({ now: at + 3_600_000 })).built, false, 'nothing is rebuilt in the day');
   assert.equal((await f.pool.refreshRecords({ now: publicationTime(publicationOf(at) + 1) })).built, true, 'the next publication');

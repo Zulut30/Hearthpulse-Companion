@@ -16,6 +16,8 @@ import { CaptureError, fail, MiB, int, parseJson } from './validation.mjs';
 
 // Views of the record pass (docs/analytics-records.md): GET only, served from the published snapshot.
 const RECORDS_ROUTE = '/v2/analytics/records/';
+/** The longest wait, in minutes (timer ticks), before the next try of a publication of the summary that keeps failing. */
+const EVENTS_RETRY_MAX = 60;
 
 const json = (body, code = 200) => new Response(JSON.stringify(body), { status: code, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const loopback = address => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(address);
@@ -78,11 +80,18 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
     archive = new CaptureArchive({ ...archiveOptions, sqlite: store.sqlite, root: path.join(dataDir, 'private'), queue });
     await archive.recover(); await archive.maintain();
   } catch (e) { store?.close(); unlock(); throw e; }
-  // RECORDS: a forget of game records withdraws the record views that took them, in the request's transaction; its
-  // lines are logged once that commits (legacy requests run one at a time in the queue).
+  // RECORDS: a forget of game records withdraws the record views that took them, in the request's transaction, and says
+  // when it withdrew the summary and the pair table (src/events.js); its lines are logged once that commits (legacy
+  // requests run one at a time in the queue).
   let withdrawal = null;
-  const env = { ...legacyEnv, DB: store.DB, CACHE: cache,
-    RECORDS: { forget: iid => { withdrawal = records.forget(store.sqlite, iid); } } };
+  let eventsWithdrawn = false;
+  const env = { ...legacyEnv, DB: store.DB, CACHE: cache, RECORDS: {
+    forget: iid => { withdrawal = records.forget(store.sqlite, iid); },
+    eventsWithdrawn: () => { eventsWithdrawn = true; },
+  } };
+  // The summary and the pair table: how long this process's last build that published took (`events.ms` of /healthz),
+  // the failures in a row, and the timer ticks the next try still waits. In memory: a restart tries again at once.
+  const events = { ms: null, failures: 0, wait: 0 };
   let inflight = 0;
   let stopping = false;
   const server = http.createServer(async (req, res) => {
@@ -101,7 +110,7 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
           sqliteWalBytes: metadata.walBytes, sqliteShmBytes: metadata.shmBytes,
           statuses: store.sqlite.prepare('SELECT status,COUNT(*) AS n FROM source_captures GROUP BY status').all(),
           bgCombats: store.sqlite.prepare('SELECT COUNT(*) AS n FROM bg_combats').get().n,
-          ...flow(store.sqlite) });
+          ...flow(store.sqlite, events.ms) });
       } else if (route === '/v2/analytics/bg/heroes') {
         // Reads the published row only; the numbers are built in the archive queue, never in a request.
         if (req.method !== 'GET') fail(405, 'method_not_allowed');
@@ -146,14 +155,18 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
           // Quota reservation and inserts commit together; readers and capture operations share this queue.
           store.sqlite.exec('BEGIN IMMEDIATE');
           withdrawal = null;
+          eventsWithdrawn = false;
           try {
             const answer = await legacy.fetch(request, env, { waitUntil: p => pending.push(p) });
             await Promise.all(pending);
             if (answer.status >= 400) store.sqlite.exec('ROLLBACK'); else store.sqlite.exec('COMMIT');
-            if (answer.status < 400) records.logWithdrawal(withdrawal, recordLog);
+            if (answer.status < 400) {
+              records.logWithdrawal(withdrawal, recordLog);
+              if (eventsWithdrawn) recordLog(JSON.stringify({ ok: true, status: 'events_withdrawn' }));
+            }
             if (req.method === 'POST' && answer.status < 400) cache.clear();
             return answer;
-          } catch (e) { store.sqlite.exec('ROLLBACK'); cache.clear(); throw e; } finally { withdrawal = null; }
+          } catch (e) { store.sqlite.exec('ROLLBACK'); cache.clear(); throw e; } finally { withdrawal = null; eventsWithdrawn = false; }
         });
       }
     } catch (e) {
@@ -177,14 +190,39 @@ export async function startPool({ dataDir, host = '127.0.0.1', port = 3181, oper
   } catch (e) { store.close(); unlock(); throw e; }
   // The minute's upkeep; on the descriptor too, so a test runs the very pass the timer runs.
   const maintenance = log => maintenanceTick({ archive, queue, env, cache }, log);
+  // The summary and the pair table of the records (src/events.js), due once a day at records.PUBLISH_HOUR UTC. A failure
+  // logs events_publish_failed; the next try waits a tick (a minute), twice as long after each failure in a row, at
+  // most EVENTS_RETRY_MAX, so a lasting fault does not run the whole build every minute. A build of SLOW_PASS_MS or more
+  // logs events_publish_slow: the whole service waits for it. `timer` is the record pass's stopwatch (tests set it).
+  const publishEvents = async ({ force, now, timer = () => performance.now() }) => {
+    if (!force && events.wait > 0) {
+      events.wait--;
+      return;
+    }
+    const started = timer();
+    try {
+      if (await rebuildEvents(env, force, now) === null) return;
+      events.ms = Math.max(0, Math.round(timer() - started));
+      events.failures = 0;
+      if (events.ms >= records.SLOW_PASS_MS) {
+        const stored = store.sqlite.prepare("SELECT last_row FROM snap WHERE mode = 'events'").get()?.last_row ?? null;
+        recordLog(JSON.stringify({ ok: true, status: 'events_publish_slow', ms: events.ms, stored }));
+      }
+    } catch (e) {
+      events.failures++;
+      const retryMinutes = Math.min(2 ** (events.failures - 1), EVENTS_RETRY_MAX);
+      events.wait = retryMinutes - 1;
+      recordLog(JSON.stringify({ ok: false, error: 'events_publish_failed', cause: String(e?.message ?? e).slice(0, 200),
+        failures: events.failures, retryMinutes }));
+    }
+  };
   // The record pass, in the queue (one transaction, nothing else writes meanwhile), then the summary and the pair table
-  // of the records (src/events.js) in a queue job of their own: each publishes once a day at records.PUBLISH_HOUR UTC,
-  // fails on its own (events_publish_failed for the second) and is tried again the next minute.
+  // in a queue job of their own, so intake can go between the two: each publishes once a day and fails on its own.
   const refreshRecords = async (options = {}) => {
     try {
       return await queue.run(() => records.refresh(store.sqlite, { modules, patches, log: recordLog, ...options }));
     } finally {
-      await queue.run(() => rebuildEvents(env, options.force, options.now)).catch(reportFailure('events_publish_failed', recordLog));
+      await queue.run(() => publishEvents(options));
     }
   };
   const timers = [];
@@ -269,18 +307,22 @@ export function configFromEnvironment() {
 
 /**
  * "Alive" is not "producing": what arrived today (the write counters the quotas keep), what is stored, and how old the
- * analytics snapshot is. Counts and times only; no id, generation or body. `records` is the record pass: its last
- * publication and the next, how many views are published, withdrawn or failed in it, and the views forgets withdrew
- * since, with how many forgets withdrew each.
+ * analytics snapshot is. Counts and times only; no id, generation or body. `events` is the summary and the pair table
+ * of the records, written and withdrawn together: their last publication (`built`, kept when a deletion withdraws them),
+ * whether they are served now, and how long this process's last build that published them took (`eventsMs`, null
+ * until one has). `records` is the record pass: its last publication and the next, how many views are published, withdrawn or
+ * failed in it, and the views forgets withdrew since, with how many forgets withdrew each.
  */
-export function flow(db) {
+export function flow(db, eventsMs = null) {
   const day = Math.floor(Date.now() / 86_400_000);
   const one = (sql, ...args) => db.prepare(sql).get(...args)?.n ?? 0;
   const snap = db.prepare("SELECT built,stale,body<>'' AS published FROM analytics_snap WHERE key='bg-heroes-solo'").get();
+  const events = db.prepare("SELECT built,body<>'' AS published FROM snap WHERE mode='events'").get();
   return {
     intake: { day, shared: one('SELECT n FROM quota WHERE day=?', day), records: one('SELECT n FROM equota WHERE day=?', day) },
     stored: { shared: one('SELECT COUNT(*) AS n FROM g'), picks: one('SELECT COUNT(*) AS n FROM c'), records: one('SELECT COUNT(*) AS n FROM e') },
     analytics: snap ? { built: snap.built, stale: !!snap.stale, published: !!snap.published } : { built: null, stale: false, published: false },
+    events: { built: events?.built ?? null, published: !!events?.published, ms: eventsMs },
     records: records.status(db),
   };
 }

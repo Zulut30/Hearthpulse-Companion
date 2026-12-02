@@ -15,7 +15,7 @@ const NOON = at(TODAY, 12);
 /** What the pair route answers with no table to serve, as the app's tests read it too (MulliganPairsTests). */
 const UNPUBLISHED = JSON.parse(readFileSync(new URL("fixtures/mulligan-pairs-unpublished.json", import.meta.url), "utf8")).answers;
 /** What the summary answers with none to serve. */
-const noSummary = (reason) => ({ rules: "events-summary-2", window: 30, updated: null, reason, games: null, discover: [], mulligan: [] });
+const noSummary = (reason) => ({ rules: "events-summary-2", window: 30, updated: null, reason, games: null });
 
 const ranked = (overrides = {}) => ({
   id: "a".repeat(32), day: TODAY, mode: "ranked", fmt: "standard", rank: "diamond", cls: "MAGE", hero: "HERO_08",
@@ -29,7 +29,7 @@ const ranked = (overrides = {}) => ({
   ...overrides,
 });
 
-// The summary publishes no Ranked mulligan or choice cell (the record views do): its counting rules are tested on Casual.
+// A Casual game: the summary counts it in its games, no record view reads it.
 const casual = (overrides = {}) => ranked({ mode: "casual", rank: undefined, ...overrides });
 
 const bg = (overrides = {}) => ({
@@ -190,84 +190,6 @@ test("POST /v1/events/forget deletes every record of the install and nobody else
   assert.equal((await post("/v1/events/forget", { iid: "nope" }, env)).status, 400);
 });
 
-test("the summary counts the window's games and builds Discover and mulligan totals from 10 games", async () => {
-  const env = sqlite();
-  const games = Array.from({ length: 12 }, (_, i) => casual({
-    id: i.toString(16).padStart(32, "0"),
-    mull: { o: ["CARD_A", "CARD_B"], k: i % 4 === 0 ? ["CARD_B"] : ["CARD_A", "CARD_B"], r: [], n: [] },
-    choices: [[3, "discover", "CARD_S", ["CARD_X", "CARD_Y", "CARD_Z"], [i < 9 ? "CARD_X" : "CARD_Y"]]],
-  }));
-  // Twelve games from six installs, two each; the Battlegrounds game is one install's alone.
-  for (let i = 0; i < 12; i += 2) await post("/v1/events", { v: 1, iid: (i + 1).toString(16).padStart(32, "0"), games: games.slice(i, i + 2) }, env);
-  await post("/v1/events", { v: 1, iid: IID, games: [bg()] }, env);
-  const summary = JSON.parse(await rebuildEvents(env, true));
-  const x = summary.discover.find((r) => r.card === "CARD_X");
-  assert.deepEqual(x, { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "CARD_S", card: "CARD_X", offered: 12, picked: 9, rate: 0.75 });
-  assert.equal(summary.discover[0].card, "CARD_X");
-  const a = summary.mulligan.find((r) => r.card === "CARD_A");
-  assert.deepEqual(a, { mode: "casual", fmt: "standard", cls: "MAGE", card: "CARD_A", offered: 12, kept: 9, rate: 0.75 });
-  assert.ok(summary.mulligan.find((r) => r.card === "CARD_B").rate === 1);
-
-  const read = await worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} });
-  assert.equal(read.status, 200);
-  assert.equal((await read.json()).games, 13);
-});
-
-test("the summary leaves out cards seen in fewer than 10 games, or from fewer than 5 installs", async () => {
-  const env = sqlite();
-  await post("/v1/events", { v: 1, iid: IID, games: [casual()] }, env);
-  const one = Array.from({ length: 12 }, (_, i) => casual({ id: (100 + i).toString(16).padStart(32, "0") }));
-  await post("/v1/events", { v: 1, iid: IID, games: one.slice(0, 12) }, env);
-  const summary = JSON.parse(await rebuildEvents(env, true));
-  assert.deepEqual(summary.discover, []);
-  assert.deepEqual(summary.mulligan, []);
-});
-
-test("summary cells require ten distinct games even when five installs repeat the same choice", async () => {
-  for (const count of [5, 9, 10]) {
-    const env = sqlite();
-    for (let i = 0; i < count; i++) {
-      const game = casual({
-        id: (1000 + i).toString(16).padStart(32, "0"),
-        choices: [[3, "discover", "SRC", ["CARD_X", "CARD_Y"], ["CARD_X"]],
-                  [4, "discover", "SRC", ["CARD_X", "CARD_Y"], ["CARD_X"]]],
-      });
-      assert.equal((await post("/v1/events", { v: 1, iid: ((i % 5) + 1).toString(16).padStart(32, "0"), games: [game] }, env)).status, 200);
-    }
-    const summary = JSON.parse(await rebuildEvents(env, true));
-    if (count < 10) {
-      assert.deepEqual(summary.discover, [], `${count * 2} offers are only ${count} games`);
-      assert.deepEqual(summary.mulligan, []);
-    } else {
-      assert.deepEqual(summary.discover.find(r => r.card === "CARD_X"),
-        { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC", card: "CARD_X", offered: 20, picked: 20, rate: 1 });
-      assert.equal(summary.mulligan.find(r => r.card === "CARD_A").offered, 10);
-    }
-  }
-});
-
-test("the mulligan summary counts copies: a game keeps at most as many copies as it was offered", async () => {
-  // Hand calculation. Every hand offers CARD_A twice and CARD_B once; copies kept per game, A of 2 and B of 1:
-  //   [A, B] x4 -> A 1, B 1;  [A, A] x4 -> A 2, B 0;  [] x1 -> 0, 0;  forged [A, A, A, B] x1 -> A 2 (not 3), B 1.
-  //   A: 4 + 8 + 0 + 2 = 14 of 20 = 0.7 (counting a copy as kept whenever its card was kept gives 18); B: 5 of 10.
-  const kept = [...Array(4).fill(["CARD_A", "CARD_B"]), ...Array(4).fill(["CARD_A", "CARD_A"]), [], ["CARD_A", "CARD_A", "CARD_A", "CARD_B"]];
-  const games = kept.map((k, i) => casual({ id: (0x2000 + i).toString(16).padStart(32, "0"), mull: { o: ["CARD_A", "CARD_A", "CARD_B"], k, r: [], n: [] } }));
-  const mulligan = async (count) => {
-    const env = sqlite();
-    // Two games an install: ten games of five installs, the ninth game alone on the fifth.
-    for (let i = 0; i < count; i += 2) {
-      const response = await post("/v1/events", { v: 1, iid: (1 + i / 2).toString(16).padStart(32, "0"), games: games.slice(i, Math.min(i + 2, count)) }, env);
-      assert.equal(response.status, 200);
-    }
-    return JSON.parse(await rebuildEvents(env, true)).mulligan;
-  };
-  assert.deepEqual(await mulligan(10), [
-    { mode: "casual", fmt: "standard", cls: "MAGE", card: "CARD_A", offered: 20, kept: 14, rate: 0.7 },
-    { mode: "casual", fmt: "standard", cls: "MAGE", card: "CARD_B", offered: 10, kept: 5, rate: 0.5 },
-  ]);
-  assert.deepEqual(await mulligan(9), [], "18 copies of CARD_A are still 9 games: the floor counts games");
-});
-
 /** The same schema behind the Node service's D1 adapter: numbered parameters bound by name, batches in a savepoint. */
 function nodeSqlite() {
   const { sqlite: db, DB } = openDatabase(":memory:");
@@ -276,7 +198,6 @@ function nodeSqlite() {
 
 const recordId = (n) => n.toString(16).padStart(32, "0");
 const installId = (n) => (0xc0de00 + n).toString(16).padStart(32, "0");
-const mull = (o, k) => ({ o, k, r: [], n: [] });
 const arena = (overrides = {}) => ranked({ mode: "arena", fmt: undefined, rank: undefined, ...overrides });
 
 /** Sends the records round `installs` installs (record i from install 1 + i % installs), at most 20 a request. */
@@ -289,269 +210,6 @@ async function deal(env, records, installs = 5) {
     }
   }
 }
-
-for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", nodeSqlite]]) {
-  test(`AC18 on ${adapter}: one card and one Discover source make a cell per mode, format and class; Ranked and runs make none`, async () => {
-    const env = open();
-    const [A, B, X, Y, Z, W] = ["CARD_A", "CARD_B", "CARD_X", "CARD_Y", "CARD_Z", "CARD_W"];
-    let n = 0;
-    const id = () => recordId(0x5000 + n++);
-    const ten = (make) => Array.from({ length: 10 }, (_, i) => make(i));
-    // Every group is ten games, two from each of five installs.
-    await deal(env, [
-      // Casual Standard Mage: CARD_A kept in 6 of 10; SRC_1 offers X, Y, Z (X taken 7 times, Y 3); SRC_2 offers X and
-      // W, W always taken.
-      ...ten((i) => casual({ id: id(), mull: mull([A, B], i < 6 ? [A] : []),
-        choices: [[3, "discover", "SRC_1", [X, Y, Z], [i < 7 ? X : Y]], [5, "discover", "SRC_2", [X, W], [W]]] })),
-      // Casual Standard Priest: the same CARD_A, kept in 2; the same SRC_1, a neutral card, offers X and Y, X taken 4
-      // times.
-      ...ten((i) => casual({ id: id(), cls: "PRIEST", mull: mull([A], i < 2 ? [A] : []),
-        choices: [[3, "discover", "SRC_1", [X, Y], [i < 4 ? X : Y]]] })),
-      // Casual Standard with no class: CARD_A kept in 5; SRC_1 offers X and Y, Y always taken. Cells of their own, not a
-      // Mage's or a Priest's.
-      ...ten((i) => casual({ id: id(), cls: undefined, mull: mull([A], i < 5 ? [A] : []), choices: [[3, "discover", "SRC_1", [X, Y], [Y]]] })),
-      // Arena Mage, no format: two copies of CARD_A in every hand, both kept in 5 games, one in 5 (copies: 10 + 5 of
-      // 20); the same SRC_1 offers X and Y, Y always taken.
-      ...ten((i) => arena({ id: id(), mull: mull([A, A], i < 5 ? [A, A] : [A]), choices: [[3, "discover", "SRC_1", [X, Y], [Y]]] })),
-      // Ranked Standard Mage, CARD_A always kept and SRC_1's X always taken: games and no cell (the record views publish
-      // Ranked), and nothing added to a Casual or Arena cell.
-      ...ten(() => ranked({ id: id(), mull: mull([A], [A]), choices: [[3, "discover", "SRC_1", [X, Y], [X]]] })),
-      // Ten finished Arena runs: they sum up games, they are not games.
-      ...ten(() => ({ id: id(), day: TODAY, mode: "arena_run", run: { kind: "arena", cls: "MAGE", wins: 7, losses: 3 } })),
-    ]);
-    const built = await rebuildEvents(env, true);
-
-    // Rules 1 summed all of it: CARD_A 60 offers, 38 kept; CARD_X 60 offers, 21 taken; 60 games with an arena_run day.
-    // Without the class a choice cell would sum Casual Standard SRC_1's X of Mage, Priest and no class: 30 offers, 11
-    // taken.
-    assert.deepEqual({ ...JSON.parse(built), updated: 0 }, {
-      rules: "events-summary-2", window: 30, updated: 0, games: 50,
-      discover: [
-        { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 10, rate: 1 },
-        { mode: "arena", fmt: null, cls: "MAGE", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 0, rate: 0 },
-        { mode: "casual", fmt: "standard", cls: null, kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 10, rate: 1 },
-        { mode: "casual", fmt: "standard", cls: null, kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 0, rate: 0 },
-        { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_2", card: W, offered: 10, picked: 10, rate: 1 },
-        { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 7, rate: 0.7 },
-        { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 3, rate: 0.3 },
-        { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_1", card: Z, offered: 10, picked: 0, rate: 0 },
-        { mode: "casual", fmt: "standard", cls: "MAGE", kind: "discover", source: "SRC_2", card: X, offered: 10, picked: 0, rate: 0 },
-        { mode: "casual", fmt: "standard", cls: "PRIEST", kind: "discover", source: "SRC_1", card: Y, offered: 10, picked: 6, rate: 0.6 },
-        { mode: "casual", fmt: "standard", cls: "PRIEST", kind: "discover", source: "SRC_1", card: X, offered: 10, picked: 4, rate: 0.4 },
-      ],
-      mulligan: [
-        { mode: "arena", fmt: null, cls: "MAGE", card: A, offered: 20, kept: 15, rate: 0.75 },
-        { mode: "casual", fmt: "standard", cls: null, card: A, offered: 10, kept: 5, rate: 0.5 },
-        { mode: "casual", fmt: "standard", cls: "MAGE", card: A, offered: 10, kept: 6, rate: 0.6 },
-        { mode: "casual", fmt: "standard", cls: "MAGE", card: B, offered: 10, kept: 0, rate: 0 },
-        { mode: "casual", fmt: "standard", cls: "PRIEST", card: A, offered: 10, kept: 2, rate: 0.2 },
-      ],
-    });
-    const read = await worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} });
-    assert.equal(read.status, 200);
-    assert.equal(read.headers.get("cache-control"), "no-store");
-    assert.equal(await read.text(), built, "the route answers the published body");
-    for (let i = 1; i <= 5; i++) assert.equal(built.includes(installId(i)), false, "no install id");
-  });
-}
-
-test("each cell needs 10 games and 5 installs of its own: other modes, formats, classes and sources do not lift it", async () => {
-  // CARD_A: 9 games of five installs each in Casual Standard Mage, Casual Wild Mage, Casual Standard Priest and Arena
-  // Mage, 10 Brawl Mage games of four installs: 46 games summed. CARD_X: SRC_1 in Casual Standard Mage and Arena, SRC_2
-  // in Casual Standard Priest: 9 games a cell, 27 summed. Rules 1 summed and published both.
-  const env = sqlite();
-  let n = 0;
-  const id = () => recordId(0x6000 + n++);
-  const nine = (overrides) => Array.from({ length: 9 }, () => ({ id: id(), mull: mull(["CARD_A"], ["CARD_A"]), choices: [], ...overrides }));
-  const offer = (source) => [[3, "discover", source, ["CARD_X", "CARD_Y"], ["CARD_X"]]];
-  await deal(env, nine({ choices: offer("SRC_1") }).map(casual));
-  await deal(env, nine({ fmt: "wild" }).map(casual));
-  await deal(env, nine({ cls: "PRIEST", choices: offer("SRC_2") }).map(casual));
-  await deal(env, nine({ choices: offer("SRC_1") }).map(arena));
-  await deal(env, Array.from({ length: 10 }, () => arena({ id: id(), mode: "brawl", mull: mull(["CARD_A"], ["CARD_A"]), choices: [] })), 4);
-
-  const summary = JSON.parse(await rebuildEvents(env, true));
-  assert.deepEqual(summary.mulligan, []);
-  assert.deepEqual(summary.discover, []);
-  assert.equal(summary.games, 46);
-});
-
-test("each mode, format and class keeps its own 200 cards and its own 200 options", async () => {
-  // Arena Mage, no format: 204 cards (34 hands of six: the first in ten games, the others in eleven) and 208 options in
-  // ten games (26 choices of eight, the first taken). Brawl, Arena Wild and Arena Priest groups of ten games differ in
-  // one key each and sort after it: a cap shared across that key would cut them. Five installs throughout.
-  const env = sqlite();
-  const card = (i) => `M_${String(i).padStart(3, "0")}`;
-  const option = (i) => `D_${String(i).padStart(3, "0")}`;
-  const choices = Array.from({ length: 26 }, (_, j) => [3, "discover", "SRC_BIG", Array.from({ length: 8 }, (_, k) => option(8 * j + k)), [option(8 * j)]]);
-  let n = 0;
-  const id = () => recordId(0x7000 + n++);
-  await deal(env, Array.from({ length: 34 }, (_, h) => Array.from({ length: h === 0 ? 10 : 11 }, () => arena({
-    id: id(), mull: mull(Array.from({ length: 6 }, (_, k) => card(6 * h + k)), []), choices: h === 0 ? choices : [],
-  }))).flat());
-  for (const overrides of [{ mode: "brawl" }, { fmt: "wild" }, { cls: "PRIEST" }]) {
-    await deal(env, Array.from({ length: 10 }, () => arena({
-      id: id(), mull: mull(["SMALL"], []), choices: [[3, "discover", "SRC_SMALL", ["SMALL", "OTHER"], ["SMALL"]]], ...overrides,
-    })));
-  }
-
-  const summary = JSON.parse(await rebuildEvents(env, true));
-  // The 200 most offered stay: M_006 to M_203 (eleven games each), then M_000 and M_001 of the six offered in ten.
-  // Taken by id alone, M_200 to M_203 would go instead.
-  assert.deepEqual(summary.mulligan.filter((r) => r.cls === "MAGE" && r.mode === "arena" && r.fmt === null).map((r) => r.card),
-    [...Array.from({ length: 198 }, (_, i) => card(6 + i)), card(0), card(1)]);
-  assert.deepEqual(summary.mulligan.filter((r) => r.card === "SMALL").map((r) => [r.mode, r.fmt, r.cls]),
-    [["arena", null, "PRIEST"], ["arena", "wild", "MAGE"], ["brawl", null, "MAGE"]]);
-  assert.equal(summary.mulligan.length, 203);
-  // The 26 taken options first, then 174 of the 182 others by id: D_199 and D_201 to D_207 go, D_200 (taken) stays.
-  const others = Array.from({ length: 208 }, (_, i) => option(i)).filter((_, i) => i % 8 !== 0);
-  assert.deepEqual(summary.discover.filter((r) => r.cls === "MAGE" && r.mode === "arena" && r.fmt === null).map((r) => r.card),
-    [...Array.from({ length: 26 }, (_, j) => option(8 * j)), ...others.slice(0, 174)]);
-  assert.deepEqual(summary.discover.filter((r) => r.source === "SRC_SMALL").map((r) => [r.mode, r.fmt, r.cls, r.card, r.picked]), [
-    ["arena", null, "PRIEST", "SMALL", 10], ["arena", null, "PRIEST", "OTHER", 0], ["arena", "wild", "MAGE", "SMALL", 10],
-    ["arena", "wild", "MAGE", "OTHER", 0], ["brawl", null, "MAGE", "SMALL", 10], ["brawl", null, "MAGE", "OTHER", 0],
-  ]);
-  assert.equal(summary.discover.length, 206);
-});
-
-/** The rows each query hands over to JS, in the order of the queries. */
-function rowsOut(env) {
-  const out = [];
-  const { prepare } = env.DB;
-  const wrap = (statement) => ({
-    ...statement,
-    bind: (...values) => wrap(statement.bind(...values)),
-    all: async () => {
-      const answer = await statement.all();
-      out.push(answer.results);
-      return answer;
-    },
-  });
-  env.DB.prepare = (sql) => wrap(prepare(sql));
-  return out;
-}
-
-for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", nodeSqlite]]) {
-  test(`on ${adapter} the cells of a group past its first 200 stay in SQL: a sender's records do not fill the build's memory`, async () => {
-    // One sender posing as five installs, one Casual Standard Mage group: ten games offer the same 120 choices of eight
-    // options (960 option cells), and 34 hands of six cards in ten games each make 204 card cells. Cut after the query,
-    // every cell above the floor was handed over first.
-    const env = open();
-    const choices = Array.from({ length: 120 }, (_, j) => [3, "discover", `S_${j}`, Array.from({ length: 8 }, (_, k) => `D_${8 * j + k}`), [`D_${8 * j}`]]);
-    let n = 0;
-    await deal(env, Array.from({ length: 34 }, (_, h) => Array.from({ length: 10 }, () => casual({
-      id: recordId(0xd000 + n++), mull: mull(Array.from({ length: 6 }, (_, k) => `M_${6 * h + k}`), []), choices: h === 0 ? choices : [],
-    }))).flat());
-
-    const out = rowsOut(env);
-    const summary = JSON.parse(await rebuildEvents(env, true));
-    assert.deepEqual([summary.discover.length, summary.mulligan.length], [200, 200]);
-    const cells = out.filter((rows) => rows.length > 0 && "offered" in rows[0]);
-    assert.deepEqual(cells.map((rows) => rows.length), [200, 200], "each cell query hands over the 200 rows of its group");
-  });
-}
-
-test("a choice cell is one kind and one source: the same option in another kind, or of no source, is a cell of its own", async () => {
-  const env = sqlite();
-  let n = 0;
-  const id = () => recordId(0x8000 + n++);
-  // Ten Casual Standard Mage games: SRC_N discovers X or Y (X taken), the same SRC_N's Choose One offers X or W (W
-  // taken), and a Discover whose source the log did not show offers X or Y (Y taken).
-  await deal(env, Array.from({ length: 10 }, () => casual({ id: id(), choices: [
-    [3, "discover", "SRC_N", ["CARD_X", "CARD_Y"], ["CARD_X"]],
-    [4, "chooseone", "SRC_N", ["CARD_X", "CARD_W"], ["CARD_W"]],
-    [5, "discover", null, ["CARD_X", "CARD_Y"], ["CARD_Y"]],
-  ] })));
-
-  const summary = JSON.parse(await rebuildEvents(env, true));
-  // Summed over kinds, SRC_N's X would be 20 offers, 10 taken; summed over sources, Discover's X 20 and 10, Y 20 and 10.
-  assert.deepEqual(summary.discover.map((r) => [r.kind, r.source, r.card, r.offered, r.picked]), [
-    ["chooseone", "SRC_N", "CARD_W", 10, 10], ["discover", null, "CARD_Y", 10, 10], ["discover", "SRC_N", "CARD_X", 10, 10],
-    ["chooseone", "SRC_N", "CARD_X", 10, 0], ["discover", null, "CARD_X", 10, 0], ["discover", "SRC_N", "CARD_Y", 10, 0],
-  ]);
-});
-
-test("a class the game does not have opens no group: made-up classes count in the cell without a class", async () => {
-  // One sender posing as five installs: twelve made-up classes (any word of four to fourteen capitals passes the
-  // record's check), ten Casual Standard games each, and ten games that name no class. As groups of their own, each
-  // would let in up to 200 cards and 200 options.
-  const env = sqlite();
-  let n = 0;
-  const id = () => recordId(0x9000 + n++);
-  const forged = Array.from({ length: 12 }, (_, g) => `ZZZ${String.fromCharCode(65 + g)}`);
-  await deal(env, [...forged, undefined, "MAGE"].flatMap((cls) => Array.from({ length: 10 }, () => casual({
-    id: id(), cls, mull: mull(["CARD_A"], ["CARD_A"]), choices: [[3, "discover", "SRC_F", ["CARD_X", "CARD_Y"], ["CARD_X"]]],
-  }))));
-
-  const summary = JSON.parse(await rebuildEvents(env, true));
-  assert.deepEqual(summary.mulligan, [
-    { mode: "casual", fmt: "standard", cls: null, card: "CARD_A", offered: 130, kept: 130, rate: 1 },
-    { mode: "casual", fmt: "standard", cls: "MAGE", card: "CARD_A", offered: 10, kept: 10, rate: 1 },
-  ]);
-  assert.deepEqual(summary.discover.map((r) => [r.cls, r.card, r.offered, r.picked]),
-    [[null, "CARD_X", 130, 130], [null, "CARD_Y", 130, 0], ["MAGE", "CARD_X", 10, 10], ["MAGE", "CARD_Y", 10, 0]]);
-});
-
-/** The shim as D1 limits it: a value over 2,000,000 bytes (D1's largest row) fails its batch, and nothing of it is written. */
-function d1RowLimit(env) {
-  const { prepare, batch } = env.DB;
-  const tooBig = new WeakSet();
-  env.DB.prepare = (sql) => {
-    const statement = prepare(sql);
-    return { ...statement, bind: (...values) => {
-      const bound = statement.bind(...values);
-      if (values.some((v) => typeof v === "string" && v.length > 2_000_000)) tooBig.add(bound);
-      return bound;
-    } };
-  };
-  env.DB.batch = async (list) => {
-    if (list.some((s) => tooBig.has(s))) throw new Error("D1_ERROR: string or blob too big: SQLITE_TOOBIG");
-    return batch(list);
-  };
-  return env;
-}
-
-test("the body stays under 1,000,000 bytes: past it every group of both lists keeps its first k rows, and the pair table goes out with it", async () => {
-  // One sender posing as five installs fills 44 Casual groups (4 formats x 11 classes) with ten games of 200 options and
-  // one hand of six cards, ids of 64 characters; the first group has 204 cards more (34 hands of ten games). 2.3 MB of
-  // rows, more than D1 keeps in a row. Uncapped, the batch that publishes the summary with the pair table fails, and
-  // both routes answer 503. A ceiling that counts one list only, or gives each list a budget of its own, would let the
-  // body over it.
-  const env = d1RowLimit(sqlite());
-  const name = (letter, i) => `${letter}${"_".repeat(60)}${String(i).padStart(3, "0")}`;
-  const choices = Array.from({ length: 25 }, (_, j) => [3, "discover", name("S", j), Array.from({ length: 8 }, (_, k) => name("O", 8 * j + k)), [name("O", 8 * j)]]);
-  const hand = (h) => mull(Array.from({ length: 6 }, (_, k) => name("M", 6 * h + k)), []);
-  const groups = ["classic", "standard", "twist", "wild"].flatMap((fmt) => ["DEATHKNIGHT", "DEMONHUNTER", "DRUID", "HUNTER", "MAGE",
-    "PALADIN", "PRIEST", "ROGUE", "SHAMAN", "WARLOCK", "WARRIOR"].map((cls) => [fmt, cls]));
-  let n = 0;
-  await deal(env, [
-    ...groups.flatMap(([fmt, cls]) => Array.from({ length: 10 }, () => casual({ id: recordId(0xb000 + n++), fmt, cls, mull: hand(0), choices }))),
-    ...Array.from({ length: 340 }, (_, i) => casual({
-      id: recordId(0xb000 + n++), fmt: groups[0][0], cls: groups[0][1], mull: hand(1 + Math.floor(i / 10)), choices: [],
-    })),
-  ]);
-
-  const built = await rebuildEvents(env, true);
-  assert.ok(built.length <= 1_000_000, `${built.length} bytes`);
-  // A group's own order: the 25 taken options by source, then the 175 others by source and card.
-  const order = [...Array.from({ length: 25 }, (_, j) => [j, 0]), ...Array.from({ length: 175 }, (_, i) => [Math.floor(i / 7), 1 + (i % 7)])];
-  const row = ([fmt, cls], [j, k]) => ({ mode: "casual", fmt, cls, kind: "discover", source: name("S", j), card: name("O", 8 * j + k),
-    offered: 10, picked: k === 0 ? 10 : 0, rate: k === 0 ? 1 : 0 });
-  const card = ([fmt, cls], i) => ({ mode: "casual", fmt, cls, card: name("M", i), offered: 10, kept: 0, rate: 0 });
-  const summary = JSON.parse(built);
-  const k = summary.discover.length / groups.length;
-  assert.ok(Number.isInteger(k) && k > 25 && k < 200, `${summary.discover.length} rows`);
-  assert.deepEqual(summary.discover, groups.flatMap((group) => order.slice(0, k).map((o) => row(group, o))), "the first k of every group");
-  // The same k in the mulligan: the first group's 210 cards stop there, the other groups' six are whole.
-  assert.deepEqual(summary.mulligan, groups.flatMap((group, g) => Array.from({ length: g === 0 ? k : 6 }, (_, i) => card(group, i))));
-  // The largest k that fits: one row more in every group of both lists would reach the ceiling.
-  const next = groups.reduce((sum, group) => sum + JSON.stringify(row(group, order[k])).length + 1, 0) + JSON.stringify(card(groups[0], k)).length + 1;
-  assert.ok(built.length + next >= 1_000_000);
-
-  const read = (path) => worker.fetch(new Request(`https://pool.test${path}`), env, { waitUntil() {} });
-  assert.equal((await read("/v1/events/mulligan-pairs?fmt=standard&cls=MAGE")).status, 200, "the pair table was published with it");
-  assert.equal(await (await read("/v1/events/summary")).text(), built);
-});
 
 test("games is published from 5 installs, as every number of the summary: 4 answer null", async () => {
   const env = sqlite();
@@ -814,18 +472,42 @@ for (const [adapter, open] of [["the Worker", sqlite], ["the Node service", node
       [JSON.stringify(noSummary("rebuilding")), JSON.stringify(UNPUBLISHED.rebuilding)]);
   });
 
-  test(`A12 round 2 on ${adapter}: the summary holds no count of a day, published or not; games counts every mode`, async () => {
-    // Ten games each from five installs: Ranked Standard, Battlegrounds solo and duos, and Casual Standard. The Casual ten
-    // made a day row until A12 round 2 (A3 review m8 had kept Ranked and Battlegrounds out of the days).
+  test(`A12 round 3 on ${adapter}: the summary is the window's games alone, published or not: no list, no count of a day`, async () => {
+    // Ten games each from five installs: Casual, Arena and Brawl, each with a mulligan and a Discover over the floors of a
+    // cell, which the lists published until A12 round 3 (and a day row each until round 2); Ranked, Battlegrounds solo
+    // and duos; and ten finished Arena runs, which are no game.
     const env = open();
     let n = 0;
     const ten = (make) => Array.from({ length: 10 }, () => make({ id: recordId(0xf000 + n++) }));
-    await deal(env, [...ten(ranked), ...ten(bg), ...ten((overrides) => bg({ mode: "duos", ...overrides })), ...ten(casual)]);
-    const fields = async () => Object.keys(JSON.parse((await readBoth(env))[0])).sort();
+    await deal(env, [...ten(casual), ...ten(arena), ...ten((overrides) => arena({ mode: "brawl", ...overrides })), ...ten(ranked),
+      ...ten(bg), ...ten((overrides) => bg({ mode: "duos", ...overrides })),
+      ...ten((overrides) => ({ ...overrides, day: TODAY, mode: "arena_run", run: { kind: "arena", cls: "MAGE", wins: 7, losses: 3 } }))]);
+    const read = () => worker.fetch(new Request("https://pool.test/v1/events/summary"), env, { waitUntil() {} });
 
-    assert.deepEqual(await fields(), ["discover", "games", "mulligan", "reason", "rules", "updated", "window"]);
-    assert.equal(JSON.parse(await rebuildEvents(env, true, NOON)).games, 40, "games counts every game of the window");
-    assert.deepEqual(await fields(), ["discover", "games", "mulligan", "rules", "updated", "window"]);
+    assert.deepEqual(await (await read()).json(), { rules: "events-summary-2", window: 30, updated: null, reason: "not_published", games: null });
+    const built = await rebuildEvents(env, true, NOON);
+    assert.deepEqual(JSON.parse(built), { rules: "events-summary-2", window: 30, updated: NOON, games: 60 });
+    const answer = await read();
+    assert.equal(answer.headers.get("cache-control"), "no-store");
+    assert.equal(await answer.text(), built, "the route answers the published body");
+  });
+
+  test(`A12 round 3 on ${adapter}: a forget withdraws both for a record of the first day their publication read, not of the day before (review m1)`, async () => {
+    // A publication at 04:00 reads from 30 days before its day; one before 04:00 is the day before's, which reads from 31
+    // days before the day it was built. Five installs played yesterday; install 9 played one game, on `day`, and forgets.
+    for (const [hour, day, games, withdrawn] of [[4, TODAY - 30, 6, true], [3, TODAY - 31, 6, true], [4, TODAY - 32, 5, false]]) {
+      const label = `built at ${hour}:00, a game ${TODAY - day} days back`;
+      const env = open();
+      await spread(env, [1, 2, 3, 4, 5], 1, 1, { day: TODAY - 1 });
+      await send(env, install(9), 1, 1, { day });
+      await rebuildEvents(env, false, at(TODAY, hour));
+      const published = await readBoth(env);
+      assert.equal(JSON.parse(published[0]).games, games, `${label}: read or not`);
+
+      assert.deepEqual(await (await post("/v1/events/forget", { iid: install(9) }, env)).json(), { ok: true, deleted: 1 });
+      assert.equal(served(env), withdrawn ? 0 : 2, label);
+      if (!withdrawn) assert.deepEqual(await readBoth(env), published, label);
+    }
   });
 
   test(`A12 round 2 on ${adapter}: yesterday's publication minus today's around a forget: no count of a day, games moves with the day's records`, async () => {
@@ -923,7 +605,6 @@ test("the summary goes through the same fence", async () => {
   const summary = await response.json();
   assert.equal(summary.updated, NOON, "published");
   assert.equal(summary.games, null, "20 games of 5 installs before the forget, 16 of 4 after");
-  assert.deepEqual(summary.mulligan, [], "20 offers of 5 installs before the forget, 16 of 4 after");
 });
 
 test("a build that deletions keep overtaking publishes nothing and fails; the routes answer that nothing is published", async () => {

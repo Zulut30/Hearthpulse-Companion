@@ -164,13 +164,9 @@ npx wrangler d1 execute hearthpulse-pool --remote --file=migrations/0004_meta.sq
   `migrations/0007_events.sql` on an existing pool): `POST /v1/events` with `{"v":1,"iid":"<32 hex>","games":[...]}`
   (1 to 20 records, each rebuilt from known fields only, at most 24 KB; 8,000 a day), `POST /v1/events/forget` with
   `{"iid":...}` deletes every record of that install, `GET /v1/events/summary` (rules `events-summary-2`) returns
-  the games (from 5 installs) and, of the Casual, Arena and Brawl games (Ranked's and Battlegrounds' numbers are the
-  record views'), for each mode, format and class the most picked Discover options (a cell per kind and source card)
-  and the mulligan keep rate per card, each cell from 10 games and 5 installs of its own, at most 200 a group, in a
-  body under 1,000,000 bytes; a finished Arena run is not a game. No count is a day's: two publications would give a
-  forget's games of that day ([docs/game-stats.md](../../docs/game-stats.md), "Known limit: publications in time").
-  The keep rate's `offered` and `kept` count copies, a game keeping at most the copies it was offered; the floor
-  counts games. Records are kept 180 days.
+  the games of the window (from 5 installs; a finished Arena run is not a game) and nothing else: no count of a day
+  and no list by mode, format and class, where two publications would give a forget's games in a quiet cell
+  ([docs/game-stats.md](../../docs/game-stats.md), "Known limit: publications in time"). Records are kept 180 days.
   The summary and the pair table below are published once a day, at 04:00 UTC (`PUBLISH_HOUR`, the
   hour of the Node service's record views): by the cron run of that hour (`wrangler.toml`; a later run of the day
   publishes only when it failed), on the Node service by its record-pass timer. A read never builds them, and the
@@ -188,7 +184,8 @@ npx wrangler d1 execute hearthpulse-pool --remote --file=migrations/0004_meta.sq
   publication: by `/v1/events/forget` of an installation with a record of the 31 days they read, and by the clean-up
   only when it deletes a record their publication read (records older than 180 days, which only a publication five
   months old read). Answered `Cache-Control: no-store`; `400` for a missing or malformed parameter. The numbers are an
-  observed association with a nominal interval, not a causal effect (see the catalogue).
+  observed association with a nominal interval, not a causal effect (see the catalogue). A cell that took in and lost
+  no game between two publications gives a forget's games in it (the same known limit, not closed).
 - Deletion fence for both views of the records: `snap` row `events-rev` counts deletions (`last_row`). A forget and
   the clean-up raise it in the batch that deletes the records (and withdraws the views, when it deletes a record they
   read); a build reads it first and publishes both views in one batch only while it is unchanged, else it counts

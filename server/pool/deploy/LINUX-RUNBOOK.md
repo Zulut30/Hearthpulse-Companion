@@ -253,8 +253,16 @@ TASK-2026-11-26-pro-collection A12; docs/game-stats.md, "Server") publish by the
 right after the views: once a day from 04:00 UTC, never built by a read. Migration `0011_events_daily.sql` runs at every
 start and drops the triggers 0008 put on `e`. A forget of an installation with a record of their last 31 days withdraws
 both until the next publication: they answer 200 with `"updated":null,"reason":"rebuilding"` and no numbers, which the
-app takes as no pairs. No journal line says so (`records_withdrawn` names the views only): the misuse above blanks
-them too. A failed build logs `events_publish_failed` and is tried again the next minute. After a deploy, as the
+app takes as no pairs. Each such forget logs `{"ok":true,"status":"events_withdrawn"}` once it commits, also when an
+earlier one had withdrawn them already (no installation in it; `records_withdrawn` names the views only). The misuse
+above blanks them too, from any record of the 31 days, a finished Arena run or a Casual game included: watch it with
+the commands above and `grep events_withdrawn`, and tell the owner on the same counts as for a view. `/healthz` shows
+`events: {built, published, ms}`: the last publication (kept when withdrawn), whether it is served now, and how long the
+last build that published took (`null` until one has since the start; the whole service waits that long, `/healthz`
+and the record views included, and what piles up past `POOL_MAX_REQUESTS` gets 503 `intake_pressure`). After 04:01 UTC `built` is
+between 04:00 and about 04:01 of the day; an older one means the day's publication has not gone through: look for
+`events_publish_failed`. A failed build is tried again after a minute, then 2, 4, … minutes, at most an hour while it
+keeps failing (the line has `failures` in a row and `retryMinutes`); a restart tries at once. After a deploy, as the
 service account:
 
 ```
@@ -305,6 +313,19 @@ sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "DELETE FROM snap WHERE mode LIKE 
 
 Leave `records-key`: the old code does not read it, and the next deploy of the views publishes with it again. A new
 key would give every count a second reading.
+
+Rolling the code alone back to a release before the daily summary and pair table (A12; deploy 1's included), also
+delete a summary and a pair table a forget withdrew, before the old code starts:
+
+```
+sqlite3 /var/lib/hearthpulse-pool/pool.sqlite "DELETE FROM snap WHERE mode IN ('events', 'mull-pairs') AND body = ''"
+```
+
+Such code takes a row built today (UTC) for the day's numbers: it serves the withdrawn summary as an empty body and
+answers every pair request 503 until midnight UTC, and the app has no pairs meanwhile. Without the rows it builds both
+at the next read, as it always did. The rollback brings back its rule that a read builds them anew after a forget, so
+two answers around a forget differ by the deleted records: the reading A12 closes. That is the price of the rollback,
+not a fault; the next deploy of A12 publishes once a day again, at its first minute when no row is left.
 
 `/healthz` shows `records: {built, next, views, published, withdrawn, withdrawals, failed, passMs, under0}`: `built`
 and `next` the last and the next publication, `withdrawn` the views withdrawn now, `withdrawals` the views forgets
@@ -361,7 +382,7 @@ rows: they answer `not_published` until the next 04:00 UTC after the fix. A file
 | Code | Meaning | What waits |
 |---|---|---|
 | `records_refresh_failed` | the pass itself failed (`cause` is the error message, cut to 200 characters); rolled back. `cause: records_noise_key_invalid`: the `records-key` row is not a key ("Record views" above) | every view keeps its previous row; the next minute tries again, until the day's publication goes through |
-| `events_publish_failed` | the day's publication of the summary and the pair table failed (`cause` as above; `events_build_overtaken`: deletions overtook the build three times) | both keep what they had (the day before's numbers, or withdrawn); the next minute tries again, until the day's publication goes through |
+| `events_publish_failed` | the day's publication of the summary and the pair table failed (`cause` as above; `events_build_overtaken`: deletions overtook the build three times; `failures` in a row, `retryMinutes` until the next try) | both keep what they had (the day before's numbers, or withdrawn); tried again after a minute, then 2, 4, … at most 60 while it keeps failing, until the day's publication goes through; a restart tries at once |
 | `records_view_failed` | one view threw (`view`, `stage`: start, add, groups, finish, slice; `cause`: our code, as `noise_name` for one name on two counts of a group or `nesting_outside`, or `error` for any other throw), declared groups that do not nest as it says or are not Groups (`stage: groups`), published a number on a group it did not declare (`stage: finish`, `cause: nesting_undeclared`), or would have published an install id or a record id (`stage: install_id`, `record_id`) | that view keeps its previous row (or none) and its index, said `stale`; the others publish; retried by the next day's publication, so a broken view shows once a day |
 | `records_index_unreadable` | a forget found a view's index unreadable (`view`); logged once the forget commits | that view is withdrawn until the next publication, which writes the index anew |
 | `records_derive_failed` | a deriver threw on `records` records of the pass (`deriver`) | those records lack its fields in this pass; a code bug |
@@ -370,15 +391,17 @@ rows: they answer `not_published` until the next 04:00 UTC after the fix. A file
 
 A code that repeats every minute is a stuck step, as for the upkeep codes above.
 
-Not a failure: `{"ok":true,"status":"records_withdrawn","view":…,"withdrawals":…}`, a forget that withdrew a view
-("Record views" above, watched for misuse). Nor `{"ok":true,"status":"records_noise_key","change":"made"}` once,
+Not a failure: `{"ok":true,"status":"records_withdrawn","view":…,"withdrawals":…}`, a forget that withdrew a view, and
+`{"ok":true,"status":"events_withdrawn"}`, a forget that withdrew the summary and the pair table ("Record views" above,
+both watched for misuse). Nor `{"ok":true,"status":"records_noise_key","change":"made"}` once,
 when the first pass makes the noise key;
 `"change":"replaced"` is the same key lost and made again ("Record views" above).
 
 One line is not a failure: `{"ok":true,"status":"records_pass_slow","passMs":…,"records":…,"views":…}` says a pass took
 more than 5 seconds, during which nothing else was answered. It does not show in the `"ok":false` check after a
 deploy. Seen often, tell the owner: the pass is due for its planned rework (wave 3, F1: derived rows instead of
-parsing every record).
+parsing every record). `{"ok":true,"status":"events_publish_slow","ms":…,"stored":…}` says the same of the build of the
+summary and the pair table, 5 seconds or more (`stored`: the records stored then); seen often, tell the owner too.
 
 **How far from publication** ([docs/analytics-coverage.md](../../../docs/analytics-coverage.md), A4). A read-only report
 of installs, games and cells per metric family against the K3 thresholds, `<5` for 1 to 4; run it as the service
