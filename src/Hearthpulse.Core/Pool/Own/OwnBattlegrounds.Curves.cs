@@ -7,7 +7,8 @@ namespace Hearthpulse.Core.Pool.Own;
 /// A slice of <c>bg-curves</c>, every game of the mode and MMR range (a game whose tier-ups are not a whole list counts
 /// in the totals only): totals as <see cref="OwnBgHeroSlice"/>, <see cref="Suppressed"/> counting the rows of both lists
 /// not listed; <see cref="Tiers"/> in order of tier and turn, <see cref="Curves"/> those precise enough to rank by
-/// placement first, then the others by games.
+/// placement first, then the others by games. The pool does not publish curves yet (<c>bg.curve.records</c> in
+/// <c>docs/analytics-metrics.md</c>), so <see cref="Curves"/> stays empty until a later package does.
 /// </summary>
 public sealed record OwnBgCurveSlice(int? Games, int? Installs, string Quality, int? Suppressed,
     IReadOnlyList<OwnBgTierTurnRow> Tiers, IReadOnlyList<OwnBgCurveRow> Curves);

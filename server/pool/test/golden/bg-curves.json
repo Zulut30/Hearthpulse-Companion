@@ -80,24 +80,7 @@
               "quality": "ok"
             }
           ],
-          "curves": [
-            {
-              "curve": "2-3-5",
-              "games": 10,
-              "installs": 10,
-              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
-              "placement": {"n":10,"mean":2,"low":2,"high":2,"dist":[0,10,0,0,0,0,0,0],"rankable":true},
-              "quality": "ok"
-            },
-            {
-              "curve": "2-4-6",
-              "games": 10,
-              "installs": 10,
-              "share": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
-              "placement": {"n":10,"mean":6,"low":6,"high":6,"dist":[0,0,0,0,0,10,0,0],"rankable":true},
-              "quality": "ok"
-            }
-          ]
+          "curves": []
         }
       }
     },
@@ -151,16 +134,7 @@
               "quality": "ok"
             }
           ],
-          "curves": [
-            {
-              "curve": "2-3-5",
-              "games": 10,
-              "installs": 5,
-              "share": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
-              "placement": {"n":10,"mean":2.5,"low":1.52,"high":3.48,"dist":[5,0,0,5],"rankable":false},
-              "quality": "ok"
-            }
-          ]
+          "curves": []
         }
       }
     },

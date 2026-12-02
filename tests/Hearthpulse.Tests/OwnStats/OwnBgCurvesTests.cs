@@ -71,11 +71,8 @@ public sealed class OwnBgCurvesTests : IDisposable
         // Tier 5 on turn 7: every game that reached tier 5.
         Assert.Equal(new OwnRate(10, 10, 1, 0.722, 1, false), solo.Tiers[^1].Share);
 
-        // The curves of the 20 games that reached tier 4, by place.
-        Assert.Equal(["2-3-5", "2-4-6"], solo.Curves.Select(c => c.Curve));
-        Assert.All(solo.Curves, c => Assert.Equal(new OwnRate(10, 20, 0.5, 0.299, 0.701, false), c.Share));
-        Assert.Equal(6.0, solo.Curves[1].Placement!.Mean);
-        Assert.Equal([0, 0, 0, 0, 0, 10, 0, 0], solo.Curves[1].Placement!.Distribution!);
+        // The pool publishes no curves (review M2 of C2).
+        Assert.Empty(solo.Curves);
 
         // Duos: four places.
         var duos = Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(AnswerOf(golden, "duos", "all")), new OwnBgQuery("duos")));
@@ -119,11 +116,27 @@ public sealed class OwnBgCurvesTests : IDisposable
         { "\"tier\":2,", "\"tier\":7," },
         { "\"tier\":2,", "\"tier\":1," },
         { "\"turn\":2,", "\"turn\":-1," },
-        { "\"curve\":\"2-3-5\"", "\"curve\":\"2-3\"" },
-        { "\"curve\":\"2-3-5\"", "\"curve\":\"2-x-5\"" },
+        { "\"curves\":[]", "\"curves\":[" + CurveRow("2-3") + "]" },
+        { "\"curves\":[]", "\"curves\":[" + CurveRow("2-x-5") + "]" },
         { "\"curves\":[", "\"curves\":{\"x\":0},\"c\":[" },
         { "\"tiers\":[", "\"rows\":[" },
     };
+
+    // The pool publishes no curves now; the later package that does is read as the tier rows are.
+    [Fact]
+    public async Task A_curve_row_is_read_when_the_pool_publishes_one()
+    {
+        using var golden = Golden();
+        var text = ReplaceFirst(AnswerOf(golden, "solo", "all"), "\"curves\":[]", "\"curves\":[" + CurveRow("2-3-5") + "]");
+        var curve = Assert.Single(Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(text), new OwnBgQuery("solo"))).Curves);
+        Assert.Equal(("2-3-5", 10, 5, new OwnRate(10, 20, 0.5, 0.299, 0.701, false)), (curve.Curve, curve.Games, curve.Installs, curve.Share));
+        Assert.Equal([0, 10, 0, 0, 0, 0, 0, 0], curve.Placement!.Distribution!);
+    }
+
+    /// <summary>A curve row as the view wrote it before review M2: 10 games of 5 installations, all 2nd.</summary>
+    private static string CurveRow(string curve) =>
+        "{\"curve\":\"" + curve + "\",\"games\":10,\"installs\":5,\"share\":{\"num\":10,\"den\":20,\"value\":0.5,\"low\":0.299,\"high\":0.701,\"rankable\":false},"
+        + "\"placement\":{\"n\":10,\"mean\":2,\"low\":2,\"high\":2,\"dist\":[0,10,0,0,0,0,0,0],\"rankable\":true},\"quality\":\"ok\"}";
 
     [Theory]
     [MemberData(nameof(NotTheViewsShape))]
