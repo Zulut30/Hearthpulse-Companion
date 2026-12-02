@@ -773,7 +773,9 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
         // 2026-11-26 (release cleanup, O-11): the view's counters carry CounterView.NothingCounted (false for the Battlegrounds
         // counters, which keep their own Relevant rule); the events, text and captures did not change, the view hash was
         // 4100374AC8858D96.
-        Assert.Equal("events 8F4FDA4F4E5DC78D text EC0DC7DE20857ABF view F3F4890694159D31 captures 29E5D8A06B2D6713", actual);
+        // 2026-12-02 (bg-overlay-redesign C1): the view carries DiscoverSourceCardId and Timewarp (null here) and each choice
+        // its Table; without them (checked) the view hash is still F3F4890694159D31.
+        Assert.Equal("events 8F4FDA4F4E5DC78D text EC0DC7DE20857ABF view 2FD79942C6212194 captures 29E5D8A06B2D6713", actual);
     }
 
     [Fact]
