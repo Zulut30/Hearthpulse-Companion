@@ -1,0 +1,68 @@
+namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
+
+/// <summary>
+/// Ancestral Automaton (BG_TTN_401, 3/4 Mech): "Has +3/+2 for each other Ancestral Automaton you've summoned this game
+/// (wherever this is)." Golden (6/8): "+6/+4".
+/// </summary>
+/// <remarks>
+/// Power.log 2026-12-02: an Automaton is created with its printed stats and gets +3/+2 for each Automaton summoned before it
+/// (its enchantment BG_TTN_401e), and every Automaton already on the board gets +3/+2 more; the count is the player
+/// enchantment BG_TTN_401pe's TAG_SCRIPT_DATA_NUM_1 (L1226743: the count 1, the new one 3/4 then 6/6, the count 2, another
+/// Automaton 5/5 to 8/7). The captured ones already show their bonus. In the fight: the count at capture (the local
+/// player's player enchantment; the opponent's is hidden, so 0) plus the Automatons summoned since.
+/// </remarks>
+[CardEffect(Id)]
+internal sealed class AncestralAutomaton : CombatEffect
+{
+    public const string Id = "BG_TTN_401";
+    public const string CountEnchantment = "BG_TTN_401pe";
+
+    /// <summary>Automatons summoned in this fight (a side counter: no player tag has this name).</summary>
+    private const string SummonedKey = "BG_TTN_401:summoned";
+
+    /// <summary>What the Automaton summoners read from the capture besides the boards (coverage matrix).</summary>
+    public const string CapturedCount = "число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1)";
+
+    /// <summary>Automatons the player of <paramref name="side"/> has summoned this game so far.</summary>
+    public static int Summoned(Side side) =>
+        Math.Max(0, side.Info.PlayerEnchantment(CountEnchantment)?.ScriptData1 ?? 0) + side.Counter(SummonedKey);
+
+    /// <summary>A new Automaton for <paramref name="side"/>, with +3/+2 (golden +6/+4) for each one summoned before it.</summary>
+    public static SimMinion Make(Side side, bool golden, string creatorCardId)
+    {
+        var others = Summoned(side);
+        return Tokens.Make(Id, 3 + 3 * others, 4 + 2 * others, Tribe.Mech, golden) with { CreatorCardId = creatorCardId };
+    }
+
+    public override void OnSummoned(Fight fight, Unit self) => self.Side.AddCounter(SummonedKey, 1);
+
+    public override void AfterFriendlySummoned(Fight fight, Unit self, Unit summoned)
+    {
+        if (summoned.CardId == Id)
+        {
+            fight.Buff(self, self.Pick(3, 6), self.Pick(2, 4));
+        }
+    }
+}
+
+/// <summary>
+/// Auto Assembler (BG32_172, 2/2 Mech): "Magnetic. Deathrattle: Summon an Ancestral Automaton." Golden: "a Golden Ancestral
+/// Automaton". Magnetized, its Deathrattle goes with the enchantment BG32_172e (golden: BG32_172_Ge) onto the Mech.
+/// </summary>
+[CardEffect("BG32_172")]
+[CardEffect("BG32_172e")]
+internal sealed class AutoAssembler : CombatEffect
+{
+    public const string Id = "BG32_172";
+
+    public override void Deathrattle(Fight fight, Unit self) =>
+        fight.SummonAt(self, AncestralAutomaton.Make(self.Side, self.CardId == Id && self.Golden, Id));
+}
+
+/// <summary>Auto Assembler's golden Magnetic Deathrattle on another Mech (BG32_172_Ge): "Summon a Golden Ancestral Automaton."</summary>
+[CardEffect("BG32_172_Ge")]
+internal sealed class AutoAssemblerGolden : CombatEffect
+{
+    public override void Deathrattle(Fight fight, Unit self) =>
+        fight.SummonAt(self, AncestralAutomaton.Make(self.Side, golden: true, AutoAssembler.Id));
+}

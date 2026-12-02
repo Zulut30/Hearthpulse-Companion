@@ -73,7 +73,7 @@ internal sealed class BloodAmulet : CombatEffect
 }
 
 /// <summary>
-/// Boom Controller (BG30_MagicItem_440): "When you have space, summon an exact copy of your first Mech that died each
+/// Boom Controller (BG30_MagicItem_440): "Once you have space, summon an exact copy of your first Mech that died each
 /// combat." The first friendly Mech to die in the fight is copied as it died (its Attack and maximum Health, the keywords of
 /// its card and enchantments, at full Health); the copy comes at the right end as soon as a death phase leaves room, once
 /// per fight. Assumption: a Mech that died at Start of Combat (before the capture) is not known, so the first one the
@@ -100,7 +100,7 @@ internal sealed class BoomController : CombatEffect
 }
 
 /// <summary>
-/// Crocheted Sungill (BG32_MagicItem_960): "Start of Combat: Give the highest-Health minion from your hand +4/+4. When you
+/// Crocheted Sungill (BG32_MagicItem_960): "Start of Combat: Give the highest-Health minion from your hand +4/+4. Once you
 /// have space, summon it for this combat only." Start of Combat resolved before the capture: the hand minion already shows
 /// the +4/+4, and with room it already stands on the board (its creator is the trinket). With a full board at capture and
 /// nothing on it from the trinket, the summon is still owed: the highest-Health minion of our hand comes at the right end
@@ -262,7 +262,7 @@ internal sealed class TigerCarving : CombatEffect
 }
 
 /// <summary>
-/// Twin Sky Lanterns (BG30_MagicItem_822): "When you have space, summon a copy of the first minion you summon each combat."
+/// Twin Sky Lanterns (BG30_MagicItem_822): "Once you have space, summon a copy of the first minion you summon each combat."
 /// Golden (…822t2): "summon 2 copies". The copies (the minion as it was summoned, without the summon bonuses it got) come
 /// right of it at once when there is room, else at the right end when a death phase leaves room. A minion the capture shows
 /// as summoned at Start of Combat was the first one: its copies came then, unless the board was full and none of the

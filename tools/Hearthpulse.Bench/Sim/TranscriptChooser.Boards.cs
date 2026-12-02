@@ -148,7 +148,7 @@ internal sealed partial class TranscriptChooser
     /// <summary>Keywords the log and the sim both describe the same way (Windfury flags compared as attacks per turn).</summary>
     private static Keyword Keywords(Keyword keywords) =>
         keywords & (Keyword.Taunt | Keyword.DivineShield | Keyword.Poisonous | Keyword.Venomous | Keyword.Reborn | Keyword.Stealth
-                    | Keyword.Windfury | Keyword.MegaWindfury);
+                    | Keyword.Windfury | Keyword.MegaWindfury | Keyword.Resilient);
 
     /// <summary>Why a stat differs, by what the log did to the minion during the attack before.</summary>
     private ReplayCategory StatCategory(int entity, int attack, bool health)

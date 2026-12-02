@@ -22,7 +22,8 @@ public sealed class CaptureTests
           {"id":"BG36_207_G","dbfId":1002,"name":"Wolf Pup","type":"MINION","attack":6,"health":12,"races":["BEAST"],"mechanics":["BACON_RALLY"],"techLevel":3,"battlegroundsNormalDbfId":1001,"text":"<b>Rally:</b> Give your other minions +8/+2."},
           {"id":"BG36_854","dbfId":1003,"name":"Rescue Bot","type":"MINION","attack":2,"health":1,"races":["MECHANICAL"],"mechanics":["DEATHRATTLE","TAUNT"],"techLevel":2,"isBattlegroundsPoolMinion":true,"text":"<b>Taunt</b> <b>Deathrattle:</b> Get a Repair Job."},
           {"id":"BG32_236","dbfId":1004,"name":"Aureate Laureate","type":"MINION","attack":2,"health":2,"races":["PIRATE"],"mechanics":["DIVINE_SHIELD"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Divine Shield</b>"},
-          {"id":"BG25_001","dbfId":1005,"name":"Risen Rider","type":"MINION","attack":2,"health":1,"races":["UNDEAD"],"mechanics":["REBORN","TAUNT"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Taunt</b> <b>Reborn</b>"}
+          {"id":"BG25_001","dbfId":1005,"name":"Risen Rider","type":"MINION","attack":2,"health":1,"races":["UNDEAD"],"mechanics":["REBORN","TAUNT"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Taunt</b> <b>Reborn</b>"},
+          {"id":"BG37_005","dbfId":1006,"name":"Hardy Felhound","type":"MINION","attack":1,"health":4,"races":["DEMON"],"techLevel":1,"isBattlegroundsPoolMinion":true,"text":"<b>Resilient</b>"}
         ]
         """)));
 
@@ -212,6 +213,32 @@ public sealed class CaptureTests
         Assert.Equal(SimInputs.TrinketValue, estimate.Input);
         Assert.StartsWith("BG35_MagicItem_701:", estimate.Basis, StringComparison.Ordinal);
         Assert.Equal(0, tracker.BuildView(game).CombatOdds!.Unsimulated);
+    }
+
+    [Fact]
+    public void Resilient_is_captured_on_both_sides_and_a_reborn_copy_keeps_only_the_printed_one()
+    {
+        // Patch 37.2: KEYWORD_RESILIENT on board minions (Power.log 2026-12-02, first at L276887). HearthstoneJSON 258741 gives
+        // Hardy Felhound no RESILIENT mechanic (as above): the printed keyword comes from Traits.PrintsResilient. The Risen
+        // Rider gained it, so its reborn copy comes back without it.
+        var log = new PowerLog()
+            .BattlegroundsGame()
+            .Minion(30, "BG37_005", Me, 1, 1, 4, ("KEYWORD_RESILIENT", "1"), ("REBORN", "1"))
+            .Minion(31, "BG25_001", Me, 2, 2, 1, ("KEYWORD_RESILIENT", "1"), ("REBORN", "1"), ("TAUNT", "1"))
+            .Minion(40, "BG36_207", Them, 1, 3, 6, ("KEYWORD_RESILIENT", "1"))
+            .Minion(41, "BG36_207", Them, 2, 3, 6)
+            .CombatStarts()
+            .Block("ATTACK", Ref(30, "Hardy Felhound", "BG37_005", Me));
+
+        var (_, tracker) = log.Replay(Cards);
+        var ours = tracker.LastCapture!.Ours.Minions;
+        var theirs = tracker.LastCapture.Theirs.Minions;
+
+        Assert.Equal([true, true], ours.Select(m => m.Resilient));
+        Assert.Equal([true, false], theirs.Select(m => m.Resilient));
+        Assert.True(ours[0].RebornCopy().Resilient);
+        Assert.False(ours[1].RebornCopy().Resilient);
+        Assert.True(ours[1].RebornCopy().Taunt);
     }
 
     [Fact]

@@ -30,6 +30,8 @@ public static class GameTag
     public const string Windfury = "WINDFURY";
     public const string MegaWindfury = "MEGA_WINDFURY";
     public const string Stealth = "STEALTH";
+    /// <summary>Season 15 (patch 37.2): takes half damage when attacked. Power.log 2026-12-02 (first at L276887).</summary>
+    public const string Resilient = "KEYWORD_RESILIENT";
 
     /// <summary>The defender of the attack being resolved (1 while it is).</summary>
     public const string Defending = "DEFENDING";

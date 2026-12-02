@@ -1,8 +1,8 @@
 namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 
 /// <summary>
-/// The Deity (C'Thun, Y'Shaarj): every lobby has one, and each player has a sleeping copy of it with its own stats. After
-/// four friendly Aberrations died in a combat it awakens (is summoned) in that combat.
+/// The Deity (C'Thun, Y'Shaarj, N'Zoth): every lobby has one, and each player has a sleeping copy of it with its own stats.
+/// After X friendly Aberrations died in a combat ("Deity (X)": 4, N'Zoth 3) it awakens (is summoned) in that combat.
 /// <para>
 /// Model, from the card texts and the research notes (log tags unverified, see the assumptions in the commit message):
 /// </para>
@@ -23,8 +23,17 @@ internal static class Deity
     private const string AttackTagNumber = "4914";
     private const string HealthTagNumber = "4915";
 
-    /// <summary>Friendly Aberrations that must die in one combat to awaken the Deity.</summary>
+    /// <summary>Friendly Aberrations that must die in one combat to awaken C'Thun or Y'Shaarj ("Deity (4)").</summary>
     public const int AberrationDeathsToAwaken = 4;
+
+    /// <summary>The holder's <see cref="Unit.Counter2"/>: not awakened yet this combat.</summary>
+    public const int Asleep = 0;
+
+    /// <summary>The holder's <see cref="Unit.Counter2"/>: the Deity is on the board (awakened this combat).</summary>
+    public const int Awake = 1;
+
+    /// <summary>The holder's <see cref="Unit.Counter2"/>: N'Zoth went back to sleep and counts the next X deaths again.</summary>
+    public const int AsleepAgain = 2;
 
     /// <summary>N'Zoth (season 15 Deity), kept here rather than in <see cref="Tokens"/>.</summary>
     public const string NZothId = "BGFYM_009";
@@ -45,8 +54,8 @@ internal static class Deity
         return null;
     }
 
-    /// <summary>True once the Deity has been summoned this combat.</summary>
-    public static bool IsAwake(Unit holder) => holder.Counter2 != 0;
+    /// <summary>True while the awakened Deity of this combat is on the board side (not before, not after N'Zoth's return to sleep).</summary>
+    public static bool IsAwake(Unit holder) => holder.Counter2 == Awake;
 
     /// <summary>The awakened Deity on the board, if it is alive.</summary>
     public static Unit? Awakened(Side side, Unit holder)

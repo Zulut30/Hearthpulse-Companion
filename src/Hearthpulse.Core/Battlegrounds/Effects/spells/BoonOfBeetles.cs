@@ -1,7 +1,7 @@
 namespace Hearthpulse.Core.Battlegrounds.Effects.Spells;
 
 /// <summary>
-/// Boon of Beetles (BG28_603, Tavern spell): "When you have space in combat, summon two {0}/{1} Beetles and give them Taunt.
+/// Boon of Beetles (BG28_603, Tavern spell): "Once you have space in combat, summon two {0}/{1} Beetles and give them Taunt.
 /// (2 left!)"
 /// </summary>
 /// <remarks>
@@ -13,8 +13,8 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Spells;
 /// with those numbers (<see cref="SimInputs.ObjectiveTags"/>); the opponent's secret zone is hidden, so theirs is never
 /// simulated (nor counted).</item>
 /// <item>Still waiting at the capture means Beetles are owed: the board had no space when combat started. Each time a
-/// space is there (at the start of the fight, then after each friendly death) Beetles are summoned at the right end, one
-/// per space, until none are left. The Beetle is the Boon's NUM_1/2 (the player's Beetle, bonus included), else the
+/// space is there (at the start of the fight, then at the end of each death phase, after its Reborn copies, as for the other
+/// "Once you have space" cards) Beetles are summoned at the right end, one per space, until none are left. The Beetle is the Boon's NUM_1/2 (the player's Beetle, bonus included), else the
 /// player's Beetle from the capture, else 2/2; Beetle bonuses gained in the fight apply as to any Beetle.</item>
 /// <item>No log has the Boon cast (2026-11-19): the waiting zone and the meaning of NUM_3 follow the shop entity's tags and
 /// the text.</item>
@@ -31,7 +31,7 @@ internal sealed class BoonOfBeetles : CombatEffect
         SummonWhileSpace(fight, self);
     }
 
-    public override void AfterFriendlyDeath(Fight fight, Unit self, Unit dead) => SummonWhileSpace(fight, self);
+    public override void AfterDeathPhase(Fight fight, Unit self) => SummonWhileSpace(fight, self);
 
     private static void SummonWhileSpace(Fight fight, Unit self)
     {

@@ -164,6 +164,11 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // 2026-11-20 (E7b sim-buddies-and-gaps): 17 new effect ids (six buddies, two Battlecruiser upgrades, Dragon's Eye, five
         // "after N" cards, I'll Take That!, Lock and Load, Timewarped Boar) change the boards; with a registry without those
         // classes (checked) the fingerprint is still 43FD0B665D26A503.
-        Assert.Equal("fights B02ADDE88B459D12", actual);
+        // 2026-12-02 (TASK-2026-12-02 P1, patch 37.2): engine rules of season 15 change these fights on purpose: a Deity awakens
+        // in the slot of the last Aberration, "Once you have space" summons come after the death phase's Reborn copies and a
+        // minion source's go right of it, Bubble Gunner picks among six Bonus Keywords; new effect ids (Prototype Builder,
+        // Ancestral Automaton, Auto Assembler, N'Zoth) change the boards. Before them (C1 e38ee372, as main at a54da3bf)
+        // the fingerprint is B02ADDE88B459D12.
+        Assert.Equal("fights 7842333CCBCE08CB", actual);
     }
 }

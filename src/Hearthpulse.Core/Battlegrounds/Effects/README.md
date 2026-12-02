@@ -112,7 +112,12 @@ returns to 0 when Avenge fires).
   is handed back with `KeepDivineShield` (not a gained keyword). Season 15 Bonus Keywords: `BonusKeywords.All`,
   `BonusKeywords.Of(unit)` (Mega-Windfury counts as Windfury), `BonusKeywords.Distinct(side)`.
 - Damage: `DealDamage(source, target, amount)` (Divine Shield, Poisonous and Venomous apply; the target dies at the
-  next death phase), `Destroy(target, source)`, `unit.Killer`.
+  next death phase), `Destroy(target, source)`, `unit.Killer`. Resilient halves only the damage an attacked minion takes
+  in the attack (rounded up, twice for a golden minion that prints it); `DealDamage` is never halved.
+- "Once you have space each combat": owed only when the captured board is full and nothing on it came from the source;
+  summon it in `AfterDeathPhase` (after the Reborn copies), once, at `SpaceSummon.RightOf(source, side)` for a minion
+  source (right of it while it stands, else the right end), at the right end for a player-level card. Ancestral
+  Automatons: `AncestralAutomaton.Make(side, golden, creator)` counts the ones summoned this game.
 - Attacks: `GiveImmuneForThisAttack(attacker)` ("Immune while Attacking" for one attack only: Eclipsion Illidari),
   `AttackNow(attacker, target)` (synchronous, out of turn: "summon X to attack the target first"),
   `AttackSoon(attacker)` ("attacks immediately": right after the current attack).

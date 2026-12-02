@@ -692,6 +692,61 @@ Glambot, Tidehunter; баланс меняется на сервере), кон�
   урон, урон по соседям, триггеры во время атаки; в защите урон обычный; Divine Shield не тратится, Poisonous/Venomous не
   действуют. «Уничтожить» (`Destroy`) иммунитет не останавливает — он только от урона.
 
+### Сезон 15: Resilient, Bonus Keyword, «Once you have space», Deity (X)
+
+Патч 37.2 (сборка 258741), TASK-2026-12-02 пакет P1. Сверено с `Power.log` 02.12.2026 (6 игр BG, клиент ruRU); номера
+строк — по копии лога до 13:46. Где лог молчит — **допущение**.
+
+- **Resilient** (`Keyword.Resilient`, тег `KEYWORD_RESILIENT`, видим на досках обоих игроков). В логе это блок
+  `TRIGGER … TriggerKeyword=KEYWORD_RESILIENT`, который делит `PREDAMAGE` пополам с округлением вверх (31 срабатывание).
+  - Атакованный получает половину (23 случая: Hardy Felhound 7 → 4 на L951257); щит поглощает уже поделённый удар
+    (Apprentice of Sefin: 1422 → 711, L360386). Сам атакующий с Resilient получает полный урон (21 случай, L951460).
+  - Золотое существо с **печатным** Resilient делит дважды: золотой Imp-erial 98 → 49 → 25 (L1050279), 19 → 10 → 5
+    (L1050390). Золотое с полученным Resilient — один раз: Wrath Weaver 73 → 37 (L1049174). Золотые Felhound, Napper,
+    Mosher и Gatekeeper считаются по образцу Imp-erial (**допущение**).
+  - **Допущения**: урон эффектов и Deathrattle, урон по соседям («Also damages…») — полный; Poisonous/Venomous убивают
+    (поделённый удар не меньше 1). В логе нет ни одного такого случая.
+  - Печатный Resilient — ручной список `Traits.PrintsResilient` (HearthstoneJSON 258741 не даёт механики `RESILIENT`):
+    Reborn-копия возвращается с ним, копия существа, получившего Resilient баффом, — без него.
+  - Захват: `SimMinion.Resilient` (тег), `BaseKeywords` (печатный); файл захватов пишет поле только при `true`, старые
+    файлы читаются с `false`. В стенограмме боя — тег `KEYWORD_RESILIENT`, `simreplay` сравнивает его.
+  - Источник для пула (`docs/source-capture.md`) поля для Resilient не имеет: бой с Resilient уходит из отправки целиком.
+- **Bonus Keywords** (`BonusKeywords.All`): Taunt, Divine Shield, Windfury (Mega-Windfury считается Windfury), Venomous,
+  Reborn, Resilient. Лог: Apprentice of Sefin получал случайно ровно эти шесть — Resilient L276887, Windfury L276895,
+  Taunt L317056, Venomous L317064, Divine Shield L349703, Reborn L349711; ни Stealth, ни Poisonous. Bubble Gunner в бою
+  выбирает из недостающих этих шести.
+- **«Whenever a friendly minion gains a Bonus Keyword»** (`OnFriendlyGainedBonusKeyword`): по вызову на каждое новое
+  ключевое слово, выданное `GiveKeywords`, порядок Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; не при
+  призыве с ключевыми словами, не на Reborn-копии, не при удержании многоразового щита (`KeepDivineShield`).
+  **Допущение**: Djinni, Duelist, Geopriestess и Cookfire в логе 02.12 ни разу не сработали.
+- **«Once you have space each combat»** (Diremuck Forager, Prototype Builder, Stormpike/Frostwolf, Tentacular, Rapid
+  Reanimation, Automaton Portrait, Boom Controller, Twin Sky Lanterns, Crocheted Sungill, Lock and Load, Boon of
+  Beetles). Призыв с местом до первой атаки уже на захваченной доске; иначе он приходит в конце первой фазы смертей,
+  оставившей место, после её Reborn-копий (блок `TRIGGER` источника сразу после `DEATHS`, L55043), один раз за бой.
+  - Позиция: **справа от существа-источника**, пока оно стоит. Diremuck Forager — девять отложенных призывов 02.12
+    (Forager на 3 → Murloc на 4: L55043, L288217, L326060, L360294, L406451; 4 → 5: L103587, L242328; 5 → 6: L507084).
+    Prototype Builder на 5 → Automaton на 6 (L1226743). Сборка 255790 (15.11) ставила Murloc в правый край; лога 15.11 на
+    машине больше нет.
+  - Источник умер или это карта игрока (сила героя, тринкет, заклинание) — правый край, как раньше (**допущение**).
+    Единственный отложенный призыв Rapid Reanimation 02.12 встал на позицию 2 из 7 (L1004058): уничтоженное существо
+    стояло на 1, его слот занял токен — правило из одного случая не выводится, расхождение `SummonPosition` в
+    `simreplay` ожидаемо.
+  - Prototype Builder отдаёт Automaton свои Bonus Keywords на момент призыва (умер — на момент смерти); выдача — это
+    получение Bonus Keyword.
+- **Ancestral Automaton**: создаётся с печатными 3/4 и получает +3/+2 за каждый ранее призванный в игре (зачарование
+  игрока `BG_TTN_401pe`, NUM_1), уже стоящие Automaton получают ещё +3/+2 (L1226743: счёт 1, новый 3/4 → 6/6, счёт 2,
+  другой 5/5 → 8/7). У соперника зачарование игрока не захватывается: его счёт — 0 плюс призванные в этом бою.
+- **Deity (X)** и **N'Zoth**. X — из захваченного объектива (`QUEST_PROGRESS_TOTAL`), иначе C'Thun 4, Y'Shaarj 4, N'Zoth 3.
+  Божество встаёт **на слот последней умершей Аберрации**: Y'Shaarj на слот 1 только что умершей Аберрации (L573003,
+  L597507, блок `TRIGGER` объектива `BG_OldGod`, `QUEST_PROGRESS` = 4 из 4). N'Zoth с Taunt; Deathrattle «Return to
+  sleep» обнуляет счёт, и N'Zoth снова пробуждается после X смертей Аберраций (кроме Божеств) в том же бою со статами
+  спящего Божества. **Допущение**: N'Zoth в логе 02.12 нет (лобби с Y'Shaarj).
+- **«Your Beasts have +X/+Y this game»**: до боя — зачарование игрока `BG34_Giant_362pe` (NUM_1/2: 1/1 на L138710,
+  21/17 на L503742; Goldrinn's Blessing в бою поднял 2/2 → 6/6 на L800390), на каждом Звере — видимое `BG34_Giant_362e2`
+  с теми же числами. Свой бонус — из зачарования игрока, бонус соперника — только из видимых зачарований его Зверей
+  (его зачарования игрока не захватываются); нет данных — 0. Звери, призванные в бою, получают бонус (`Fight.BeastArmy`),
+  захваченные уже показывают его; в бою — `TribeArmy.Give`.
+
 ## Правило «not simulated» для зачарований
 
 Каждая выданная метка (хрип, Avenge, Rally: есть у существа, нет в карте) должна быть объяснена зачарованием: строкой

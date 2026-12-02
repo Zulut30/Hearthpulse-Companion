@@ -357,6 +357,25 @@ public sealed class CombatCaptureStoreTests : IDisposable
     }
 
     [Fact]
+    public void Resilient_survives_the_capture_file_and_a_file_without_it_reads_false()
+    {
+        // Patch 37.2: the store writes SimMinion.Resilient only when it is set, so a file saved before it (no "resilient")
+        // reads every minion without it.
+        var saved = Captured(out _);
+        var fight = Assert.Single(saved.Fights);
+        var ours = fight.Ours with { Minions = fight.Ours.Minions.Select(m => m with { Resilient = true }).ToList() };
+        var store = new CombatCaptureStore(_dir);
+
+        var read = Assert.Single(store.Load(store.Save("20261202120000|resilient", saved with { Fights = [fight with { Ours = ours }] })!)!.Fights);
+        var plain = store.Save("20261202120000|plain", saved)!;
+
+        Assert.All(read.Ours.Minions, m => Assert.True(m.Resilient));
+        Assert.All(read.Theirs.Minions, m => Assert.False(m.Resilient));
+        Assert.DoesNotContain("\"resilient\"", ReadJson(Path.Combine(_dir, plain)), StringComparison.Ordinal);
+        Assert.All(Assert.Single(store.Load(plain)!.Fights).Ours.Minions, m => Assert.False(m.Resilient));
+    }
+
+    [Fact]
     public void The_opponents_player_enchantments_never_reach_the_file()
     {
         var saved = Captured(out _);

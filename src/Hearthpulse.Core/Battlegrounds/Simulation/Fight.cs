@@ -362,6 +362,8 @@ public sealed partial class Fight
     {
         UndeadArmy(Ours);
         UndeadArmy(Theirs);
+        BeastArmy(Ours);
+        BeastArmy(Theirs);
         StartSide(Ours);
         StartSide(Theirs);
         BaselineAuras(Ours);
@@ -381,6 +383,18 @@ public sealed partial class Fight
         if (SimInputs.UndeadAttackBonus(side.Info) is > 0 and var bonus)
         {
             side.AddSummonBuff(Tribe.Undead, bonus, 0);
+        }
+    }
+
+    /// <summary>
+    /// "Your Beasts have +X/+Y this game (wherever they are)", made before this fight: Beasts summoned in it get the bonus
+    /// too (the captured ones show it already). Gained in the fight: <c>TribeArmy.Give</c>.
+    /// </summary>
+    private static void BeastArmy(Side side)
+    {
+        if (SimInputs.BeastBonus(side.Info) is var (attack, health) && (attack > 0 || health > 0))
+        {
+            side.AddSummonBuff(Tribe.Beast, attack, health);
         }
     }
 
