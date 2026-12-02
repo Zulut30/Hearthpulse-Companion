@@ -126,34 +126,34 @@ public sealed class BuffDeathrattleTests
     // ------------------------------------------------------------------------------------------- Goldrinn
 
     [Fact]
-    public void Goldrinn_gives_beasts_seven_seven_including_beasts_summoned_later()
+    public void Goldrinn_gives_beasts_five_five_this_game_including_beasts_summoned_later()
     {
-        // 1. Their K1 7/7 → Goldrinn (pick 0): both die. Beasts +7/+7 until next turn: B 1/1 Reborn → 8/8; X unchanged.
-        // 2. Our B attacks K2 8/8 (pick 0): both die. B's reborn copy (printed 1/1) gets +7/+7 on arrival: 8/8.
+        // 1. Their K1 5/5 → Goldrinn (pick 0): both die. Beasts +5/+5 this game: B 1/1 Reborn → 6/6; X unchanged.
+        // 2. Our B attacks K2 6/6 (pick 0): both die. B's reborn copy (printed 1/1) gets +5/+5 on arrival: 6/6.
         var result = Fight(
-            Side(Minion(7, 7, cardId: Ids.Goldrinn, tribes: Tribe.Beast), Minion(1, 1, Keyword.Reborn, "B", Tribe.Beast), Minion(1, 1, cardId: "X")),
-            Side(Killer(7, 7), Killer(8, 8), Wall), false, Only(typeof(Goldrinn)));
+            Side(Minion(5, 5, cardId: Ids.Goldrinn, tribes: Tribe.Beast), Minion(1, 1, Keyword.Reborn, "B", Tribe.Beast), Minion(1, 1, cardId: "X")),
+            Side(Killer(5, 5), Killer(6, 6), Wall), false, Only(typeof(Goldrinn)));
 
-        Assert.Equal(["B 8/8", "X 1/1"], Board(result.Ours));
-        Assert.Contains("reborn our B 8/8 at 0", result.Log);
+        Assert.Equal(["B 6/6", "X 1/1"], Board(result.Ours));
+        Assert.Contains("reborn our B 6/6 at 0", result.Log);
     }
 
     [Fact]
-    public void Golden_goldrinn_gives_fourteen_fourteen()
+    public void Golden_goldrinn_gives_ten_ten()
     {
-        // Golden text: "+14/+14". B 1/1 → 15/15.
-        var result = Fight(Side(Minion(14, 14, cardId: Ids.Goldrinn, tribes: Tribe.Beast, golden: true), Minion(1, 1, cardId: "B", tribes: Tribe.Beast)),
-                           Side(Killer(14, 14), Wall), false, Only(typeof(Goldrinn)), 0);
+        // Golden text: "+10/+10". B 1/1 → 11/11.
+        var result = Fight(Side(Minion(10, 10, cardId: Ids.Goldrinn, tribes: Tribe.Beast, golden: true), Minion(1, 1, cardId: "B", tribes: Tribe.Beast)),
+                           Side(Killer(10, 10), Wall), false, Only(typeof(Goldrinn)), 0);
 
-        Assert.Equal(["B 15/15"], Board(result.Ours));
+        Assert.Equal(["B 11/11"], Board(result.Ours));
     }
 
     [Fact]
     public void Goldrinn_reads_its_bonus_from_script_data()
     {
         // The text's {0}/{1} are TAG_SCRIPT_DATA_NUM_1/2: captured 10/9 → B 1/1 → 11/10.
-        var goldrinn = Minion(7, 7, cardId: Ids.Goldrinn, tribes: Tribe.Beast) with { ScriptData1 = 10, ScriptData2 = 9 };
-        var result = Fight(Side(goldrinn, Minion(1, 1, cardId: "B", tribes: Tribe.Beast)), Side(Killer(7, 7), Wall), false, Only(typeof(Goldrinn)), 0);
+        var goldrinn = Minion(5, 5, cardId: Ids.Goldrinn, tribes: Tribe.Beast) with { ScriptData1 = 10, ScriptData2 = 9 };
+        var result = Fight(Side(goldrinn, Minion(1, 1, cardId: "B", tribes: Tribe.Beast)), Side(Killer(5, 5), Wall), false, Only(typeof(Goldrinn)), 0);
 
         Assert.Equal(["B 11/10"], Board(result.Ours));
     }

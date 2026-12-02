@@ -48,6 +48,24 @@ public sealed class RallyKeywordTests
         Assert.Equal((6, 5), (shot.Attack, shot.Health));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Sindorei_straight_shot_removes_all_six_bonus_keywords(bool golden)
+    {
+        // Patch 37.2: "Remove all Bonus Keywords" = Taunt, Divine Shield, Windfury, Venomous, Reborn and Resilient. Their wall
+        // keeps Poisonous (not a Bonus Keyword) and never attacks (0 Attack).
+        var all = Keyword.Taunt | Keyword.DivineShield | Keyword.Windfury | Keyword.Venomous | Keyword.Reborn | Keyword.Poisonous;
+        var result = Fight(
+            Side(Minion(golden ? 6 : 3, golden ? 8 : 4, Keyword.DivineShield | Keyword.Windfury, "BG25_016", golden: golden)),
+            Side(Minion(0, 1_000_000, all, "T") with { Resilient = true }),
+            true, Effects(typeof(SindoreiStraightShot)));
+
+        var target = Assert.Single(result.Theirs);
+        Assert.Equal(Keyword.Poisonous, target.Keywords);
+        Assert.False(target.Resilient);
+    }
+
     // ------------------------------------------------------------------------------------------- Bile Spitter
 
     [Fact]

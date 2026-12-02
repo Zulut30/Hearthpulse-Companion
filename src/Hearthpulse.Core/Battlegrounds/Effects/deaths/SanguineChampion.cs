@@ -3,8 +3,8 @@ using Hearthpulse.Core.Battlegrounds.Effects.Attack;
 namespace Hearthpulse.Core.Battlegrounds.Effects.Deaths;
 
 /// <summary>
-/// Sanguine Champion (BG23_017): "Battlecry and Deathrattle: Your Blood Gems give an extra +2/+1 this game." Golden
-/// (BG23_017_G): "an extra +4/+2".
+/// Sanguine Champion (BG23_017): "Battlecry and Deathrattle: Your Blood Gems give an extra +1/+1 this game." Golden
+/// (BG23_017_G): "an extra +2/+2" (patch 37.2; it was +2/+1, golden +4/+2).
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
@@ -15,8 +15,8 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Deaths;
 /// <item>The Battlecry runs only when an effect triggers it in combat (<see cref="Fight.TriggerBattlecry"/>); the one
 /// played in the Tavern is already in the captured tags.</item>
 /// <item>The numbers come from the minion's captured TAG_SCRIPT_DATA_NUM_1/2 (the same log: 2 and 1 on a normal
-/// Champion), so a server-side balance change is followed; the card text (+2/+1, golden +4/+2) is the fallback for a
-/// minion summoned in combat.</item>
+/// Champion of patch 37.0), so a server-side balance change is followed; the card text (+1/+1, golden +2/+2) is the
+/// fallback for a minion summoned in combat.</item>
 /// </list>
 /// </remarks>
 [CardEffect("BG23_017")]
@@ -27,7 +27,7 @@ internal sealed class SanguineChampion : CombatEffect
     public override void Battlecry(Fight fight, Unit self) => Improve(fight, self);
 
     private static void Improve(Fight fight, Unit self) =>
-        BloodGemBonus.Add(fight, self.Side, BloodGemBonus.Captured(self.Spec.ScriptData1, self.Pick(2, 4)),
+        BloodGemBonus.Add(fight, self.Side, BloodGemBonus.Captured(self.Spec.ScriptData1, self.Pick(1, 2)),
                           BloodGemBonus.Captured(self.Spec.ScriptData2, self.Pick(1, 2)));
 }
 

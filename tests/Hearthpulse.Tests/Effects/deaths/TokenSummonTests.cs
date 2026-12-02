@@ -55,31 +55,31 @@ public sealed class TokenSummonTests
     [Fact]
     public void Underrot_spawn_summons_a_tentacle_then_gives_every_minion_one_attack()
     {
-        // Killer → Spawn (pick 0). Tentacle 0/2 Taunt in slot 0, then +1 Attack to all: Tentacle 1/2, X 3/3 → 4/3.
+        // Killer → Spawn (pick 0). Tentacle 1/1 (no Taunt since 37.2) in slot 0, then +1 Attack to all: Tentacle 2/1, X 4/3.
         var result = Fight(Side(Minion(2, 2, cardId: Ids.Underrot, tribes: Tribe.Aberration), Minion(3, 3, cardId: "X")), Side(Killer(2, 2), Wall),
                            false, Only(typeof(UnderrotSpawn)), 0);
 
-        Assert.Equal(["BGFYM_002t 1/2 Taunt", "X 4/3"], Board(result.Ours));
+        Assert.Equal(["BGFYM_002t 2/1", "X 4/3"], Board(result.Ours));
     }
 
     [Fact]
     public void Golden_underrot_spawn_summons_two_tentacles_and_gives_two_attack()
     {
-        // Golden text: two 0/2 Tentacles, +2 Attack: Tentacles 2/2, X 3/3 → 5/3.
+        // Golden text: two 1/1 Tentacles, +2 Attack: Tentacles 3/1, X 3/3 → 5/3.
         var result = Fight(Side(Minion(4, 4, cardId: Ids.Underrot, tribes: Tribe.Aberration, golden: true), Minion(3, 3, cardId: "X")),
                            Side(Killer(4, 4), Wall), false, Only(typeof(UnderrotSpawn)), 0);
 
-        Assert.Equal(["BGFYM_002t 2/2 Taunt", "BGFYM_002t 2/2 Taunt", "X 5/3"], Board(result.Ours));
+        Assert.Equal(["BGFYM_002t 3/1", "BGFYM_002t 3/1", "X 5/3"], Board(result.Ours));
     }
 
     [Fact]
     public void Underrot_spawn_reads_its_attack_bonus_from_script_data()
     {
-        // The text's {0} is TAG_SCRIPT_DATA_NUM_1: a captured 3 means +3 Attack. Tentacle 3/2, X 6/3.
+        // The text's {0} is TAG_SCRIPT_DATA_NUM_1: a captured 3 means +3 Attack. Tentacle 4/1, X 6/3.
         var spawn = Minion(2, 2, cardId: Ids.Underrot, tribes: Tribe.Aberration) with { ScriptData1 = 3 };
         var result = Fight(Side(spawn, Minion(3, 3, cardId: "X")), Side(Killer(2, 2), Wall), false, Only(typeof(UnderrotSpawn)), 0);
 
-        Assert.Equal(["BGFYM_002t 3/2 Taunt", "X 6/3"], Board(result.Ours));
+        Assert.Equal(["BGFYM_002t 4/1", "X 6/3"], Board(result.Ours));
     }
 
     // ------------------------------------------------------------------------------------------- Cadaver Caretaker

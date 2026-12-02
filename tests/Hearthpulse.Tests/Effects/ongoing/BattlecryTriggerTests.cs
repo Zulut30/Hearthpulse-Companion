@@ -12,7 +12,8 @@ namespace Hearthpulse.Tests.Sim.Ongoing;
 /// right-most Battlecry and Deathrattle", golden: twice), Brann Bronzebeard (BG_LOE_077, "Your Battlecries trigger
 /// twice", golden: three times), Kalecgos (BGS_041, "After you trigger a Battlecry, give your Dragons +2/+2", golden
 /// +4/+4) and Dark Paradox t6 ("Has +4/+4 for each Battlecry you've triggered this game"). Sanguine Champion (BG23_017,
-/// "Battlecry and Deathrattle: Your Blood Gems give an extra +2/+1") makes each trigger visible in the trace. Their
+/// "Battlecry and Deathrattle: Your Blood Gems give an extra +{0}/+{1}", captured script data 2/1 here) makes each trigger
+/// visible in the trace. Their
 /// minions have 0 Attack and never attack; results are worked out by hand in each comment.
 /// </summary>
 public sealed class BattlecryTriggerTests
@@ -29,7 +30,8 @@ public sealed class BattlecryTriggerTests
 
     private static SimMinion Keeper(bool golden = false) => Minion(golden ? 10 : 5, golden ? 18 : 9, cardId: Greenskeeper, tribes: Tribe.Dragon, golden: golden);
 
-    private static SimMinion SanguineChampion() => Minion(9, 4, cardId: Champion, tribes: Tribe.Quilboar, mechanics: CardMechanic.Battlecry | CardMechanic.Deathrattle);
+    private static SimMinion SanguineChampion() =>
+        Minion(9, 4, cardId: Champion, tribes: Tribe.Quilboar, mechanics: CardMechanic.Battlecry | CardMechanic.Deathrattle) with { ScriptData1 = 2, ScriptData2 = 1 };
 
     private static SimMinion TuskedCamper() => Minion(2, 3, cardId: Camper, tribes: Tribe.Quilboar);
 

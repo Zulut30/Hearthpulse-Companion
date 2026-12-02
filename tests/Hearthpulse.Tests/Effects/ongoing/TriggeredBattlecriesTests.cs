@@ -61,6 +61,29 @@ public sealed class TriggeredBattlecriesTests
     }
 
     [Fact]
+    public void Hackerfin_repeats_its_buff_for_each_different_bonus_keyword_in_the_warband()
+    {
+        // Patch 37.2: A has Taunt, B Divine Shield and Windfury: three different Bonus Keywords, so +3/+2 four times
+        // (+12/+8) to the others: Keeper 17/17, A and B 13/9. The Keeper's 17 kills the 0/17.
+        var ours = Side(Keeper(), Minion(1, 1, Keyword.Taunt, "A"), Minion(1, 1, Keyword.DivineShield | Keyword.Windfury, "B"),
+                        With("BG31_148", 5, 3, Tribe.Murloc));
+        var result = Fight(ours, Side(Minion(0, 17, cardId: "W")), true, Registry(typeof(Hackerfin)));
+
+        Assert.Equal(1, result.Outcome);
+        Assert.Equal([(17, 17), (13, 9), (13, 9), (5, 3)], Stats(result.Ours));
+    }
+
+    [Fact]
+    public void Golden_hackerfin_repeats_six_four()
+    {
+        // One Bonus Keyword (A's Taunt): +6/+4 twice: Keeper 17/17, A 13/9.
+        var ours = Side(Keeper(), Minion(1, 1, Keyword.Taunt, "A"), With("BG31_148", 10, 6, Tribe.Murloc, golden: true));
+        var result = Fight(ours, Side(Minion(0, 17, cardId: "W")), true, Registry(typeof(Hackerfin)));
+
+        Assert.Equal([(17, 17), (13, 9), (10, 6)], Stats(result.Ours));
+    }
+
+    [Fact]
     public void Nerubian_deathswarmer_gives_every_undead_attack_itself_included()
     {
         // +1 Attack to the Undead: U 2/1 and the Deathswarmer 2/4; the Keeper (a Dragon) is not Undead.

@@ -61,11 +61,11 @@ public sealed class SummonHookTests
     [Fact]
     public void Lurking_leviathan_starts_at_its_printed_bonus_without_captured_data()
     {
-        // No script data: +3 for the first Beast (5/3), then +4 (6/3).
-        var ours = Side(Minion(3, 9, cardId: "BG35_602", tribes: Tribe.Beast), Summoner("TEST_DR_TWO_BEASTS"), Minion(0, 9));
+        // No script data: the printed +2 (patch 37.2) for the first Beast (4/3), then +3 (5/3).
+        var ours = Side(Minion(3, 8, cardId: "BG35_602", tribes: Tribe.Beast), Summoner("TEST_DR_TWO_BEASTS"), Minion(0, 9));
         var result = Fight(ours, Side(Minion(1, 1)), oursFirst: false, Effects(typeof(LurkingLeviathan), typeof(DrSummonTwoBeasts)), 1);
 
-        Assert.Equal([(3, 9), (5, 3), (6, 3), (0, 9)], Stats(result.Ours));
+        Assert.Equal([(3, 8), (4, 3), (5, 3), (0, 9)], Stats(result.Ours));
     }
 
     [Fact]
@@ -82,10 +82,10 @@ public sealed class SummonHookTests
     [Fact]
     public void Lurking_leviathan_buff_comes_before_banana_slammas_doubling()
     {
-        // "Whenever you summon" resolves before "after you summon": the Beast is 2/3, +3 Attack (5/3) from the Leviathan,
-        // then Slamma doubles that: 10/3.
+        // "Whenever you summon" resolves before "after you summon": the Beast is 2/3, +2 Attack (4/3) from the Leviathan,
+        // then Slamma doubles that: 8/3.
         var ours = Side(
-            Minion(3, 9, cardId: "BG35_602", tribes: Tribe.Beast),
+            Minion(3, 8, cardId: "BG35_602", tribes: Tribe.Beast),
             Minion(3, 6, cardId: "BG26_802", tribes: Tribe.Beast),
             Summoner("TEST_DR_BEAST"),
             Minion(0, 9));
@@ -93,7 +93,7 @@ public sealed class SummonHookTests
                            Effects(typeof(LurkingLeviathan), typeof(BananaSlamma), typeof(DrSummonBeast)), 2);
 
         Assert.Equal(1, result.Outcome);
-        Assert.Equal([(3, 9), (3, 6), (10, 3), (0, 9)], Stats(result.Ours));
+        Assert.Equal([(3, 8), (3, 6), (8, 3), (0, 9)], Stats(result.Ours));
     }
 
     // ------------------------------------------------------------------------------------------- Stalwart Kodo

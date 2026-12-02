@@ -2,7 +2,7 @@ namespace Hearthpulse.Core.Battlegrounds.Effects;
 
 /// <summary>
 /// Minions that effects summon, with their printed stats (golden versions doubled, as printed on the golden cards of
-/// patch 37.0.0.255130). Player-wide bonuses (e.g. "your Beetles have +X/+Y") are not included: the summoning effect
+/// patch 37.0.0.255130; Aberrant Tentacle and Monkey of build 37.2.0.258741). Player-wide bonuses (e.g. "your Beetles have +X/+Y") are not included: the summoning effect
 /// or the token's own effect adds them.
 /// </summary>
 public static class Tokens
@@ -21,6 +21,7 @@ public static class Tokens
     public const string CThunId = "BGFYM_000";
     public const string YShaarjId = "BGFYM_011";
     public const string AmalgamId = "TB_BaconShop_HP_033t";
+    public const string MonkeyId = "BG37_330t";
 
     /// <summary>2/2 Beast (golden 4/4). Buzzing Vermin, Forest Rover, Turquoise Skitterer, Ravaging Scorpid.</summary>
     public static SimMinion Beetle(bool golden = false) => Make(BeetleId, 2, 2, Tribe.Beast, golden);
@@ -34,8 +35,8 @@ public static class Tokens
     /// <summary>2/1 Undead with Reborn (golden 4/2). Handless Forsaken.</summary>
     public static SimMinion HelpingHand(bool golden = false) => Make(HelpingHandId, 2, 1, Tribe.Undead, golden, Keyword.Reborn);
 
-    /// <summary>0/2 Aberration with Taunt (golden 0/4). Underrot Spawn.</summary>
-    public static SimMinion AberrantTentacle(bool golden = false) => Make(AberrantTentacleId, 0, 2, Tribe.Aberration, golden, Keyword.Taunt);
+    /// <summary>1/1 Aberration (golden 2/2), without Taunt since patch 37.2. Underrot Spawn, Underrot Infestor.</summary>
+    public static SimMinion AberrantTentacle(bool golden = false) => Make(AberrantTentacleId, 1, 1, Tribe.Aberration, golden);
 
     /// <summary>1/1 Beast (golden 2/2). Flittering Bat.</summary>
     public static SimMinion ForagingBat(bool golden = false) => Make(ForagingBatId, 1, 1, Tribe.Beast, golden);
@@ -57,6 +58,9 @@ public static class Tokens
 
     /// <summary>2/2 Venomous with every type (golden 4/4). The Curator.</summary>
     public static SimMinion Amalgam(bool golden = false) => Make(AmalgamId, 2, 2, Tribe.All, golden, Keyword.Venomous);
+
+    /// <summary>1/1 Beast (golden 2/2, BG37_330_Gt). U'cha the Mighty summons it with its own stats.</summary>
+    public static SimMinion Monkey(bool golden = false) => Make(MonkeyId, 1, 1, Tribe.Beast, golden);
 
     /// <summary>A token with printed stats; golden doubles them.</summary>
     public static SimMinion Make(string cardId, int attack, int health, Tribe tribes, bool golden = false, Keyword keywords = Keyword.None,
