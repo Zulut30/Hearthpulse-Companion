@@ -244,39 +244,43 @@
                 <!-- ============ Battlegrounds: buy hints over the tavern row (HDT: row top 0.297H, pitch 138): capsules on the top 40,
                      the triple rings around the minions under them (50…238), and while the Timewarped tavern is open its medals
                      or one line of why there are none, in the capsules' place ============ -->
-                <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" MinWidth="966" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
-                    <Panel Width="966" Height="238">
-                        <ItemsControl Name="ShopGlows" ItemsSource="{Binding ShopGlows}" ItemTemplate="{StaticResource ShopGlowTemplate}" IsHitTestVisible="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.Styles>
-                                <Style Selector="ItemsControl#ShopGlows > ContentPresenter">
-                                    <Setter Property="Canvas.Top" Value="{x:Static o:OverlayViewModel.TripleGlowTop}" />
-                                </Style>
-                            </ItemsControl.Styles>
-                        </ItemsControl>
-                        <ItemsControl ItemsSource="{Binding ShopBadges}" ItemTemplate="{StaticResource ShopBadgeTemplate}" Height="40" VerticalAlignment="Top">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Panel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                        <ItemsControl Name="TimewarpMarks" ItemsSource="{Binding TimewarpMarks}" ItemTemplate="{StaticResource TimewarpMarkTemplate}" Height="40" VerticalAlignment="Top">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Panel />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                        <Border Name="TimewarpState" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Classes="noteChip"
-                                IsVisible="{Binding TimewarpState, Converter={StaticResource Truthy}}">
-                            <TextBlock Text="{Binding TimewarpState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" />
-                        </Border>
-                    </Panel>
+                <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" GameAnchored="True" MinWidth="{Binding TavernRowWidth}" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
+                    <!-- In screen units: the row undoes the overlay scale, so its slots and rings stay on the game's cards at any scale -->
+                    <LayoutTransformControl Name="TavernRow" HorizontalAlignment="Center" LayoutTransform="{Binding TavernRowZoom, Converter={StaticResource ZoomTransform}}">
+                        <Panel Width="{x:Static o:OverlayViewModel.ShopRowWidth}" Height="238">
+                            <ItemsControl Name="ShopGlows" ItemsSource="{Binding ShopGlows}" ItemTemplate="{StaticResource ShopGlowTemplate}" IsHitTestVisible="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.Styles>
+                                    <Style Selector="ItemsControl#ShopGlows > ContentPresenter">
+                                        <Setter Property="Canvas.Top" Value="{x:Static o:OverlayViewModel.TripleGlowTop}" />
+                                    </Style>
+                                </ItemsControl.Styles>
+                            </ItemsControl>
+                            <ItemsControl ItemsSource="{Binding ShopBadges}" ItemTemplate="{StaticResource ShopBadgeTemplate}" Height="40" VerticalAlignment="Top">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Panel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <ItemsControl Name="TimewarpMarks" ItemsSource="{Binding TimewarpMarks}" ItemTemplate="{StaticResource TimewarpMarkTemplate}" Height="40" VerticalAlignment="Top">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Panel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <Border Name="TimewarpOfferState" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Classes="noteChip"
+                                    RenderTransformOrigin="50%,0%" RenderTransform="{Binding TavernMarkZoom, Converter={StaticResource ZoomTransform}}"
+                                    IsVisible="{Binding TimewarpOfferState, Converter={StaticResource Truthy}}">
+                                <TextBlock Text="{Binding TimewarpOfferState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" />
+                            </Border>
+                        </Panel>
+                    </LayoutTransformControl>
                 </o:MovablePanel>
 
                 <!-- ============ Battlegrounds: simulated combat odds (top centre, during combat) ============ -->

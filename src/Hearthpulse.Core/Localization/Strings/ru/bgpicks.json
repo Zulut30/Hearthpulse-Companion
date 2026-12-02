@@ -9,14 +9,6 @@
   "Overlay.BgPicks.BestTip": "Лучшая покупка",
   "Overlay.BgPicks.PlacementTip": "Купившие его в среднем занимали {0} место. Данные Hearthpulse",
   "Overlay.BgPicks.TimewarpTavern": "Хрономальная таверна",
-  "Overlay.BgPicks.TimewarpAllTribes": "По всем столам: с расой вашего стола игр пока мало",
-  "Overlay.BgPicks.TimewarpRough": "Разброс места больше ±0,3: буква приблизительная",
-  "Overlay.BgPicks.TimewarpFew": "Мало данных: буква появится, когда её возьмут игроки не меньше пяти установок в 10 играх",
-  "Overlay.BgPicks.TimewarpNoData": "Чисел по хрономальным картам нет",
-  "Overlay.BgPicks.State.NotConfigured": "Тиров хрономальных карт нет: пул статистики не настроен",
-  "Overlay.BgPicks.State.Offline": "Нет связи с Hearthpulse: тиры не загружены",
-  "Overlay.BgPicks.State.NotPublished": "Статистики пока нет: тиры появятся, когда наберётся достаточно игр",
-  "Overlay.BgPicks.State.Rebuilding": "Тиры пересчитываются: новые появятся после следующего расчёта",
-  "Overlay.BgPicks.State.NoWindow": "Для текущего патча тиров пока нет",
-  "Overlay.BgPicks.State.Unsupported": "Для этого режима тиры не считаются"
+  "Overlay.BgPicks.TimewarpFew": "Мало данных: буква появится, когда карту возьмут хотя бы в 10 играх с 5 разных установок",
+  "Overlay.BgPicks.TimewarpNoData": "Чисел по хрономальным картам нет"
 }

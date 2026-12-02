@@ -115,6 +115,28 @@ public sealed class BgShopBadgesTests
     }
 
     /// <summary>
+    /// Settings, Overlay, Battlegrounds: "Triple glow in the tavern" (on by default) takes the rings away and leaves the
+    /// capsules, which still show the triple's three dots; switched back on, the rings return on the same snapshot.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_triple_glow_switch_takes_only_the_rings_away(bool wpf)
+    {
+        Assert.True(new AppSettings().ShowTripleGlow);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var shop = Shop(5, Pick(0, "Triple"), Pick(4, "Pair"));
+
+        model.Update(shop, Cards, new AppSettings { ShowTripleGlow = false }, null);
+        Assert.Empty((IEnumerable<dynamic>)model.ShopGlows);
+        Assert.Equal(new[] { 2, 1 }, ((IEnumerable<dynamic>)model.ShopBadges).Select(b => (int)b.Copies));
+        Assert.True((bool)model.ShowShop);
+
+        model.Update(shop, Cards, new AppSettings(), null);
+        Assert.Equal(SlotCentre(0, 5), (double)Assert.Single((IEnumerable<dynamic>)model.ShopGlows).Left + (WpfOverlay.TripleGlowWidth / 2), 6);
+    }
+
+    /// <summary>
     /// The WPF capsule and ring templates built with data: a pair is two filled dots and a hollow one, a triple three gold
     /// dots and a gold edge, the place after a rule; the capsule takes the mouse for its tooltip, the ring never does.
     /// </summary>

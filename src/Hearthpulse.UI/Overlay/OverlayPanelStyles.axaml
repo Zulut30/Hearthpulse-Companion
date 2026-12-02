@@ -214,11 +214,6 @@
     <Style Selector="Border.shopBadge.best Rectangle#Rule">
         <Setter Property="Fill" Value="{StaticResource OnAccent}" />
     </Style>
-    <!-- The Timewarped tavern's medal: a letter the pool cannot rank yet is dimmed -->
-    <Style Selector="o|TierMark.timewarpMark.rough">
-        <Setter Property="Opacity" Value="0.6" />
-    </Style>
-
     <!-- Session place chips -->
     <Style Selector="Border.placeChip">
         <Setter Property="Background" Value="{StaticResource NegativeSoft}" />

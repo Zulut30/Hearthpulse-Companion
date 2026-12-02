@@ -244,8 +244,12 @@
             <!-- ============ Battlegrounds: buy hints over the tavern row (HDT: row top 0.297H, pitch 138): capsules on the top 40,
                  the triple rings around the minions under them (50…238), and while the Timewarped tavern is open its medals
                  or one line of why there are none, in the capsules' place ============ -->
-            <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" MinWidth="966" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
-                <Grid Width="966" Height="238">
+            <o:MovablePanel Id="tavern-row" PlaceholderAlignment="Left" Title="{i:Loc Overlay.Panel.TavernRow}" GameAnchored="True" MinWidth="{Binding TavernRowWidth}" Shown="{Binding ShowShop}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,274,0,0">
+                <!-- In screen units: the row undoes the overlay scale, so its slots and rings stay on the game's cards at any scale -->
+                <Grid Width="{x:Static o:OverlayViewModel.ShopRowWidth}" Height="238">
+                    <Grid.LayoutTransform>
+                        <ScaleTransform ScaleX="{Binding TavernRowZoom}" ScaleY="{Binding TavernRowZoom}" />
+                    </Grid.LayoutTransform>
                     <ItemsControl x:Name="ShopGlows" ItemsSource="{Binding ShopGlows}" ItemTemplate="{StaticResource ShopGlowTemplate}" IsHitTestVisible="False">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -283,9 +287,10 @@
                             </Style>
                         </ItemsControl.ItemContainerStyle>
                     </ItemsControl>
-                    <Border x:Name="TimewarpState" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Style="{StaticResource OverlayNoteChip}"
-                            Visibility="{Binding TimewarpState, Converter={StaticResource Vis}}">
-                        <TextBlock Text="{Binding TimewarpState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" />
+                    <Border x:Name="TimewarpOfferState" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,8,0,0" Style="{StaticResource OverlayNoteChip}"
+                            RenderTransformOrigin="0.5,0" RenderTransform="{Binding TavernMarkZoom, Converter={StaticResource ZoomTransform}}"
+                            Visibility="{Binding TimewarpOfferState, Converter={StaticResource Vis}}">
+                        <TextBlock Text="{Binding TimewarpOfferState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" />
                     </Border>
                 </Grid>
             </o:MovablePanel>

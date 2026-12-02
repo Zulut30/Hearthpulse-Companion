@@ -34,6 +34,93 @@ public sealed partial class LocBindingTests
     [Fact]
     public void Avalonia_tavern_marks_stand_on_the_slots_of_the_tavern() => Headless.Run(TavernRow);
 
+    /// <summary>
+    /// The Avalonia tavern row on 16:9, 16:10, 4:3 and 21:9 screens at overlay scales 70%, 100% and 140% (QA U1 Q1): the
+    /// triple ring stays round its minion (centre within 6 px, top at the minion's 324 of 1080, the minion's size), and
+    /// each capsule and each medal of the Timewarped tavern stays centred over its card (1.5 px) and ends above the cards
+    /// (314 of 1080). The row undoes the overlay scale, as the hero row's step does.
+    /// </summary>
+    [Fact]
+    public void Avalonia_tavern_marks_stay_on_the_games_cards_at_every_scale_and_screen() => Headless.Run(TavernRowScales);
+
+    private static void TavernRowScales()
+    {
+        var app = Application.Current!;
+        var theme = Theme();
+        Loc.Instance.SetLanguage(Loc.English);
+        try
+        {
+            foreach (var (width, height) in new[] { (1920, 1080), (1920, 1200), (1600, 1200), (2560, 1080) })
+            {
+                var unit = height / 1080.0;
+                double Slot(int slot, int count) => (width / 2.0) + ((slot - ((count - 1) / 2.0)) * 138 * unit);
+                foreach (var scale in new[] { 0.7, 1.0, 1.4 })
+                {
+                    var tested = $"{width}x{height}, scale {scale}";
+                    var shop = new BattlegroundsView(6, 3, 6, "HERO_ME", 30, 0, 1, false, false, false, [], ["DEMON", "BEAST", "MURLOC", "QUILBOAR", "ELEMENTAL"], true,
+                        [], [], [], [], null, 0, [.. Enumerable.Range(0, 7).Select(i => new BgMinion($"BG_SHOP_{i}", $"Minion {i}", 2, 2, false, 2, []))], [])
+                    {
+                        ShopAdvice = [new ShopPick("BG_SHOP_0", "Minion 0", 2, 50, "Pair", false, 0) { Placement = 4.12 }, new ShopPick("BG_SHOP_6", "Last", 2, 50, "Triple", false, 6)],
+                    };
+                    var (window, overlay) = PickOverlay(scale, shop, width, height);
+                    try
+                    {
+                        var capsules = Shown<Border>(overlay, "tavern-row").Where(b => b.Classes.Contains("shopBadge")).Select(b => OnScreen(b, overlay)).OrderBy(b => b.Left).ToList();
+                        Assert.Equal(2, capsules.Count);
+                        Assert.True(Math.Abs(capsules[0].Center.X - Slot(0, 7)) <= 1.5, $"{tested}: the first capsule at {capsules[0]}");
+                        Assert.True(Math.Abs(capsules[1].Center.X - Slot(6, 7)) <= 1.5, $"{tested}: the last capsule at {capsules[1]}");
+                        Assert.All(capsules, c => Assert.True(c.Width <= (138 * unit) + 0.5 && c.Bottom <= (314 * unit) + 0.5, $"{tested}: a capsule at {c}"));
+
+                        var ring = OnScreen(Assert.Single(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>(),
+                            e => e.IsEffectivelyVisible && e.Bounds.Width == OverlayViewModel.TripleGlowWidth), overlay);
+                        Assert.True(Math.Abs(ring.Center.X - Slot(6, 7)) <= 6, $"{tested}: the ring is centred at {ring.Center.X:0.#}");
+                        Assert.True(Math.Abs(ring.Top - ((274 + OverlayViewModel.TripleGlowTop) * unit)) <= 6, $"{tested}: the ring's top at {ring.Top:0.#}");
+                        Assert.Equal(OverlayViewModel.TripleGlowWidth * unit, ring.Width, 1);
+                        Assert.False(overlay.IsInteractiveAt(new Point(ring.Center.X, ring.Bottom - 10)));
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+
+                    var offer = shop with
+                    {
+                        DiscoverOptions = [.. Enumerable.Range(0, 5).Select(i => new BgDiscoverOption($"BG_TW_{i}", $"Timewarped {i}", 3, null))],
+                        DiscoverAdvice = [.. Enumerable.Range(0, 5).Select(i => new ShopPick($"BG_TW_{i}", $"Timewarped {i}", 3, 50, string.Empty, false, i))],
+                        DiscoverSourceCardId = Core.Battlegrounds.BgTimewarp.TavernSource,
+                        Timewarp = new BgTimewarpView(null, [.. Enumerable.Range(0, 5).Select(i => new BgTimewarpCard($"BG_TW_{i}", $"Timewarped {i}", 3, i, "A", 3.9, 0.3, 120, i != 1, i == 2))], [])
+                        {
+                            State = Core.Pool.Own.OwnStatsState.Ok,
+                        },
+                    };
+                    (window, overlay) = PickOverlay(scale, offer, width, height);
+                    try
+                    {
+                        var medals = Shown<TierMark>(overlay, "tavern-row").Select(m => OnScreen(m, overlay)).OrderBy(b => b.Left).ToList();
+                        Assert.Equal(5, medals.Count);
+                        for (var i = 0; i < 5; i++)
+                        {
+                            Assert.True(Math.Abs(medals[i].Center.X - Slot(i, 5)) <= 1.5, $"{tested}: medal {i} at {medals[i]}");
+                            Assert.True(medals[i].Width <= (138 * unit) + 0.5 && medals[i].Bottom <= (314 * unit) + 0.5, $"{tested}: medal {i} at {medals[i]}");
+                        }
+
+                        Assert.True(overlay.IsInteractiveAt(medals[0].Center));
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage(Loc.English);
+            app.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static void TavernRow()
     {
         var app = Application.Current!;
@@ -270,19 +357,23 @@ public sealed partial class LocBindingTests
     }
 
     /// <summary>The overlay view with this Battlegrounds view, fitted to a 1920 x 1080 game at the overlay scale.</summary>
-    private static (Window Window, OverlayView Overlay) PickOverlay(double scale, BattlegroundsView view, Core.Api.DataHealthReport? health = null)
+    private static (Window Window, OverlayView Overlay) PickOverlay(double scale, BattlegroundsView view, Core.Api.DataHealthReport? health = null) =>
+        PickOverlay(scale, view, 1920, 1080, health);
+
+    /// <summary>The overlay view with this Battlegrounds view, fitted to a game <paramref name="width"/> x <paramref name="height"/> at the overlay scale.</summary>
+    private static (Window Window, OverlayView Overlay) PickOverlay(double scale, BattlegroundsView view, int width, int height, Core.Api.DataHealthReport? health = null)
     {
         var settings = new AppSettings { OverlayScale = scale };
         var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes(
             """[{"id":"BG_ELEMENTAL","dbfId":21,"name":"Elemental","type":"MINION","races":["ELEMENTAL"]}]""")));
-        var window = new Window { Width = 1920, Height = 1080 };
+        var window = new Window { Width = width, Height = height };
         // The overlay's UI font is Inter, which the app registers at startup and the headless platform does not have.
         window.Resources["UiFont"] = Avalonia.Media.FontFamily.Default;
         var model = new OverlayViewModel();
         var overlay = new OverlayView { DataContext = model, Settings = settings };
         window.Content = overlay;
         window.Show();
-        overlay.Fit(1920, 1080);
+        overlay.Fit(width, height);
         if (health is not null)
         {
             model.SetDataHealth(health);
@@ -291,7 +382,7 @@ public sealed partial class LocBindingTests
         model.Update(LiveSnapshot.Empty with { InGame = true, HearthstoneRunning = true, Battlegrounds = view }, cards, settings, null);
         for (var pass = 0; pass < 2; pass++)
         {
-            overlay.Fit(1920, 1080);
+            overlay.Fit(width, height);
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();

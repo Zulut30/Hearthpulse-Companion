@@ -9,14 +9,6 @@
   "Overlay.BgPicks.BestTip": "Best buy",
   "Overlay.BgPicks.PlacementTip": "Players who bought it placed {0} on average. Hearthpulse data",
   "Overlay.BgPicks.TimewarpTavern": "Timewarped Tavern",
-  "Overlay.BgPicks.TimewarpAllTribes": "Across all boards: too few games with your board's tribe yet",
-  "Overlay.BgPicks.TimewarpRough": "The place may be off by more than ±0.3: a rough letter",
-  "Overlay.BgPicks.TimewarpFew": "Not enough data: the letter appears once players of at least five installations have taken it in 10 games",
-  "Overlay.BgPicks.TimewarpNoData": "No numbers for the Timewarped cards",
-  "Overlay.BgPicks.State.NotConfigured": "No Timewarped tiers: the stats pool isn't set up",
-  "Overlay.BgPicks.State.Offline": "Can't reach Hearthpulse: tiers aren't loaded",
-  "Overlay.BgPicks.State.NotPublished": "No stats yet: tiers appear once enough games are played",
-  "Overlay.BgPicks.State.Rebuilding": "Tiers are being recounted: new ones come with the next count",
-  "Overlay.BgPicks.State.NoWindow": "No tiers for the current patch yet",
-  "Overlay.BgPicks.State.Unsupported": "Tiers aren't counted for this mode"
+  "Overlay.BgPicks.TimewarpFew": "Not enough data: the letter appears once the card is taken in at least 10 games from 5 installations",
+  "Overlay.BgPicks.TimewarpNoData": "No numbers for the Timewarped cards"
 }

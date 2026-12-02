@@ -14,6 +14,7 @@
     <i:KeyBrush x:Key="KeyBrush" />
     <i:SignBrush x:Key="SignBrush" />
     <i:FractionWidth x:Key="Fraction" />
+    <i:ZoomTransform x:Key="ZoomTransform" />
 
     <SolidColorBrush x:Key="Ink" Color="{StaticResource BgColor}" />
 
@@ -466,7 +467,9 @@
          synergy, the flexed arm for the best stats, then the buyers' place. "Mark the best" turns the best buy gold
          with a star. The marks in words are its tooltip. -->
     <DataTemplate x:Key="ShopBadgeTemplate" DataType="{x:Type o:ShopBadge}">
-        <Grid Width="138" Height="40">
+        <!-- In the row's screen units; below overlay scale 1 the capsule shrinks with it round the bottom of its slot -->
+        <Grid Width="138" Height="40" RenderTransformOrigin="0.5,1"
+              RenderTransform="{Binding DataContext.TavernMarkZoom, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource ZoomTransform}}">
             <Border x:Name="Bd" Height="24" MinWidth="40" MaxWidth="126" CornerRadius="12" Padding="4,0" BorderThickness="1"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Background="{DynamicResource OverlayPanelSolid}" BorderBrush="{StaticResource OverlayBorder}"
@@ -529,22 +532,21 @@
     </DataTemplate>
 
     <!-- The Timewarped tavern (design section 11, AC11c): the medium tier medal over one option, centred in its slot of
-         the tavern row; a rough letter dimmed, the numbers of every board marked with the all-tribes glyph. The medal
-         stands above the cards, as the capsules do, so its tooltip takes no click from them. -->
+         the tavern row; a rough letter's circle dimmed (its number stays whole, so it still reads at 4.5:1), the numbers of
+         every board marked with the all-tribes glyph on the letter's circle. The medal stands above the cards, as the
+         capsules do, so its tooltip takes no click from them. -->
     <DataTemplate x:Key="TimewarpMarkTemplate" DataType="{x:Type o:TimewarpMark}">
-        <Grid Width="138" Height="40">
-            <o:TierMark x:Name="Mark" Size="Medium" Letter="{Binding Letter}" Value="{Binding Value}" Best="{Binding Best}" HorizontalAlignment="Center"
-                        ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Interactive="True" />
-            <Border Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Background="{DynamicResource OverlayBadgeShade}" IsHitTestVisible="False" Visibility="{Binding AllTribes, Converter={StaticResource Vis}}">
-                <o:BgIcon Tribe="ALL" Size="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+        <Grid Width="138" Height="40" RenderTransformOrigin="0.5,1"
+              RenderTransform="{Binding DataContext.TavernMarkZoom, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource ZoomTransform}}">
+            <Grid HorizontalAlignment="Center">
+                <o:TierMark x:Name="Mark" Size="Medium" Letter="{Binding Letter}" Value="{Binding Value}" Best="{Binding Best}" Dimmed="{Binding Rough}"
+                            ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Interactive="True" />
+                <Border x:Name="AllTribes" Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-6,-6,0,0"
+                        Background="{DynamicResource OverlayBadgeShade}" IsHitTestVisible="False" Visibility="{Binding AllTribes, Converter={StaticResource Vis}}">
+                    <o:BgIcon Tribe="ALL" Size="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Grid>
         </Grid>
-        <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding Rough}" Value="True">
-                <Setter TargetName="Mark" Property="Opacity" Value="0.6" />
-            </DataTrigger>
-        </DataTemplate.Triggers>
     </DataTemplate>
 
     <!-- Discover-style choice (hero power, spell, triple reward, Dark Gift…): one badge above each option (slot = 340 units) -->

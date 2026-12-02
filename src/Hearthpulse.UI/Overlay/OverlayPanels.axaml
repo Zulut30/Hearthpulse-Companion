@@ -280,7 +280,10 @@
          synergy, the flexed arm for the best stats, then the buyers' place. "Mark the best" turns the best buy gold
          with a star (OverlayPanelStyles: Border.shopBadge). The marks in words are its tooltip. -->
     <DataTemplate x:Key="ShopBadgeTemplate" x:DataType="o:ShopBadge">
-        <Panel Width="138" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="{Binding Left, Converter={StaticResource LeftMargin}}">
+        <!-- In the row's screen units; below overlay scale 1 the capsule shrinks with it round the bottom of its slot -->
+        <Panel Width="138" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="{Binding Left, Converter={StaticResource LeftMargin}}"
+               RenderTransformOrigin="50%,100%"
+               RenderTransform="{Binding $parent[ItemsControl].((o:OverlayViewModel)DataContext).TavernMarkZoom, Converter={StaticResource ZoomTransform}}">
             <Border Classes="shopBadge" Classes.triple="{Binding Triple}" Classes.best="{Binding Best}"
                     Height="24" MinWidth="40" MaxWidth="126" CornerRadius="12" Padding="8,0"
                     HorizontalAlignment="Center" VerticalAlignment="Bottom"
@@ -314,16 +317,21 @@
     </DataTemplate>
 
     <!-- The Timewarped tavern (design section 11, AC11c): the medium tier medal over one option, centred in its slot of
-         the tavern row; a rough letter dimmed, the numbers of every board marked with the all-tribes glyph. The medal
-         stands above the cards, as the capsules do, so its tooltip takes no click from them. -->
+         the tavern row; a rough letter's circle dimmed (its number stays whole, so it still reads at 4.5:1), the numbers of
+         every board marked with the all-tribes glyph on the letter's circle. The medal stands above the cards, as the
+         capsules do, so its tooltip takes no click from them. -->
     <DataTemplate x:Key="TimewarpMarkTemplate" x:DataType="o:TimewarpMark">
-        <Panel Width="138" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="{Binding Left, Converter={StaticResource LeftMargin}}">
-            <o:TierMark Classes="timewarpMark" Classes.rough="{Binding Rough}" Size="Medium" Letter="{Binding Letter}" Value="{Binding Value}" Best="{Binding Best}"
-                        HorizontalAlignment="Center" ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="250" o:OverlayHit.Interactive="True" />
-            <Border Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top"
-                    Background="{DynamicResource OverlayBadgeShade}" IsHitTestVisible="False" IsVisible="{Binding AllTribes}">
-                <o:BgIcon Tribe="ALL" Size="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+        <Panel Width="138" Height="40" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="{Binding Left, Converter={StaticResource LeftMargin}}"
+               RenderTransformOrigin="50%,100%"
+               RenderTransform="{Binding $parent[ItemsControl].((o:OverlayViewModel)DataContext).TavernMarkZoom, Converter={StaticResource ZoomTransform}}">
+            <Panel HorizontalAlignment="Center">
+                <o:TierMark Size="Medium" Letter="{Binding Letter}" Value="{Binding Value}" Best="{Binding Best}" Dimmed="{Binding Rough}"
+                            ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="250" o:OverlayHit.Interactive="True" />
+                <Border Name="AllTribes" Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-6,-6,0,0"
+                        Background="{DynamicResource OverlayBadgeShade}" IsHitTestVisible="False" IsVisible="{Binding AllTribes}">
+                    <o:BgIcon Tribe="ALL" Size="14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+            </Panel>
         </Panel>
     </DataTemplate>
 

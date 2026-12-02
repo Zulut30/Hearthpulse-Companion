@@ -51,7 +51,7 @@ public sealed class TimewarpOfferTests
         Loc.Instance.SetLanguage(Loc.English);
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
         var numbers = new BgTimewarpView(new BgTableTribe("ELEMENTAL", 4, 6),
-            [.. new[] { Card(0, "S", 3.21), Card(1, "B", 4.4, allTribes: true), Card(2, "A", 3.9, rankable: false), Card(3, null, null), Card(4, "C", 4.7) }.Take(count)], [])
+            [.. new[] { Card(0, "S", 3.21), Card(1, "B", 4.4, allTribes: true), Card(2, "A", 3.9, rankable: false) with { HalfWidth = 0.42 }, Card(3, null, null), Card(4, "C", 4.7) }.Take(count)], [])
         {
             State = OwnStatsState.Ok,
         };
@@ -65,13 +65,18 @@ public sealed class TimewarpOfferTests
         Assert.Equal(("S", Place(3.21), false, false), ((string)marks[0].Letter, (string)marks[0].Value, (bool)marks[0].AllTribes, (bool)marks[0].Rough));
         // No row for the board's tribe: the letter of every board, marked so.
         Assert.True((bool)marks[1].AllTribes);
-        Assert.Contains("Across all boards", (string)marks[1].Tip, StringComparison.Ordinal);
-        // The place may be off by more than 0.3: a dimmed letter, and the tooltip says how many games are behind it.
+        Assert.Contains(Loc.T("Overlay.Timewarp.AllBoardsTip"), (string)marks[1].Tip, StringComparison.Ordinal);
+        // The place may be off by more than 0.3: a dimmed letter, and the tooltip says how many games and how far the
+        // place may be off, in the Timewarped panel's words ("N games, ±h places"); no fixed "±0.3" in the text.
         Assert.True((bool)marks[2].Rough);
-        Assert.Contains("120 games", (string)marks[2].Tip, StringComparison.Ordinal);
+        Assert.Contains($"120 games, ±{Place(0.42)} places", (string)marks[2].Tip, StringComparison.Ordinal);
+        Assert.Contains(Loc.T("Overlay.Timewarp.RoughTip"), (string)marks[2].Tip, StringComparison.Ordinal);
+        Assert.DoesNotContain("±" + 0.3.ToString("0.0", System.Globalization.CultureInfo.CurrentCulture), (string)marks[2].Tip, StringComparison.Ordinal);
+        // Without a half-width, the games alone.
+        Assert.Contains("· 120 games\n", (string)marks[0].Tip, StringComparison.Ordinal);
         // Below the thresholds: no letter, the words in its place.
         Assert.Equal((string.Empty, "few games"), ((string)marks[3].Letter, (string)marks[3].Value));
-        Assert.Equal(string.Empty, (string)model.TimewarpState);
+        Assert.Equal(string.Empty, (string)model.TimewarpOfferState);
 
         // The ordinary tavern's marks and rings are hidden while it is open, and the choice row has no "no data yet" badges.
         Assert.True((bool)model.ShowShop);
@@ -92,29 +97,36 @@ public sealed class TimewarpOfferTests
         Assert.Single((IEnumerable<dynamic>)model.ShopGlows);
     }
 
-    /// <summary>AC18: the pool's numbers are not there - one line of the reason in words, no medals and no dash for a number.</summary>
+    /// <summary>
+    /// AC18: the pool's numbers are not there - one line of the reason in words, no medals and no dash for a number. The
+    /// words are the Timewarped panel's (<c>Overlay.Timewarp.State.*</c>): one state, one sentence on the screen; while
+    /// the pool has not answered yet it says "loading", never "no data" or "offline".
+    /// </summary>
     [Theory]
-    [InlineData(true, OwnStatsState.Offline, "Can't reach Hearthpulse: tiers aren't loaded")]
-    [InlineData(false, OwnStatsState.Offline, "Can't reach Hearthpulse: tiers aren't loaded")]
-    [InlineData(true, OwnStatsState.NotPublished, "No stats yet: tiers appear once enough games are played")]
-    [InlineData(false, OwnStatsState.NotConfigured, "No Timewarped tiers: the stats pool isn't set up")]
-    [InlineData(false, OwnStatsState.Rebuilding, "Tiers are being recounted: new ones come with the next count")]
-    [InlineData(true, OwnStatsState.NoWindow, "No tiers for the current patch yet")]
-    [InlineData(true, OwnStatsState.Unsupported, "Tiers aren't counted for this mode")]
+    [InlineData(true, OwnStatsState.Loading, "Loading tiers…")]
+    [InlineData(false, OwnStatsState.Loading, "Loading tiers…")]
+    [InlineData(true, OwnStatsState.Offline, "Can't reach Hearthpulse: tiers aren't loaded.")]
+    [InlineData(false, OwnStatsState.Offline, "Can't reach Hearthpulse: tiers aren't loaded.")]
+    [InlineData(true, OwnStatsState.NotPublished, "No stats yet: tiers appear once enough games are played.")]
+    [InlineData(false, OwnStatsState.NotConfigured, "The Hearthpulse stats pool isn't set up: no tiers.")]
+    [InlineData(false, OwnStatsState.Rebuilding, "The stats are being recounted: tiers will be back soon.")]
+    [InlineData(true, OwnStatsState.NoWindow, "No stats for this patch yet: tiers appear once enough games are played.")]
+    [InlineData(true, OwnStatsState.Unsupported, "No tiers for this mode or this version of the app.")]
     public void Without_the_numbers_one_line_says_why(bool wpf, OwnStatsState state, string line)
     {
         Loc.Instance.SetLanguage(Loc.English);
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
         model.Update(Offer(4, new BgTimewarpView(null, [], []) { State = state }), CardDb.Empty, new AppSettings(), null);
 
-        Assert.Equal(line, (string)model.TimewarpState);
+        Assert.Equal(line, (string)model.TimewarpOfferState);
+        Assert.Equal(wpf ? WpfOverlay.TimewarpStateText(state) : AvaOverlay.TimewarpStateText(state), (string)model.TimewarpOfferState);
         Assert.Empty((IEnumerable<dynamic>)model.TimewarpMarks);
         Assert.Empty((IEnumerable<dynamic>)model.ShopBadges);
         Assert.True((bool)model.ShowShop);
 
         // Another choice than the Timewarped tavern: no line, the usual badges.
         model.Update(Offer(3, new BgTimewarpView(null, [], []) { State = state }, source: "BG_HERO_POWER"), CardDb.Empty, new AppSettings(), null);
-        Assert.Equal(string.Empty, (string)model.TimewarpState);
+        Assert.Equal(string.Empty, (string)model.TimewarpOfferState);
         Assert.Equal(3, ((IEnumerable<dynamic>)model.DiscoverBadges).Count());
     }
 
@@ -134,7 +146,11 @@ public sealed class TimewarpOfferTests
         Assert.Equal(SlotCentre(4, 5), (double)marks[4].Left + 69, 6);
     }
 
-    /// <summary>The WPF medal template: the medium tier medal, interactive for its tooltip, dimmed when rough, with the all-tribes glyph.</summary>
+    /// <summary>
+    /// The WPF medal template: the medium tier medal, interactive for its tooltip; a rough letter dims only its circle (the
+    /// number on the capsule stays whole: at 60 % it fell to 4.0:1 over a white game background); the all-tribes glyph on
+    /// the letter's circle, clear of the capsule with the number.
+    /// </summary>
     [Fact]
     public void Wpf_medal_template_has_the_medal_and_its_marks() => WpfThread.RunThemed(() =>
     {
@@ -144,10 +160,22 @@ public sealed class TimewarpOfferTests
         var rough = BgShopBadgesTests.Laid(panels, "TimewarpMarkTemplate", new Hearthpulse.App.Overlay.TimewarpMark(0, "A", "3.90", true, true, false) { Tip = "tip" });
         var mark = Assert.Single(BgShopBadgesTests.Of<Hearthpulse.App.Overlay.TierMark>(rough));
         Assert.Equal((Hearthpulse.App.Overlay.TierMarkSize.Medium, "A", "3.90"), (mark.Size, mark.Letter, mark.Value));
-        Assert.Equal(0.6, mark.Opacity, 6);
+        Assert.Equal(1, mark.Opacity, 6);
+        Assert.True(mark.Dimmed);
+        var number = BgShopBadgesTests.Of<System.Windows.Controls.TextBlock>(mark).Single(t => t.Text == "3.90");
+        Assert.Equal(1, Opacity(number, mark), 6);
+        var letter = BgShopBadgesTests.Of<System.Windows.Controls.TextBlock>(mark).Single(t => t.Text == "A");
+        Assert.Equal(Hearthpulse.App.Overlay.TierMark.DimmedOpacity, Opacity(letter, mark), 6);
+        // The faded circle stands on an opaque disc of the capsule's fill, so the capsule's edge does not show through it.
+        var solid = System.Windows.Application.Current.FindResource("OverlayPanelSolid");
+        Assert.Contains(BgShopBadgesTests.Of<Hearthpulse.App.Controls.Scallop>(mark), s => ReferenceEquals(s.Fill, solid) && Opacity(s, mark) == 1);
         Assert.Equal("tip", mark.ToolTip);
         Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(mark));
-        Assert.Contains(BgShopBadgesTests.Of<Hearthpulse.App.Overlay.BgIcon>(rough), i => i.Tribe == "ALL" && BgShopBadgesTests.Shown(i));
+        var glyph = Assert.Single(BgShopBadgesTests.Of<Hearthpulse.App.Overlay.BgIcon>(rough), i => i.Tribe == "ALL" && BgShopBadgesTests.Shown(i));
+        var chip = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper.GetParent(glyph);
+        var capsuleLeft = mark.TransformToAncestor(rough).Transform(new System.Windows.Point(Hearthpulse.App.Overlay.BgIconSet.Mark(Hearthpulse.App.Overlay.TierMarkSize.Medium).CapsuleLeft, 0)).X;
+        var chipBox = chip.TransformToAncestor(rough).TransformBounds(new System.Windows.Rect(chip.RenderSize));
+        Assert.True(chipBox.Right <= capsuleLeft, $"the all-tribes glyph at {chipBox} lies on the capsule, which starts at {capsuleLeft:0.#}");
 
         // The longest notes stay inside a step of the tavern row (138), in both languages.
         foreach (var language in new[] { Loc.English, Loc.Russian })
@@ -162,7 +190,21 @@ public sealed class TimewarpOfferTests
 
         Loc.Instance.SetLanguage(Loc.English);
         var plain = BgShopBadgesTests.Laid(panels, "TimewarpMarkTemplate", new Hearthpulse.App.Overlay.TimewarpMark(0, "S", "3.21", false, false, false));
-        Assert.Equal(1, Assert.Single(BgShopBadgesTests.Of<Hearthpulse.App.Overlay.TierMark>(plain)).Opacity, 6);
+        var whole = Assert.Single(BgShopBadgesTests.Of<Hearthpulse.App.Overlay.TierMark>(plain));
+        Assert.False(whole.Dimmed);
+        Assert.All(BgShopBadgesTests.Of<System.Windows.Controls.TextBlock>(whole), t => Assert.Equal(1, Opacity(t, whole), 6));
         Assert.DoesNotContain(BgShopBadgesTests.Of<Hearthpulse.App.Overlay.BgIcon>(plain), BgShopBadgesTests.Shown);
     });
+
+    /// <summary>The opacity <paramref name="element"/> is drawn with inside <paramref name="root"/>: its own and its parents' up to the root.</summary>
+    private static double Opacity(System.Windows.DependencyObject element, System.Windows.DependencyObject root)
+    {
+        var opacity = 1.0;
+        for (var e = element; e is not null && !ReferenceEquals(e, root); e = System.Windows.Media.VisualTreeHelper.GetParent(e))
+        {
+            opacity *= e is System.Windows.UIElement u ? u.Opacity : 1;
+        }
+
+        return opacity;
+    }
 }

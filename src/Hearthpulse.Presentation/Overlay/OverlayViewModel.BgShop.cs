@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hearthpulse.Core;
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Pool.Own;
@@ -29,16 +30,38 @@ public sealed partial class OverlayViewModel
 
     private IReadOnlyList<ShopGlow> _shopGlows = [];
     private IReadOnlyList<TimewarpMark> _timewarpMarks = [];
-    private string _timewarpState = string.Empty;
+    private string _timewarpOfferState = string.Empty;
+    private bool _tripleGlow = true;
+    private double _tavernRowWidth = ShopRowWidth;
+    private double _tavernRowZoom = 1;
+    private double _tavernMarkZoom = 1;
+
+    /// <summary>The least width of the tavern row's panel, in surface units: <see cref="ShopRowWidth"/> on screen at any overlay scale.</summary>
+    public double TavernRowWidth { get => _tavernRowWidth; private set => Set(ref _tavernRowWidth, value); }
+
+    /// <summary>
+    /// What the tavern row is scaled by: it undoes the overlay scale, so its slots and rings keep the game's own step and
+    /// size whatever the player's overlay scale is (the row is in screen units, as the hero row's step is).
+    /// </summary>
+    public double TavernRowZoom { get => _tavernRowZoom; private set => Set(ref _tavernRowZoom, value); }
+
+    /// <summary>
+    /// What each capsule and medal of the tavern row is scaled by inside the row, round the bottom of its slot: the
+    /// overlay scale below 1, and 1 above it, where a mark already fills its card's step.
+    /// </summary>
+    public double TavernMarkZoom { get => _tavernMarkZoom; private set => Set(ref _tavernMarkZoom, value); }
 
     /// <summary>A ring around each minion of the tavern (frozen or not) whose purchase makes a triple.</summary>
     public IReadOnlyList<ShopGlow> ShopGlows { get => _shopGlows; private set => Set(ref _shopGlows, value); }
 
-    /// <summary>A tier medal over each option of the open Timewarped tavern; none while <see cref="TimewarpState"/> says why.</summary>
+    /// <summary>A tier medal over each option of the open Timewarped tavern; none while <see cref="TimewarpOfferState"/> says why.</summary>
     public IReadOnlyList<TimewarpMark> TimewarpMarks { get => _timewarpMarks; private set => Set(ref _timewarpMarks, value); }
 
-    /// <summary>Why the open Timewarped tavern has no letters (the pool not set up, offline, not published...); empty otherwise.</summary>
-    public string TimewarpState { get => _timewarpState; private set => Set(ref _timewarpState, value); }
+    /// <summary>
+    /// Why the open Timewarped tavern has no letters (loading, the pool not set up, offline...), in the words of the
+    /// Timewarped panel (<see cref="TimewarpStateText"/>); empty while no such tavern is open or its letters are there.
+    /// </summary>
+    public string TimewarpOfferState { get => _timewarpOfferState; private set => Set(ref _timewarpOfferState, value); }
 
     /// <summary>The open choice is the Timewarped tavern's: its options lie on the tavern's own spots.</summary>
     private static bool TimewarpOffered(BattlegroundsView? view) =>
@@ -51,27 +74,30 @@ public sealed partial class OverlayViewModel
     private static double ShopSlotLeft(int slot, int count, double width) =>
         ShopRowCenter + ((slot - ((count - 1) / 2.0)) * ShopMinionPitch) - (width / 2);
 
+    /// <summary>The tavern row's scale and the triple ring's switch from the settings, on every snapshot.</summary>
+    private void UpdateTavernRow(AppSettings settings)
+    {
+        var scale = SurfaceScale(settings);
+        TavernRowWidth = ShopRowWidth / scale;
+        TavernRowZoom = 1 / scale;
+        TavernMarkZoom = Math.Min(1, scale);
+        _tripleGlow = settings.ShowTripleGlow;
+    }
+
     private void UpdateBgShop(BattlegroundsView view, bool highlight, string mode)
     {
         var timewarp = TimewarpOffered(view);
         var shopSize = view.Shop.Count;
         IReadOnlyList<ShopPick> advice = timewarp ? [] : view.ShopAdvice;
-        var tribe = SynergyTribe(view.Board);
+        // The race the advisor gave "Board synergy" for, by the advisor's own rule.
+        var tribe = BattlegroundsAdvisor.BoardTribe(view.Board, _cards);
         Replace(nameof(ShopBadges), advice, s => $"{mode}{shopSize}{tribe}{s.Slot}{s.Score}{s.Best}{s.Reason}{s.Placement:0.000}", () => ShopBadges =
             [.. advice.Select(s => Capsule(s, shopSize, tribe, highlight)).OfType<ShopBadge>()]);
-        Replace(nameof(ShopGlows), advice, s => $"{shopSize}{s.Slot}{s.Reason}", () => ShopGlows =
-            [.. advice.Where(s => s.Reason.Split(" · ").Contains("Triple")).Select(s => new ShopGlow(ShopSlotLeft(s.Slot, shopSize, TripleGlowWidth)))]);
+        IReadOnlyList<ShopPick> triples = _tripleGlow ? [.. advice.Where(s => s.Reason.Split(" · ").Contains("Triple"))] : [];
+        Replace(nameof(ShopGlows), triples, s => $"{shopSize}{s.Slot}", () => ShopGlows =
+            [.. triples.Select(s => new ShopGlow(ShopSlotLeft(s.Slot, shopSize, TripleGlowWidth)))]);
         UpdateTimewarpMarks(view, timewarp, highlight, mode);
     }
-
-    /// <summary>
-    /// The board's main tribe as the advisor counts it for "Board synergy": the race most minions share, amalgams aside,
-    /// a tie to the minion further left. Null on an empty board or one without tribes.
-    /// </summary>
-    private string? SynergyTribe(IReadOnlyList<BgMinion> board) => board
-        .SelectMany(m => _cards.Get(m.CardId)?.Races ?? [])
-        .Where(r => r != "ALL")
-        .GroupBy(r => r).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
 
     /// <summary>
     /// The capsule of one minion: its copies as dots, the board's tribe for a synergy, the flexed arm for the best stats,
@@ -142,14 +168,14 @@ public sealed partial class OverlayViewModel
     private void UpdateTimewarpMarks(BattlegroundsView view, bool open, bool highlight, string mode)
     {
         var numbers = view.Timewarp;
-        TimewarpState = open && numbers is { State: not OwnStatsState.Ok } ? StateLine(numbers.State) : string.Empty;
+        TimewarpOfferState = open && numbers is { State: not OwnStatsState.Ok } ? TimewarpStateText(numbers.State) : string.Empty;
         var known = numbers is { State: OwnStatsState.Ok, Offer.Count: > 0 };
-        IReadOnlyList<BgTimewarpCard> offer = !open || TimewarpState.Length > 0 ? []
+        IReadOnlyList<BgTimewarpCard> offer = !open || TimewarpOfferState.Length > 0 ? []
             : known ? [.. numbers!.Offer.Where(c => c.Slot >= 0)]
             : [.. view.DiscoverOptions.Select((o, i) => new BgTimewarpCard(o.CardId, o.Name, o.TechLevel, i, null, null, null, 0, false, false))];
         var count = view.DiscoverOptions.Count;
         var best = highlight ? view.DiscoverAdvice.Where(d => d.Best).Select(d => d.Slot).DefaultIfEmpty(-1).First() : -1;
-        Replace(nameof(TimewarpMarks), offer, c => $"{mode}{count}{best}{known}{c.Slot}{c.Letter}{c.Placement:0.000}{c.Games}{c.Rankable}{c.AllTribes}", () => TimewarpMarks =
+        Replace(nameof(TimewarpMarks), offer, c => $"{mode}{count}{best}{known}{c.Slot}{c.Letter}{c.Placement:0.000}{c.Games}{c.HalfWidth:0.000}{c.Rankable}{c.AllTribes}", () => TimewarpMarks =
             [.. offer.Select(c => Mark(c, count, known, c.Slot == best))]);
     }
 
@@ -159,11 +185,16 @@ public sealed partial class OverlayViewModel
         if (card is { Letter: { Length: > 0 } letter, Placement: { } mean })
         {
             var place = mean.ToString("0.00", CultureInfo.CurrentCulture);
+            // "N games, ±h places" as the Timewarped panel says it: h is half the place's interval (in Duos in team places).
+            var games = card.Games > 0 ? Loc.P("Overlay.Source.Games", card.Games) : string.Empty;
+            var spread = games.Length > 0 && card.HalfWidth is { } h
+                ? Loc.F("Overlay.Timewarp.Spread", games, h.ToString("0.00", CultureInfo.CurrentCulture))
+                : games;
             var tip = new[]
             {
-                Loc.F("Overlay.BgPicks.PlaceTipPlain", letter, place) + (card.Games > 0 ? " · " + Loc.P("Overlay.Source.Games", card.Games) : string.Empty),
-                card.AllTribes ? Loc.T("Overlay.BgPicks.TimewarpAllTribes") : string.Empty,
-                card.Rankable ? string.Empty : Loc.T("Overlay.BgPicks.TimewarpRough"),
+                Loc.F("Overlay.BgPicks.PlaceTipPlain", letter, place) + (spread.Length > 0 ? " · " + spread : string.Empty),
+                card.AllTribes ? Loc.T("Overlay.Timewarp.AllBoardsTip") : string.Empty,
+                card.Rankable ? string.Empty : Loc.T("Overlay.Timewarp.RoughTip"),
                 Loc.T("Overlay.Source.Pool"),
             };
             return new TimewarpMark(left, letter, place, card.AllTribes, !card.Rankable, best) { Tip = string.Join('\n', tip.Where(l => l.Length > 0)) };
@@ -173,16 +204,4 @@ public sealed partial class OverlayViewModel
             ? new TimewarpMark(left, string.Empty, Loc.T("Overlay.BgPicks.FewData"), false, false, best) { Tip = Loc.T("Overlay.BgPicks.TimewarpFew") }
             : new TimewarpMark(left, string.Empty, Loc.T("Overlay.Badge.NoData"), false, false, best) { Tip = Loc.T("Overlay.BgPicks.TimewarpNoData") };
     }
-
-    /// <summary>The reason the Timewarped tavern's letters are missing, as one line over the row.</summary>
-    private static string StateLine(OwnStatsState state) => state switch
-    {
-        OwnStatsState.NotConfigured => Loc.T("Overlay.BgPicks.State.NotConfigured"),
-        OwnStatsState.Offline => Loc.T("Overlay.BgPicks.State.Offline"),
-        OwnStatsState.NotPublished => Loc.T("Overlay.BgPicks.State.NotPublished"),
-        OwnStatsState.Rebuilding => Loc.T("Overlay.BgPicks.State.Rebuilding"),
-        OwnStatsState.NoWindow => Loc.T("Overlay.BgPicks.State.NoWindow"),
-        OwnStatsState.Unsupported => Loc.T("Overlay.BgPicks.State.Unsupported"),
-        _ => string.Empty,
-    };
 }
