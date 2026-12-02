@@ -13,77 +13,146 @@ namespace Hearthpulse.UI.Overlay;
 /// </summary>
 public sealed partial class MovablePanel
 {
+    /// <summary>
+    /// Marks an element of the panel's content that moves the panel when dragged, armed or not (the counters' grip):
+    /// the handle says by its look that it is there to be dragged, so it needs neither Ctrl nor unlocked panels.
+    /// </summary>
+    public static readonly AttachedProperty<bool> MoveHandleProperty =
+        AvaloniaProperty.RegisterAttached<MovablePanel, Control, bool>("MoveHandle");
+
+    private bool _dragsFromContent;
+
+    public static bool GetMoveHandle(Control c) => c.GetValue(MoveHandleProperty);
+
+    public static void SetMoveHandle(Control c, bool value) => c.SetValue(MoveHandleProperty, value);
+
+    /// <summary>
+    /// The panel's content clicks (the counters' chips): armed, a press on it stays the content's click unless it moves
+    /// <see cref="PanelArming.DragDistance"/> first, so no shield covers the content (class <c>contentFirst</c>).
+    /// </summary>
+    public bool DragsFromContent
+    {
+        get => _dragsFromContent;
+        set
+        {
+            _dragsFromContent = value;
+            Classes.Set("contentFirst", value);
+        }
+    }
+
     private Point _dragStart;
     private Point _originStart;
     private bool _dragging;
+
+    // A press on content that clicks, waiting to see whether it moves far enough to become a drag.
+    private bool _pending;
 
     // A drag that started on the corner marker resizes from the size the panel had then (scale, on-screen size).
     private bool _resizing;
     private double _startScale;
     private Size _startSize;
 
-    /// <summary>Whether the pointer went down on one of the tag's buttons, which must click rather than start a drag.</summary>
-    private bool OnTool(object? source)
+    /// <summary>Whether the pointer went down on a button, which must click rather than start a drag (tag or content).</summary>
+    private bool OnTool(object? source) => PressedOn(source).Button;
+
+    /// <summary>What the pointer went down on: a button, the tag with its buttons, the move handle, the corner marker.</summary>
+    private (bool Button, bool Tag, bool Handle, bool Corner) PressedOn(object? source)
     {
+        var (button, tag, handle, corner) = (false, false, false, false);
         for (var node = source as Visual; node is not null && node != this; node = node.GetVisualParent())
         {
-            if (node is Button)
-            {
-                return true;
-            }
+            button |= node is Button;
+            tag |= node == _chrome;
+            handle |= node is Control control && GetMoveHandle(control);
+            corner |= node == _grip;
         }
 
-        return false;
-    }
-
-    /// <summary>Whether the pointer went down on the corner marker, which resizes the panel instead of moving it.</summary>
-    private bool OnGrip(object? source)
-    {
-        for (var node = source as Visual; node is not null && node != this; node = node.GetVisualParent())
-        {
-            if (node == _grip)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return (button, tag, handle, corner);
     }
 
     private void OnPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!CanMove || Surface is not { } surface || OnTool(e.Source))
+        if (Surface is not { } surface)
         {
             return;
         }
 
-        if (e.GetCurrentPoint(this).Properties.IsRightButtonPressed)
+        var properties = e.GetCurrentPoint(this).Properties;
+        if (properties.IsRightButtonPressed)
         {
-            // Right-click resets the panel (layout mode, or Ctrl held during a game); it is released below.
-            e.Handled = true;
+            if (CanMove && !OnTool(e.Source))
+            {
+                // Right-click resets the panel (layout mode, or Ctrl held during a game); it is released below.
+                e.Handled = true;
+            }
+
             return;
         }
 
+        var on = PressedOn(e.Source);
+        var press = PanelArming.Press(on.Button, on.Tag, on.Handle && properties.IsLeftButtonPressed, on.Corner, CanMove, DragsFromContent);
+        if (press == PanelPress.None)
+        {
+            return;
+        }
+
+        _dragStart = e.GetPosition(surface);
+        if (press == PanelPress.Pending)
+        {
+            // The chip gets the press and clicks on release, unless the pointer moves far enough first (OnMoved).
+            _pending = true;
+            return;
+        }
+
+        StartDrag(e.Pointer, on.Corner);
+        e.Handled = true;
+    }
+
+    /// <summary>A move, or from the corner marker a resize, of the press at <see cref="_dragStart"/>.</summary>
+    private void StartDrag(IPointer pointer, bool resizing)
+    {
         CaptureDefaults();
+        // The pointer first: a chip holding it from a pending press loses it, lets go of its press and will not click.
+        pointer.Capture(this);
+        _pending = false;
         _dragging = true;
-        _resizing = OnGrip(e.Source);
+        _resizing = resizing;
         _startScale = _scale;
         _startSize = Bounds.Size;
-        _dragStart = e.GetPosition(surface);
         _originStart = TopLeft();
-        e.Pointer.Capture(this);
         Diag.Debug(PanelArming.DragStarted(Id, _resizing));
-        e.Handled = true;
     }
 
     private void OnMoved(object? sender, PointerEventArgs e)
     {
-        if (!_dragging || Surface is not { } surface)
+        if (!(_dragging || _pending) || Surface is not { } surface)
         {
             return;
         }
 
         var position = e.GetPosition(surface);
+        if (_pending && !_dragging)
+        {
+            // A pending press whose button came up elsewhere: no drag from a pointer that is only moving.
+            if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+            {
+                _pending = false;
+                return;
+            }
+
+            if (!PanelArming.Dragged(position.X - _dragStart.X, position.Y - _dragStart.Y))
+            {
+                return;
+            }
+
+            StartDrag(e.Pointer, resizing: false);
+        }
+
+        if (!_dragging)
+        {
+            return;
+        }
+
         if (_resizing)
         {
             Resize(position - _dragStart);
@@ -110,6 +179,8 @@ public sealed partial class MovablePanel
             return;
         }
 
+        // Released before it moved far enough: the chip's own click.
+        _pending = false;
         if (!_dragging)
         {
             return;
@@ -132,6 +203,7 @@ public sealed partial class MovablePanel
     /// </summary>
     public void EndMissedDrag()
     {
+        _pending = false;
         if (_dragging)
         {
             EndDrag();

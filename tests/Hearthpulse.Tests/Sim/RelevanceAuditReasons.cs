@@ -2,7 +2,8 @@ namespace Hearthpulse.Tests.Sim;
 
 /// <summary>
 /// Why a card the matrix calls no_effect or resolved does not change a fight although its text shows a combat sign
-/// (<see cref="RelevanceAudit"/>), checked against its text (HearthstoneJSON enUS build 256589) and the Battlegrounds rules:
+/// (<see cref="RelevanceAudit"/>), checked against its text (HearthstoneJSON enUS build 256589; cards of patch 37.2: build
+/// 258741) and the Battlegrounds rules:
 /// what a fight after the capture at the first attack does with it. <see cref="KnownGaps"/> are the cards that do change a
 /// fight and are not simulated yet, each with its owner; <see cref="Via"/> names the card whose registered effect carries
 /// the combat part (a granted enchantment, a summoned token).
@@ -40,7 +41,6 @@ internal static class RelevanceAuditReasons
         ["BG29_813"] = KeepsStats,
         ["BG36_364"] = NotThisCombat,
         ["BG26_523"] = HeroDamage,
-        ["BG31_035"] = Tavern,
         ["BG36_733"] = HeroDamage,
         ["BG27_016"] = "Deathrattle баффает существ в таверне: " + TavernBuff,
         ["BG34_Giant_588"] = "вне пула; Battlecry и Deathrattle дают Pointy Arrow — фидер «card added to hand» (E6a)",
@@ -55,6 +55,11 @@ internal static class RelevanceAuditReasons
         ["BG34_PreMadeChamp_067"] = "Deathrattle увеличивает максимум Gold: " + TavernResource,
         ["BG34_Giant_314"] = KeepsStats,
         ["BG34_Giant_326"] = "вне пула; Deathrattle даёт Eyes of the Earth Mother — фидер «card added to hand» (E6a)",
+        // Patch 37.2 (2026-12-02).
+        ["BG30_103"] = "«Mission: Once this minion survives combat»: награда по итогам боя — " + AfterCombat,
+        ["BG37_Giant_304"] = "Battlecry и Rally добавляют Fodder в будущие Refresh: " + TavernResource,
+        ["BG37_Giant_825"] = "Activate в таверне; выданный Deathrattle несёт зачарование Fading Reflection (BG37_Giant_825e/_Ge): " +
+                             "источник копии не виден в захвате — missing_input (SimCoverage.InputGaps, R11 задачи bgsim-37-2)",
 
         // ---- Buddies (Bring in the Buddies) and other cards hsbg.cards puts in today's game.
         ["BG22_HERO_200_Buddy"] = Tavern,
@@ -152,8 +157,8 @@ internal static class RelevanceAuditReasons
         // ---- Tavern spells.
         ["BG36_883"] = AfterCombat,
         ["BG28_884"] = AfterCombat,
-        ["BG28_604"] = "аура «Undead have +8 Attack this game» — игровое зачарование игрока; живые Undead в снимке её уже показывают. " +
-                       "Undead, призванные в бою, получают её от движка (SimInputs.UndeadAttackBonus: BG25_011pe / BG25_011e2 → Side.AddSummonBuff, E7b)",
+        ["BG37_900"] = "заклинание таверны: выданный Deathrattle несёт зачарование Unholy Ritual (BG37_900e, эффект — P3 задачи bgsim-37-2); " +
+                       "без него выданный хрип помечает бой «not simulated» сам (CombatRelevance.GrantedMechanics)",
         ["BG27_Anomaly_575"] = "аномалия выдаёт каждому Секрет Eleventh Hour (BG27_Anomaly_575t): «prevent fatal damage in combat» делает он, " +
                                "в правиле урона героя (DamageRules.HasIceBlock, E7a)",
     };
@@ -173,6 +178,34 @@ internal static class RelevanceAuditReasons
         ["BG28_843"] = "вне пула; заклинание Titus' Tribute: «Deathrattles trigger twice until next turn» (зачарование игрока BG28_843e) — в бою удваивает Deathrattle; ни за кем",
         ["BG33_112"] = "вне пула; заклинание Haunted Carapace: «Your minions have +3/+1 until next turn» — аура и на призванных в бою; ни за кем",
         ["BG33_112t"] = "вне пула; Haunted Carapace (вариант): та же аура; ни за кем",
+        // Patch 37.2, R11 of the task bgsim-37-2: missing_effect in the pool, no effect can be built from the data.
+        ["BG34_Giant_590"] = "Timewarped Festergut: «Summon and get a random Undead Creation» — частей Undead Creation нет в HearthstoneJSON " +
+                             "258741, hsbg.cards и API; пробел с 26.11, ни за кем",
+        ["BG25_HERO_100_Buddy"] = "Festergut (напарник Professor Putricide, в таверне с аномалией Bring in the Buddies): тот же текст и тот же " +
+                                  "пробел, что у Timewarped Festergut — частей Undead Creation нет в данных; ни за кем (решение координатора, R11)",
+        // Patch 37.2 [рука] (R10 of the card bgsim-37-2): in combat only a card to the hand, a feeder of "whenever a card is
+        // added to your hand"; labelled None with a *_TAVERN category, the effect is written by the owner, who then removes the line.
+        ["BG37_006"] = "Nonchalant Napper: «Whenever this is attacked, get a random Tavern spell» — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG37_016"] = "Effusive Dancer: Deathrattle даёт Elemental Invocation — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG37_180"] = "Bot Launcher: миссия на потерянные Divine Shield, награда — Magnetic Mechs в руку — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG37_304"] = "Timeless Mount: Deathrattle и Rally дают Echoing Roar — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG37_326"] = "Flying Monkey: Deathrattle даёт Tavern Dish Bananas — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG37_327"] = "Great Direwolf: Rally даёт Goldrinn's Blessing — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG37_514"] = "Ominous Ooze: Deathrattle даёт Growing Ooze — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG37_521"] = "Sickly Ooze: Rally даёт Growing Ooze — фидер «card added to hand» (P3 задачи bgsim-37-2)",
+        ["BG26_148"] = "Scrap Scraper: Deathrattle даёт Magnetic Mech — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG32_891"] = "Shadowdancer: Deathrattle даёт Staff of Enrichment — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG33_809"] = "Divine Sparkbot: Deathrattle даёт Sanctify — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG34_694"] = "Wintergrasp Ghoul: Deathrattle даёт Tomb Turning — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG35_143"] = "Deepwater Chieftain: Deathrattle даёт Deepwater Clan — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG35_432"] = "Bristleback Bully: Deathrattle даёт Blood Gem — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BGS_121"] = "Gentle Djinni: Deathrattle даёт Elemental — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG37_Giant_230"] = "Timewarped Breakout: Deathrattle и Rally дают Lockbox — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG37_Giant_302"] = "Timewarped Cub: Deathrattle даёт Goldrinn's Blessing — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG37_Giant_400"] = "Timewarped Mount: Deathrattle и Rally дают Dragonstorm — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG37_Giant_535"] = "Timewarped Sweet Tooth: Deathrattle даёт Corrupted Coin — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG37_Giant_816"] = "Timewarped Scrapsmith: Deathrattle даёт Blood Gem — фидер «card added to hand» (P4 задачи bgsim-37-2)",
+        ["BG37_Giant_830"] = "Timewarped Thunder Knight: Deathrattle даёт Command the Elements — фидер «card added to hand» (P4 задачи bgsim-37-2)",
     };
 
     /// <summary>A card whose combat part is another card's registered effect: card id → that card.</summary>

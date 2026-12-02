@@ -45,10 +45,24 @@ public sealed class CombatBattlecriesTests
         Assert.True(golden.Taunt && golden.DivineShield);
         Assert.False(golden.Venomous);
 
-        const Keyword all = Keyword.Taunt | Keyword.DivineShield | Keyword.Windfury | Keyword.Venomous | Keyword.Reborn;
+        const Keyword all = BonusKeywords.All;
         var full = Survivor(Fight(Side(Keeper(), With("BG31_149", 2, 3, Tribe.Murloc, keywords: all)), Wall(), true, Registry(typeof(BubbleGunner))), "BG31_149");
         Assert.Equal(all, full.Keywords & all);
         Assert.False(full.Stealth);
+    }
+
+    [Fact]
+    public void Bubble_gunner_picks_among_the_six_season_15_keywords()
+    {
+        // Season 15 (patch 37.2): Resilient is the sixth Bonus Keyword, Stealth none. A Gunner with the other five gains it;
+        // a plain one's last option (pick 5) is Resilient too.
+        const Keyword five = Keyword.Taunt | Keyword.DivineShield | Keyword.Windfury | Keyword.Venomous | Keyword.Reborn;
+        var missing = Survivor(Fight(Side(Keeper(), With("BG31_149", 2, 3, Tribe.Murloc, keywords: five)), Wall(), true, Registry(typeof(BubbleGunner))), "BG31_149");
+        Assert.True(missing.Resilient);
+        Assert.False(missing.Stealth);
+
+        var last = Survivor(Fight(Side(Keeper(), With("BG31_149", 2, 3, Tribe.Murloc)), Wall(), true, Registry(typeof(BubbleGunner)), 5, 5), "BG31_149");
+        Assert.Equal(Keyword.Resilient, last.Keywords);
     }
 
     [Fact]

@@ -164,12 +164,13 @@ public sealed class KeywordDestroyMultiplierTests
     public void Titus_multiplies_ghastcoilers_summons()
     {
         // Ghastcoiler + Titus: two triggers of "Summon 2 random Deathrattle minions" → four draws (scripted after the
-        // Killer's pick): Bonehead, Cord Puller, Vermin, Scarlet Skull (plain stats: their effects are not in this registry).
-        var picks = new[] { 0, Pool(Ids.Bonehead), Pool(Ids.CordPuller), Pool(Ids.Vermin), Pool(Ids.ScarletSkull) };
+        // Killer's pick): Bonehead, Cord Puller, Bristleback Bully, Scarlet Skull (plain stats: their effects are not in this
+        // registry; Buzzing Vermin left the pool at 37.2).
+        var picks = new[] { 0, Pool(Ids.Bonehead), Pool(Ids.CordPuller), Pool("BG35_432"), Pool(Ids.ScarletSkull) };
         var result = Fight(Side(Minion(7, 7, cardId: Ids.Ghastcoiler, tribes: Tribe.Beast), Minion(1, 7, cardId: Ids.Titus)), Side(Killer(7, 7), Wall), false,
                            Only(typeof(Ghastcoiler), typeof(TitusRivendare)), picks);
 
-        Assert.Equal(["BG28_300 1/1", "BG29_611 1/1 DivineShield", "BG31_803 1/1 Taunt", "BG25_022 2/1 Reborn", "BG25_354 1/7"], Board(result.Ours));
+        Assert.Equal(["BG28_300 1/1", "BG29_611 1/1 DivineShield", "BG35_432 3/2 Taunt", "BG25_022 2/1 Reborn", "BG25_354 1/7"], Board(result.Ours));
     }
 
     private static int Pool(string cardId)

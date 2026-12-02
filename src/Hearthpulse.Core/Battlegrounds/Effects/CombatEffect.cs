@@ -75,6 +75,13 @@ public abstract class CombatEffect
     /// </summary>
     public virtual bool NeedsHand => false;
 
+    /// <summary>
+    /// True when, on the opponent's side <paramref name="side"/>, the effect needs a value the player cannot see there (how many
+    /// Ancestral Automatons the opponent has summoned: their player enchantment): the minion or player-level card then stays
+    /// "not simulated" with <see cref="UnsimulatedReason.MissingInput"/>, as one that <see cref="NeedsHand"/>.
+    /// </summary>
+    public virtual bool LacksOpponentInput(SimSide side) => false;
+
     /// <summary>"Immune while attacking": the engine prevents all damage to the unit while its own attack resolves.</summary>
     public virtual bool ImmuneWhileAttacking => false;
 

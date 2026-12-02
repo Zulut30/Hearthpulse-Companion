@@ -66,7 +66,13 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // without that property the views hash is still 353E1634374395D9.
         // 2026-11-26 (release cleanup, O-11): every view's counters carry CounterView.NothingCounted (false for the
         // Battlegrounds counters); the replay and data hashes did not change, the views hash was 911DF8F2524AB527.
-        Assert.Equal("views D7A6094C273046B0 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
+        // 2026-12-02 (bg-overlay-redesign C1): every view carries DiscoverSourceCardId and Timewarp and each choice its
+        // Table; without them (checked) the views hash is still D7A6094C273046B0.
+        // Then (C1 and C2 together): each choice fills its Table, an open choice its DiscoverSourceCardId, and every view
+        // carries HeroPowers (bg-overlay-redesign C2); the replay and data hashes did not change, the views hash was
+        // C06ED1AF230A19E4. With C2 rounds 2-3, main of 2026-12-02 and C1 round 2 (BgTimewarpCard.HalfWidth,
+        // OwnStatsState.Loading; no view of this game has a Timewarp) every hash is the same.
+        Assert.Equal("views EE4D84307F1AAE29 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
     }
 
     /// <summary>The pool's totals with missing numbers, malformed rows and brackets (review m10).</summary>
@@ -164,6 +170,14 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // 2026-11-20 (E7b sim-buddies-and-gaps): 17 new effect ids (six buddies, two Battlecruiser upgrades, Dragon's Eye, five
         // "after N" cards, I'll Take That!, Lock and Load, Timewarped Boar) change the boards; with a registry without those
         // classes (checked) the fingerprint is still 43FD0B665D26A503.
-        Assert.Equal("fights B02ADDE88B459D12", actual);
+        // 2026-12-02 (bgsim-37-2 P2): the Battlecry, Ghastcoiler, Undead, Minion and Pirate pools regenerated from patch 37.2
+        // card data (new and returning minions, printed Resilient) change the random summons; with the pool files of 37.0.2
+        // (checked) the fingerprint is still B02ADDE88B459D12.
+        // 2026-12-02 (TASK-2026-12-02 P1, patch 37.2): engine rules of season 15 change these fights on purpose: a Deity awakens
+        // in the slot of the last Aberration, "Once you have space" summons come after the death phase's Reborn copies and a
+        // minion source's go right of it, Bubble Gunner picks among six Bonus Keywords; new effect ids (Prototype Builder,
+        // Ancestral Automaton, Auto Assembler, N'Zoth) change the boards. P1 alone (on C1 e38ee372) gives 7842333CCBCE08CB,
+        // P2 alone 62B66DD7FA4AD876; both together (integration of 2026-12-02):
+        Assert.Equal("fights 5BD84B78B8C35B47", actual);
     }
 }

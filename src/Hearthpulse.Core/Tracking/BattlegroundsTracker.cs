@@ -25,6 +25,7 @@ public sealed partial class BattlegroundsTracker : IPowerListener
         (GameTag.Venomous, "VENOMOUS"),
         (GameTag.Reborn, "REBORN"),
         (GameTag.Windfury, "WINDFURY"),
+        (GameTag.MegaWindfury, "MEGA_WINDFURY"),
         (GameTag.Stealth, "STEALTH"),
     ];
 
@@ -93,6 +94,9 @@ public sealed partial class BattlegroundsTracker : IPowerListener
     // Every pick the player was offered this game and the cards played from hand, for the stats pool.
     private readonly List<BgChoice> _choices = new();
     private readonly List<BgPlay> _plays = new();
+
+    // The player's own hero power presses this game, for the game record (bg.hp).
+    private readonly List<BgHeroPower> _heroPowers = new();
     private int _openChoice = -1;
     private IReadOnlyList<Entity> _openOptions = Array.Empty<Entity>();
     private IReadOnlyList<Entity> _trinketOffer = Array.Empty<Entity>();
@@ -190,6 +194,7 @@ public sealed partial class BattlegroundsTracker : IPowerListener
         _lastOwnBoard = Array.Empty<BgMinion>();
         _choices.Clear();
         _plays.Clear();
+        _heroPowers.Clear();
         _openChoice = -1;
         _openOptions = Array.Empty<Entity>();
         _trinketOffer = Array.Empty<Entity>();
@@ -274,9 +279,22 @@ public sealed partial class BattlegroundsTracker : IPowerListener
             : options.All(e => e.Has("QUEST")) ? "quest"
             : options.All(e => e.Zone == "SETASIDE") ? "discover"
             : "choice";
-        _choices.Add(new BgChoice(game.BattlegroundsTurn, kind, string.IsNullOrEmpty(source?.CardId) ? null : source.CardId, offered, Array.Empty<string>()));
+        _choices.Add(new BgChoice(game.BattlegroundsTurn, kind, string.IsNullOrEmpty(source?.CardId) ? null : source.CardId, offered, Array.Empty<string>())
+        {
+            Table = TableOf(game),
+        });
         _openChoice = _choices.Count - 1;
         _openOptions = options.ToArray();
+    }
+
+    /// <summary>
+    /// The main tribe of the player's own board now, by card data: the board on screen, or during a fight the one it
+    /// started with (the copies on the table are the fight's). Null for an empty board.
+    /// </summary>
+    private BgTableTribe? TableOf(GameState game)
+    {
+        var board = _inCombat ? _lastOwnBoard.Select(m => m.CardId) : TableScan.Of(game).LocalMinions.Select(e => e.CardId);
+        return BgTableTribe.Of(board.Select(id => Cards.Get(id)?.Races ?? Array.Empty<string>()).ToList());
     }
 
     public void OnEntityCreated(GameState game, Entity entity)
@@ -401,6 +419,15 @@ public sealed partial class BattlegroundsTracker : IPowerListener
 
     public void OnBlockStart(GameState game, string blockType, Entity? source)
     {
+        // A press of the player's own hero power is its PLAY block in the tavern (the rule of the replay's POWER step and
+        // the capture's hero_power). A passive power or one that goes off by itself opens a TRIGGER block, the tavern
+        // buttons and the buy and sell targets are other card types, and a Duos partner controls their own power.
+        if (!_inCombat && blockType == "PLAY" && game.IsBattlegrounds && source is { CardType: "HERO_POWER", CardId.Length: > 0 }
+            && source.Controller == game.LocalPlayerId && _heroPowers.Count < PoolDetails.MaxHeroPowers)
+        {
+            _heroPowers.Add(new BgHeroPower(game.BattlegroundsTurn, source.CardId));
+        }
+
         if (!_inCombat)
         {
             return;

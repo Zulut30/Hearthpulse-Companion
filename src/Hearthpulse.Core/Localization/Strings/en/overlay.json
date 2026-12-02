@@ -134,7 +134,6 @@
   "Overlay.Discover.CloseCall": "{0}  ·  close call, no clear best",
 
   "Overlay.Odds.Win": "Win",
-  "Overlay.Odds.Tie": "Tie",
   "Overlay.Odds.Loss": "Loss",
   "Overlay.Odds.KillLabel": "You kill",
   "Overlay.Odds.LethalLabel": "You die",
@@ -179,7 +178,6 @@
   "Overlay.LobbyPopup.BoardAgo": "Board seen {0} turn ago|Board seen {0} turns ago",
   "Overlay.LobbyPopup.EmptyBoard": "No minions on the board",
 
-  "Overlay.LeaderboardBadge.Tier": "Tavern",
   "Overlay.LeaderboardBadge.TribeCount": "{0}: {1} of {2}",
   "Overlay.LeaderboardBadge.Tribe.BEAST": "Beasts",
   "Overlay.LeaderboardBadge.Tribe.DEMON": "Demons",

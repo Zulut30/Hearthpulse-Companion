@@ -47,5 +47,5 @@ internal static class PlayerCards
 
     /// <summary>An exact copy of a removed minion, made by <paramref name="cardId"/>.</summary>
     public static SimMinion CopyOf(SimMinion removed, string cardId) =>
-        removed with { EntityId = 0, CreatorCardId = cardId, HasUnsimulatedEffect = false };
+        removed with { EntityId = 0, CreatorCardId = cardId, HasUnsimulatedEffect = false, ShowsGameBonuses = true };
 }

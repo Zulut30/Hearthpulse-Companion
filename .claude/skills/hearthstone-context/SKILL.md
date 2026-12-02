@@ -77,7 +77,7 @@ Mode labels for history: `GameRecords.ModeOf` (`src/Hearthpulse.Core/Tracking/Ga
 | Tavern spells | Spells sold in the tavern | card type `BATTLEGROUND_SPELL`; `BestSpell`; `BattlegroundsMeta` card stats |
 | Trinkets | Lesser/Greater trinket offers at set turns, passive bonuses | `GENERAL` choice of `BATTLEGROUND_TRINKET`/`_MagicItem_` cards; `TrinketOptions`, `Trinkets`; `MetaTrinket` |
 | Anomaly | One lobby-wide rule change per game | `BACON_GLOBAL_ANOMALY_DBID` on the game entity -> `AnomalyCardId` |
-| Deity / Old God | Lobby-wide card in some seasons | `BACON_GLOBAL_OLD_GOD_DBID`; effects `Effects/ongoing/Deity*.cs` |
+| Deity / Old God | Lobby-wide card in some seasons; "Deity (X)" awakens after X friendly Aberration deaths in a combat (C'Thun, Y'Shaarj 4, N'Zoth 3), in the slot of the last one | `BACON_GLOBAL_OLD_GOD_DBID`, objective `BG_OldGod` (`QUEST_PROGRESS`/`_TOTAL`); effects `Effects/ongoing/Deity*.cs`, `NZoth.cs` |
 | Dark Gift | Season button that Discovers with a bonus, costs gold | `DarkGiftReady`, `DarkGiftCost`, `DarkGiftAdvice` |
 | Quests / quest rewards | Past-season mechanic: complete a quest for a reward card | card type `BATTLEGROUND_QUEST_REWARD` (treated as player-level card in the tracker); API `/api/v1/quests` |
 | Buddies | Past-season hero-specific minions | not modelled in Core; API hero items have a `buddy` field |
@@ -97,7 +97,8 @@ Mode labels for history: `GameRecords.ModeOf` (`src/Hearthpulse.Core/Tracking/Ga
   phase, in order of play (the lower lobby PLAYER_ID side's starting minions, the other side's, then minions summoned
   in combat); Deathrattles resolve, then "after a friendly minion dies" effects and Avenge counters, then Reborn.
   A dead attacker's deathrattle tokens and reborn copy take its slot and attack next.
-- Keywords (`Traits.Keyword`): **Taunt**; **Divine Shield** (absorbs the first damage); **Poisonous** (destroys any
+- Keywords (`Traits.Keyword`): **Resilient** (season 15: an attacked minion takes half damage, rounded up; tag
+  `KEYWORD_RESILIENT`); **Taunt**; **Divine Shield** (absorbs the first damage); **Poisonous** (destroys any
   minion it damages); **Venomous** (like Poisonous, used up once it triggers); **Reborn** (returns once with 1 health
   and its printed Attack); **Windfury** (attacks twice), **Mega-Windfury** (four times); **Stealth**.
 - Mechanics (`Traits.CardMechanic`): **Deathrattle** (on death), **Avenge (X)** (after X friendly deaths),

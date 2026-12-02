@@ -299,7 +299,7 @@ public sealed partial class BattlegroundsTracker
             case GameTag.Atk or GameTag.Health
                 when entity.InPlay || (entity.InHand && entity.Controller == game.LocalPlayerId):
             case GameTag.Taunt or GameTag.DivineShield or GameTag.Poisonous or GameTag.Venomous or GameTag.Reborn
-                or GameTag.Windfury or GameTag.MegaWindfury or GameTag.Stealth
+                or GameTag.Windfury or GameTag.MegaWindfury or GameTag.Stealth or GameTag.Resilient
                 when entity.InPlay:
                 recorder.Events.Add(new CombatEvent(CombatEventKind.Tag, entity.Id)
                 {

@@ -1,0 +1,6 @@
+{
+  "Overlay.Odds.TieShare": "Tie {0}",
+  "Overlay.Move.GripTip": "Drag to move the counters",
+  "Overlay.Move.GripName": "Move counters",
+  "Overlay.Move.ChipTip": "To move the counters, drag the grip on the left, or hold Ctrl and drag a counter"
+}

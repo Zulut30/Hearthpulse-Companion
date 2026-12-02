@@ -13,6 +13,10 @@ namespace Hearthpulse.Tests.Sim.Deaths;
 /// </summary>
 public sealed class SummonCopyTests
 {
+    // Pool minions of patch 37.2 the draws below name (Buzzing Vermin and Caretaker left the pool).
+    private const string Bully = "BG35_432"; // Bristleback Bully 3/2 Taunt
+    private const string Manasaber = "BG26_800"; // Manasaber 4/1
+
     private static int Pool(string cardId)
     {
         var index = GhastcoilerPool.IndexOf(cardId);
@@ -38,9 +42,10 @@ public sealed class SummonCopyTests
     {
         // Golden text: "Summon 4 random Deathrattle minions" (normal versions).
         var result = Fight(Side(Minion(14, 14, cardId: Ids.Ghastcoiler, tribes: Tribe.Beast, golden: true)), Side(Killer(14, 14), Wall), false,
-                           Only(typeof(Ghastcoiler)), 0, Pool(Ids.Bonehead), Pool(Ids.CordPuller), Pool(Ids.Vermin), Pool(Ids.Goldrinn));
+                           Only(typeof(Ghastcoiler)), 0, Pool(Ids.Bonehead), Pool(Ids.CordPuller), Pool(Bully), Pool(Ids.Goldrinn));
 
-        Assert.Equal(["BG28_300 1/1", "BG29_611 1/1 DivineShield", "BG31_803 1/1 Taunt", "BGS_018 7/7"], Board(result.Ours));
+        // Goldrinn prints 5/5 at 37.2.
+        Assert.Equal(["BG28_300 1/1", "BG29_611 1/1 DivineShield", "BG35_432 3/2 Taunt", "BGS_018 5/5"], Board(result.Ours));
     }
 
     [Fact]
@@ -49,9 +54,9 @@ public sealed class SummonCopyTests
         // The text's {0} is TAG_SCRIPT_DATA_NUM_1: a captured 3 summons three.
         var ghastcoiler = Minion(7, 7, cardId: Ids.Ghastcoiler, tribes: Tribe.Beast) with { ScriptData1 = 3 };
         var result = Fight(Side(ghastcoiler), Side(Killer(7, 7), Wall), false, Only(typeof(Ghastcoiler)),
-                           0, Pool(Ids.Bonehead), Pool(Ids.Bonehead), Pool(Ids.Caretaker));
+                           0, Pool(Ids.Bonehead), Pool(Ids.Bonehead), Pool(Manasaber));
 
-        Assert.Equal(["BG28_300 1/1", "BG28_300 1/1", "BG30_125 3/3"], Board(result.Ours));
+        Assert.Equal(["BG28_300 1/1", "BG28_300 1/1", "BG26_800 4/1"], Board(result.Ours));
     }
 
     [Fact]
@@ -90,7 +95,8 @@ public sealed class SummonCopyTests
             Assert.True((m.Mechanics & CardMechanic.Deathrattle) != 0, m.CardId);
             Assert.False(m.Golden);
             Assert.Equal((0, 0), (m.ScriptData1, m.ScriptData2));
-            Assert.Equal(Origin.Pool, CombatRelevance.Find(m.CardId)?.Origin);
+            // A pool row, except Sewer Rat: back in the pool at 37.2, its carried hand row is a token row (Relevant, right).
+            Assert.Equal(m.CardId == "BG19_010" ? Origin.Token : Origin.Pool, CombatRelevance.Find(m.CardId)?.Origin);
             Assert.DoesNotContain("DUO", m.CardId, StringComparison.Ordinal);
         });
         // Spot checks against the card data: Sewer Lord 4/6 Beast, Scarlet Skull 2/1 Undead with Reborn.

@@ -1,0 +1,17 @@
+{
+  "Overlay.BgIcon.Tribe.MIXED": "Mixed tribes",
+  "Overlay.BgIcon.Tribe.ALL": "All tribes",
+  "Overlay.BgIcon.Keyword.TAUNT": "Taunt",
+  "Overlay.BgIcon.Keyword.DIVINE_SHIELD": "Divine Shield",
+  "Overlay.BgIcon.Keyword.POISONOUS": "Poisonous",
+  "Overlay.BgIcon.Keyword.VENOMOUS": "Venomous",
+  "Overlay.BgIcon.Keyword.REBORN": "Reborn",
+  "Overlay.BgIcon.Keyword.WINDFURY": "Windfury",
+  "Overlay.BgIcon.Keyword.MEGA_WINDFURY": "Mega-Windfury",
+  "Overlay.BgIcon.Keyword.STEALTH": "Stealth",
+  "Overlay.BgIcon.Tier": "Tavern tier {0}",
+  "Overlay.BgIcon.Missing": "{0}: not in this lobby",
+  "Overlay.BgIcon.Guessed": "{0}: not confirmed yet",
+  "Overlay.BgIcon.MarkNoData": "Tier: {0}",
+  "Overlay.BgIcon.Mark": "Tier {0}, average place {1}"
+}

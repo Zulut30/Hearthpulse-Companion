@@ -108,6 +108,10 @@ while the cross-platform test project continues to reference Avalonia UI.
   `<Trigger SourceName="RowRoot" Property="o:MovablePanel.Compact" Value="True">` (inherited attached property),
   Avalonia: `o|MovablePanel.compact Grid.cardRow` styles (heights in styles, not local values, or they never yield).
 - Dragging snaps to the screen guides and to the edges of other shown panels (`PanelSnap.Snap` with neighbours).
+- A panel with clickable content that must also move from it (`bg-counters`): `DragsFromContent="True"` on the panel
+  lets an armed press on its buttons wait - released within `PanelArming.DragDistance` (4 units) it is the button's
+  click, past it a drag. An element with the attached `MovablePanel.MoveHandle="True"` (plus `OverlayHit.Interactive`)
+  is a grip that drags the panel without Ctrl or unlocking; only `bg-counters` has one. Rules: `PanelArming.Press`.
 - During a game Ctrl over a shown panel arms it (`IsDragArmed`; the overlay tick, `ArmedArea`): frame, the
   `Overlay.Move.Hint` tag and the corner marker `PART_Grip`, whose drag resizes in wheel steps
   (`PanelSnap.CornerScale`, top-left fixed). A drag ends on button up or when the panel loses the mouse

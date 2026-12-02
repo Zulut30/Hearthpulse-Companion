@@ -137,6 +137,11 @@ internal static partial class SourceCaptureCombat
             return null;
         }
 
+        if (HasResilient(capture, transcript))
+        {
+            return null;
+        }
+
         // After the game (options.PostGame) the opponent's player values are the ones the log had, not the estimates the
         // live odds used; the allowlist below decides what of them leaves, as before.
         var ours = PostGameIf(options, capture.Ours);
@@ -144,6 +149,24 @@ internal static partial class SourceCaptureCombat
         var kept = transcript is null ? null : KeepTranscript(transcript, ours, theirs);
         return (kept is null ? null : Build(index, capture, options, facts, combat, result, ours, theirs, kept))
                ?? Build(index, capture, options, facts, combat, result, ours, theirs, kept: null);
+    }
+
+    /// <summary>
+    /// Resilient (patch 37.2) has no place in the record's keyword fields yet (<see cref="BaseKeywordMask"/>): a fight where a
+    /// minion of the record has it, printed or gained, at capture or later in the transcript, is left out whole rather than
+    /// sent without it (TASK-2026-12-02; widening the record with the pool is a task of its own).
+    /// </summary>
+    private static bool HasResilient(BattlegroundsTracker.CombatCapture capture, BattlegroundsTracker.CombatTranscript? transcript)
+    {
+        static bool Has(SimMinion m) =>
+            m.Resilient || (m.BaseKeywords & Keyword.Resilient) != 0 || m.Remembered.Any(Has) || m.Crew.Any(Has);
+
+        static bool Side(SimSide side) => side.Minions.Any(Has) || side.DeathsBeforeCapture.Any(Has);
+
+        return Side(capture.Ours) || Side(capture.Theirs)
+               || transcript is not null
+               && (transcript.Boards.Any(b => b.Ours.Concat(b.Theirs).Any(m => (m.Keywords & Keyword.Resilient) != 0))
+                   || transcript.Events.Any(e => e is { Kind: BattlegroundsTracker.CombatEventKind.Tag, Tag: Power.GameTag.Resilient, Value: not 0 }));
     }
 
     private static SourceCombat? Build(int index, BattlegroundsTracker.CombatCapture capture, SimOptions options, IReadOnlyList<BattlegroundsTracker.MinionFacts> facts,

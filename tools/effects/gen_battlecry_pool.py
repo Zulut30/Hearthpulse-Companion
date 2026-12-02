@@ -17,13 +17,13 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from bgdata import KEYWORDS, MECHANICS, TRIBES, Snapshot, flags  # noqa: E402
+from bgdata import KEYWORDS, MECHANICS, TRIBES, Snapshot, flags, mechanics as printed_mechanics  # noqa: E402
 
 def main(source, output):
     data = Snapshot(source)
     rows = []
     for card, duos in data.pool_minions():
-        mechanics = card.get("mechanics") or []
+        mechanics = printed_mechanics(card)
         if "BATTLECRY" not in mechanics or duos:
             continue
         rows.append((card.get("techLevel") or 0, card["id"], card.get("name", ""), card.get("attack") or 0, card.get("health") or 0,

@@ -16,8 +16,9 @@ using AvaGeometry = Hearthpulse.UI.Overlay.LeaderboardGeometry;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The labels beside the Battlegrounds leaderboard tiles ("bg-badges"): "Tavern 4" and "Murlocs: 4 of 6" in words from
-/// the lobby rows, placed on the calibrated tiles, hidden while the mouse is on the leaderboard, in both compiled overlays.
+/// The badges beside the Battlegrounds leaderboard tiles ("bg-badges", task TASK-2026-12-02 AC2): every player's tavern
+/// tier, the player's own too, and the main tribe of the board last seen from the lobby rows, placed on the calibrated
+/// tiles, hidden while the mouse is on the leaderboard, in both compiled overlays.
 /// </summary>
 public sealed class BgBadgesTests
 {
@@ -34,8 +35,10 @@ public sealed class BgBadgesTests
 
     private static BgMinion M(string cardId) => new(cardId, cardId, 2, 2, Golden: false, TechLevel: 1, Keywords: []);
 
-    private static BattlegroundsView Lobby(IReadOnlyList<BgOpponent> opponents, bool duos = false, bool heroSelection = false) =>
-        new(7, 3, 6, "HERO_ME", 20, 0, 2, duos, false, heroSelection, [], ["DRAGON", "BEAST", "MURLOC"], true, opponents, [], [], [M("BG_BEAST")], null, 0, [], []);
+    private static BattlegroundsView Lobby(IReadOnlyList<BgOpponent> opponents, bool duos = false, bool heroSelection = false, int turn = 7, IReadOnlyList<BgMinion>? board = null) =>
+        new(turn, 3, 6, "HERO_ME", 20, 0, 2, duos, false, heroSelection, [], ["DRAGON", "BEAST", "MURLOC"], true, opponents, [], [], board ?? [M("BG_BEAST")], null, 0, [], []);
+
+    private static dynamic Badge(dynamic model, int place) => ((IEnumerable<dynamic>)model.BgBadges).Single(b => (int)b.Place == place);
 
     private static LiveSnapshot Live(BattlegroundsView view) => LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true };
 
@@ -53,7 +56,7 @@ public sealed class BgBadgesTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Badges_say_what_the_lobby_rows_say_for_every_opponent_and_skip_the_player(bool wpf)
+    public void Badges_say_what_the_lobby_rows_say_for_every_player_still_in_the_player_too(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
@@ -63,20 +66,24 @@ public sealed class BgBadgesTests
 
         Assert.True((bool)model.ShowBgBadges);
         var badges = ((IEnumerable<dynamic>)model.BgBadges).ToList();
-        // The player is second on the leaderboard and has no badge of their own; the player who is out has none either.
-        Assert.Equal([1, 3, 4, 5], badges.Select(b => (int)b.Place));
-        Assert.Equal([4, 3, 2, 5], badges.Select(b => (int)b.Tier));
+        // The player is second on the leaderboard and has a badge too (the owner pointed at all eight portraits); the player
+        // who is out has none.
+        Assert.Equal([1, 2, 3, 4, 5], badges.Select(b => (int)b.Place));
+        Assert.Equal([4, 3, 3, 2, 5], badges.Select(b => (int)b.Tier));
 
-        // One count for the lobby panels and the badges: every badge repeats its opponent's lobby row.
-        var rows = ((IEnumerable<dynamic>)model.LobbyRows).Where(r => !(bool)r.You).ToDictionary(r => (int)r.Place);
+        // One count for the lobby panels and the badges: every badge repeats its player's lobby row.
+        var rows = ((IEnumerable<dynamic>)model.LobbyRows).ToDictionary(r => (int)r.Place);
         foreach (var badge in badges)
         {
             Assert.Equal((int)rows[(int)badge.Place].Tier, (int)badge.Tier);
         }
 
-        // Three murlocs and the amalgam of six, in words; one minion of a tribe, no fight yet or amalgams only: the tier alone.
-        Assert.Equal(["Murlocs: 4 of 6", "", "", ""], badges.Select(b => (string)b.Tribe));
-        Assert.Equal([true, false, false, false], badges.Select(b => (bool)b.HasTribe));
+        // Three murlocs and the amalgam of six: the murloc medallion, its words for UI Automation; one minion of a tribe (the
+        // player's beast too), no fight yet or amalgams only: the shield alone.
+        Assert.Equal(["MURLOC", "", "", "", ""], badges.Select(b => (string)b.TribeKey));
+        Assert.Equal(["Murlocs: 4 of 6", "", "", "", ""], badges.Select(b => (string)b.Tribe));
+        Assert.Equal([true, false, false, false, false], badges.Select(b => (bool)b.HasTribe));
+        Assert.All(badges, b => Assert.False((bool)b.Stale));
 
         // The hover popup names the same tribe the same way.
         model.HoverLeaderboard(1);
@@ -134,29 +141,57 @@ public sealed class BgBadgesTests
         var settings = new AppSettings();
         model.ArrangeLeaderboard(1920.0, 1080.0, settings);
         model.Update(Live(Lobby([Unseen])), Cards, settings, null);
-        Assert.Equal(string.Empty, (string)((IEnumerable<dynamic>)model.BgBadges).Single().Tribe);
+        Assert.Equal(string.Empty, (string)Badge(model, 4).TribeKey);
 
         var fought = Unseen with { LastBoard = [M("BG_BEAST"), M("BG_BEAST"), M("BG_NEUTRAL")], LastBoardTurn = 7, LastResult = "Win", TechLevel = 3 };
         model.Update(Live(Lobby([fought])), Cards, settings, null);
-        var badge = ((IEnumerable<dynamic>)model.BgBadges).Single();
-        Assert.Equal(("Beasts: 2 of 3", 3), ((string)badge.Tribe, (int)badge.Tier));
+        var badge = Badge(model, 4);
+        Assert.Equal(("BEAST", "Beasts: 2 of 3", 3), ((string)badge.TribeKey, (string)badge.Tribe, (int)badge.Tier));
 
-        // Out of the game: the label goes.
+        // Out of the game: that badge goes, the player's own stays.
         model.Update(Live(Lobby([fought with { Dead = true, Health = 0, Place = 8 }])), Cards, settings, null);
-        Assert.Empty((IEnumerable<dynamic>)model.BgBadges);
-        Assert.False((bool)model.ShowBgBadges);
+        Assert.Equal([2], ((IEnumerable<dynamic>)model.BgBadges).Select(b => (int)b.Place));
+        Assert.True((bool)model.ShowBgBadges);
 
         // A language switch renames the tribe on the next snapshot.
         Loc.Instance.SetLanguage(Loc.Russian);
         try
         {
             model.Update(Live(Lobby([fought])), Cards, settings, null);
-            Assert.Equal("Звери: 2 из 3", (string)((IEnumerable<dynamic>)model.BgBadges).Single().Tribe);
+            Assert.Equal("Звери: 2 из 3", (string)Badge(model, 4).Tribe);
         }
         finally
         {
             Loc.Instance.SetLanguage(Loc.English);
         }
+    }
+
+    /// <summary>
+    /// A board seen three turns ago or earlier is old news: its medallion fades from that turn on (one rebuild per turn, the
+    /// rows themselves unchanged). The player's own board is the one on the table now and never fades.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_tribe_of_a_board_seen_three_turns_ago_fades_and_the_players_own_never(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var settings = new AppSettings();
+        model.ArrangeLeaderboard(1920.0, 1080.0, settings);
+        IReadOnlyList<BgMinion> beasts = [M("BG_BEAST"), M("BG_BEAST"), M("BG_DRAGON")];
+
+        // Alice's board was seen on turn 6.
+        foreach (var (turn, stale) in new[] { (6, false), (8, false), (9, true), (12, true) })
+        {
+            model.Update(Live(Lobby([Murlocs], turn: turn, board: beasts)), Cards, settings, null);
+            Assert.Equal((stale, "MURLOC"), ((bool)Badge(model, 1).Stale, (string)Badge(model, 1).TribeKey));
+            Assert.Equal((false, "BEAST", "Beasts: 2 of 3"), ((bool)Badge(model, 2).Stale, (string)Badge(model, 2).TribeKey, (string)Badge(model, 2).Tribe));
+        }
+
+        // No tribe, nothing to fade.
+        model.Update(Live(Lobby([Tie], turn: 12)), Cards, settings, null);
+        Assert.False((bool)Badge(model, 3).Stale);
     }
 
     [Theory]
@@ -196,7 +231,7 @@ public sealed class BgBadgesTests
 
         // No tier known yet: no empty shield for that place.
         model.Update(Live(Lobby([Murlocs, Unseen with { TechLevel = 0 }])), Cards, settings, null);
-        Assert.Equal([1], ((IEnumerable<dynamic>)model.BgBadges).Select(b => (int)b.Place));
+        Assert.Equal([1, 2], ((IEnumerable<dynamic>)model.BgBadges).Select(b => (int)b.Place));
     }
 
     /// <summary>
@@ -214,7 +249,7 @@ public sealed class BgBadgesTests
         model.ArrangeLeaderboard(1920.0, 1080.0, settings);
         model.Update(Live(Lobby([Murlocs, Tie, Dead])), Cards, settings, null);
         var badges = (object)model.BgBadges;
-        Assert.Equal(2, ((IEnumerable<dynamic>)model.BgBadges).Count());
+        Assert.Equal(3, ((IEnumerable<dynamic>)model.BgBadges).Count());
 
         var changes = new List<string?>();
         ((INotifyPropertyChanged)model).PropertyChanged += (_, e) => changes.Add(e.PropertyName);
@@ -279,8 +314,8 @@ public sealed class BgBadgesTests
         wpf.Update(Live(Lobby([Murlocs, Tie, Dead])), Cards, settings, null);
         ava.Update(Live(Lobby([Murlocs, Tie, Dead])), Cards, settings, null);
         Frame();
-        Assert.Equal(2, wpf.BgBadges.Count);
-        Assert.Equal(2, ava.BgBadges.Count);
+        Assert.Equal(3, wpf.BgBadges.Count);
+        Assert.Equal(3, ava.BgBadges.Count);
         Assert.Equal(0, Allocated(Frame));
     }
 
@@ -321,7 +356,7 @@ public sealed class BgBadgesTests
         var badges = ((IEnumerable<dynamic>)model.BgBadges).ToList();
         Assert.All(badges, b => Assert.Equal(leaderboardLeft + ((0.10 + 0.012) * 1080), (double)b.Left, 6));
         Assert.All(badges, b => Assert.Equal(slot, (double)b.Height, 6));
-        Assert.Equal(new[] { 162, 162 + (2 * slot) }, badges.Select(b => (double)b.Top), new ToleranceComparer());
+        Assert.Equal(new[] { 162, 162 + slot, 162 + (2 * slot) }, badges.Select(b => (double)b.Top), new ToleranceComparer());
 
         // Recalibrated in the settings: the next frame moves them.
         settings.LeaderboardTop = 0.2;
@@ -347,7 +382,7 @@ public sealed class BgBadgesTests
         model.ArrangeLeaderboard(1920.0, 1080.0, settings);
         model.Update(Live(Lobby([Murlocs, Tie, Dead], duos: true)), Cards, settings, null);
 
-        var expected = new[] { 0, 2 }.Select(i => WpfGeometry.Tile(i, 1080, settings, duos: true)).ToList();
+        var expected = new[] { 0, 1, 2 }.Select(i => WpfGeometry.Tile(i, 1080, settings, duos: true)).ToList();
         var badges = ((IEnumerable<dynamic>)model.BgBadges).ToList();
         Assert.Equal(expected.Select(t => t.Top), badges.Select(b => (double)b.Top));
         Assert.Equal(expected.Select(t => t.Height), badges.Select(b => (double)b.Height));
@@ -383,45 +418,75 @@ public sealed class BgBadgesTests
         Assert.Equal(162 + (8 * slot), last.Top + last.Height, 6);
     }
 
-    /// <summary>The WPF badge layer with data: on the tiles, "Tavern 4" and the main tribe in words, nobody who is out, the mouse never taken.</summary>
+    /// <summary>
+    /// The WPF badge layer with data (AC2): beside each tile still in, the player's own too, the tier shield 26 x 31 with
+    /// its number and, where a tribe is known, the medallion 28 four units right of it, both centred on the tile within 2
+    /// units in solo and in Duos; no words on the screen (the tribe's are the medallion's name), a stale tribe faded, the
+    /// mouse never taken.
+    /// </summary>
     [Fact]
-    public void Wpf_badges_stand_on_the_tiles_and_bind_tier_and_tribe() => WpfThread.RunThemed(() =>
+    public void Wpf_badges_draw_the_tier_shield_and_the_tribe_medallion_centred_on_their_tiles() => WpfThread.RunThemed(() =>
     {
         Loc.Instance.SetLanguage(Loc.English);
         var model = new WpfOverlay();
         var settings = new AppSettings();
         model.ArrangeLeaderboard(1920, 1080, settings);
-        model.Update(Live(Lobby([Murlocs, Unseen, Dead])), Cards, settings, null);
-
         var layer = new Hearthpulse.App.Overlay.BgBadgesLayer { DataContext = model };
+        foreach (var duos in new[] { false, true })
+        {
+            // Alice's board was seen on turn 6: on turn 9 her murlocs fade.
+            model.Update(Live(Lobby([Murlocs, Unseen, Dead], duos: duos, turn: 9)), Cards, settings, null);
+            Settle(layer);
+
+            Assert.False(layer.IsHitTestVisible);
+            var items = Descendants<ContentPresenter>(layer).Where(p => p.Content is Hearthpulse.App.Overlay.BgBadge).ToList();
+            Assert.Equal([1, 2, 4], items.Select(i => ((Hearthpulse.App.Overlay.BgBadge)i.Content).Place));
+            Assert.All(items, i => Assert.Equal(240 + (0.112 * 1080), Canvas.GetLeft(i), 6));
+            foreach (var item in items)
+            {
+                var badge = (Hearthpulse.App.Overlay.BgBadge)item.Content;
+                var (top, height) = WpfGeometry.Tile(badge.Place - 1, 1080, settings, duos);
+                var centre = top + (height / 2);
+                var shield = Descendants<Hearthpulse.App.Overlay.BgIcon>(item).Single(i => i.Name == "Tier");
+                Assert.Equal((badge.Tier, 26.0, 31.0), (shield.Tier, shield.ActualWidth, shield.ActualHeight));
+                Assert.InRange(Middle(shield, layer), centre - 2, centre + 2);
+                Assert.Equal(Loc.F("Overlay.BgIcon.Tier", badge.Tier), System.Windows.Automation.AutomationProperties.GetName(shield));
+
+                var medallion = Descendants<Hearthpulse.App.Overlay.TribeMedallion>(item).Single();
+                Assert.Equal(badge.HasTribe, Visible(medallion, item));
+                if (badge.HasTribe)
+                {
+                    Assert.Equal(("MURLOC", 28.0, 28.0), (medallion.Tribe, medallion.ActualWidth, medallion.ActualHeight));
+                    Assert.InRange(Middle(medallion, layer), centre - 2, centre + 2);
+                    Assert.Equal(4, medallion.TranslatePoint(default, shield).X - shield.ActualWidth, 6);
+                    Assert.Equal("Murlocs: 4 of 6", System.Windows.Automation.AutomationProperties.GetName(medallion));
+                    Assert.Equal(0.6, medallion.Opacity);
+                }
+
+                // On the screen only the tier's number: no "Tavern", no tribe or count in words.
+                Assert.Equal([badge.Tier.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                    Descendants<TextBlock>(item).Where(t => Visible(t, item)).Select(t => t.Text));
+            }
+        }
+
+        // Seen on this very turn, the medallion is whole.
+        model.Update(Live(Lobby([Murlocs], turn: 6)), Cards, settings, null);
+        Settle(layer);
+        Assert.Equal(1.0, Descendants<Hearthpulse.App.Overlay.TribeMedallion>(layer).Single(m => m.Tribe == "MURLOC").Opacity);
+
+        static double Middle(FrameworkElement element, UIElement root) => element.TranslatePoint(new Point(0, element.ActualHeight / 2), root).Y;
+    });
+
+    /// <summary>Lays the layer out on the 1920 x 1080 surface once its bindings attached (DataBind priority).</summary>
+    private static void Settle(FrameworkElement layer)
+    {
         layer.Measure(new Size(1920, 1080));
         layer.Arrange(new Rect(0, 0, 1920, 1080));
-        // Bindings attach at DataBind priority: let them, then lay out again.
         var frame = new DispatcherFrame();
         _ = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
         Dispatcher.PushFrame(frame);
         layer.UpdateLayout();
-
-        Assert.False(layer.IsHitTestVisible);
-        var items = Descendants<ContentPresenter>(layer).Where(p => p.Content is Hearthpulse.App.Overlay.BgBadge).ToList();
-        Assert.Equal(2, items.Count);
-        var slot = 0.69 / 8 * 1080;
-        Assert.All(items, i => Assert.Equal(240 + (0.112 * 1080), Canvas.GetLeft(i), 6));
-        Assert.Equal(new[] { 162, 162 + (3 * slot) }, items.Select(Canvas.GetTop), new ToleranceComparer());
-        Assert.Equal(slot, items[0].Height, 6);
-
-        string[] Shown(DependencyObject root) => Descendants<TextBlock>(root).Where(t => Visible(t, root)).Select(t => t.Text).ToArray();
-        Assert.Equal(["Tavern", "4", "Murlocs: 4 of 6"], Shown(items[0]));
-        Assert.Equal(["Tavern", "2"], Shown(items[1]));
-        // No icon font anywhere: the tribe is in words.
-        Assert.DoesNotContain(Descendants<TextBlock>(layer), t => t.Text.Any(char.IsSurrogate));
-        // One label, nothing held empty beside it.
-        var badges = Descendants<Grid>(layer).Where(g => g.Name == "Badge").ToList();
-        Assert.Empty(badges[0].ColumnDefinitions);
-        // Centred on its tile.
-        var label = Descendants<FrameworkElement>(items[0]).Single(b => b.Name == "Label");
-        Assert.InRange(label.TranslatePoint(new Point(0, label.ActualHeight / 2), layer).Y, 162 + (slot / 2) - 1, 162 + (slot / 2) + 1);
-    });
+    }
 
     /// <summary>Visible in the layer: neither the element nor any parent up to <paramref name="root"/> is collapsed.</summary>
     private static bool Visible(DependencyObject element, DependencyObject root)

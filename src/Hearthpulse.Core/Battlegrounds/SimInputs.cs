@@ -116,6 +116,16 @@ public static class SimInputs
     /// <summary>"Undead Army" (BG25_011e2, "+0/+0."): the same bonus as the enchantment each Undead minion carries.</summary>
     public const string UndeadArmyEnchantment = "BG25_011e2";
 
+    /// <summary>
+    /// "Goldrinn's Blessing Player Enchant" (BG34_Giant_362pe), on the player: the total of "Your Beasts have +X/+Y this game"
+    /// (Goldrinn's Blessing, Goldrinn, Elder Moonbeast...) in TAG_SCRIPT_DATA_NUM_1/2. Power.log 2026-12-02: 1/1 at L138710,
+    /// 21/17 at L503742; a Goldrinn's Blessing cast in combat raised it 2/2 to 6/6 at L800390.
+    /// </summary>
+    public const string BeastArmyPlayerEnchantment = "BG34_Giant_362pe";
+
+    /// <summary>"Spirit of the Beast" (BG34_Giant_362e2, "+0/+0."): the same bonus in NUM_1/2 on each Beast that has it.</summary>
+    public const string BeastArmyEnchantment = "BG34_Giant_362e2";
+
     /// <summary>The printed Beetle.</summary>
     private const int BeetleBase = 2;
 
@@ -147,6 +157,34 @@ public static class SimInputs
         return best;
 
         static int Number(SimEnchantment e) => Math.Max(0, e.Attack > 0 ? e.Attack : e.ScriptData1);
+    }
+
+    /// <summary>
+    /// The player's "Your Beasts have +X/+Y this game" at capture, which Beasts summoned in the fight get as well (a captured
+    /// Beast already shows it): the local player's enchantment <see cref="BeastArmyPlayerEnchantment"/>, else the largest
+    /// "Spirit of the Beast" on the side's minions (<see cref="BeastArmyEnchantment"/>, on the board, so visible for the
+    /// opponent too; the opponent's player enchantments are never captured), else 0/0.
+    /// </summary>
+    public static (int Attack, int Health) BeastBonus(SimSide side)
+    {
+        if (side.PlayerEnchantment(BeastArmyPlayerEnchantment) is { } player && (player.ScriptData1 > 0 || player.ScriptData2 > 0))
+        {
+            return (Math.Max(0, player.ScriptData1), Math.Max(0, player.ScriptData2));
+        }
+
+        var (attack, health) = (0, 0);
+        foreach (var minion in side.Minions)
+        {
+            foreach (var enchantment in minion.EnchantmentValues)
+            {
+                if (enchantment.CardId == BeastArmyEnchantment)
+                {
+                    (attack, health) = (Math.Max(attack, enchantment.ScriptData1), Math.Max(health, enchantment.ScriptData2));
+                }
+            }
+        }
+
+        return (attack, health);
     }
 
     private static readonly ConditionalWeakTable<IReadOnlyList<SimMinion>, ConcurrentDictionary<Tribe, IReadOnlyList<SimMinion>>> LobbyPools = new();

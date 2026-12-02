@@ -117,6 +117,7 @@ public sealed partial class Fight
         _attacks = 0;
         _nextEntry = SimSummonEntry;
         _attacksInProgress = 0;
+        ExcessSummon = null;
         _spell = default;
         _casting = false;
         Truncated = false;
@@ -233,6 +234,12 @@ public sealed partial class Fight
     /// (a replay tells a regular attack from a nested one by it).
     /// </summary>
     internal int AttacksInProgress => _attacksInProgress;
+
+    /// <summary>
+    /// The minion that did not fit, while "whenever you would summon a minion that doesn't fit" hooks run
+    /// (<see cref="CombatEffect.OnSummonDidNotFit"/>: Thundering Abomination's "+6/+6 if it doesn't fit!"); null outside them.
+    /// </summary>
+    public SimMinion? ExcessSummon { get; private set; }
 
     /// <summary>The side whose attack is being resolved (its deaths resolve first when <see cref="EnteredFirst"/> is unknown).</summary>
     public Side Attacking { get; private set; }
@@ -362,6 +369,8 @@ public sealed partial class Fight
     {
         UndeadArmy(Ours);
         UndeadArmy(Theirs);
+        BeastArmy(Ours);
+        BeastArmy(Theirs);
         StartSide(Ours);
         StartSide(Theirs);
         BaselineAuras(Ours);
@@ -380,7 +389,19 @@ public sealed partial class Fight
     {
         if (SimInputs.UndeadAttackBonus(side.Info) is > 0 and var bonus)
         {
-            side.AddSummonBuff(Tribe.Undead, bonus, 0);
+            side.AddBeforeFightSummonBuff(Tribe.Undead, bonus, 0);
+        }
+    }
+
+    /// <summary>
+    /// "Your Beasts have +X/+Y this game (wherever they are)", made before this fight: Beasts summoned in it get the bonus
+    /// too (the captured ones show it already). Gained in the fight: <c>TribeArmy.Give</c>.
+    /// </summary>
+    private static void BeastArmy(Side side)
+    {
+        if (SimInputs.BeastBonus(side.Info) is var (attack, health) && (attack > 0 || health > 0))
+        {
+            side.AddBeforeFightSummonBuff(Tribe.Beast, attack, health);
         }
     }
 

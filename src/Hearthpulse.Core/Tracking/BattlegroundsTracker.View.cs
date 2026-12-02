@@ -118,6 +118,7 @@ public sealed partial class BattlegroundsTracker
             TrinketOptions = heroChosen && !game.CombatOnScreen ? PendingTrinkets() : Array.Empty<BgTrinketOption>(),
             DiscoverOptions = heroChosen && !game.CombatOnScreen ? PendingDiscover(game) : Array.Empty<BgDiscoverOption>(),
             DiscoverSource = _discoverOffer.Count == 0 ? null : DiscoverSourceLabel(_discoverSource),
+            DiscoverSourceCardId = _discoverOffer.Count == 0 ? null : _discoverSource?.CardId,
             CombatOdds = combat ? _combatOdds : null,
             CombatEstimates = combat ? _combatEstimates : Array.Empty<EstimatedItem>(),
             Trinkets = scan.LocalPlay.Where(IsTrinket).Select(e => e.CardId).Distinct().ToList(),
@@ -129,6 +130,7 @@ public sealed partial class BattlegroundsTracker
             Counters = BattlegroundsCounters.Build(game, Counters, Cards, _lastVisibleCards, scan.LocalPlay, scan.PlayerEnchantments),
             Choices = _choices.ToList(),
             Plays = _plays.ToList(),
+            HeroPowers = _heroPowers.ToList(),
         };
     }
 
