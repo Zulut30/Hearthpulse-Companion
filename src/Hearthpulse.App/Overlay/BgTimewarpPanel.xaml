@@ -4,10 +4,11 @@
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
              xmlns:c="clr-namespace:Hearthpulse.App.Controls">
-    <!-- "bg-timewarp-pool" (design 9): the Timewarped cards of this game's pool, left of the leaderboard. The board's tribe,
-         one tavern tier at a time, each card's tier medal and mean place for that board, best first, then "Not enough data".
-         Without the pool's numbers a line says why and the cards are listed by name. Compact: no portraits, one line a
-         name. Same tree as the Avalonia BgTimewarpPanel.axaml. -->
+    <!-- "bg-timewarp-pool" (design 9): the Timewarped cards of this game's pool, at the left edge. The board's tribe, one
+         tavern tier at a time, each card's tier medal and mean place for that board, best first, then "Not enough data".
+         Without the pool's numbers a line says why and the cards are listed by name. Folded, only a tab (icon and
+         chevron) is left, off the leaderboard's portraits. When the overlay holds the panel to the screen (FitsHeight)
+         only the list scrolls. Compact: no portraits, one line a name. Same tree as the Avalonia BgTimewarpPanel.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -45,7 +46,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="2" />
                         <ColumnDefinition Width="4" />
-                        <ColumnDefinition Width="22" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="4" />
                         <ColumnDefinition Width="*" />
@@ -55,7 +56,7 @@
                         <ColumnDefinition Width="14" />
                     </Grid.ColumnDefinitions>
                     <Border Grid.Column="0" Background="{StaticResource Accent}" Visibility="{Binding InShop, Converter={StaticResource Vis}}" />
-                    <o:TierMark x:Name="Medal" Grid.Column="2" Size="Small" Letter="{Binding Letter}" Value="{Binding Medal}" VerticalAlignment="Center"
+                    <o:TierMark x:Name="Medal" Grid.Column="2" Width="22" Size="Small" Letter="{Binding Letter}" Value="{Binding Medal}" VerticalAlignment="Center"
                                 Visibility="{Binding Graded, Converter={StaticResource Vis}}" />
                     <Border x:Name="Art" Grid.Column="3" Width="20" Height="20" CornerRadius="10" c:RoundClip.Radius="10" Margin="4,0,0,0" VerticalAlignment="Center">
                         <Image i:CardArt.Portrait="{Binding CardId}" Stretch="UniformToFill" />
@@ -94,25 +95,38 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Border x:Name="TimewarpCard" Style="{StaticResource OverlayCardSolid}" Width="224" o:OverlayHit.Interactive="True">
-        <StackPanel>
-            <Border Style="{StaticResource OverlayHeader}" Padding="8,4,4,4">
+    <Border x:Name="TimewarpCard" o:OverlayHit.Interactive="True">
+        <Border.Style>
+            <Style TargetType="Border" BasedOn="{StaticResource OverlayCardSolid}">
+                <Setter Property="Width" Value="224" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding TimewarpCollapsed}" Value="True">
+                        <Setter Property="Width" Value="Auto" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </Border.Style>
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Style="{StaticResource OverlayHeader}" Padding="8,4,4,4">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="{Binding TimewarpToggleGlyph}" Width="28" Height="28"
                             Command="{Binding ToggleTimewarp}" ToolTip="{Binding TimewarpToggleTip}" AutomationProperties.Name="{Binding TimewarpToggleTip}" Focusable="False" />
                     <TextBlock Text="&#xF051F;" Style="{StaticResource OverlayHeaderIcon}" />
-                    <TextBlock Text="{i:Loc Overlay.Timewarp.Title}" Style="{StaticResource OverlayHeaderTitle}" />
+                    <TextBlock Text="{i:Loc Overlay.Timewarp.Title}" Style="{StaticResource OverlayHeaderTitle}"
+                               Visibility="{Binding TimewarpCollapsed, Converter={StaticResource Vis}, ConverterParameter=!}" />
                 </DockPanel>
             </Border>
-            <StackPanel Margin="8" Visibility="{Binding TimewarpCollapsed, Converter={StaticResource Vis}, ConverterParameter=!}">
-                <DockPanel Margin="0,0,0,4">
+            <DockPanel Margin="8" Visibility="{Binding TimewarpCollapsed, Converter={StaticResource Vis}, ConverterParameter=!}">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <o:BgIcon DockPanel.Dock="Left" Tribe="{Binding TimewarpBoardTribe}" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding TimewarpBoard}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
                 </DockPanel>
-                <TextBlock Text="{Binding TimewarpState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,4"
+                <TextBlock DockPanel.Dock="Top" Text="{Binding TimewarpState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,4"
                            Visibility="{Binding TimewarpState, Converter={StaticResource Vis}}" />
-                <ItemsControl ItemsSource="{Binding TimewarpTiers}" ItemTemplate="{StaticResource TimewarpTierTemplate}" ItemsPanel="{StaticResource HRow}" Margin="0,4,0,8" />
-                <Border Height="1" Background="{StaticResource OverlaySectionRule}" Margin="0,0,0,4" />
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding TimewarpTiers}" ItemTemplate="{StaticResource TimewarpTierTemplate}" ItemsPanel="{StaticResource HRow}" Margin="0,4,0,8" />
+                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource OverlaySectionRule}" Margin="0,0,0,4" />
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding TimewarpSource}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,8,0,0"
+                           Visibility="{Binding TimewarpSource, Converter={StaticResource Vis}}" />
                 <ScrollViewer MaxHeight="640" VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <ItemsControl ItemsSource="{Binding TimewarpRows}" ItemTemplate="{StaticResource TimewarpRowTemplate}" />
@@ -121,9 +135,7 @@
                         <ItemsControl ItemsSource="{Binding TimewarpFewRows}" ItemTemplate="{StaticResource TimewarpRowTemplate}" />
                     </StackPanel>
                 </ScrollViewer>
-                <TextBlock Text="{Binding TimewarpSource}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,8,0,0"
-                           Visibility="{Binding TimewarpSource, Converter={StaticResource Vis}}" />
-            </StackPanel>
-        </StackPanel>
+            </DockPanel>
+        </DockPanel>
     </Border>
 </UserControl>

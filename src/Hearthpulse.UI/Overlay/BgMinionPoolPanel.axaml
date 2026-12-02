@@ -5,8 +5,9 @@
              x:Class="Hearthpulse.UI.Overlay.BgMinionPoolPanel"
              x:DataType="o:OverlayViewModel">
     <!-- "bg-minion-pool" (design 4): the lobby's minions of one tavern tier by tribe, opened by the bar's "Pool" button. Tier
-         tabs and the tribe filter in its head, the cards 120 x 182 (84 x 127 compact), five a row, scrolled past 640. The
-         whole card takes the mouse while open: the player opened it. Same tree as the WPF BgMinionPoolPanel.xaml. -->
+         tabs and the tribe filter in its head, the cards 120 x 182 (84 x 127 compact), five a row, scrolled past 640 or
+         sooner where the overlay holds the panel to the screen (FitsHeight). The whole card takes the mouse while open: the
+         player opened it. Same tree as the WPF BgMinionPoolPanel.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -29,8 +30,8 @@
     </UserControl.Resources>
 
     <Border Name="PoolCard" Classes="overlayCard solid" Width="680" o:OverlayHit.Interactive="True">
-        <StackPanel>
-            <Border Classes="overlayHeader" Padding="12,4,4,4">
+        <DockPanel>
+            <Border DockPanel.Dock="Top" Classes="overlayHeader" Padding="12,4,4,4">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Classes="icon" Content="&#xF0156;" Width="28" Height="28" Command="{Binding CloseBrowser}"
                             ToolTip.Tip="{i:Loc Overlay.BgPool.Close}" AutomationProperties.Name="{i:Loc Overlay.BgPool.Close}" Focusable="False" />
@@ -40,16 +41,16 @@
                                VerticalAlignment="Center" Margin="8,0,0,0" />
                 </DockPanel>
             </Border>
-            <StackPanel Margin="12">
-                <ItemsControl ItemsSource="{Binding Tiers}" ItemTemplate="{StaticResource TierTemplate}" ItemsPanel="{StaticResource HRow}" Margin="0,0,0,8" />
-                <Panel Margin="0,0,0,4">
+            <DockPanel Margin="12">
+                <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Tiers}" ItemTemplate="{StaticResource TierTemplate}" ItemsPanel="{StaticResource HRow}" Margin="0,0,0,8" />
+                <Panel DockPanel.Dock="Top" Margin="0,0,0,4">
                     <ItemsControl ItemsSource="{Binding TribeChips}" ItemTemplate="{StaticResource TribeChipTemplate}" ItemsPanel="{StaticResource WrapRow}"
                                   IsVisible="{Binding TribeChips, Converter={StaticResource Truthy}}" />
                     <TextBlock Text="{Binding LobbyWaitText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,0,0,4"
                                IsVisible="{Binding TribeChips, Converter={StaticResource Truthy}, ConverterParameter=!}" />
                 </Panel>
-                <Border Height="1" Background="{StaticResource OverlaySectionRule}" Margin="0,0,0,8" />
-                <TextBlock Text="{Binding PoolEmptyText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource OverlaySectionRule}" Margin="0,0,0,8" />
+                <TextBlock DockPanel.Dock="Top" Text="{Binding PoolEmptyText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                            IsVisible="{Binding PoolEmptyText, Converter={StaticResource Truthy}}" />
                 <ScrollViewer MaxHeight="640" VerticalScrollBarVisibility="Auto">
                     <ItemsControl ItemsSource="{Binding Browser}">
@@ -67,7 +68,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
-            </StackPanel>
-        </StackPanel>
+            </DockPanel>
+        </DockPanel>
     </Border>
 </UserControl>

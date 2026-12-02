@@ -161,14 +161,16 @@
                     <o:MulliganSummary />
                 </o:MovablePanel>
 
-                <!-- ============ Battlegrounds: the minion pool, opened by the bar's "Pool" button (under the bar, right of the
-                     leaderboard badges on 16:9, clear of "bg-lobby" on 4:3), and the Timewarped cards at the left edge under the
-                     bar (clear of the leaderboard on 16:9; on 16:10 and 4:3 the player folds or moves it). Before "lobby-popup",
-                     which draws over them ============ -->
-                <o:MovablePanel Id="bg-minion-pool" Title="{i:Loc Overlay.BgPool.Title}" CanCompact="True" Shown="{Binding ShowMinionPool}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="460,76,0,0">
+                <!-- ============ Battlegrounds: the minion pool, opened by the bar's "Pool" button: under the bar, 48 right
+                     of the game's centre, so it stays right of the leaderboard and its badges on every screen at overlay scales up
+                     to 1.4. The Timewarped cards at the left edge above the counters (GameSpot: below the leaderboard's last tile
+                     at any overlay scale); open, the list grows up to the bar, and where it would lie on the leaderboard (narrower
+                     than 16:9, a large overlay scale) it starts folded to its tab. Both hold to the screen (FitsHeight): only
+                     their lists scroll. Before "lobby-popup", which draws over them ============ -->
+                <o:MovablePanel Id="bg-minion-pool" Title="{i:Loc Overlay.BgPool.Title}" CanCompact="True" FitsHeight="True" Shown="{Binding ShowMinionPool}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="96,120,0,0">
                     <o:BgMinionPoolPanel />
                 </o:MovablePanel>
-                <o:MovablePanel Id="bg-timewarp-pool" Title="{i:Loc Overlay.Timewarp.Title}" CanCompact="True" Shown="{Binding ShowTimewarpPool}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,212,0,0">
+                <o:MovablePanel Id="bg-timewarp-pool" Title="{i:Loc Overlay.Timewarp.Title}" CanCompact="True" FitsHeight="True" StaysBelow="bgbar" GameSpot="True" Shown="{Binding ShowTimewarpPool}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,112">
                     <o:BgTimewarpPanel />
                 </o:MovablePanel>
 

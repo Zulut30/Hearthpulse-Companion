@@ -22,11 +22,15 @@
   "Overlay.Timewarp.AllBoardsTip": "No numbers for your board's tribe yet: these are for all boards",
   "Overlay.Timewarp.RoughTip": "Few games: the place may still move",
   "Overlay.Timewarp.InShop": "In the tavern now",
-  "Overlay.Timewarp.Expand": "Expand the list",
-  "Overlay.Timewarp.NoStats": "No stats yet: tiers appear once enough games are played.",
-  "Overlay.Timewarp.Offline": "Can't reach Hearthpulse: tiers aren't loaded.",
-  "Overlay.Timewarp.NotConfigured": "The Hearthpulse stats pool isn't set up: no tiers.",
-  "Overlay.Timewarp.Rebuilding": "The stats are being recounted: tiers will be back soon.",
-  "Overlay.Timewarp.NoWindow": "No stats for this patch yet: tiers appear once enough games are played.",
-  "Overlay.Timewarp.Unsupported": "This version of the app can't read these stats: update Hearthpulse."
+  "Overlay.Timewarp.Expand": "Show Timewarped cards",
+  "Overlay.Timewarp.Collapse": "Fold Timewarped cards to the edge",
+  "Overlay.Timewarp.TierTab": "Timewarped, tier {0}",
+  "Overlay.Timewarp.Spread": "{0}, ±{1} places",
+  "Overlay.Timewarp.State.Loading": "Loading tiers…",
+  "Overlay.Timewarp.State.NotConfigured": "The Hearthpulse stats pool isn't set up: no tiers.",
+  "Overlay.Timewarp.State.Offline": "Can't reach Hearthpulse: tiers aren't loaded.",
+  "Overlay.Timewarp.State.NotPublished": "No stats yet: tiers appear once enough games are played.",
+  "Overlay.Timewarp.State.Rebuilding": "The stats are being recounted: tiers will be back soon.",
+  "Overlay.Timewarp.State.NoWindow": "No stats for this patch yet: tiers appear once enough games are played.",
+  "Overlay.Timewarp.State.Unsupported": "No tiers for this mode or this version of the app."
 }
