@@ -385,9 +385,10 @@ public sealed partial class SimInputsTests
     public void A_diremuck_forager_with_nothing_pending_summons_nothing_on_a_full_board()
     {
         // Full board, a 5/2 Murloc in hand. The player enchantment says no summon is pending (NUM_1 = 0): when a
-        // bystander dies, nothing comes. Without the enchantment (older capture) the Forager still waits for space; the
-        // Murloc comes at the right end (Power.log 15.11, simreplay #2/11-#2/14: lines 349140, 387154, 426591).
-        var forager = Minion(4, 5, cardId: "BG27_556", tribes: Tribe.Murloc) with { EntityId = 30 };
+        // bystander dies, nothing comes. Without the enchantment (build 258741 has none) the Forager's own NUM_1 (1: owed)
+        // says it; the Murloc comes right of the Forager (Power.log 2026-12-02, L55043; build 255790 of 15.11 put it at the
+        // right end).
+        var forager = Minion(4, 5, cardId: "BG27_556", tribes: Tribe.Murloc) with { EntityId = 30, ScriptData1 = 1 };
         var full = Side(forager, Minion(0, 1), Minion(0, 1), Minion(0, 1), Minion(0, 1), Minion(0, 1), Minion(0, 1))
             with { Hand = [Minion(5, 2, cardId: "MUR", tribes: Tribe.Murloc)] };
         SimSide Pending(int count) => full with { PlayerEnchantments = [new SimEnchantment(SimInputs.DiremuckEnchantment) { CreatorEntityId = 30, ScriptData1 = count }] };
@@ -397,9 +398,8 @@ public sealed partial class SimInputsTests
         var older = Fight(full, Side(Minion(1, 3)), oursFirst: false, Effects(typeof(DiremuckForager)), 1);
 
         Assert.Empty(none.Lines("summoned"));
-        // At the right end of the board (FIX sim-effects-audit, real log 15.11.2026), not next to the Forager.
-        Assert.Equal(["summoned our MUR 5/2 at 6"], one.Lines("summoned"));
-        Assert.Equal(["summoned our MUR 5/2 at 6"], older.Lines("summoned"));
+        Assert.Equal(["summoned our MUR 5/2 at 1"], one.Lines("summoned"));
+        Assert.Equal(["summoned our MUR 5/2 at 1"], older.Lines("summoned"));
     }
 
     [Fact]

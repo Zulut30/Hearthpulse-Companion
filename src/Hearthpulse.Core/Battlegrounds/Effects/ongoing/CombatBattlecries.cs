@@ -11,18 +11,13 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 internal static class CombatBattlecry
 {
     /// <summary>
-    /// The Bonus Keywords: Taunt, Divine Shield, Windfury, Venomous and Reborn, as placeholder cards for the random pick.
-    /// The kept logs of 2026-11-15 show Bubble Gunner and other "random Bonus Keyword" cards giving Taunt, Divine Shield,
-    /// Windfury and Reborn; Venomous completes the Bonus Keyword list of the game's tooltip. Stealth is not one.
+    /// The Bonus Keywords of season 15 (<see cref="Battlegrounds.BonusKeywords.All"/>: Taunt, Divine Shield, Windfury, Venomous,
+    /// Reborn, Resilient), as placeholder cards for the random pick, in that order. Power.log 2026-12-02: Apprentice of Sefin's
+    /// random Bonus Keyword was Resilient (L276887), Windfury (L276895), Taunt (L317056), Venomous (L317064), Divine Shield
+    /// (L349703) and Reborn (L349711), never Stealth or Poisonous; the kept logs of 2026-11-15 show the same for Bubble Gunner.
     /// </summary>
     private static readonly SimMinion[] BonusKeywords =
-    [
-        SimMinion.Create("bonus:" + nameof(Keyword.Taunt), 0, 1, keywords: Keyword.Taunt),
-        SimMinion.Create("bonus:" + nameof(Keyword.DivineShield), 0, 1, keywords: Keyword.DivineShield),
-        SimMinion.Create("bonus:" + nameof(Keyword.Windfury), 0, 1, keywords: Keyword.Windfury),
-        SimMinion.Create("bonus:" + nameof(Keyword.Venomous), 0, 1, keywords: Keyword.Venomous),
-        SimMinion.Create("bonus:" + nameof(Keyword.Reborn), 0, 1, keywords: Keyword.Reborn),
-    ];
+        [.. Battlegrounds.BonusKeywords.HookOrder.Select(keyword => SimMinion.Create("bonus:" + keyword, 0, 1, keywords: keyword))];
 
     /// <summary>
     /// Gives <paramref name="unit"/> <paramref name="count"/> random Bonus Keywords it does not have, one after another (a

@@ -174,7 +174,8 @@ public sealed class CombatRulesEvidenceTests
     public void A_reborn_copy_takes_the_free_slot_before_a_when_you_have_space_summon()
     {
         // simreplay #4/11 (15.11): on a full board our Bubble Gunner dies and its copy comes back (line 1086990); Diremuck
-        // Forager's pending Murloc waits, and comes only after the copy died (1087143), at the right end.
+        // Forager's pending Murloc waits, and comes only after the copy died (1087143). Where it goes changed with build
+        // 258741: right of the Forager (Power.log 2026-12-02, L55043), no longer the right end.
         var forager = Minion(0, 5, cardId: "BG27_556", tribes: Tribe.Murloc);
         var reborn = Minion(1, 1, Keyword.Reborn, "R");
         var ours = Side(forager, reborn, Minion(0, 5), Minion(0, 5), Minion(0, 5), Minion(0, 5), Minion(0, 5))
@@ -183,7 +184,7 @@ public sealed class CombatRulesEvidenceTests
         var result = Fight(ours, Side(Minion(1, 100, cardId: "E")), oursFirst: false, Effects(typeof(DiremuckForager)), picks: [1, 0, 2]);
 
         var reborned = result.IndexOf("reborn our R 1/1 at 1");
-        var summoned = result.IndexOf("summoned our MUR 5/2 at 6");
+        var summoned = result.IndexOf("summoned our MUR 5/2 at 1");
         Assert.True(reborned >= 0 && summoned > reborned, string.Join(Environment.NewLine, result.Log));
     }
 

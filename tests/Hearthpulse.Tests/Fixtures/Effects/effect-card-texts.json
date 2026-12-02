@@ -2120,6 +2120,18 @@
     "health": 4
    }
   },
+  "BG32_172_Ge": {
+   "name": "Auto Assembler",
+   "text": "Deathrattle: Summon a Golden Ancestral Automaton.",
+   "attack": null,
+   "health": null
+  },
+  "BG32_172e": {
+   "name": "Auto Assembler",
+   "text": "Deathrattle: Summon an Ancestral Automaton.",
+   "attack": null,
+   "health": null
+  },
   "BG32_231": {
    "name": "Elite Navigator",
    "text": "Battlecry: Make a friendly Pirate from Tier 4 or below Golden.",

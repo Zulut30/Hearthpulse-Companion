@@ -127,6 +127,17 @@ public sealed class BonusKeywordTests
         Assert.Equal(["of Windfury", "distinct 2"], result.Lines("of ").Concat(result.Lines("distinct")));
     }
 
+    [Fact]
+    public void Distinct_counts_only_living_minions()
+    {
+        // QA Q5/Q7: the Taunt 0/1 takes a lethal hit from their 1/50; in its damage hook it still stands on the board, dying,
+        // and its Taunt does not count.
+        var result = Fight(Side(Minion(0, 1, Keyword.Taunt, "T_DIST"), Minion(0, 50, cardId: "F")), Side(Minion(1, 50)), oursFirst: false,
+                           Effects(typeof(DistinctOnDeath)));
+
+        Assert.Equal(["distinct at death 0 on board"], result.Lines("distinct at death"));
+    }
+
     private static (int Attack, int Health) Stats(IReadOnlyList<SimMinion> board, string cardId)
     {
         var minion = board.Single(m => m.CardId == cardId);
@@ -198,6 +209,13 @@ public sealed class BonusKeywordTests
     private sealed class SummonTaunt : CombatEffect
     {
         public override void OnAttack(Fight fight, Unit self, Unit target) => fight.SummonAt(self, Minion(1, 1, Keyword.Taunt, cardId: "T_TOKEN"));
+    }
+
+    [CardEffect("T_DIST")]
+    private sealed class DistinctOnDeath : CombatEffect
+    {
+        public override void OnDamaged(Fight fight, Unit self, Unit? source, int amount) =>
+            fight.Trace($"distinct at death {BonusKeywords.Distinct(self.Side)}{(self.IsOnBoard && self.IsDying ? " on board" : string.Empty)}");
     }
 
     [CardEffect("T_COUNT")]

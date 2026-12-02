@@ -110,11 +110,12 @@ internal sealed class Broodmother : PlayerAvengeEffect
 }
 
 /// <summary>
-/// Tentacular (BG23_HERO_201p, Ozumat): "When you have space in combat, summon a 2/2 Tentacle with Taunt. (Gains +1/+1
-/// after you sell a minion!)" One Tentacle (a Beast) per combat, as with Stormpike Strength: with space at Start of Combat
-/// it is already on the captured board (CREATOR = the hero power) and nothing is owed; otherwise it comes once a friendly
-/// minion has died and left room. Only that late Tentacle needs the captured size (<see cref="GrowingValue"/>); without
-/// it the Tentacle is the printed 2/2 and the fight is missing_input.
+/// Tentacular (BG23_HERO_201p, Ozumat): "Once you have space each combat, summon a 2/2 Tentacle with Taunt. (Gains +1/+1
+/// after you sell a minion!)" One Tentacle (a Beast) per combat, as with Stormpike Strength: with space before the first
+/// attack it is already on the captured board (CREATOR = the hero power) and nothing is owed; otherwise it comes at the end
+/// of the first death phase that leaves room, after its Reborn copies (as Diremuck Forager's), at the right end
+/// (assumption: no log of 2026-12-02 has Ozumat). Only that late Tentacle needs the captured size
+/// (<see cref="GrowingValue"/>); without it the Tentacle is the printed 2/2 and the fight is missing_input.
 /// </summary>
 [CardEffect("BG23_HERO_201p")]
 internal sealed class Tentacular : CombatEffect
@@ -128,7 +129,7 @@ internal sealed class Tentacular : CombatEffect
 
     public override void OnFightStart(Fight fight, Unit self) => self.Counter = Owed(self.Side.Info, self.CardId) ? 1 : 0;
 
-    public override void AfterFriendlyDeath(Fight fight, Unit self, Unit dead)
+    public override void AfterDeathPhase(Fight fight, Unit self)
     {
         if (self.Counter == 0 || self.Side.IsFull)
         {

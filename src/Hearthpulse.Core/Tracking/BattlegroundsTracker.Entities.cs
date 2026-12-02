@@ -439,9 +439,11 @@ public sealed partial class BattlegroundsTracker
 
         var keywords = KeywordsOf(e);
         // A reborn copy is a fresh copy of the card. Without card data, keep what the minion has minus one-shot keywords.
-        var baseKeywords = card is not null
+        // Resilient is printed on cards HearthstoneJSON gives no RESILIENT mechanic (build 258741): from the hand list.
+        var baseKeywords = (card is not null
             ? Traits.KeywordsFromMechanics(mechanics)
-            : keywords & (Keyword.Taunt | Keyword.Poisonous | Keyword.Windfury | Keyword.MegaWindfury);
+            : keywords & (Keyword.Taunt | Keyword.Poisonous | Keyword.Windfury | Keyword.MegaWindfury))
+            | (Traits.PrintsResilient(cardId) ? Keyword.Resilient : Keyword.None);
         return new SimMinion(
             e.Attack,
             e.Health,
@@ -475,6 +477,8 @@ public sealed partial class BattlegroundsTracker
             // "Its Blood Gems" (Blood Golem Sticker): the visible "Blood Gems" enchantment BG20_GEMe2, else tags 4235/4236.
             BloodGemAttack = BloodGemTotal(e, attachedEntities, GameTag.ScriptData1, BloodGolemSticker.GemAttackTag),
             BloodGemHealth = BloodGemTotal(e, attachedEntities, GameTag.ScriptData2, BloodGolemSticker.GemHealthTag),
+            // The keyword is on the minion for both players to see (opponent's too).
+            Resilient = e.Has(GameTag.Resilient),
         };
     }
 
@@ -503,7 +507,8 @@ public sealed partial class BattlegroundsTracker
         | (e.Has(GameTag.Reborn) ? Keyword.Reborn : 0)
         | (e.Has(GameTag.Windfury) ? Keyword.Windfury : 0)
         | (e.Has(GameTag.MegaWindfury) ? Keyword.MegaWindfury : 0)
-        | (e.Has(GameTag.Stealth) ? Keyword.Stealth : 0);
+        | (e.Has(GameTag.Stealth) ? Keyword.Stealth : 0)
+        | (e.Has(GameTag.Resilient) ? Keyword.Resilient : 0);
 
     /// <summary>CARDRACE as Power.log prints it: a name ("BEAST") or, for races the client does not name, a number.</summary>
     private static Tribe TribeTag(string value) =>

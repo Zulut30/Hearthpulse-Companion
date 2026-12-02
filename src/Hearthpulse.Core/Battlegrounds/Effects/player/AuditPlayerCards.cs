@@ -20,27 +20,25 @@ internal sealed class ArtisanalUrn : CombatEffect
 }
 
 /// <summary>
-/// Automaton Portrait (BG30_MagicItem_303): "Start of Combat: When you have space, summon an Ancestral Automaton."
+/// Automaton Portrait (BG30_MagicItem_303): "Once you have space each combat, summon an Ancestral Automaton."
 /// </summary>
 /// <remarks>
-/// With space at Start of Combat the Automaton is on the captured board (CREATOR = the trinket) and nothing is owed. With a
-/// full board and no such Automaton, the first friendly death that leaves room summons it at the right end, once. The
-/// Ancestral Automaton (BG_TTN_401, 3/4 Mech): "Has +3/+2 for each other Ancestral Automaton you've summoned this game".
-/// The count: the player enchantment "Ancestral Automaton Player Enchant" (BG_TTN_401pe) NUM_1 when captured (assumption:
-/// no log shows it); without it the printed 3/4 (the opponent's player enchantments are not shown).
+/// With space before the first attack the Automaton is on the captured board (CREATOR = the trinket) and nothing is owed.
+/// With a full board and no such Automaton, the end of the first death phase that leaves room (after its Reborn copies)
+/// summons it at the right end, once (assumption: no log of 2026-12-02 has the trinket). Its stats count the Automatons
+/// summoned before (<see cref="Ongoing.AncestralAutomaton"/>).
 /// </remarks>
 [CardEffect("BG30_MagicItem_303")]
 internal sealed class AutomatonPortrait : CombatEffect
 {
-    public const string AutomatonId = "BG_TTN_401";
-    public const string CountEnchantment = "BG_TTN_401pe";
+    public override string? CapturedInput => Ongoing.AncestralAutomaton.CapturedCount;
 
-    public override string? CapturedInput => "число Ancestral Automaton этой игры (зачарование игрока BG_TTN_401pe, NUM_1)";
+    public override bool LacksOpponentInput(SimSide side) => Ongoing.AncestralAutomaton.CountHidden(side);
 
     public override void OnFightStart(Fight fight, Unit self) =>
         self.Counter = self.Side.IsFull && !PlayerCards.AnyCreatedBy(self.Side.Info, self.CardId) ? 1 : 0;
 
-    public override void AfterFriendlyDeath(Fight fight, Unit self, Unit dead)
+    public override void AfterDeathPhase(Fight fight, Unit self)
     {
         if (self.Counter == 0 || self.Side.IsFull)
         {
@@ -48,8 +46,7 @@ internal sealed class AutomatonPortrait : CombatEffect
         }
 
         self.Counter = 0;
-        var others = Math.Max(0, self.Side.Info.PlayerEnchantment(CountEnchantment)?.ScriptData1 ?? 0);
-        fight.Summon(self.Side, Tokens.Make(AutomatonId, 3 + 3 * others, 4 + 2 * others, Tribe.Mech) with { CreatorCardId = self.CardId }, self.Side.Count);
+        fight.Summon(self.Side, Ongoing.AncestralAutomaton.Make(self.Side, golden: false, self.CardId), self.Side.Count);
     }
 }
 

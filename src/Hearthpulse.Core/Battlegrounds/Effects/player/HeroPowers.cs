@@ -44,13 +44,15 @@ internal sealed class GloryOfCombat : CombatEffect
 }
 
 /// <summary>
-/// Stormpike Strength (BG22_HERO_003p, Vanndar): "When you have space in combat, summon a copy of your highest-Health minion.
-/// (Unlocks on Turn 7.)" Frostwolf Fervor (BG22_HERO_002p, Drek'Thar): the same with the highest-Attack minion.
+/// Stormpike Strength (BG22_HERO_003p, Vanndar): "Once you have space each combat, summon a copy of your highest-Health
+/// minion. (Unlocks on Turn 7.)" Frostwolf Fervor (BG22_HERO_002p, Drek'Thar): the same with the highest-Attack minion.
 /// <para>
 /// With space when the fight starts, the copy is already on the captured board: a minion whose CREATOR is the hero power
-/// (<see cref="SimMinion.CreatorCardId"/>), then nothing is owed. What is left is a full board without such a copy: the
-/// copy comes once a friendly minion has died and left room. One copy per combat (the text names one summon); the copy has
-/// the minion's current stats and keywords, minus the summon auras it gets again (Feral Talisman...). Before turn 7 (when
+/// (<see cref="SimMinion.CreatorCardId"/>), then nothing is owed (Power.log 2026-12-02: both copies of the day came before
+/// the first attack, L975586 and L1491755). What is left is a full board without such a copy: the copy comes at the end of
+/// the first death phase that leaves room, after its Reborn copies (as Diremuck Forager's; assumption, no late copy in the
+/// logs), right of the copied minion. One copy per combat; the copy has the minion's current stats and keywords, minus
+/// the summon auras it gets again (Feral Talisman...). Before turn 7 (when
 /// the turn is known) the power does nothing, whatever its captured flag says (simreplay of the 2026-11-15 log: the copy
 /// the simulator made on turns 3-5 never came in the log). The copy at Start of Combat (CREATOR = the power) is in that
 /// log from turn 7 on.
@@ -73,7 +75,7 @@ internal sealed class SpaceCopyHeroPower : CombatEffect
         self.Counter = unlocked && (SimInputs.SpaceCopyOwed(self.Side.Info, self.CardId) ?? (self.Side.IsFull && !copied)) ? 1 : 0;
     }
 
-    public override void AfterFriendlyDeath(Fight fight, Unit self, Unit dead)
+    public override void AfterDeathPhase(Fight fight, Unit self)
     {
         if (self.Counter == 0 || self.Side.IsFull)
         {

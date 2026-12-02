@@ -56,8 +56,9 @@ public sealed partial class Fight
                 return;
             }
 
-            // Combat damage, simultaneous: both amounts are read before either is dealt.
-            var toTarget = attacker.Attack;
+            // Combat damage, simultaneous: both amounts are read before either is dealt. Resilient halves only what the
+            // attacked minion takes; the attacker takes the defender's Attack in full.
+            var toTarget = ResilientDamage(target, attacker.Attack);
             var toAttacker = target.Attack;
             var targetHealth = target.Health;
             BeginDamageBatch();
@@ -105,6 +106,25 @@ public sealed partial class Fight
                 attacker.ImmuneAttackDepth = 0;
             }
         }
+    }
+
+    /// <summary>
+    /// What a minion takes when it is attacked: Resilient halves the damage, rounded up, before Divine Shield sees it. A golden
+    /// minion whose card prints Resilient halves twice. Power.log 2026-12-02: each halving is a TRIGGER block with
+    /// TriggerKeyword=KEYWORD_RESILIENT that lowers PREDAMAGE on the defender only (Hardy Felhound 7 → 4 at L951257, a shielded
+    /// Apprentice of Sefin's shield takes 711 of 1422 at L360386, a Resilient attacker takes full damage at L951460; golden
+    /// Imp-erial 98 → 49 → 25 at L1050279 and 19 → 10 → 5 at L1050390, a golden Wrath Weaver that gained Resilient halves
+    /// once, 73 → 37 at L1049174).
+    /// </summary>
+    internal static int ResilientDamage(Unit defender, int amount)
+    {
+        if (!defender.Resilient || amount <= 0)
+        {
+            return amount;
+        }
+
+        var halved = amount - amount / 2;
+        return defender.Golden && Traits.PrintsResilient(defender.CardId) ? halved - halved / 2 : halved;
     }
 
     /// <summary>

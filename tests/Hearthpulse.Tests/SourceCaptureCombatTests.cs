@@ -307,6 +307,33 @@ public sealed class SourceCaptureCombatTests : IDisposable
     }
 
     [Fact]
+    public void A_fight_with_a_resilient_minion_is_left_out_whole()
+    {
+        // TASK-2026-12-02 (coordinator's decision): the record has no field for Resilient yet, so a fight where any minion has
+        // it, printed (base keywords) or gained, on either board, before the capture or later in the transcript, is not sent.
+        var ok = Fight();
+        Assert.NotNull(SourceCaptureCombat.Project(0, ok.Capture, ok.Options, ok.Facts, ok.Combat));
+
+        BattlegroundsTracker.CombatCapture With(Func<SimMinion, SimMinion> change, bool opponent) => opponent
+            ? ok.Capture with { Theirs = ok.Capture.Theirs with { Minions = ok.Capture.Theirs.Minions.Select(change).ToList() } }
+            : ok.Capture with { Ours = ok.Capture.Ours with { Minions = ok.Capture.Ours.Minions.Select(change).ToList() } };
+
+        Assert.Null(SourceCaptureCombat.Project(0, With(m => m with { BaseKeywords = m.BaseKeywords | Keyword.Resilient }, false), ok.Options, ok.Facts, ok.Combat));
+        Assert.Null(SourceCaptureCombat.Project(0, With(m => m with { Resilient = true }, false), ok.Options, ok.Facts, ok.Combat));
+        Assert.Null(SourceCaptureCombat.Project(0, With(m => m with { Resilient = true }, true), ok.Options, ok.Facts, ok.Combat));
+        var dead = ok.Capture with { Ours = ok.Capture.Ours with { DeathsBeforeCapture = [M(4000, "BG37_005", 1, 4) with { Resilient = true }] } };
+        Assert.Null(SourceCaptureCombat.Project(0, dead, ok.Options, ok.Facts, ok.Combat));
+
+        var transcript = SourceCaptureCombatTranscriptTests.Transcript();
+        Assert.NotNull(SourceCaptureCombat.Project(0, ok.Capture, ok.Options, ok.Facts, ok.Combat, transcript));
+        var gained = transcript with
+        {
+            Events = [.. transcript.Events, new BattlegroundsTracker.CombatEvent(BattlegroundsTracker.CombatEventKind.Tag, 5003) { Tag = "KEYWORD_RESILIENT", Value = 1 }],
+        };
+        Assert.Null(SourceCaptureCombat.Project(0, ok.Capture, ok.Options, ok.Facts, ok.Combat, gained));
+    }
+
+    [Fact]
     public void The_wire_lists_are_the_ones_the_simulator_reads()
     {
         // A new tribe, keyword or mechanic bit, marker, card value or player counter needs this record, the decoder and

@@ -109,7 +109,10 @@ step by step after the game (`simreplay --pool`). Same switch as the rest of the
   capture a side, 16 player-level cards and values a side, 14 facts, references up to 1000, stats 0–1 000 000 (a
   remembered or dead minion's from −1 000 000: damage past its health), hero health −10 000–10 000 (below 0 when the
   capture saw a hero already beaten), data at most 56 KiB (inside the 64 KiB line limit). A fight outside them is left out whole and counted in the log
-  (`Source capture: N fight(s) left out of the journal`), never cut, so the journal is never refused for it. The
+  (`Source capture: N fight(s) left out of the journal`), never cut, so the journal is never refused for it. A fight
+  where any minion of the record has Resilient (patch 37.2: printed in its base keywords or gained, at the capture or
+  later in the transcript) is left out the same way: the record has no field for it yet (TASK-2026-12-02; widening the
+  record together with the pool is a task of its own). The
   transcript: at most 512 steps, 513 boards and 16 KiB of compact JSON; a transcript outside them, or one whose fight
   would then be over the data limit, is left out alone and the fight goes without it.
 - **Rules in code.** `SourceCaptureCombat` (app and decoder; the transcript in `SourceCaptureCombat.Transcript.cs`) and

@@ -278,7 +278,9 @@ internal static class SimCoverBench
                     continue;
                 }
 
-                var m = side.Minions.First(x => x.HasUnsimulatedEffect && x.CardId == item.CardId && x.Golden == item.Golden);
+                // Flagged at capture, or (missing_input of an input the opponent's side does not show) not flagged.
+                var m = side.Minions.FirstOrDefault(x => x.HasUnsimulatedEffect && x.CardId == item.CardId && x.Golden == item.Golden)
+                        ?? side.Minions.First(x => x.CardId == item.CardId && x.Golden == item.Golden);
                 var row = CombatRelevance.Find(m.CardId);
                 var what = row is null ? "not in table" : $"{row.Relevance} {row.Category}";
                 var enchantments = m.Enchantments.Count > 0 ? $" [{string.Join(' ', m.Enchantments)}]" : string.Empty;

@@ -74,9 +74,12 @@ internal sealed class HarmlessBonehead : CombatEffect
 | `AfterFriendlyBattlecry(f, self, source)` | after each friendly Battlecry trigger in combat, multipliers included ("after you trigger a Battlecry") |
 | `ExtraSpellCasts(f, self, spellId, target)` | extra casts of a spell the owner casts in combat while self is alive (Balinda: 1 for a friendly target, golden 2); the largest wins |
 | `AfterFriendlyGainedStats(f, self, unit, atk, hp)` | a friendly minion gained stats from `Fight.Buff` (the positive part; auras and summon buffs are not reported): Mishmash |
+| `OnSummonDidNotFit(f, self)` | "whenever you would summon a minion that doesn't fit": a summon failed on a full board; `f.ExcessSummon` is that minion during the call (null outside) |
 | `OnFriendlyGainedBonusKeyword(f, self, unit, keyword)` | a friendly minion (possibly self) was given a Bonus Keyword it lacked by `GiveKeywords`: once per keyword, in the order Taunt, Divine Shield, Windfury, Venomous, Reborn, Resilient; not for keywords it was summoned or reborn with, nor `KeepDivineShield` |
 
 Properties: `NeedsHand` (the effect reads its owner's hand; stays "not simulated" for the opponent),
+`LacksOpponentInput(side)` (on the opponent's side the effect needs a value their board does not show, e.g. their Ancestral
+Automaton count: "not simulated" with `missing_input` instead of a silent 0),
 `ImmuneWhileAttacking` (the engine prevents all damage to the unit while its own attack resolves: Invulnerability),
 `HasInputs(side, cardId)` + `CapturedInput` (a player-level card whose value grows over the game reads it from
 `side.Info.ExtraTag(cardId, tag)`, the card's own tags at capture; false = "not simulated" with `missing_input`, never a
@@ -112,7 +115,13 @@ returns to 0 when Avenge fires).
   is handed back with `KeepDivineShield` (not a gained keyword). Season 15 Bonus Keywords: `BonusKeywords.All`,
   `BonusKeywords.Of(unit)` (Mega-Windfury counts as Windfury), `BonusKeywords.Distinct(side)`.
 - Damage: `DealDamage(source, target, amount)` (Divine Shield, Poisonous and Venomous apply; the target dies at the
-  next death phase), `Destroy(target, source)`, `unit.Killer`.
+  next death phase), `Destroy(target, source)`, `unit.Killer`. Resilient halves only the damage an attacked minion takes
+  in the attack (rounded up, twice for a golden minion that prints it); `DealDamage` is never halved.
+- "Once you have space each combat": owed only when the captured board is full and nothing on it came from the source;
+  summon it in `AfterDeathPhase` (after the Reborn copies), once, at `SpaceSummon.RightOf(source, side)` for a minion
+  source (right of it while it stands, else the right end), at the right end for a player-level card, except copies of a
+  minion (Stormpike Strength, Frostwolf Fervor: right of the copied minion). Ancestral
+  Automatons: `AncestralAutomaton.Make(side, golden, creator)` counts the ones summoned this game.
 - Attacks: `GiveImmuneForThisAttack(attacker)` ("Immune while Attacking" for one attack only: Eclipsion Illidari),
   `AttackNow(attacker, target)` (synchronous, out of turn: "summon X to attack the target first"),
   `AttackSoon(attacker)` ("attacks immediately": right after the current attack).
