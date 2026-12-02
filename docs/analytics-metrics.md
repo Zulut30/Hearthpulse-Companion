@@ -419,8 +419,9 @@ and any hidden tribe row, passes the thresholds or a tribe row is hidden (`tribe
 tavern's offers and the panel of Timewarped cards in the overlay, from the newest patch of `mmr=all`
 (`BattlegroundsView.Timewarp`). The slice has a coordinate of its own (the games the tavern opened in), so what it hides
 does not hide the other Battlegrounds views. Its difference from their slices is not checked, only the noise covers
-it: that difference is a count of games without the tavern and has no places, since no other view groups by a tavern
-card.
+it. Known limit (C1 review round 2, m4): when every game with the tavern took exactly one of its cards, the heroes'
+placements of `bg-heroes` minus the picks' placements of the `ALL` rows are the places of the games without the tavern,
+exact without the noise and not under it; the same class as the limit of `bg.comp.records`.
 
 ### `bg.comp.records`: Battlegrounds final comps from records
 
