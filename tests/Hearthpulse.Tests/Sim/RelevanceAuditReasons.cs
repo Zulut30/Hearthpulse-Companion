@@ -181,6 +181,8 @@ internal static class RelevanceAuditReasons
         // Patch 37.2, R11 of the task bgsim-37-2: missing_effect in the pool, no effect can be built from the data.
         ["BG34_Giant_590"] = "Timewarped Festergut: «Summon and get a random Undead Creation» — частей Undead Creation нет в HearthstoneJSON " +
                              "258741, hsbg.cards и API; пробел с 26.11, ни за кем",
+        ["BG25_HERO_100_Buddy"] = "Festergut (напарник Professor Putricide, в таверне с аномалией Bring in the Buddies): тот же текст и тот же " +
+                                  "пробел, что у Timewarped Festergut — частей Undead Creation нет в данных; ни за кем (решение координатора, R11)",
         // Patch 37.2 [рука] (R10 of the card bgsim-37-2): in combat only a card to the hand, a feeder of "whenever a card is
         // added to your hand"; labelled None with a *_TAVERN category, the effect is written by the owner, who then removes the line.
         ["BG37_006"] = "Nonchalant Napper: «Whenever this is attacked, get a random Tavern spell» — фидер «card added to hand» (P3 задачи bgsim-37-2)",

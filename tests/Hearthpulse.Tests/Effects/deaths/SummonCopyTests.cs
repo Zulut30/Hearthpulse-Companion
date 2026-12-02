@@ -95,8 +95,8 @@ public sealed class SummonCopyTests
             Assert.True((m.Mechanics & CardMechanic.Deathrattle) != 0, m.CardId);
             Assert.False(m.Golden);
             Assert.Equal((0, 0), (m.ScriptData1, m.ScriptData2));
-            // Hand-labelled: a pool row, or a token row whose card came back to the pool (Sewer Rat at 37.2).
-            Assert.Contains(CombatRelevance.Find(m.CardId)?.Origin, new Origin?[] { Origin.Pool, Origin.Token });
+            // A pool row, except Sewer Rat: back in the pool at 37.2, its carried hand row is a token row (Relevant, right).
+            Assert.Equal(m.CardId == "BG19_010" ? Origin.Token : Origin.Pool, CombatRelevance.Find(m.CardId)?.Origin);
             Assert.DoesNotContain("DUO", m.CardId, StringComparison.Ordinal);
         });
         // Spot checks against the card data: Sewer Lord 4/6 Beast, Scarlet Skull 2/1 Undead with Reborn.

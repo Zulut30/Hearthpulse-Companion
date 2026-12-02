@@ -7,6 +7,7 @@ the Hearthpulse data API v1 libraries (api-<library>.json, with the current pool
 import json
 import pathlib
 import re
+import sys
 
 TRIBES = {
     "BEAST": "Tribe.Beast",
@@ -101,14 +102,29 @@ class Snapshot:
 
     def library(self, name):
         """An API v1 library's items. An item the API names "blizzard:<dbfId>" (the season's new Timewarped at 258741)
-        gets its HearthstoneJSON card id through the dbfId."""
+        gets its HearthstoneJSON card id through the dbfId, a golden card its normal one; how many, and any dbfId
+        HearthstoneJSON lacks (kept as it is, so no table gets it), go to stderr."""
         if name not in self._libraries:
             path = self.folder / f"api-{name}.json"
             items = json.loads(path.read_text(encoding="utf-8"))["data"] if path.exists() else []
+            resolved, golden, unknown = 0, 0, []
             for item in items:
                 prefix, _, dbf = str(item.get("card_id", "")).partition(":")
-                if prefix == "blizzard" and dbf.isdigit() and int(dbf) in self.by_dbf:
-                    item["card_id"] = self.by_dbf[int(dbf)]["id"]
+                if prefix != "blizzard":
+                    continue
+                card = self.by_dbf.get(int(dbf)) if dbf.isdigit() else None
+                normal = self.by_dbf.get(card.get("battlegroundsNormalDbfId")) if card else None
+                if normal:
+                    golden += 1
+                    card = normal
+                if card:
+                    item["card_id"] = card["id"]
+                    resolved += 1
+                else:
+                    unknown.append(item["card_id"])
+            if resolved or unknown:
+                print(f"bgdata: api-{name}: blizzard:<dbfId> ids resolved {resolved} (golden made normal {golden}), "
+                      f"unknown {len(unknown)}{': ' + ', '.join(unknown) if unknown else ''}", file=sys.stderr)
             self._libraries[name] = items
         return self._libraries[name]
 

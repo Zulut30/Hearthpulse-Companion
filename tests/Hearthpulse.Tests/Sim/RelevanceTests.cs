@@ -82,6 +82,9 @@ public sealed class RelevanceTests
     [InlineData("Whenever a friendly minion gains a <b>Bonus Keyword</b>, gain +3/+4.", true)]
     [InlineData("<b>Mission:</b> Once 18 friendly minions die, your Undead have +10 Attack this game. <i>(18 left!)</i>", true)]
     [InlineData("<b>Mission:</b> Once this takes 20 damage, get a Big Brann Play. <i>(20 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Once 5 friendly minions lose <b>Divine Shield</b>, get two random Magnetic Mechs. <i>(5 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Once 8 spells are cast on this, your Blood Gems give an extra +2/+3 this game. <i>(8 left!)</i>", true)]
+    [InlineData("<b>Mission:</b> Once this deals 60 damage, get a random Tier 7 minion. <i>(60 left!)</i>", true)]
     [InlineData("<b>Mission:</b> Buy 5 cards to <b>Discover</b> a Tier 4 minion. <i>(5 left!)</i>", false)]
     [InlineData("<b>Mission:</b> Once this minion survives combat, get a Triple Reward.", false)]
     public void Unknown_english_cards_use_the_text_heuristic(string text, bool relevant)

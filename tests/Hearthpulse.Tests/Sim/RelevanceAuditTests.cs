@@ -1,5 +1,8 @@
 using System.Text;
+using System.Text.Json;
+using Hearthpulse.Bench;
 using Hearthpulse.Core.Battlegrounds.Effects;
+using Hearthpulse.Core.Cards;
 
 namespace Hearthpulse.Tests.Sim;
 
@@ -183,4 +186,35 @@ public sealed class RelevanceAuditTests
     [InlineData("<b>Taunt</b>. <b>Divine Shield</b>")]
     [InlineData("At the end of your turn, give your Beasts +1/+1.")]
     public void Tavern_and_start_of_combat_text_has_no_sign(string text) => Assert.Empty(RelevanceAudit.TextSigns(text));
+
+    [Theory]
+    [InlineData("""{"battlegroundsTimewarpCard": 1}""", true)] // HearthstoneJSON 258741 writes its flags as 1
+    [InlineData("""{"battlegroundsTimewarpCard": true}""", true)]
+    [InlineData("""{"battlegroundsTimewarpCard": 0}""", false)]
+    [InlineData("""{"battlegroundsTimewarpCard": false}""", false)]
+    [InlineData("""{}""", false)]
+    public void The_matrix_reads_a_hearthstonejson_flag_as_it_is_written(string card, bool set)
+    {
+        // The fixture's Timewarped rows come from these flags (Hearthpulse.Bench simmatrix): a flag read as false drops them.
+        using var doc = JsonDocument.Parse(card);
+        Assert.Equal(set, SnapshotCards.Flag(doc.RootElement, "battlegroundsTimewarpCard"));
+    }
+
+    [Fact]
+    public void The_matrix_resolves_the_apis_blizzard_ids()
+    {
+        // The API named the new Timewarped of 37.2 only "blizzard:<dbfId>" (Timewarped Looter: 136304).
+        var cards = CardDb.Parse("enUS", new MemoryStream(Encoding.UTF8.GetBytes("""
+            [
+              {"id": "BG37_Giant_233", "dbfId": 136304, "name": "Timewarped Looter", "type": "MINION", "battlegroundsPremiumDbfId": 136305},
+              {"id": "BG37_Giant_233_G", "dbfId": 136305, "name": "Timewarped Looter", "type": "MINION", "battlegroundsNormalDbfId": 136304}
+            ]
+            """)));
+
+        Assert.Equal(("BG37_Giant_233", false), (SnapshotCards.Resolve(cards, "blizzard:136304", out var golden)?.Id, golden));
+        Assert.Equal(("BG37_Giant_233", true), (SnapshotCards.Resolve(cards, "blizzard:136305", out golden)?.Id, golden));
+        Assert.Equal(("BG37_Giant_233", false), (SnapshotCards.Resolve(cards, "BG37_Giant_233", out golden)?.Id, golden));
+        Assert.Null(SnapshotCards.Resolve(cards, "blizzard:999999", out _));
+        Assert.Null(SnapshotCards.Resolve(cards, "blizzard:x", out _));
+    }
 }

@@ -547,9 +547,13 @@ Bassgill (S2, с обновлением таблицы релевантност�
   `--patch`). Её несут `CombatRelevance.Patch` и все пять `*Pool.g.cs` (Battlecry, Ghastcoiler, Undead, Minion, Pirate).
 - **Timewarped.** Новые Timewarped сезона API называет только по dbfId (`blizzard:<dbfId>`, 81 карта: 70 существ и
   11 заклинаний), генераторы и матрица раньше их теряли. Теперь `bgdata.Snapshot.library` и `SimMatrix` переводят такие id
-  в id HearthstoneJSON. После этого библиотека API и флаг HearthstoneJSON `battlegroundsTimewarpCard` совпадают:
-  228 существ обеих волн (BG34 и BG37). Строки таблиц и матрицы — их объединение. Флаг помечает и Timewarped прошлого
-  сезона, поэтому пул в матрице берётся из hsbg.cards: его свежий список 02.12 — 71 BG37_Giant и 81 BG34_Giant.
+  в id HearthstoneJSON; золотой dbfId — в обычную карту. Сколько id переведено и какие не нашлись, печатают stderr
+  генераторов и вывод `simmatrix`. После перевода библиотека API и флаг HearthstoneJSON `battlegroundsTimewarpCard`
+  совпадают: 228 существ обеих волн (BG34 и BG37). HearthstoneJSON пишет флаг числом `1`, `simmatrix` читает и так
+  (`SnapshotCards.Flag`). Строки таблиц и матрицы — объединение; `simmatrix` печатает `timewarped: api N, flag M,
+  union K`. Флаг помечает и Timewarped прошлого сезона, поэтому пул в матрице берётся из hsbg.cards: его свежий список
+  02.12 — 71 BG37_Giant и 81 BG34_Giant. Список неполон (нет Timewarped Looter), поэтому Timewarped, которого hsbg.cards
+  не знает, — «пул не подтверждён», а не «вне пула».
 - **Resilient.** У Resilient-существ в HearthstoneJSON 258741 нет механики `RESILIENT` (у Hardy Felhound `mechanics` =
   null). Генераторы берут печатный Resilient из строки ключевых слов английского текста (`bgdata.printed_resilient`):
   Hardy Felhound, Nonchalant Napper, Imp-erial, Timewarped Mosher, Timewarped Bronze Gatekeeper — тот же список, что
@@ -590,14 +594,16 @@ Bassgill (S2, с обновлением таблицы релевантност�
   Deathrattle копируют или призывают. В захвате есть только id зачарования, а в логе 02.12 их нет. Поэтому они стоят в
   `SimCoverage.InputGaps` и в ручной таблице: существо с таким зачарованием даёт бою `missing_input`, а не
   `missing_effect`. Эффект не регистрируется: с ним бой считался бы просчитанным, хотя Deathrattle ничего не призывает.
-- **Матрица** (`simmatrix` 02.12, hsbg.cards обновлён в копии данных): 1892 строки, «Без «вне пула»» — 1520: `no_effect` 1090,
-  `resolved` 69, `implemented` 300, `missing_effect` 58, `missing_input` 3 (зачарования выше), `unknown` 0.
-  Все `missing_effect` с «Пул = да» ждут пакетов:
+- **Матрица** (`simmatrix` 02.12, hsbg.cards обновлён в копии данных): 1892 строки, «Без «вне пула»» — 1585: `no_effect` 1126,
+  `resolved` 75, `implemented` 322, `missing_effect` 59, `missing_input` 3 (зачарования выше), `unknown` 0.
+  Все `missing_effect` не «вне пула» ждут пакетов:
   - P1, 4: Prototype Builder, Auto Assembler, Ancestral Automaton, N'Zoth;
   - P3, 22: 21 существо и Sanctify;
-  - P4, 30 с «Пул = да» (ещё Timewarped Hooktail — «вне пула» по hsbg.cards);
-  - вне списков пакетов — прежний пробел Festergut и Timewarped Festergut: частей Undead Creation нет и в 258741.
-    Timewarped Festergut записан в `KnownGaps`.
+  - P4, 31 (Timewarped Hooktail — «пул не подтверждён»: hsbg.cards его не знает);
+  - вне списков пакетов — прежний пробел Festergut (напарник) и Timewarped Festergut: частей Undead Creation нет и в
+    258741. Оба записаны в `KnownGaps` (решение координатора, R11).
+  - Goldrinn's Blessing до слияния P4 — `implemented` по эффекту Timewarped Goldrinn текста 37.0; резолвер заклинания даёт
+    P4, после слияния матрица перегенерируется.
 - **Аудит** (`RelevanceAuditReasons`). Карты `[рука]` с боевым признаком (Deathrattle/Rally/«is attacked»: 8 у P3, 13 у
   P4) записаны в `KnownGaps` с владельцем; написав эффект, владелец убирает строку. Free Travel Winner, Timewarped
   Assistant, Timewarped Graverobber и Unholy Ritual получили обоснование в `ByCard`. Признак «space» читает и «Once you have
