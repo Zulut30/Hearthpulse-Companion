@@ -39,7 +39,10 @@ public static class BgIcons
         own = name;
     }
 
-    /// <summary>An icon is one picture for UI Automation: the parts it is drawn from stay out of the tree.</summary>
+    /// <summary>
+    /// An icon is one picture for UI Automation: the parts it is drawn from stay out of the tree, and an icon that draws
+    /// nothing (an unknown key, a medal with no data) has no name and is no element of it.
+    /// </summary>
     internal sealed class ImagePeer(Control owner) : ControlAutomationPeer(owner)
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
@@ -48,9 +51,11 @@ public static class BgIcons
 
         protected override IReadOnlyList<AutomationPeer>? GetChildrenCore() => null;
 
-        protected override bool IsContentElementCore() => true;
+        protected override bool IsContentElementCore() => Named;
 
-        protected override bool IsControlElementCore() => true;
+        protected override bool IsControlElementCore() => Named;
+
+        private bool Named => !string.IsNullOrEmpty(AutomationProperties.GetName(Owner));
     }
 }
 
@@ -91,6 +96,29 @@ public sealed class BgIcon : Decorator
 
     protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
 
+    // Transparent, not empty: a tooltip on the icon takes the mouse over its whole box, between the strokes too. An icon
+    // that draws nothing takes no mouse.
+    public override void Render(DrawingContext context)
+    {
+        if (Child is not null)
+        {
+            context.FillRectangle(Brushes.Transparent, new Rect(Bounds.Size));
+        }
+    }
+
+    // The name comes from Loc when built: a language switch rebuilds it while the icon is in a window.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged += Build;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Loc.Instance.LanguageChanged -= Build;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -124,6 +152,7 @@ public sealed class BgIcon : Decorator
         }
 
         Child = icon is not null && Muted ? Struck(icon) : icon;
+        InvalidateVisual();
         BgIcons.Label(this, ref _ownName, name);
     }
 
@@ -225,6 +254,18 @@ public sealed class TribeMedallion : Decorator
 
     protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
 
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged += Build;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Loc.Instance.LanguageChanged -= Build;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -299,6 +340,19 @@ public sealed class TierMark : Decorator
 
     protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
 
+    // The ribbon's words and the name come from Loc when built: a language switch rebuilds them while the mark is in a window.
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        Loc.Instance.LanguageChanged += Build;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        Loc.Instance.LanguageChanged -= Build;
+        base.OnDetachedFromVisualTree(e);
+    }
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -335,7 +389,8 @@ public sealed class TierMark : Decorator
 
         root.Children.Add(Medal(size, graded));
         Child = root;
-        var name = graded ? Loc.F("Overlay.BgIcon.Mark", Letter, Value ?? string.Empty) : Value ?? string.Empty;
+        var name = graded ? Loc.F("Overlay.BgIcon.Mark", Letter, Value ?? string.Empty)
+            : string.IsNullOrEmpty(Value) ? string.Empty : Loc.F("Overlay.BgIcon.MarkNoData", Value);
         BgIcons.Label(this, ref _ownName, name);
     }
 

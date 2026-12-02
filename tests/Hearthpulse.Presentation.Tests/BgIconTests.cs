@@ -127,12 +127,78 @@ public sealed class BgIconTests
             Assert.Same(app.FindResource("Surface4"), Descendants<Scallop>(ungraded).Single().Fill);
             Assert.Contains(Descendants<TextBlock>(ungraded), t => t.Text == "–" && ReferenceEquals(t.Foreground, app.FindResource("Muted")));
             Assert.True(ungraded.DesiredSize.Width >= width);
-            Assert.Equal(Loc.T("Overlay.Badge.NoDataYet"), AutomationProperties.GetName(ungraded));
+            Assert.Equal(Loc.F("Overlay.BgIcon.MarkNoData", Loc.T("Overlay.Badge.NoDataYet")), AutomationProperties.GetName(ungraded));
         }
 
         var best = Laid(new TierMark { Size = TierMarkSize.Large, Letter = "A", Value = "4,01", Best = true });
         Assert.Contains(Descendants<Border>(best), b => ReferenceEquals(b.BorderBrush, app.FindResource("BestEdge")));
         Assert.Contains(Descendants<TextBlock>(best), t => t.Text == Loc.T("Overlay.Badge.BestPick"));
+    });
+
+    /// <summary>
+    /// Review U0 m3-m5, QA U0 Q3-Q4: the words follow a language switch while the icon is in a window and stop once it
+    /// leaves; the icon takes the mouse over its whole box, between a ring's strokes too; an icon that draws nothing, or a
+    /// medal with no data at all, is no element of the automation tree; the tier number is 14 on the leaderboard's shield
+    /// (31) and 10 on a minion's (19), raised 2 over the point.
+    /// </summary>
+    [Fact]
+    public void Wpf_icons_follow_the_language_take_the_mouse_and_stay_out_of_the_tree_when_empty() => WpfThread.RunThemed(() =>
+    {
+        var app = Application.Current;
+        try
+        {
+            Loc.Instance.SetLanguage(Loc.Russian);
+            var tribe = Laid(new BgIcon { Tribe = "BEAST" });
+            var medallion = Laid(new TribeMedallion { Tribe = "DRAGON", Missing = true });
+            var best = Laid(new TierMark { Size = TierMarkSize.Large, Letter = "A", Value = "4,01", Best = true });
+            FrameworkElement[] icons = [tribe, medallion, best];
+            string Ribbon() => Descendants<TextBlock>(Descendants<Border>(best).Single(b => ReferenceEquals(b.Background, app.FindResource("PrimaryFill")))).Last().Text;
+            (string, string, string, string) Words() => (AutomationProperties.GetName(tribe), AutomationProperties.GetName(medallion), AutomationProperties.GetName(best), Ribbon());
+            var russian = Words();
+            foreach (var icon in icons)
+            {
+                icon.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+            }
+
+            Loc.Instance.SetLanguage(Loc.English);
+            var english = Words();
+            Assert.Equal((BgIconSet.Name("tribe", "BEAST"), Loc.F("Overlay.BgIcon.Missing", BgIconSet.Name("tribe", "DRAGON")), Loc.F("Overlay.BgIcon.Mark", "A", "4,01"),
+                Loc.T("Overlay.Badge.BestPick")), english);
+            Assert.NotEqual(russian, english);
+
+            // Out of the window they no longer listen: the app-wide event keeps no closed window.
+            foreach (var icon in icons)
+            {
+                icon.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+            }
+
+            Loc.Instance.SetLanguage(Loc.Russian);
+            Assert.Equal(english, Words());
+        }
+        finally
+        {
+            Loc.Instance.SetLanguage(Loc.English);
+        }
+
+        // A ring is hollow, yet a tooltip on it holds in the middle; an unknown key takes no room and no mouse.
+        Assert.NotNull(VisualTreeHelper.HitTest(Laid(new BgIcon { Keyword = "REBORN", Size = 24 }), new Point(12, 12)));
+        Assert.NotNull(VisualTreeHelper.HitTest(Laid(new BgIcon { Keyword = "STEALTH", Size = 16 }), new Point(8, 8)));
+        Assert.Null(VisualTreeHelper.HitTest(Laid(new BgIcon { Tribe = "TOTEM" }), new Point(0, 0)));
+
+        bool Element(FrameworkElement e) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) is { } peer && peer.IsControlElement() && peer.IsContentElement();
+        Assert.True(Element(Laid(new BgIcon { Tribe = "BEAST" })));
+        Assert.True(Element(Laid(new TierMark { Size = TierMarkSize.Small, Value = Loc.T("Overlay.Badge.NoData") })));
+        Assert.False(Element(Laid(new BgIcon { Keyword = "BEAST" })));
+        Assert.False(Element(Laid(new BgIcon())));
+        Assert.False(Element(Laid(new TribeMedallion { Tribe = "TOTEM" })));
+        Assert.False(Element(Laid(new TierMark { Size = TierMarkSize.Medium })));
+
+        foreach (var (height, key, size) in new[] { (31.0, "FontSizeLead", 14.0), (19.0, "FontSizeMicro", 10.0) })
+        {
+            var number = Assert.IsType<TextBlock>(Assert.IsType<Grid>(Laid(new BgIcon { Tier = 3, Size = height }).Child).Children[1]);
+            Assert.Equal((size, size), ((double)app.FindResource(key), number.FontSize));
+            Assert.Equal(new Thickness(0, 0, 0, 2), number.Margin);
+        }
     });
 
     /// <summary>The keyword colours are the game's: no preset of the WPF theme engine moves them, nor the triple glow.</summary>

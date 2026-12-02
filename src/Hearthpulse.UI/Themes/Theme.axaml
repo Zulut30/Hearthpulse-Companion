@@ -510,7 +510,16 @@
                  (keys start with Keyword or Tier, which the theme engine leaves alone). Same as the WPF tokens. -->
             <Color x:Key="KeywordShieldColor">#FFE27A</Color>
             <SolidColorBrush x:Key="KeywordShield" Color="{StaticResource KeywordShieldColor}" />
-            <SolidColorBrush x:Key="KeywordShieldFill" Color="#40FFE27A" />
+            <Color x:Key="KeywordShieldTintColor">#1AFFE27A</Color>
+            <Color x:Key="KeywordShieldEdgeColor">#B3FFE27A</Color>
+            <!-- The bubble's glass: a faint tint over the portrait, thickening to gold toward its edge -->
+            <RadialGradientBrush x:Key="KeywordShieldFill">
+                <GradientStop Color="{StaticResource KeywordShieldTintColor}" Offset="0" />
+                <GradientStop Color="{StaticResource KeywordShieldTintColor}" Offset="0.6" />
+                <GradientStop Color="{StaticResource KeywordShieldEdgeColor}" Offset="1" />
+            </RadialGradientBrush>
+            <!-- The bubble's highlight: a warm white glint -->
+            <SolidColorBrush x:Key="KeywordShieldGlint" Color="#F2FFF8E0" />
             <SolidColorBrush x:Key="KeywordTaunt" Color="#C9C7C2" />
             <SolidColorBrush x:Key="KeywordTauntFill" Color="#D9474542" />
             <SolidColorBrush x:Key="KeywordWindfury" Color="#D9E8F5FF" />

@@ -11,7 +11,8 @@ namespace Hearthpulse.App;
 /// TASK-2026-12-02 AC2 and AC8) on a made-up lobby: <c>overlay-bg-badges</c> and <c>-bg-badges-duos</c> (the tier shield of
 /// every player still in, the player's own too, a tribe medallion where a fight showed one, faded for a board seen three
 /// turns ago, nothing for a player out or without a tier), <c>overlay-lobby-popup</c> (a board of seven tokens, one per
-/// keyword effect, Mega-Windfury on a golden minion) and <c>-lobby-popup-old</c> (a board seen four turns ago, low health).
+/// keyword effect, Windfury beside Mega-Windfury on a golden minion) and <c>-lobby-popup-old</c> (a board seen four
+/// turns ago with Poisonous and Stealth, low health).
 /// The popup frames come with a crop of the popup at twice its size. Same scenes as the Avalonia ones.
 /// </summary>
 public partial class App
@@ -52,8 +53,9 @@ public partial class App
 
     /// <summary>
     /// The made-up lobby on turn 9: the player third with three quilboar; first place's board seen last turn with every
-    /// keyword effect (quilboar, two of seven), second place's murlocs seen on turn 5, fourth place never fought, fifth a
-    /// board of no shared tribe, sixth with no tier read yet, two players out.
+    /// keyword effect but Stealth, Windfury beside a golden Mega-Windfury (quilboar, three of seven); second place's murlocs
+    /// seen on turn 5 (Taunt, Poisonous, Stealth); fourth place never fought, fifth a board of no shared tribe, sixth with
+    /// no tier read yet, two players out.
     /// </summary>
     private static LiveSnapshot LeaderboardSnapshot(CardDb cards, bool duos)
     {
@@ -66,13 +68,13 @@ public partial class App
         [
             M("BG21_004", 4, 6, 5, "TAUNT"),
             M("BG28_583", 4, 6, 4, "DIVINE_SHIELD"),
+            M("BG20_104", 2, 7, 4, "WINDFURY"),
             M("BG20_104", 4, 14, 4, "WINDFURY", "MEGA_WINDFURY") with { Golden = true },
             M("BG25_009", 8, 1, 5, "REBORN"),
             M("BG33_318", 1, 10, 5, "VENOMOUS"),
-            M("BG34_604", 1, 10, 4, "STEALTH"),
             M("BG26_175", 8, 8, 6, "TAUNT", "DIVINE_SHIELD", "REBORN"),
         ];
-        IReadOnlyList<BgMinion> murlocs = [M("BG29_300", 2, 6, 2, "TAUNT"), M("BG33_318", 1, 10, 5, "POISONOUS"), M("BG29_300", 2, 6, 2)];
+        IReadOnlyList<BgMinion> murlocs = [M("BG29_300", 2, 6, 2, "TAUNT"), M("BG33_318", 1, 10, 5, "POISONOUS"), M("BG29_300", 2, 6, 2, "STEALTH")];
         IReadOnlyList<BgMinion> mixed = [M("BG21_004", 4, 6, 5), M("BG28_583", 4, 6, 4), M("BG25_009", 8, 1, 5)];
         IReadOnlyList<BgMinion> mine = [M("BG28_583", 4, 6, 4), M("BG20_104", 2, 7, 4), M("BG20_104", 2, 7, 4), M("BG25_016", 3, 4, 4)];
 

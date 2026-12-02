@@ -66,10 +66,15 @@ public sealed class BgBadgesMarkupTests
         Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tribe") == "{Binding TribeKey}");
         Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tier") == "{Binding Tier}" && (string?)e.Attribute("Size") == "19");
         Assert.Contains(elements, e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Text") == "{Binding Tribe}");
-        var shown = elements.SelectMany(e => e.Attributes()).Where(a => a.Name.LocalName is "Visibility" or "IsVisible").Select(a => a.Value).ToList();
-        foreach (var keyword in new[] { "Taunt", "DivineShield", "Windfury", "MegaWindfury", "Reborn", "Poisonous", "Venomous", "Stealth" })
+        // Each effect shows on its own keyword's flag and on no other (a swapped pair of bindings fails here).
+        foreach (var (effect, keyword) in new[]
+                 {
+                     ("TauntShield", "Taunt"), ("ShieldBubble", "DivineShield"), ("WindSwirls", "Windfury"), ("MegaSwirls", "MegaWindfury"),
+                     ("RebornHaze", "Reborn"), ("PoisonDrop", "Poisonous"), ("VenomDrop", "Venomous"), ("StealthVeil", "Stealth"),
+                 })
         {
-            Assert.Contains(shown, v => Regex.IsMatch(v, @"^\{Binding " + keyword + @"\b", RegexOptions.None, TimeSpan.FromSeconds(1)));
+            var shown = Assert.Single(elements, e => NameOf(e) == effect).Attributes().Single(a => a.Name.LocalName is "Visibility" or "IsVisible").Value;
+            Assert.True(Regex.IsMatch(shown, @"^\{Binding " + keyword + @"(\}|,)", RegexOptions.None, TimeSpan.FromSeconds(1)), $"{effect}: {shown}");
         }
     }
 

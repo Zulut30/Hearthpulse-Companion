@@ -27,23 +27,41 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
 
-            <!-- Windfury's swirls on one side of a token: 16 x 40 at the middle of the portrait, over its rim by 5 -->
-            <Style x:Key="WindSwirl" TargetType="Path">
-                <Setter Property="Width" Value="16" />
-                <Setter Property="Height" Value="40" />
-                <Setter Property="VerticalAlignment" Value="Top" />
-                <Setter Property="Margin" Value="0,20,0,0" />
-                <Setter Property="Stroke" Value="{StaticResource KeywordWindfury}" />
-                <Setter Property="StrokeThickness" Value="2" />
+            <!-- Windfury: a curl of air on each side of a token, its tail down the portrait's rim and the curl over it (14 x 24);
+                 Mega-Windfury: two curls a side (14 x 48) and a sparkle. Each line is drawn twice, a dark Ink edge under the pale
+                 line, so it reads over any portrait at any overlay scale -->
+            <StreamGeometry x:Key="WindCurl">M5.5,23 C3,20 2.5,15 2.5,8 A4.5,4.5 0 0 1 11.5,8 A3.3,3.3 0 0 1 5.67,10.12</StreamGeometry>
+            <StreamGeometry x:Key="WindCurlPair">M5.5,23 C3,20 2.5,15 2.5,8 A4.5,4.5 0 0 1 11.5,8 A3.3,3.3 0 0 1 5.67,10.12 M5.5,47 C3,44 2.5,39 2.5,32 A4.5,4.5 0 0 1 11.5,32 A3.3,3.3 0 0 1 5.67,34.12</StreamGeometry>
+            <Style x:Key="WindEdge" TargetType="Path">
+                <Setter Property="Width" Value="14" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="Stroke" Value="{StaticResource Ink}" />
+                <Setter Property="StrokeThickness" Value="4.5" />
                 <Setter Property="StrokeStartLineCap" Value="Round" />
                 <Setter Property="StrokeEndLineCap" Value="Round" />
+                <Setter Property="StrokeLineJoin" Value="Round" />
+            </Style>
+            <Style x:Key="WindLine" TargetType="Path" BasedOn="{StaticResource WindEdge}">
+                <Setter Property="Stroke" Value="{StaticResource KeywordWindfury}" />
+                <Setter Property="StrokeThickness" Value="2.5" />
+            </Style>
+            <!-- The right side: the left curls mirrored -->
+            <Style x:Key="WindMirror" TargetType="Grid">
+                <Setter Property="HorizontalAlignment" Value="Right" />
+                <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+                <Setter Property="RenderTransform">
+                    <Setter.Value>
+                        <ScaleTransform ScaleX="-1" />
+                    </Setter.Value>
+                </Setter>
             </Style>
 
-            <!-- A minion of the last seen board (design 1.4): a 72 x 92 cell, bottom up Taunt's stone shield, the portrait,
-                 Reborn's haze, Stealth's veil, the Divine Shield bubble, the swirls of Windfury (two a side) or
-                 Mega-Windfury (three), then the tier shield, the poison drop (hollow: Venomous), attack and health -->
+            <!-- A minion of the last seen board (design 1.4): a 72 x 92 cell with 2 between cells (7 x 72 + 6 x 2 fill the plate's
+                 516), bottom up Taunt's stone shield, the portrait (a golden minion: a solid TierS rim), Reborn's haze, Stealth's
+                 veil, the Divine Shield bubble, the curls of Windfury or Mega-Windfury, then the tier shield, the poison drop
+                 (hollow: Venomous), attack and health -->
             <DataTemplate x:Key="PopupMinionTemplate" DataType="{x:Type o:LobbyMinion}">
-                <Grid x:Name="Token" Width="72" Height="92" AutomationProperties.Name="{Binding Spoken}">
+                <Grid x:Name="Token" Width="72" Height="92" Margin="1,0" AutomationProperties.Name="{Binding Spoken}">
                     <Path x:Name="TauntShield" Width="70" Height="86" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Top" Data="M4,14 Q4,4 14,4 H56 Q66,4 66,14 V52 Q66,70 35,84 Q4,70 4,52 Z"
                           Fill="{StaticResource KeywordTauntFill}" Stroke="{StaticResource KeywordTaunt}" StrokeThickness="2"
                           Visibility="{Binding Taunt, Converter={StaticResource Vis}}" />
@@ -57,35 +75,48 @@
                     <Rectangle x:Name="StealthVeil" Width="60" Height="72" RadiusX="30" RadiusY="30" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0"
                                Fill="{StaticResource KeywordStealthVeil}" Stroke="{StaticResource KeywordStealth}" StrokeThickness="1.5" StrokeDashArray="1,2"
                                Visibility="{Binding Stealth, Converter={StaticResource Vis}}" />
+                    <!-- Divine Shield: a glass bubble 68 x 80 around the 60 x 72 portrait, gold thickening toward its thin bright edge, a
+                         glint arcing over its top left and a spark at its bottom right. A golden minion's rim hugs the portrait, solid,
+                         without glass or glint -->
                     <Grid x:Name="ShieldBubble" Visibility="{Binding DivineShield, Converter={StaticResource Vis}}">
-                        <Ellipse Width="66" Height="78" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,1,0,0"
-                                 Fill="{StaticResource KeywordShieldFill}" Stroke="{StaticResource KeywordShield}" StrokeThickness="2" />
-                        <Ellipse Width="14" Height="8" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="16,12,0,0" Fill="{StaticResource Sheen}" Opacity="0.5"
-                                 RenderTransformOrigin="0.5,0.5">
-                            <Ellipse.RenderTransform>
-                                <RotateTransform Angle="-30" />
-                            </Ellipse.RenderTransform>
-                        </Ellipse>
+                        <Ellipse Width="68" Height="80" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                 Fill="{StaticResource KeywordShieldFill}" Stroke="{StaticResource KeywordShield}" StrokeThickness="1.5" />
+                        <Path HorizontalAlignment="Left" VerticalAlignment="Top" Data="M8.75,28.03 A29,35 0 0 1 33.47,5.13" Stroke="{StaticResource KeywordShieldGlint}"
+                              StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                        <Ellipse Width="4" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="52,60,0,0" Fill="{StaticResource KeywordShieldGlint}" />
                     </Grid>
-                    <Grid x:Name="WindSwirls" Visibility="{Binding Windfury, Converter={StaticResource Vis}}">
-                        <Path Style="{StaticResource WindSwirl}" HorizontalAlignment="Left" Data="M8,0 C0,10 0,30 8,40 M12,8 C6,16 6,24 12,32" />
-                        <Path Style="{StaticResource WindSwirl}" HorizontalAlignment="Right" Data="M8,0 C16,10 16,30 8,40 M4,8 C10,16 10,24 4,32" />
+                    <Grid x:Name="WindSwirls" Height="24" VerticalAlignment="Top" Margin="0,24,0,0" Visibility="{Binding Windfury, Converter={StaticResource Vis}}">
+                        <Path Style="{StaticResource WindEdge}" Data="{StaticResource WindCurl}" />
+                        <Path Style="{StaticResource WindLine}" Data="{StaticResource WindCurl}" />
+                        <Grid Style="{StaticResource WindMirror}">
+                            <Path Style="{StaticResource WindEdge}" Data="{StaticResource WindCurl}" />
+                            <Path Style="{StaticResource WindLine}" Data="{StaticResource WindCurl}" />
+                        </Grid>
                     </Grid>
                     <Grid x:Name="MegaSwirls" Visibility="{Binding MegaWindfury, Converter={StaticResource Vis}}">
-                        <Path Style="{StaticResource WindSwirl}" HorizontalAlignment="Left" Data="M8,0 C0,10 0,30 8,40 M12,8 C6,16 6,24 12,32 M16,14 C12.5,18 12.5,22 16,26" />
-                        <Path Style="{StaticResource WindSwirl}" HorizontalAlignment="Right" Data="M8,0 C16,10 16,30 8,40 M4,8 C10,16 10,24 4,32 M0,14 C3.5,18 3.5,22 0,26" />
+                        <Grid Height="48" VerticalAlignment="Top" Margin="0,16,0,0">
+                            <Path Style="{StaticResource WindEdge}" Data="{StaticResource WindCurlPair}" />
+                            <Path Style="{StaticResource WindLine}" Data="{StaticResource WindCurlPair}" />
+                            <Grid Style="{StaticResource WindMirror}">
+                                <Path Style="{StaticResource WindEdge}" Data="{StaticResource WindCurlPair}" />
+                                <Path Style="{StaticResource WindLine}" Data="{StaticResource WindCurlPair}" />
+                            </Grid>
+                        </Grid>
+                        <Path x:Name="MegaSpark" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
+                              Data="M7,0 Q8,6 14,7 Q8,8 7,14 Q6,8 0,7 Q6,6 7,0 Z" Fill="{StaticResource KeywordWindfury}" Stroke="{StaticResource Ink}" StrokeThickness="1"
+                              StrokeLineJoin="Round" />
                     </Grid>
                     <o:BgIcon Tier="{Binding Tier}" Size="19" HorizontalAlignment="Left" VerticalAlignment="Top" />
                     <Path x:Name="PoisonDrop" Width="14" Height="18" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2" Data="M7,0 C7,0 14,9 14,12 A7,6 0 1 1 0,12 C0,9 7,0 7,0 Z"
                           Fill="{StaticResource KeywordPoison}" Stroke="{StaticResource Ink}" StrokeThickness="1.5" Visibility="{Binding Poisonous, Converter={StaticResource Vis}}" />
                     <Path x:Name="VenomDrop" Width="14" Height="18" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2" Data="M7,0 C7,0 14,9 14,12 A7,6 0 1 1 0,12 C0,9 7,0 7,0 Z"
                           Fill="{DynamicResource OverlayBadgeShade}" Stroke="{StaticResource KeywordPoison}" StrokeThickness="2" Visibility="{Binding Venomous, Converter={StaticResource Vis}}" />
-                    <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" MinWidth="22" Height="22" CornerRadius="11" Padding="4,0"
+                    <Border x:Name="AttackBadge" HorizontalAlignment="Left" VerticalAlignment="Bottom" MinWidth="22" Height="22" CornerRadius="11" Padding="4,0"
                             Background="{DynamicResource OverlayBadgeShade}" BorderBrush="{StaticResource TierS}" BorderThickness="1">
                         <TextBlock Text="{Binding Attack}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" Foreground="{StaticResource TierS}"
                                    Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" MinWidth="22" Height="22" CornerRadius="11" Padding="4,0"
+                    <Border x:Name="HealthBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom" MinWidth="22" Height="22" CornerRadius="11" Padding="4,0"
                             Background="{DynamicResource OverlayBadgeShade}" BorderBrush="{StaticResource Negative}" BorderThickness="1">
                         <TextBlock Text="{Binding Health}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" Foreground="{StaticResource Negative}"
                                    Typography.NumeralAlignment="Tabular" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -216,7 +247,7 @@
             <Border Margin="0,8,0,0" Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource GrooveEdge}" BorderThickness="1"
                     CornerRadius="{StaticResource RadiusMedium}" Padding="8,8,8,4">
                 <Grid MinHeight="48">
-                    <ItemsControl x:Name="Board" ItemsSource="{Binding Board}" ItemTemplate="{StaticResource PopupMinionTemplate}" ItemsPanel="{StaticResource HRow}"
+                    <ItemsControl x:Name="Board" Margin="-1,0" ItemsSource="{Binding Board}" ItemTemplate="{StaticResource PopupMinionTemplate}" ItemsPanel="{StaticResource HRow}"
                                   HorizontalAlignment="Center" Visibility="{Binding Board, Converter={StaticResource Vis}}">
                         <ItemsControl.Style>
                             <Style TargetType="ItemsControl">

@@ -232,7 +232,9 @@ public sealed class LobbyPopupTests
 
     /// <summary>
     /// The WPF popup as drawn (AC8): the header's numbers and plate, the fight dots 10 across, the tribe icon, and on the
-    /// plate one token 72 x 92 per minion, each showing exactly the effects of its keywords and nothing for one without.
+    /// plate one token 72 x 92 per minion, 2 apart, each showing exactly the effects of its keywords and nothing for one
+    /// without. Both rows of the made-up board are drawn, so an effect bound to another keyword's flag (the full drop to
+    /// Venomous, the hollow one to Poisonous) fails.
     /// </summary>
     [Fact]
     public void Wpf_popup_draws_each_token_with_exactly_its_keyword_effects() => WpfThread.RunThemed(() =>
@@ -245,21 +247,43 @@ public sealed class LobbyPopupTests
         model.HoverLeaderboard(4);
 
         var panel = new Hearthpulse.App.Overlay.LobbyPopupPanel { DataContext = model };
-        panel.Measure(new System.Windows.Size(1920, 1080));
-        panel.Arrange(new System.Windows.Rect(panel.DesiredSize));
-        var frame = new System.Windows.Threading.DispatcherFrame();
-        _ = System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
-        System.Windows.Threading.Dispatcher.PushFrame(frame);
-        panel.UpdateLayout();
+        List<System.Windows.Controls.Grid> Lay()
+        {
+            panel.Measure(new System.Windows.Size(1920, 1080));
+            panel.Arrange(new System.Windows.Rect(panel.DesiredSize));
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            _ = System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            panel.UpdateLayout();
+            return Descendants<System.Windows.Controls.Grid>(panel).Where(g => g.Name == "Token").ToList();
+        }
 
+        var tokens = Lay();
         Assert.Equal(560, panel.ActualWidth, 6);
-        var tokens = Descendants<System.Windows.Controls.Grid>(panel).Where(g => g.Name == "Token").ToList();
         Assert.Equal(7, tokens.Count);
         Assert.All(tokens, t => Assert.Equal((72.0, 92.0), (t.ActualWidth, t.ActualHeight)));
         string[] effects = ["TauntShield", "ShieldBubble", "WindSwirls", "MegaSwirls", "RebornHaze", "PoisonDrop", "VenomDrop", "StealthVeil"];
         string[] Effects(System.Windows.FrameworkElement token) =>
             effects.Where(name => Shown(Descendants<System.Windows.FrameworkElement>(token).Single(e => e.Name == name), token)).ToArray();
         Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindSwirls"], ["MegaSwirls"], ["MegaSwirls"], ["RebornHaze"]], tokens.Select(Effects));
+
+        // Seven tokens fill the plate's 516 with 2 between them, so the health of one never touches the next one's attack.
+        System.Windows.FrameworkElement Badge(System.Windows.FrameworkElement token, string name) => Descendants<System.Windows.FrameworkElement>(token).Single(e => e.Name == name);
+        double Left(System.Windows.FrameworkElement e) => e.TranslatePoint(default, panel).X;
+        Assert.All(tokens.Zip(tokens.Skip(1)), pair =>
+        {
+            Assert.Equal(74, Left(pair.Second) - Left(pair.First), 3);
+            var health = Badge(pair.First, "HealthBadge");
+            Assert.True(Left(Badge(pair.Second, "AttackBadge")) - (Left(health) + health.ActualWidth) >= 2 - 0.001);
+        });
+        Assert.True(Left(tokens[0]) >= 0 && Left(tokens[^1]) + 72 <= panel.ActualWidth);
+
+        // The bubble of Divine Shield stands off the portrait (68 x 80 around 60 x 72) with a glint; a golden minion's rim
+        // is the portrait's own border.
+        var bubble = Descendants<System.Windows.Shapes.Ellipse>(Badge(tokens[2], "ShieldBubble")).First();
+        Assert.Equal((68.0, 80.0), (bubble.ActualWidth, bubble.ActualHeight));
+        Assert.Contains(Descendants<System.Windows.Shapes.Shape>(Badge(tokens[2], "ShieldBubble")),
+            s => ReferenceEquals(s.Fill ?? s.Stroke, System.Windows.Application.Current.FindResource("KeywordShieldGlint")));
         // The tier shield on every token, named for UI Automation, as is the token itself.
         Assert.All(tokens, t => Assert.Equal(1, Descendants<Hearthpulse.App.Overlay.BgIcon>(t).Single().Tier));
         Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", System.Windows.Automation.AutomationProperties.GetName(tokens[5]));
@@ -278,6 +302,15 @@ public sealed class LobbyPopupTests
         Assert.All(dots, d => Assert.Equal((10.0, 10.0), (d.ActualWidth, d.ActualHeight)));
         Assert.Contains(Descendants<Hearthpulse.App.Overlay.BgIcon>(panel), i => i.Tribe == "ELEMENTAL" && Shown(i, panel));
         Assert.Contains("Elementals: 2 of 7", texts);
+
+        // The rest of the board: the full drop, the hollow one, the full one over both poisons, the veil, a golden minion
+        // with three effects in a gold rim.
+        model.Update(Live(View([Bob with { LastBoard = KeywordBoard().Skip(7).ToList() }])), Cards, new AppSettings(), null);
+        model.HoverLeaderboard(4);
+        tokens = Lay();
+        Assert.Equal([["PoisonDrop"], ["VenomDrop"], ["PoisonDrop"], ["StealthVeil"], ["TauntShield", "ShieldBubble", "RebornHaze"]], tokens.Select(Effects));
+        var rings = tokens.Select(t => Descendants<System.Windows.Controls.Border>(t).Single(b => b.Name == "Ring").BorderBrush).ToList();
+        Assert.Equal([false, false, false, false, true], rings.Select(r => ReferenceEquals(r, System.Windows.Application.Current.FindResource("TierS"))));
     });
 
     /// <summary>Shown in <paramref name="root"/> as laid out: neither the element nor a parent up to it is collapsed (IsVisible needs a window).</summary>

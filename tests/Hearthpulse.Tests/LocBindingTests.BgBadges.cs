@@ -152,6 +152,15 @@ public sealed partial class LocBindingTests
             string[] effects = ["TauntShield", "ShieldBubble", "WindSwirls", "MegaSwirls", "RebornHaze", "PoisonDrop", "VenomDrop", "StealthVeil"];
             string[] Shown(Control token) => effects.Where(name => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name).IsEffectivelyVisible).ToArray();
             Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindSwirls"], ["MegaSwirls"], ["RebornHaze", "StealthVeil"], ["PoisonDrop"]], tokens.Select(Shown));
+            // Seven tokens fill the plate's 516 with 2 between them: the health of one never touches the next one's attack.
+            Control Part(Control token, string name) => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+            double Left(Control c) => c.TranslatePoint(default, panel)!.Value.X;
+            Assert.All(tokens.Zip(tokens.Skip(1)), pair =>
+            {
+                Assert.Equal(74, Left(pair.Second) - Left(pair.First), 3);
+                var health = Part(pair.First, "HealthBadge");
+                Assert.True(Left(Part(pair.Second, "AttackBadge")) - (Left(health) + health.Bounds.Width) >= 2 - 0.001);
+            });
             Assert.All(tokens, t => Assert.Equal(2, t.GetVisualDescendants().OfType<BgIcon>().Single().Tier));
             Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", AutomationProperties.GetName(tokens[4]));
             // Three turns old: the board fades.
@@ -173,6 +182,16 @@ public sealed partial class LocBindingTests
             Assert.All(dots, d => Assert.Equal((10.0, 10.0), (d.Bounds.Width, d.Bounds.Height)));
             Assert.Contains(panel.GetVisualDescendants().OfType<BgIcon>(), i => i.Tribe == "MURLOC" && i.IsEffectivelyVisible);
             Assert.Contains(texts, t => t.Text == "Murlocs: 7 of 7");
+
+            // One keyword a token, so each effect is tied to its own flag: the hollow drop only for Venomous, the full one only
+            // for Poisonous, the veil only for Stealth, the haze only for Reborn.
+            bob = bob with { LastBoard = [M("V", "VENOMOUS"), M("P", "POISONOUS"), M("S", "STEALTH"), M("R", "REBORN")] };
+            model.Update(LiveSnapshot.Empty with { Battlegrounds = view with { Opponents = [bob] }, InGame = true, HearthstoneRunning = true }, BadgeCards, new AppSettings(), null);
+            model.HoverLeaderboard(1);
+            Dispatcher.UIThread.RunJobs();
+            panel.UpdateLayout();
+            tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
+            Assert.Equal([["VenomDrop"], ["PoisonDrop"], ["StealthVeil"], ["RebornHaze"]], tokens.Select(Shown));
         }
         finally
         {
