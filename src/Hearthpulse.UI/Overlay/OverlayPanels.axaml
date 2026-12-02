@@ -199,12 +199,16 @@
         </Border>
     </DataTemplate>
 
+    <!-- A tavern tier tab of the minion pool ("bg-minion-pool"): filled = the tier on show, a gold ring = the player's own
+         tier while another shows, faded = a tier this lobby does not have (styles: OverlayPanelStyles.axaml) -->
     <DataTemplate x:Key="TierTemplate" x:DataType="o:TierButton">
-        <Button Classes="bare tierChip" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}"
+        <Button Classes="bare tierChip" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}" Classes.locked="{Binding Locked}"
                 Command="{Binding $parent[o:OverlayView].((o:OverlayViewModel)DataContext).SelectTier}" CommandParameter="{Binding Tier}"
-                Margin="0,0,3,0" Focusable="False" ToolTip.Tip="{i:Loc Overlay.Bar.TierTip}">
-            <Border Name="Chip" Width="24" Height="24" CornerRadius="12" BorderThickness="1.5">
-                <TextBlock Name="Num" Text="{Binding Tier}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                IsEnabled="{Binding !Locked}" Margin="0,0,4,0" Focusable="False" Cursor="Hand" AutomationProperties.Name="{Binding Name}"
+                ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding Tip, Converter={StaticResource Truthy}}" ToolTip.ShowOnDisabled="True">
+            <Border Name="Chip" CornerRadius="16" BorderThickness="2">
+                <TextBlock Name="Num" Text="{Binding Tier}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
         </Button>
     </DataTemplate>
@@ -352,10 +356,12 @@
     </DataTemplate>
 
     <!-- Tier list card: every card the same size; hover opens one large render right against it (CardPreview) -->
+    <!-- A minion of the pool: the card render at 120 x 182 (256:388), 84 x 127 in a compact panel (sizes in the
+         Panel.poolCard styles, so compact can override them) -->
     <DataTemplate x:Key="BrowserCardTemplate" x:DataType="o:BrowserCard">
-        <Panel Width="84" Height="116" Margin="1" Background="Transparent"
+        <Panel Classes="poolCard" Margin="2" Background="Transparent" AutomationProperties.Name="{Binding Name}"
                c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Placement="Adjacent">
-            <Image i:CardArt.BattlegroundsCard="{Binding CardId}" Width="84" Height="116" Stretch="Uniform" />
+            <Image i:CardArt.BattlegroundsCard="{Binding CardId}" Stretch="Uniform" />
         </Panel>
     </DataTemplate>
 

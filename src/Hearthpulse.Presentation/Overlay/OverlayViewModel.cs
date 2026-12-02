@@ -266,6 +266,7 @@ public sealed partial class OverlayViewModel : Observable
             SelectedTier = SelectedTier == tier ? 0 : tier;
             RebuildBrowser();
             RebuildTiers();
+            RefreshPool();
         });
         FinishLayout = new RelayCommand(() => LayoutEditing = false);
         ResetLayout = new RelayCommand(() => ResetLayoutRequested?.Invoke());
@@ -276,6 +277,7 @@ public sealed partial class OverlayViewModel : Observable
             RebuildTribeChips();
             RebuildBrowser();
             RebuildTiers();
+            RefreshPool();
         });
     }
 
@@ -374,6 +376,8 @@ public sealed partial class OverlayViewModel : Observable
             SelectedTier = 0;
             Browser = Array.Empty<BrowserGroup>();
         }
+
+        UpdateBgPools(bg, overlayBg, settings);
 
         // The session's rating and places while picking a hero, with a rating to show (O-20); with reading the client off
         // no rating will come, and the panel says why in one line, as the main window's rating blocks do (P5).

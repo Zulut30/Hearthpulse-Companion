@@ -212,7 +212,7 @@ public sealed class UxRound2MarkupTests
 
         var wpf = Panels(WpfOverlay);
         var ava = Panels(AvaOverlay);
-        Assert.Equal(29, wpf.Count);
+        Assert.Equal(31, wpf.Count);
         Assert.Equal(wpf.Order(), ava.Order());
     }
 

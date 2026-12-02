@@ -63,21 +63,60 @@ public sealed class OverlayLayoutTests
     }
 
     /// <summary>
-    /// Panels declared later draw on top. The tavern bar's tier list opens down from the top-left corner, so a panel
-    /// that can lie under it is declared before the bar: the open list covers it and takes the mouse.
+    /// Panels declared later draw on top. The opponent's window ("lobby-popup") opens over the minion pool and the
+    /// Timewarped cards, so both are declared before it.
     /// </summary>
     [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/OverlayWindow.xaml")]
     [InlineData("src/Hearthpulse.UI/Overlay/OverlayView.axaml")]
-    public void The_tavern_bar_tier_list_draws_over_the_lobby_panel(string file)
+    public void The_opponent_window_draws_over_the_pools(string file)
     {
         var ids = Panels(file).Select(p => p.Id).ToList();
-        Assert.InRange(ids.IndexOf("bg-lobby"), 0, ids.IndexOf("bgbar") - 1);
+        Assert.InRange(ids.IndexOf("bg-minion-pool"), 0, ids.IndexOf("lobby-popup") - 1);
+        Assert.InRange(ids.IndexOf("bg-timewarp-pool"), 0, ids.IndexOf("lobby-popup") - 1);
     }
 
     /// <summary>
+    /// The minion pool at its default spot, full (680 wide, its list at 640 under the head), keeps clear of the bar, of
+    /// the lobby panel and of the leaderboard with its badges on 16:9, 16:10 and 4:3 screens (AC3); the Timewarped cards
+    /// keep clear of the leaderboard on 16:9 and of the Battlegrounds counters everywhere (AC9: on 16:10 and 4:3 the
+    /// leaderboard starts left of 236 and the player folds or moves the panel, design 9).
+    /// </summary>
+    [Theory]
+    [InlineData(1920.0)]
+    [InlineData(1728.0)]
+    [InlineData(1440.0)]
+    public void Pool_panels_default_spots_keep_clear_of_the_bar_lobby_leaderboard_and_counters(double width)
+    {
+        var leaderboard = Leaderboard(width);
+        // The leaderboard's badges stand right of its tiles, up to 60 units out.
+        var badges = (leaderboard.X, leaderboard.Y, leaderboard.W + 60, leaderboard.H);
+        foreach (var file in new[] { "src/Hearthpulse.App/Overlay/OverlayWindow.xaml", "src/Hearthpulse.UI/Overlay/OverlayView.axaml" })
+        {
+            var panels = Panels(file).ToDictionary(p => p.Id);
+            var pool = Box(panels["bg-minion-pool"], 680, 800, width);
+            Assert.False(Intersects(pool, Box(panels["bgbar"], 620, 50, width)), $"{file} {width}: bgbar");
+            Assert.False(Intersects(pool, Box(panels["bg-lobby"], 280, 300, width)), $"{file} {width}: bg-lobby");
+            Assert.False(Intersects(pool, badges), $"{file} {width}: leaderboard {badges}");
+            Assert.True(pool.Y + pool.H <= SurfaceHeight, $"{file} {width}: off the bottom");
+
+            var timewarp = Box(panels["bg-timewarp-pool"], 224, 790, width);
+            Assert.False(Intersects(timewarp, Box(panels["bgbar"], 620, 50, width)), $"{file} {width}: timewarp / bgbar");
+            Assert.False(Intersects(timewarp, Box(panels["bg-counters"], 600, 60, width)), $"{file} {width}: timewarp / bg-counters");
+            if (width >= 1920)
+            {
+                Assert.False(Intersects(timewarp, leaderboard), $"{file} {width}: timewarp / leaderboard");
+            }
+        }
+    }
+
+    private static (double X, double Y, double W, double H) Leaderboard(double width) =>
+        ((width - (SurfaceHeight * 4 / 3)) / 2, AppSettings.DefaultLeaderboardTop * SurfaceHeight,
+            (AppSettings.DefaultLeaderboardWidth + 0.012) * SurfaceHeight, AppSettings.DefaultLeaderboardSlotHeight * 8 * SurfaceHeight);
+
+    /// <summary>
     /// The lobby panel at its default spot, full (eight players, two lines of tribes), keeps clear of the leaderboard
-    /// (at the left edge of the game's 4:3 area), the tavern bar with its open tier list and the Battlegrounds counters
+    /// (at the left edge of the game's 4:3 area), the tavern bar and the Battlegrounds counters
     /// on 16:9, 16:10 and 4:3 screens. The surface is 1080 units high; its width follows the screen.
     /// </summary>
     [Theory]
@@ -90,15 +129,14 @@ public sealed class OverlayLayoutTests
             .Select(f => double.Parse(XDocument.Load(Path.Combine(RepoFiles.Root, f)).Root!.Descendants().First(e => e.Name.LocalName == "Border").Attribute("Width")!.Value,
                 CultureInfo.InvariantCulture))
             .Distinct());
-        var leaderboard = ((width - (SurfaceHeight * 4 / 3)) / 2, AppSettings.DefaultLeaderboardTop * SurfaceHeight,
-            (AppSettings.DefaultLeaderboardWidth + 0.012) * SurfaceHeight, AppSettings.DefaultLeaderboardSlotHeight * 8 * SurfaceHeight);
+        var leaderboard = Leaderboard(width);
         foreach (var file in new[] { "src/Hearthpulse.App/Overlay/OverlayWindow.xaml", "src/Hearthpulse.UI/Overlay/OverlayView.axaml" })
         {
             var panels = Panels(file).ToDictionary(p => p.Id);
             var lobby = Box(panels["bg-lobby"], panelWidth, 300, width);
             Assert.False(Intersects(lobby, leaderboard), $"{file} {width}: {lobby} / leaderboard {leaderboard}");
-            // The bar with its tier list open (MaxWidth 880, about 850 down); the counters' chips above their bottom margin.
-            Assert.False(Intersects(lobby, Box(panels["bgbar"], 880, 850, width)), $"{file} {width}: bgbar");
+            // The bar with the anomaly under it (the pool is a panel of its own now); the counters' chips above their bottom margin.
+            Assert.False(Intersects(lobby, Box(panels["bgbar"], 620, 90, width)), $"{file} {width}: bgbar");
             Assert.False(Intersects(lobby, Box(panels["bg-counters"], 600, 200, width)), $"{file} {width}: bg-counters");
         }
     }

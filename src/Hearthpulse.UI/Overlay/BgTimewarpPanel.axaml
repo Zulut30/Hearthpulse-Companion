@@ -1,0 +1,115 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:o="using:Hearthpulse.UI.Overlay"
+             xmlns:c="using:Hearthpulse.UI.Controls"
+             xmlns:i="using:Hearthpulse.UI.Infrastructure"
+             x:Class="Hearthpulse.UI.Overlay.BgTimewarpPanel"
+             x:DataType="o:OverlayViewModel">
+    <!-- "bg-timewarp-pool" (design 9): the Timewarped cards of this game's pool, left of the leaderboard. The board's tribe,
+         one tavern tier at a time, each card's tier medal and mean place for that board, best first, then "Not enough data".
+         Without the pool's numbers a line says why and the cards are listed by name. Compact: no portraits, one line a
+         name. Same tree as the WPF BgTimewarpPanel.xaml. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Hearthpulse.UI/Overlay/OverlayPanels.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate x:Key="TimewarpTierTemplate" x:DataType="o:TierButton">
+                <Button Classes="bare tierChip small" Classes.selected="{Binding IsSelected}" Margin="0,0,4,0" Focusable="False" Cursor="Hand"
+                        Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).SelectTimewarpTier}" CommandParameter="{Binding Tier}"
+                        AutomationProperties.Name="{Binding Name}">
+                    <Border Name="Chip" BorderThickness="2">
+                        <TextBlock Name="Num" Text="{Binding Tier}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+            </DataTemplate>
+
+            <!-- A card: in-tavern bar, medal, portrait, name (two lines), mean place, first tribe; the card itself on hover -->
+            <DataTemplate x:Key="TimewarpRowTemplate" x:DataType="o:TimewarpRow">
+                <Grid Classes="twRow" Classes.inShop="{Binding InShop}" Classes.rough="{Binding Rough}" Classes.dash="{Binding !HasLetter}"
+                      ColumnDefinitions="2,4,22,Auto,4,*,4,32,4,14" Margin="0,0,0,2" Background="Transparent" AutomationProperties.Name="{Binding FullName}"
+                      c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Caption="{Binding Caption}" c:CardPreview.Placement="Adjacent">
+                    <Border Grid.Column="0" Background="{StaticResource Accent}" IsVisible="{Binding InShop}" />
+                    <o:TierMark Grid.Column="2" Size="Small" Letter="{Binding Letter}" Value="{Binding Medal}" VerticalAlignment="Center" IsVisible="{Binding Graded}" />
+                    <Border Classes="twArt" Grid.Column="3" Width="20" Height="20" CornerRadius="10" ClipToBounds="True" Margin="4,0,0,0" VerticalAlignment="Center"
+                            i:CardArt.Portrait="{Binding CardId}" />
+                    <StackPanel Grid.Column="5" VerticalAlignment="Center">
+                        <TextBlock Classes="twName" Text="{Binding Name}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" TextWrapping="Wrap"
+                                   TextTrimming="CharacterEllipsis" LineHeight="16" />
+                        <TextBlock Text="{Binding Mark}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis"
+                                   IsVisible="{Binding HasMark}" />
+                    </StackPanel>
+                    <TextBlock Classes="twPlace tnum" Grid.Column="7" Text="{Binding Place}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeBody}"
+                               FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                    <o:BgIcon Grid.Column="9" Tribe="{Binding Tribe}" Size="14" VerticalAlignment="Center" />
+                </Grid>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="Grid.twRow">
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+        <Style Selector="Grid.twRow:pointerover">
+            <Setter Property="Background" Value="{StaticResource Hover}" />
+        </Style>
+        <Style Selector="TextBlock.twName">
+            <Setter Property="MaxLines" Value="2" />
+        </Style>
+        <Style Selector="Grid.twRow.inShop TextBlock.twName">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.twPlace">
+            <Setter Property="Foreground" Value="{StaticResource Text}" />
+        </Style>
+        <Style Selector="Grid.twRow.rough o|TierMark">
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
+        <Style Selector="Grid.twRow.rough TextBlock.twPlace, Grid.twRow.dash TextBlock.twPlace">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        </Style>
+        <Style Selector="o|MovablePanel.compact Grid.twRow">
+            <Setter Property="MinHeight" Value="24" />
+        </Style>
+        <Style Selector="o|MovablePanel.compact Border.twArt">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="o|MovablePanel.compact TextBlock.twName">
+            <Setter Property="MaxLines" Value="1" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Name="TimewarpCard" Classes="overlayCard solid" Width="224" o:OverlayHit.Interactive="True">
+        <StackPanel>
+            <Border Classes="overlayHeader" Padding="8,4,4,4">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="icon" Content="{Binding TimewarpToggleGlyph}" Width="28" Height="28" Command="{Binding ToggleTimewarp}"
+                            ToolTip.Tip="{Binding TimewarpToggleTip}" AutomationProperties.Name="{Binding TimewarpToggleTip}" Focusable="False" />
+                    <TextBlock Text="&#xF051F;" Classes="icon headerIcon" />
+                    <TextBlock Text="{i:Loc Overlay.Timewarp.Title}" Classes="headerTitle" />
+                </DockPanel>
+            </Border>
+            <StackPanel Margin="8" IsVisible="{Binding !TimewarpCollapsed}">
+                <DockPanel Margin="0,0,0,4">
+                    <o:BgIcon DockPanel.Dock="Left" Tribe="{Binding TimewarpBoardTribe}" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding TimewarpBoard}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Text="{Binding TimewarpState}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,4"
+                           IsVisible="{Binding TimewarpState, Converter={StaticResource Truthy}}" />
+                <ItemsControl ItemsSource="{Binding TimewarpTiers}" ItemTemplate="{StaticResource TimewarpTierTemplate}" ItemsPanel="{StaticResource HRow}" Margin="0,4,0,8" />
+                <Border Height="1" Background="{StaticResource OverlaySectionRule}" Margin="0,0,0,4" />
+                <ScrollViewer MaxHeight="640" VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding TimewarpRows}" ItemTemplate="{StaticResource TimewarpRowTemplate}" />
+                        <ContentControl Classes="overlaySection" Content="{i:Loc Overlay.Timewarp.FewDataGroup}" Margin="0,8,0,4"
+                                        IsVisible="{Binding TimewarpFewRows, Converter={StaticResource Truthy}}" />
+                        <ItemsControl ItemsSource="{Binding TimewarpFewRows}" ItemTemplate="{StaticResource TimewarpRowTemplate}" />
+                    </StackPanel>
+                </ScrollViewer>
+                <TextBlock Text="{Binding TimewarpSource}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,8,0,0"
+                           IsVisible="{Binding TimewarpSource, Converter={StaticResource Truthy}}" />
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

@@ -1,15 +1,4 @@
-using System.Globalization;
-#if HEARTHPULSE_WPF
-using Hearthpulse.App.Infrastructure;
-#else
-using Hearthpulse.UI.Infrastructure;
-#endif
-using Hearthpulse.Core;
-using Hearthpulse.Core.Battlegrounds;
-using Hearthpulse.Core.Cards;
-using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Localization;
-using Hearthpulse.Core.Tracking;
 
 #if HEARTHPULSE_WPF
 namespace Hearthpulse.App.Overlay;
@@ -17,6 +6,7 @@ namespace Hearthpulse.App.Overlay;
 namespace Hearthpulse.UI.Overlay;
 #endif
 
+/// <summary>The minion pool's tier tabs and its list: the lobby's minions of the tier on show, one group per tribe.</summary>
 public sealed partial class OverlayViewModel
 {
     private void RebuildTiers()
@@ -27,10 +17,16 @@ public sealed partial class OverlayViewModel
         }
 
         var max = Math.Max(6, bg.MaxTechLevel);
-        // Runs on every Battlegrounds snapshot: only a button whose state moved is replaced.
+        // Runs on every Battlegrounds snapshot: only a tab whose state moved is replaced.
         Sync(ref _tiers, nameof(Tiers), Enumerable.Range(1, max)
-            .Select(t => new TierButton(t, t == bg.TechLevel, t == SelectedTier, t > 6 && bg.MaxTechLevel < 7))
+            .Select(t => Tab(t, current: t == bg.TechLevel, selected: t == SelectedTier, locked: t > 6 && bg.MaxTechLevel < 7))
             .ToList());
+
+        static TierButton Tab(int tier, bool current, bool selected, bool locked) => new(tier, current, selected, locked)
+        {
+            Name = Loc.F("Overlay.Browser.Title", tier),
+            Tip = locked ? Loc.F("Overlay.BgPool.LockedTier", tier) : current && !selected ? Loc.F("Overlay.BgPool.YourTier", tier) : string.Empty,
+        };
     }
 
     private void RebuildBrowser()
@@ -39,6 +35,7 @@ public sealed partial class OverlayViewModel
         if (_bg is not { } bg || SelectedTier == 0)
         {
             Browser = Array.Empty<BrowserGroup>();
+            PoolEmptyText = string.Empty;
             return;
         }
 
@@ -67,12 +64,12 @@ public sealed partial class OverlayViewModel
                 .ToList();
             if (cards.Count > 0)
             {
-                var title = race.Length == 0 ? Loc.T("Overlay.Browser.Neutral") : race == "ALL" ? Loc.T("Overlay.Browser.AllTribes") : Races.Display(race, _locale);
-                groups.Add(new BrowserGroup(title, cards));
+                var title = race.Length == 0 ? Loc.T("Overlay.Browser.Neutral") : race == "ALL" ? Loc.T("Overlay.Browser.AllTribes") : ToTribeIcon(race).Plural;
+                groups.Add(new BrowserGroup(title, cards) { Tribe = race });
             }
         }
 
-        // A tribe chosen on the bar shows its minions only; tavern spells belong to no tribe.
+        // A tribe chosen in the pool's head shows its minions only; tavern spells belong to no tribe.
         var spells = _cards.BattlegroundsSpells.Where(c => c.TechLevel == SelectedTier && _selectedTribe.Length == 0).OrderBy(c => c.Name, StringComparer.CurrentCulture)
             .Select(c => new BrowserCard(c.Id, c.Name)).ToList();
         if (spells.Count > 0)
@@ -81,5 +78,6 @@ public sealed partial class OverlayViewModel
         }
 
         Browser = groups;
+        PoolEmptyText = groups.Count == 0 && _selectedTribe.Length > 0 ? Loc.F("Overlay.BgPool.EmptyFilter", SelectedTier) : string.Empty;
     }
 }

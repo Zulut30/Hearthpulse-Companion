@@ -21,7 +21,8 @@ public enum OverlayDensityPreset
 public static class OverlayDensity
 {
     /// <summary>The overlay panels with compact card rows (<c>CanCompact</c> in both overlay views).</summary>
-    public static readonly IReadOnlyList<string> CompactPanels = ["deck", "opponent", "graveyard", "opponent-deck"];
+    public static readonly IReadOnlyList<string> CompactPanels =
+        ["deck", "opponent", "graveyard", "opponent-deck", "bgbar", "bg-minion-pool", "bg-timewarp-pool"];
 
     /// <summary>The overlay size a preset sets.</summary>
     public static double Scale(OverlayDensityPreset preset) => preset switch

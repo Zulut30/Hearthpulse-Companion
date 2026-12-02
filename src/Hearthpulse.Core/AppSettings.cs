@@ -167,6 +167,12 @@ public sealed partial class AppSettings
 
     public bool ShowBattlegroundsBar { get; set; } = true;
 
+    /// <summary>
+    /// The Timewarped cards of a Battlegrounds game whose tavern has them ("bg-timewarp-pool", left of the leaderboard):
+    /// each card's tier letter and mean place for the player's board from the Hearthpulse stats pool.
+    /// </summary>
+    public bool ShowTimewarpPool { get; set; } = true;
+
     public bool ShowOpponentBoards { get; set; } = true;
 
     /// <summary>How pick suggestions are shown. Settings files written before it held <see cref="ShowHeroPick"/> instead.</summary>

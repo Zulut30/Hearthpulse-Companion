@@ -14,7 +14,19 @@ public sealed record DeckTile(string CardId, string Name, int Cost, string Count
 
 public sealed record PlayedTile(string CardId, string Name, int Cost, string Count, string Turn, bool Created) : IImmutableView;
 
-public sealed record TierButton(int Tier, bool IsCurrent, bool IsSelected, bool Locked) : IImmutableView;
+/// <summary>
+/// A tavern tier tab of the minion pool ("bg-minion-pool"): <see cref="IsSelected"/> is the tier on show (filled),
+/// <see cref="IsCurrent"/> the player's own (a ring while another tier shows), <see cref="Locked"/> a tier this lobby
+/// does not have.
+/// </summary>
+public sealed record TierButton(int Tier, bool IsCurrent, bool IsSelected, bool Locked) : IImmutableView
+{
+    /// <summary>The tab in words ("Tier 3"), for UI Automation.</summary>
+    public string Name { get; init; } = string.Empty;
+
+    /// <summary>"Tier 3, yours" or "Tier 7 isn't in this lobby"; empty for the other tabs.</summary>
+    public string Tip { get; init; } = string.Empty;
+}
 
 /// <summary>One fight with an opponent on the leaderboard popup: its result ("Win", "Loss", "Tie") as a coloured dot.</summary>
 public sealed record CombatDot(string Result) : IImmutableView;
@@ -81,7 +93,17 @@ public sealed record DiscoverBadge(int Rank, string Label, string Gift, string P
 /// <summary>Buy hint drawn above one tavern minion; <see cref="Left"/> is in overlay units inside the shop row.</summary>
 public sealed record ShopBadge(double Left, string Label, bool Best, string Placement) : IImmutableView;
 
-public sealed record BrowserGroup(string Title, IReadOnlyList<BrowserCard> Cards) : IImmutableView;
+/// <summary>
+/// One group of the minion pool: a tribe's minions under its glyph (<see cref="Tribe"/>, ALL for minions of every
+/// tribe), or the neutral minions and the tavern spells without one.
+/// </summary>
+public sealed record BrowserGroup(string Title, IReadOnlyList<BrowserCard> Cards) : IImmutableView
+{
+    /// <summary>The tribe key the group's glyph is drawn from; empty for neutral minions and tavern spells.</summary>
+    public string Tribe { get; init; } = string.Empty;
+
+    public bool HasTribe => Tribe.Length > 0;
+}
 
 public sealed record BrowserCard(string CardId, string Name) : IImmutableView;
 
@@ -94,8 +116,15 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
     public bool HasTier => Tier > 0;
 }
 
-/// <summary>A lobby tribe on the tavern bar; <see cref="Selected"/> when the tier list shows only this tribe.</summary>
-public sealed record TribeChip(string Key, string Name, bool Selected) : IImmutableView;
+/// <summary>
+/// A chip of the minion pool's tribe filter: a lobby tribe with its glyph and plural name ("Beasts"), or "All tribes"
+/// with an empty <see cref="Key"/>; <see cref="Selected"/> when the pool shows that.
+/// </summary>
+public sealed record TribeChip(string Key, string Name, bool Selected) : IImmutableView
+{
+    /// <summary>The tribe chip's tooltip (choose it, or again for every tribe); empty for "All tribes".</summary>
+    public string Tip { get; init; } = string.Empty;
+}
 
 /// <summary>
 /// A minion tribe in words (the "bg-lobby" panel's tribes and every main tribe): <see cref="Name"/> as the game names
