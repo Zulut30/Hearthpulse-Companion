@@ -229,6 +229,7 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 | `constructed.choice` | `constructed-choices` | `fmt`, `rank` | C4 · `choice-1` |
 | `bg.hero.records` | `bg-heroes` | `mode` (`solo` or `duos`), `mmr` | D1 · `bg-rec-hero-1` |
 | `bg.trinket.records` | `bg-trinkets` | `mode`, `mmr` | D1 · `bg-rec-trinket-1` |
+| `bg.timewarp.records` | `bg-timewarp` | `mode`, `mmr` | TASK-2026-12-02-bg-overlay-redesign C1 · `bg-rec-timewarp-1` |
 | `bg.comp.records` | `bg-comps` | `mode`, `mmr` | D1 · `bg-rec-comp-1` |
 | `bg.tierup.records` | `bg-tierups` | `mode`, `mmr` | D1 · `bg-rec-tierup-1` |
 | `arena.class.runs` | `arena-classes` | `kind` (`arena` or `underground`) | E1 · `arena-run-1` |
@@ -396,6 +397,25 @@ games on average (10 at most), the sum of the places by 7 (32 at most) and the h
 all (2,000 noise keys); read in every pass, the count stays off by 1.3–1.6 games on average (5.2 at most) and the sum
 by 7.5–8.4 (32 at most), the steady part of the shifts (400 keys, 48 passes; the `todo` tests of
 `view-bg-trinkets.test.mjs`).
+
+### `bg.timewarp.records`: the Timewarped tavern from records
+
+Status: implemented (rules `bg-rec-timewarp-1`).
+
+Battlegrounds game records; slices: mode, MMR range. The slice is the records whose choices hold the Timewarped tavern
+(a choice whose source is `BG34_BlackMarket`, `TIMEWARP_SOURCES` of the view); a game without it is not counted. Each
+card a tavern offer held is in its `ALL` row, a hero power spell among them; an offer with the choice's 6th element
+`[tribe, n, size]` (the main tribe of the player's own board when it opened) is in the row of that tribe as well when
+`n` is 3 or more (`BgTableTribe.MinCount`), else in `MIXED`. A record of an app before the element (0.15.x) is in the
+`ALL` rows only. `offered`: the games whose offers of the row held the card, a game once a row; `pick`: the games that
+took it there / `offered`, from 5 installations among both (its `num` is the picks' own count, as in
+`bg.trinket.records`); `placement` among the games that took it there. A tribe row is inside its card's `ALL` row and
+the pair is checked. Order: `placement`, the rest by `offered`, then by card and tribe. Display: the letters S–D over
+the tavern's offers and the panel of Timewarped cards in the overlay, from the newest patch of `mmr=all`
+(`BattlegroundsView.Timewarp`). Known limit: the tribe rows of a card overlap (a game the tavern opened in at two boards
+is in two of them) and make no line, so the `ALL` row minus the published tribe rows can be the games without the
+element or of a hidden tribe row of fewer than 5 installations; under the noise it reads only roughly, as the picks of
+`bg.trinket.records` do.
 
 ### `bg.comp.records`: Battlegrounds final comps from records
 

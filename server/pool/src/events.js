@@ -128,7 +128,18 @@ function rows(list, max, ok, map = (r) => r) {
 
 const choiceRow = (r) => turn(r[0]) && typeof r[1] === "string" && (r[2] === null || card(r[2]))
   && cards(r[3], 8) && r[3].length >= 2 && cards(r[4], 4) && r[4].length >= 1 && r[4].every((c) => r[3].includes(c));
-const choiceOf = (r) => [r[0], KINDS.has(r[1]) ? r[1] : "choice", r[2], [...new Set(r[3])], [...new Set(r[4])]];
+// A Battlegrounds choice's 6th element (TASK-2026-12-02-bg-overlay-redesign K2): the main tribe of the player's own board
+// when it opened, [tribe, n, size], n of the size minions on the board of that tribe, amalgams included; a board without
+// tribes is MIXED with n 0, and an amalgam (ALL) counts for every tribe, never as one. One that breaks this is dropped by
+// itself and its choice kept.
+const tableOf = (t) => Array.isArray(t) && t.length === 3 && typeof t[0] === "string" && TRIBE.test(t[0]) && t[0] !== "ALL"
+  && int(t[2], 1, 7) && int(t[1], 0, t[2]) && (t[0] === "MIXED" ? t[1] === 0 : t[1] >= 1) ? [t[0], t[1], t[2]] : undefined;
+const choiceOf = (r) => {
+  const out = [r[0], KINDS.has(r[1]) ? r[1] : "choice", r[2], [...new Set(r[3])], [...new Set(r[4])]];
+  const table = tableOf(r[5]);
+  if (table) out.push(table);
+  return out;
+};
 const turnCard = (list, max) => rows(list, max, (r) => turn(r[0]) && card(r[1]), (r) => [r[0], r[1]]);
 
 function mulligan(m) {
@@ -245,7 +256,8 @@ export function validateEvent(g, today) {
     const oplays = rows(g.oplays, MAX.oplays, (r) => turn(r[0]) && card(r[1]) && (r.length === 2 || int(r[2], 0, 1)),
       (r) => (r.length === 2 ? [r[0], r[1]] : [r[0], r[1], r[2]]));
     if (oplays) out.oplays = oplays;
-    const choices = rows(g.choices, MAX.choices, choiceRow, choiceOf);
+    // A Constructed choice has no table: the 6th element is the Battlegrounds board's.
+    const choices = rows(g.choices, MAX.choices, choiceRow, (r) => choiceOf(r).slice(0, 5));
     if (choices) out.choices = choices;
     const draws = rows(g.draws, MAX.draws, (r) => turn(r[0]) && card(r[1]) && int(r[2], 0, 1), (r) => [r[0], r[1], r[2]]);
     if (draws) out.draws = draws;

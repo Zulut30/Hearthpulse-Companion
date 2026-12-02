@@ -371,6 +371,22 @@ public static class GameStatsRecord
 
     private static JsonArray Cards(IEnumerable<string> cards) => new(cards.Select(c => (JsonNode?)JsonValue.Create(c)).ToArray());
 
+    /// <summary>
+    /// A Battlegrounds game's choices as the record keeps them: [turn, kind, source, offered, picked] as the shared game
+    /// has them, then the main tribe of the player's board when the choice opened, [tribe, n, size], when the board had
+    /// minions (TASK-2026-12-02-bg-overlay-redesign K2). Only the record carries it: /v1/games keeps five elements.
+    /// </summary>
+    private static JsonArray Choices(IEnumerable<BgChoice> choices) => new(choices.Select(c =>
+    {
+        var row = new JsonArray(c.Turn, c.Kind, c.Source, Cards(c.Offered), Cards(c.Picked));
+        if (c.Table is { } table)
+        {
+            row.Add(new JsonArray(table.Tribe, table.Count, table.Size));
+        }
+
+        return (JsonNode?)row;
+    }).ToArray());
+
     private static JsonObject? Battlegrounds(GameRecord game, PoolGame? pool, string? replayText, CardDb? cards)
     {
         if (game.Placement is < 1 or > 8)
@@ -401,6 +417,7 @@ public static class GameStatsRecord
 
             if (pool.Details is { } d)
             {
+                bg["choices"] = Choices(d.Choices);
                 bg["tribes"] = Cards(d.Tribes);
                 bg["quests"] = Cards(d.Choices.Where(c => c.Kind == "quest").SelectMany(c => c.Picked).Distinct(StringComparer.Ordinal).Take(8));
             }

@@ -6,12 +6,13 @@ import test from 'node:test';
 import * as comps from '../node/records/views/bg-comps.mjs';
 import * as heroes from '../node/records/views/bg-heroes.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';
+import * as timewarp from '../node/records/views/bg-timewarp.mjs';
 import * as trinkets from '../node/records/views/bg-trinkets.mjs';
 import { exactDisclosures, steadyNumbers } from './records-audit.mjs';
 import { battlegrounds, recordsKit } from './records-kit.mjs';
 import { bgAuditPool, bgCells, bgPublished, tierReached } from './bg-records-kit.mjs';
 
-const VIEWS = [heroes, trinkets, comps, tierups];
+const VIEWS = [heroes, trinkets, comps, tierups, timewarp];
 const KEYS = VIEWS.map(v => v.key);
 const QUERIES = ['all', '0-3999', '6000-7999'].map(mmr => ({ mode: 'solo', mmr }));
 const HEROES = [1, 2, 3, 4].map(n => `TB_BaconShop_HERO_0${n}`);

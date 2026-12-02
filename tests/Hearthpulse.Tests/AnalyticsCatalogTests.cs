@@ -30,6 +30,7 @@ public sealed partial class AnalyticsCatalogTests
         ("constructed-choices", "constructed.choice", "constructed", false),
         ("bg-heroes", "bg.hero.records", "battlegrounds", true),
         ("bg-trinkets", "bg.trinket.records", "battlegrounds", true),
+        ("bg-timewarp", "bg.timewarp.records", "battlegrounds", true), // TASK-2026-12-02-bg-overlay-redesign C1
         ("bg-comps", "bg.comp.records", "battlegrounds", true),
         ("bg-tierups", "bg.tierup.records", "battlegrounds", false),
         ("arena-classes", "arena.class.runs", "arena", true),

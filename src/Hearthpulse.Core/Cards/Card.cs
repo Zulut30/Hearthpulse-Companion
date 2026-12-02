@@ -45,6 +45,12 @@ public sealed class Card
 
     public bool IsBattlegroundsDuosExclusive { get; init; }
 
+    /// <summary>
+    /// HearthstoneJSON <c>battlegroundsTimewarpCard</c>: a card of the Timewarped tavern, its golden copy too. The fallback
+    /// list: the Timewarped cards of the current pool come from hsbg (<see cref="BgCard.IsTimewarped"/>).
+    /// </summary>
+    public bool IsTimewarp { get; init; }
+
     public int BattlegroundsPremiumDbfId { get; init; }
 
     public int BattlegroundsNormalDbfId { get; init; }

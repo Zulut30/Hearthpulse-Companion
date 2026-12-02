@@ -1,0 +1,142 @@
+{
+  "v": 1,
+  "view": "bg-timewarp",
+  "rules": "bg-rec-timewarp-1",
+  "answers": [
+    {
+      "query": {"mode":"solo"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-timewarp",
+        "metric": "bg.timewarp.records",
+        "rulesVersion": "bg-rec-timewarp-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {
+          "games": 31,
+          "installs": 11,
+          "quality": "ok",
+          "suppressed": 3,
+          "rows": [
+            {
+              "card": "BG34_Giant_001",
+              "tribe": "ALL",
+              "offered": 31,
+              "installs": 11,
+              "pick": {"num":20,"den":31,"value":0.645,"low":0.469,"high":0.789,"rankable":false},
+              "placement": {"n":20,"mean":1.5,"low":1.275,"high":1.725,"dist":[10,10,0,0,0,0,0,0],"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "card": "BG34_Giant_001",
+              "tribe": "BEAST",
+              "offered": 10,
+              "installs": 10,
+              "pick": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":2,"low":2,"high":2,"dist":[0,10,0,0,0,0,0,0],"rankable":true},
+              "quality": "ok"
+            },
+            {
+              "card": "BG34_Giant_002",
+              "tribe": "ALL",
+              "offered": 20,
+              "installs": 10,
+              "pick": {"num":10,"den":20,"value":0.5,"low":0.299,"high":0.701,"rankable":false},
+              "placement": {"n":10,"mean":7,"low":6.347,"high":7.653,"dist":[0,0,0,0,0,5,0,5],"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "card": "BG34_Giant_003",
+              "tribe": "ALL",
+              "offered": 20,
+              "installs": 10,
+              "pick": null,
+              "placement": null,
+              "quality": "small_sample"
+            },
+            {
+              "card": "BG34_Giant_004",
+              "tribe": "ALL",
+              "offered": 20,
+              "installs": 10,
+              "pick": null,
+              "placement": null,
+              "quality": "small_sample"
+            },
+            {
+              "card": "BG34_Giant_001",
+              "tribe": "MIXED",
+              "offered": 10,
+              "installs": 10,
+              "pick": null,
+              "placement": null,
+              "quality": "small_sample"
+            },
+            {
+              "card": "BG34_Giant_002",
+              "tribe": "BEAST",
+              "offered": 10,
+              "installs": 10,
+              "pick": null,
+              "placement": null,
+              "quality": "small_sample"
+            },
+            {
+              "card": "BG34_Giant_002",
+              "tribe": "MIXED",
+              "offered": 10,
+              "installs": 10,
+              "pick": {"num":10,"den":10,"value":1,"low":0.722,"high":1,"rankable":false},
+              "placement": {"n":10,"mean":7,"low":6.347,"high":7.653,"dist":[0,0,0,0,0,5,0,5],"rankable":false},
+              "quality": "ok"
+            },
+            {
+              "card": "BG34_Giant_003",
+              "tribe": "BEAST",
+              "offered": 10,
+              "installs": 10,
+              "pick": null,
+              "placement": null,
+              "quality": "small_sample"
+            },
+            {
+              "card": "BG34_Giant_004",
+              "tribe": "MIXED",
+              "offered": 10,
+              "installs": 10,
+              "pick": null,
+              "placement": null,
+              "quality": "small_sample"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "query": {"mode":"duos"},
+      "answer": {
+        "v": 2,
+        "source": "game_records",
+        "view": "bg-timewarp",
+        "metric": "bg.timewarp.records",
+        "rulesVersion": "bg-rec-timewarp-1",
+        "derivers": {},
+        "available": true,
+        "reason": null,
+        "published": 1795694400000,
+        "stale": false,
+        "thresholds": {"minInstalls":5,"minGames":10},
+        "period": {"line":"battlegrounds","patch":"unknown","builds":null,"window":"30d","fromDay":20754,"toDay":20783},
+        "windows": [{"patch":"unknown","window":"30d"}],
+        "data": {"games":null,"installs":null,"quality":"small_sample","suppressed":null,"rows":[]}
+      }
+    }
+  ]
+}

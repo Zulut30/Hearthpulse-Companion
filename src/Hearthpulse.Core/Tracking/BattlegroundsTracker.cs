@@ -274,9 +274,22 @@ public sealed partial class BattlegroundsTracker : IPowerListener
             : options.All(e => e.Has("QUEST")) ? "quest"
             : options.All(e => e.Zone == "SETASIDE") ? "discover"
             : "choice";
-        _choices.Add(new BgChoice(game.BattlegroundsTurn, kind, string.IsNullOrEmpty(source?.CardId) ? null : source.CardId, offered, Array.Empty<string>()));
+        _choices.Add(new BgChoice(game.BattlegroundsTurn, kind, string.IsNullOrEmpty(source?.CardId) ? null : source.CardId, offered, Array.Empty<string>())
+        {
+            Table = TableOf(game),
+        });
         _openChoice = _choices.Count - 1;
         _openOptions = options.ToArray();
+    }
+
+    /// <summary>
+    /// The main tribe of the player's own board now, by card data: the board on screen, or during a fight the one it
+    /// started with (the copies on the table are the fight's). Null for an empty board.
+    /// </summary>
+    private BgTableTribe? TableOf(GameState game)
+    {
+        var board = _inCombat ? _lastOwnBoard.Select(m => m.CardId) : TableScan.Of(game).LocalMinions.Select(e => e.CardId);
+        return BgTableTribe.Of(board.Select(id => Cards.Get(id)?.Races ?? Array.Empty<string>()).ToList());
     }
 
     public void OnEntityCreated(GameState game, Entity entity)
