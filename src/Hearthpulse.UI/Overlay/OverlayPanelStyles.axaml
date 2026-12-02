@@ -5,10 +5,10 @@
         xmlns:i="using:Hearthpulse.UI.Infrastructure">
     <!-- The overlay's chip, badge, counter and panel host styles (in WPF they live with the templates in
          OverlayPanels.xaml). The view includes them after OverlayLook.axaml. -->
-    <!-- Tribe chips on the tavern bar: each filters the tier list; the chosen one is filled -->
+    <!-- Tribe chips in the minion pool's head: each filters the pool ("All tribes" first); the chosen one is lit -->
     <Style Selector="Button.tribeChip Border#Chip">
         <Setter Property="Background" Value="{StaticResource Surface3}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="{StaticResource OverlayBorder}" />
     </Style>
     <Style Selector="Button.tribeChip TextBlock#Name">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
@@ -20,10 +20,55 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
     </Style>
     <Style Selector="Button.tribeChip.selected Border#Chip">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
+        <Setter Property="Background" Value="{StaticResource AccentContainer}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
     </Style>
     <Style Selector="Button.tribeChip.selected TextBlock#Name">
-        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+        <Setter Property="Foreground" Value="{StaticResource OnAccentContainer}" />
+    </Style>
+    <!-- The bar's "Pool" button: lit while the minion pool is open; compact keeps the glyph -->
+    <Style Selector="Button.poolButton Border#Chip">
+        <Setter Property="Background" Value="{StaticResource Surface3}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.poolButton TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="Button.poolButton:pointerover Border#Chip">
+        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+    </Style>
+    <Style Selector="Button.poolButton:pointerover TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+    </Style>
+    <Style Selector="Button.poolButton.open Border#Chip">
+        <Setter Property="Background" Value="{StaticResource AccentContainer}" />
+        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+    </Style>
+    <Style Selector="Button.poolButton.open TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource OnAccentContainer}" />
+    </Style>
+    <Style Selector="o|MovablePanel.compact Button.poolButton TextBlock#Label">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- What the compact bar leaves out: the lobby's tribes and the turn -->
+    <Style Selector="o|MovablePanel.compact StackPanel.fullOnly">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="TextBlock.tnum">
+        <Setter Property="FontFeatures">
+            <FontFeatureCollection>
+                <FontFeature Tag="tnum" Value="1" />
+            </FontFeatureCollection>
+        </Setter>
+    </Style>
+    <!-- A minion card of the pool: 120 x 182, 84 x 127 compact -->
+    <Style Selector="Panel.poolCard">
+        <Setter Property="Width" Value="120" />
+        <Setter Property="Height" Value="182" />
+    </Style>
+    <Style Selector="o|MovablePanel.compact Panel.poolCard">
+        <Setter Property="Width" Value="84" />
+        <Setter Property="Height" Value="127" />
     </Style>
     <!-- A one-line note under or over a row on the game's cards (where the numbers come from, the free games left, the
          Discover title): the overlay card's frame (D5 frame unification: its radius, edge and solid fill) in a slim strip -->
@@ -46,10 +91,17 @@
         <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
 
-    <!-- Tier chips -->
+    <!-- Tier tabs of the minion pool (32) and of the Timewarped cards (small, 28) -->
     <Style Selector="Button.tierChip Border#Chip">
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
         <Setter Property="Background" Value="{StaticResource Surface3}" />
         <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="Button.tierChip.small Border#Chip">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="28" />
+        <Setter Property="CornerRadius" Value="14" />
     </Style>
     <Style Selector="Button.tierChip TextBlock#Num">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
@@ -61,16 +113,18 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
     </Style>
     <Style Selector="Button.tierChip.current Border#Chip">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
-    </Style>
-    <Style Selector="Button.tierChip.current TextBlock#Num">
-        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     </Style>
     <Style Selector="Button.tierChip.selected Border#Chip">
-        <Setter Property="BorderBrush" Value="{StaticResource Text}" />
+        <Setter Property="Background" Value="{StaticResource Accent}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
     </Style>
     <Style Selector="Button.tierChip.selected TextBlock#Num">
-        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
+    </Style>
+    <Style Selector="Button.tierChip.locked Border#Chip">
+        <Setter Property="Opacity" Value="0.4" />
+        <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
 
     <!-- Pick badges: hero, trinket, discover. Only "Mark the best" (Grid#Surface.marking) singles one out:
@@ -234,6 +288,20 @@
     <Style Selector="Border.bgCounterChip:pointerover Button.hideCounter">
         <Setter Property="Opacity" Value="1" />
     </Style>
+    <!-- The counters' move grip (MovablePanel.MoveHandle): its glyph is Faint at rest, Muted while the pointer is on the panel,
+         Text on the grip -->
+    <Style Selector="Border.moveGrip">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.moveGrip > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Faint}" />
+    </Style>
+    <Style Selector="o|MovablePanel:pointerover Border.moveGrip > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style Selector="Border.moveGrip:pointerover > TextBlock">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+    </Style>
     <Style Selector="TextBlock.good">
         <Setter Property="Foreground" Value="{StaticResource Positive}" />
     </Style>
@@ -394,6 +462,10 @@
         <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="o|MovablePanel.editing.placeholder /template/ Border#Shield">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <!-- Content that clicks (the counters' chips): no shield, so a press reaches the chip and drags only once it moves -->
+    <Style Selector="o|MovablePanel.contentFirst /template/ Border#Shield">
         <Setter Property="IsVisible" Value="False" />
     </Style>
     <Style Selector="o|MovablePanel.editing.placeholder /template/ Rectangle#Frame">

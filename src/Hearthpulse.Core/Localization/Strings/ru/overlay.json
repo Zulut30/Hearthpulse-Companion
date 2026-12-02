@@ -78,14 +78,8 @@
 
   "Overlay.Bar.Turn": "Ход",
   "Overlay.Bar.TurnTip": "Текущий ход",
-  "Overlay.Bar.TierTip": "Нажмите, чтобы увидеть существ этого уровня в вашем лобби. Залитый кружок — ваш уровень таверны.",
-  "Overlay.Bar.TribesTip": "Расы в этом лобби. Сборки на другие расы не показываются.",
-  "Overlay.Bar.TribeFilterTip": "Нажмите, чтобы показать в списке уровня только эту расу; ещё раз — все расы",
   "Overlay.Bar.ReadingLobby": "Лобби считывается…",
   "Overlay.Bar.LobbyReadingOff": "Чтение клиента выключено",
-  "Overlay.Bar.Tavern": "Таверна",
-  "Overlay.Bar.TribesLine": "Расы: {0}",
-  "Overlay.Bar.TribesReading": "Расы: лобби считывается…",
   "Overlay.Bar.Anomaly": "Аномалия",
   "Overlay.Phase.HeroSelection": "Выбор героя",
   "Overlay.Phase.Combat": "Бой",
@@ -130,7 +124,6 @@
   "Overlay.Discover.CloseCall": "{0}  ·  варианты близки, явно лучшего нет",
 
   "Overlay.Odds.Win": "Победа",
-  "Overlay.Odds.Tie": "Ничья",
   "Overlay.Odds.Loss": "Поражение",
   "Overlay.Odds.KillLabel": "Вы добиваете",
   "Overlay.Odds.LethalLabel": "Вы погибнете",
@@ -175,7 +168,6 @@
   "Overlay.LobbyPopup.BoardAgo": "Стол виден {0} ход назад|Стол виден {0} хода назад|Стол виден {0} ходов назад",
   "Overlay.LobbyPopup.EmptyBoard": "На столе не было существ",
 
-  "Overlay.LeaderboardBadge.Tier": "Таверна",
   "Overlay.LeaderboardBadge.TribeCount": "{0}: {1} из {2}",
   "Overlay.LeaderboardBadge.Tribe.BEAST": "Звери",
   "Overlay.LeaderboardBadge.Tribe.DEMON": "Демоны",

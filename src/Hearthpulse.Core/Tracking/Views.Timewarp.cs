@@ -69,7 +69,15 @@ public sealed record BgTableTribe(string Tribe, int Count, int Size)
 /// <param name="Rankable">The placement's half-width is at most 0.3 places (K3).</param>
 /// <param name="AllTribes">The numbers are of every table tribe: the tribe's own row has none.</param>
 public sealed record BgTimewarpCard(string CardId, string Name, int Tier, int Slot, string? Letter,
-    double? Placement, double? PickRate, int Games, bool Rankable, bool AllTribes);
+    double? Placement, double? PickRate, int Games, bool Rankable, bool AllTribes)
+{
+    /// <summary>
+    /// Half the width of <see cref="Placement"/>'s interval, (high - low) / 2 of the same row in places ("±h places"),
+    /// to 4 decimals (the pool's bounds have 3); null without a placement. In Duos it is in team places 1-4, not converted
+    /// as the letter is.
+    /// </summary>
+    public double? HalfWidth { get; init; }
+}
 
 /// <summary>
 /// The Timewarped tavern of this game: the player's board tribe now, the offer open now (empty when none) in on-screen
@@ -77,6 +85,9 @@ public sealed record BgTimewarpCard(string CardId, string Name, int Tier, int Sl
 /// </summary>
 public sealed record BgTimewarpView(BgTableTribe? Table, IReadOnlyList<BgTimewarpCard> Offer, IReadOnlyList<BgTimewarpCard> Pool)
 {
-    /// <summary>State of the own numbers behind the letters (Ok, NotConfigured, Offline, NotPublished, Rebuilding, NoWindow, Unsupported).</summary>
+    /// <summary>
+    /// State of the own numbers behind the letters (Ok, Loading before the pool's first answer, NotConfigured, Offline,
+    /// NotPublished, Rebuilding, NoWindow, Unsupported).
+    /// </summary>
     public Hearthpulse.Core.Pool.Own.OwnStatsState State { get; init; }
 }

@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Markup.Xaml.Styling;
@@ -239,7 +240,7 @@ public sealed class BgIconSetTests
                 Assert.Same(ThemeBrushes.Get("Surface4"), ungraded.GetVisualDescendants().OfType<Scallop>().Single().Fill);
                 Assert.Contains(ungraded.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "–" && ReferenceEquals(t.Foreground, ThemeBrushes.Get("Muted")));
                 Assert.True(ungraded.DesiredSize.Width >= width);
-                Assert.Equal(Loc.T("Overlay.Badge.NoDataYet"), AutomationProperties.GetName(ungraded));
+                Assert.Equal(Loc.F("Overlay.BgIcon.MarkNoData", Loc.T("Overlay.Badge.NoDataYet")), AutomationProperties.GetName(ungraded));
             }
 
             var best = Laid(new TierMark { Size = TierMarkSize.Large, Letter = "A", Value = "4,01", Best = true });
@@ -248,6 +249,68 @@ public sealed class BgIconSetTests
         }
         finally
         {
+            Application.Current.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>
+    /// Review U0 m3-m4, QA U0 Q3-Q4: the words follow a language switch while the icon is in a window and stop once it
+    /// leaves; an icon that draws nothing, or a medal with no data at all, is no element of the automation tree; the tier
+    /// number is 14 on the leaderboard's shield (31) and 10 on a minion's (19), raised 2 over the point.
+    /// </summary>
+    [Fact]
+    public void Avalonia_icons_follow_the_language_and_stay_out_of_the_tree_when_empty() => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = new StyleInclude(new Uri("avares://Hearthpulse.UI/")) { Source = new Uri("avares://Hearthpulse.UI/Themes/Theme.axaml") };
+        Application.Current!.Styles.Add(theme);
+        var window = new Window { Width = 400, Height = 200 };
+        try
+        {
+            Loc.Instance.SetLanguage(Loc.Russian);
+            var tribe = new BgIcon { Tribe = "BEAST" };
+            var medallion = new TribeMedallion { Tribe = "DRAGON", Missing = true };
+            var best = new TierMark { Size = TierMarkSize.Large, Letter = "A", Value = "4,01", Best = true };
+            string Ribbon() => best.GetVisualDescendants().OfType<Border>().Single(b => ReferenceEquals(b.Background, ThemeBrushes.Get("PrimaryFill")))
+                .GetVisualDescendants().OfType<TextBlock>().Last().Text!;
+            (string, string, string, string) Words() => (AutomationProperties.GetName(tribe) ?? "", AutomationProperties.GetName(medallion) ?? "", AutomationProperties.GetName(best) ?? "", Ribbon());
+            var panel = new StackPanel { Children = { tribe, medallion, best } };
+            window.Content = panel;
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            var russian = Words();
+
+            Loc.Instance.SetLanguage(Loc.English);
+            var english = Words();
+            Assert.Equal((BgIconSet.Name("tribe", "BEAST"), Loc.F("Overlay.BgIcon.Missing", BgIconSet.Name("tribe", "DRAGON")), Loc.F("Overlay.BgIcon.Mark", "A", "4,01"),
+                Loc.T("Overlay.Badge.BestPick")), english);
+            Assert.NotEqual(russian, english);
+
+            // Out of the window they no longer listen: the app-wide event keeps no closed window.
+            panel.Children.Clear();
+            Loc.Instance.SetLanguage(Loc.Russian);
+            Assert.Equal(english, Words());
+            Loc.Instance.SetLanguage(Loc.English);
+
+            static bool Element(Control c) => ControlAutomationPeer.CreatePeerForElement(c) is { } peer && peer.IsControlElement() && peer.IsContentElement();
+            Assert.True(Element(Laid(new BgIcon { Tribe = "BEAST" })));
+            Assert.True(Element(Laid(new TierMark { Size = TierMarkSize.Small, Value = Loc.T("Overlay.Badge.NoData") })));
+            Assert.False(Element(Laid(new BgIcon { Keyword = "BEAST" })));
+            Assert.False(Element(Laid(new BgIcon())));
+            Assert.False(Element(Laid(new TribeMedallion { Tribe = "TOTEM" })));
+            Assert.False(Element(Laid(new TierMark { Size = TierMarkSize.Medium })));
+
+            foreach (var (height, key, size) in new[] { (31.0, "FontSizeLead", 14.0), (19.0, "FontSizeMicro", 10.0) })
+            {
+                var number = Assert.IsType<TextBlock>(Assert.IsType<Grid>(Laid(new BgIcon { Tier = 3, Size = height }).Child).Children[1]);
+                Assert.Equal((size, size), (BgIcons.FontSize(key), number.FontSize));
+                Assert.Equal(new Thickness(0, 0, 0, 2), number.Margin);
+            }
+        }
+        finally
+        {
+            window.Close();
+            Loc.Instance.SetLanguage(Loc.English);
             Application.Current.Styles.Remove(theme);
             Dispatcher.UIThread.RunJobs();
         }

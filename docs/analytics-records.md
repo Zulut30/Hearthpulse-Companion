@@ -791,6 +791,8 @@ noise, so the difference of two days' publications reads more of a deletion than
 | `build` | every record, also `arena_run` | integer 1 … 99,999,999, else the field is dropped and the record kept |
 | `band` | `mode: ranked` with `rank: diamond` | only `"d4-1"`; anything else, or another rank, drops the field |
 | `bg.comp` | `bg`, `duos` | a tribe (`[A-Z0-9_]{2,24}`) or `MIXED`, else dropped |
+| `bg.choices[i][5]` | `bg`, `duos` | the main tribe of the player's own board when the pick opened, `[tribe, n, size]` (TASK-2026-12-02-bg-overlay-redesign K2): a tribe or `MIXED`, n 0–7 minions of it among size 1–7, n ≤ size; an invalid element is dropped alone and the pick stays; a pick of 5 elements is taken as before |
+| `bg.hp` | `bg`, `duos` | the player's hero power uses `[turn, card]` (K3): turn 0–200, a card id; at most 200; a bad row is dropped and the rest kept, anything but a list drops the field; `[]` is kept (a game seen from the hero pick without a use) |
 | `arena_run` | a record of its own | `{id, day, mode: "arena_run", app?, build?, run: {kind, cls, wins, losses}}`: `kind` `arena` (loss limit 3) or `underground` (5); `cls` a class; `wins` 0–12; the run is over (12 wins or the loss limit, not both), else the record is refused; no deck (no metric reads one: a `run.deck` is dropped); no `res`, stored with `fmt = null` |
 
 The batch envelope stays `{v: 1, iid, games}`; old apps keep working, an old pool drops the unknown fields (and

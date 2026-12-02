@@ -63,6 +63,7 @@ public sealed class AppServices
         Session.SetCardPoolWiki(new WikiPoolSource(new HearthpulseData(Api)));
         Session.SetDiscoverPicks(new DiscoverChoiceSource(new HearthpulseData(Api), OwnStats));
         Session.SetBgLeaderboards(new BgLeaderboardSource(Api));
+        Session.SetTimewarpStats(new TimewarpStatsSource(OwnStats));
 
         var accountClient = new AccountClient(http);
         // The account center's journal of the contact with the site (Settings → Account), in the data folder.

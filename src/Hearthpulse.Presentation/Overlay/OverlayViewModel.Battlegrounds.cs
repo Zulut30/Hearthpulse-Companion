@@ -39,26 +39,7 @@ public sealed partial class OverlayViewModel
             Tribes = view.Races.Select(r => Races.Display(r, _locale)).ToList();
             RebuildTribeChips();
         });
-        if (view.CombatOdds is { } odds)
-        {
-            OddsWin = OddsPercent(odds.Win, odds.Runs);
-            OddsTie = OddsPercent(odds.Tie, odds.Runs);
-            OddsLoss = OddsPercent(odds.Loss, odds.Runs);
-            SetOddsShares(odds.Win, odds.Tie, odds.Loss);
-            // The bottom line only when the hero damage cap cuts the range shown: a cap the damage never reaches says
-            // nothing (O-24). Unsimulated effects are in the "≈" tooltip.
-            OddsNote = CapReached(odds) ? Loc.F("Overlay.Odds.CapOnly", odds.DamageCap) : string.Empty;
-            UpdateOddsEstimate(odds, view.CombatEstimates);
-
-            // Damage as the range of 8 fights in 10 ("You deal 8–16"); the cells' labels say who dies.
-            OddsDamageWin = odds.DamageDealt is null ? string.Empty : Loc.F("Overlay.Odds.DamageDealt", CombatOddsText.Damage(odds.DamageDealt));
-            OddsDamageWinTip = CombatOddsText.DamageTip(odds.DamageDealt, dealt: true);
-            OddsDamageLoss = odds.DamageTaken is null ? string.Empty : Loc.F("Overlay.Odds.DamageTaken", CombatOddsText.Damage(odds.DamageTaken));
-            OddsDamageLossTip = CombatOddsText.DamageTip(odds.DamageTaken, dealt: false);
-            OddsLethal = odds.LethalTaken is > 0 and var lethal ? OddsPercent(lethal, odds.Runs) : string.Empty;
-            OddsKill = odds.LethalDealt is > 0 and var kill ? OddsPercent(kill, odds.Runs) : string.Empty;
-            LethalDanger = OddsLethal.Length > 0;
-        }
+        UpdateOdds(view);
         RebuildTiers();
 
         // Only "Mark the best" singles an option out; "Stats only" keeps the advisor's numbers but every flag false.

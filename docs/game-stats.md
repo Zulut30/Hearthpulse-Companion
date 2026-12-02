@@ -35,15 +35,17 @@ Built from the game's history row and its saved replay, after the game, off the 
 | `choices` | `[turn, kind, source, [offered], [picked]]`, kind from the source's mechanics: `discover` `adapt` `chooseone` `dredge` `excavate` `choice` | replay |
 | `draws` | `[turn, card, created]`: every card that came into your hand after the mulligan | replay |
 | `exc` | `[turn, treasure]`: Excavate treasures that came into your hand | replay + `Excavate.Treasures` |
-| `bg` | Battlegrounds: `placement`, `mmr` (rounded down to 500, at most 10,000), `offered`/`picked` heroes, `anomaly`, `tribes`, `tier`, `triples`, `tierups`, `trinkets` `{o, p}`, `quests`, `board`, `combats`, `choices`, `plays`, `buys`, `sells` | the pool view of the game (`PoolGame`) + the BG replay's buy/sell steps |
+| `bg` | Battlegrounds: `placement`, `mmr` (rounded down to 500, at most 10,000), `offered`/`picked` heroes, `anomaly`, `tribes`, `tier`, `triples`, `tierups`, `trinkets` `{o, p}`, `quests`, `board`, `combats`, `choices`, `plays`, `buys`, `sells`, `hp` | the pool view of the game (`PoolGame`) + the BG replay's buy/sell steps |
 | `bg.comp` | the main tribe of the final board: a tribe at least 4 minions have (amalgams count for every tribe), else `MIXED`; left out when the final board is empty; only for a game watched live, not one recovered when the app started | `PoolDetails.MainTribe` of the pool view |
+| `bg.choices[i][5]` | the main tribe of your own board when the pick opened, `[tribe, n, size]`: the tribe most of its minions have (amalgams count for every tribe; `MIXED` with n = 0 for a board without tribes), how many of its minions have it and how many it has; left out for an empty board; no card of the board, nothing of other players; in this record only, not in the shared game | `BgChoice.Table` (`BgTableTribe.Of`) |
+| `bg.hp` | `[turn, card]`: the turns you used your hero power (a Battlegrounds round, as in `tierups`) and which one, at most 200; a use is the PLAY block of a hero power you control, in the tavern, so a passive one or one that goes off by itself (start of turn, start of combat) has none; `[]` without one; only for a game the app saw from the hero pick, not one picked up after a reconnect or recovered when the app started; in this record only, not in the shared game | `BattlegroundsTracker` (`BgHeroPower`) |
 | `app` | app version | |
 
 Not sent: Friendly, Practice, Mercenaries and other modes; abandoned games and games without a result; games brought
 over from another tracker. Battlegrounds games outside public matchmaking (a friendly lobby or a game against the AI:
 every type with `BATTLEGROUNDS` but `GT_BATTLEGROUNDS`, `_DUO` and `_DUOS`) stay in History and My Stats but are sent
 neither as records nor as shared games nor to the profile (`GameRecords.IsPrivateBattlegrounds`, owner 2026-11-26).
-Lists are cut at the server's limits (400 plays, 120 choices, 300 draws, 6 mulligan cards).
+Lists are cut at the server's limits (400 plays, 120 choices, 300 draws, 6 mulligan cards, 200 hero power uses).
 
 **Only what the player saw** (ADR 0005). A Constructed replay is read with `MatchReplay.ParseSeen`, which leaves out the
 post-game part (`N`/`K` lines: what the log revealed at the end about card backs), so an opponent card that was never

@@ -127,6 +127,12 @@ public sealed partial class AppSettings
             OverlayDefaultsVersion = CurrentOverlayDefaults;
         }
 
+        if (OverlayDensityVersion < OverlayDensity.Version)
+        {
+            OverlayDensity.Upgrade(this);
+            OverlayDensityVersion = OverlayDensity.Version;
+        }
+
         // The mulligan strip under the cards became bars over them ("mulligan-bars"): its old spot does not fit them, and
         // a placement always pins a position, so its scale cannot move over alone. The stale entry goes.
         Panels.Remove("mulligan-strip");

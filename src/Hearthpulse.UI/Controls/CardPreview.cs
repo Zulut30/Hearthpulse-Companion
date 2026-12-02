@@ -141,8 +141,12 @@ public sealed class CardPreviewHost : Canvas
         _captionPlate = new Border { Padding = new Thickness(9, 6, 9, 7), Child = _caption };
         _captionPlate.Classes.Add("overlayCard");
         _image = new Image { Width = CardWidth, Height = CardHeight, Stretch = Stretch.Uniform };
-        // Battlegrounds cards have their own render; a second image keeps the two loads from racing on one source.
-        _bgImage = new Image { Width = CardWidth, Height = CardHeight, Stretch = Stretch.Uniform, IsVisible = false };
+        // Battlegrounds cards have their own render, a little larger from its 512 px file; a second image keeps the two loads
+        // from racing on one source.
+        _bgImage = new Image
+        {
+            Width = CardPreviewLayout.BattlegroundsCardWidth, Height = CardPreviewLayout.BattlegroundsCardHeight, Stretch = Stretch.Uniform, IsVisible = false,
+        };
         _frame = new StackPanel { Width = CardWidth, IsVisible = false };
         _frame.Children.Add(_captionPlate);
         _frame.Children.Add(_image);
@@ -230,8 +234,8 @@ public sealed class CardPreviewHost : Canvas
         _target = control;
         var turn = ++_turn;
         var cardId = CardPreview.GetCardId(control);
-        var kind = CardPreview.GetBattlegrounds(control) ? ArtKind.BattlegroundsCard : ArtKind.Card;
-        if (ArtWait > TimeSpan.Zero && !string.IsNullOrEmpty(cardId) && !CardArt.TryGetCached(kind, cardId, out _))
+        var kind = CardPreview.GetBattlegrounds(control) ? ArtKind.BattlegroundsZoom : ArtKind.Card;
+        if (ArtWait > TimeSpan.Zero && !string.IsNullOrEmpty(cardId) && !CardArt.Drawable(kind, cardId))
         {
             Waiting = true;
             ShowWhenReadyAsync(control, kind, cardId, turn).Forget("Card preview");
@@ -243,7 +247,7 @@ public sealed class CardPreviewHost : Canvas
 
     private async Task ShowWhenReadyAsync(Control control, ArtKind kind, string cardId, int turn)
     {
-        await Task.WhenAny(CardArt.GetAsync(kind, cardId), Task.Delay(ArtWait));
+        await Task.WhenAny(CardArt.GetFirstAsync(kind, cardId), Task.Delay(ArtWait));
         // Back on the UI thread; a later hover or a hide took over meanwhile.
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
@@ -266,7 +270,8 @@ public sealed class CardPreviewHost : Canvas
         _image.IsVisible = !string.IsNullOrEmpty(cardId) && !battlegrounds;
         _bgImage.IsVisible = !string.IsNullOrEmpty(cardId) && battlegrounds;
         CardArt.SetCard(_image, battlegrounds ? null : cardId);
-        CardArt.SetBattlegroundsCard(_bgImage, battlegrounds ? cardId : null);
+        CardArt.SetBattlegroundsZoom(_bgImage, battlegrounds ? cardId : null);
+        _frame.Width = battlegrounds && !string.IsNullOrEmpty(cardId) ? CardPreviewLayout.BattlegroundsCardWidth : CardWidth;
         _frame.IsVisible = true;
         ShowRelated(battlegrounds || string.IsNullOrEmpty(cardId) || !CardPreview.GetShowRelated(control) ? null : cardId);
         Place(control);

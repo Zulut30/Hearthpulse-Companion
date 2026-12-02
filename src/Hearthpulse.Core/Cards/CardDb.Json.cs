@@ -126,7 +126,7 @@ public sealed partial class CardDb
         string id = string.Empty, name = string.Empty, text = string.Empty, type = string.Empty, rarity = string.Empty,
             cardClass = string.Empty, set = string.Empty, race = string.Empty;
         int dbfId = 0, cost = 0, attack = 0, health = 0, armor = 0, techLevel = 0, premiumDbfId = 0, normalDbfId = 0, skinParentId = 0, copyOf = 0;
-        bool howToEarn = false, collectible = false, poolMinion = false, poolSpell = false, hero = false, duosExclusive = false;
+        bool howToEarn = false, collectible = false, poolMinion = false, poolSpell = false, hero = false, duosExclusive = false, timewarp = false;
         IReadOnlyList<string> races = Array.Empty<string>(), mechanics = Array.Empty<string>(), runes = Array.Empty<string>();
         while (reader.Read() && reader.TokenType == JsonTokenType.PropertyName)
         {
@@ -156,6 +156,7 @@ public sealed partial class CardDb
                 case CardField.PoolSpell: poolSpell = ReadBool(ref reader); break;
                 case CardField.Hero: hero = ReadBool(ref reader); break;
                 case CardField.DuosExclusive: duosExclusive = ReadBool(ref reader); break;
+                case CardField.Timewarp: timewarp = ReadFlag(ref reader); break;
                 case CardField.PremiumDbfId: premiumDbfId = ReadInt(ref reader); break;
                 case CardField.NormalDbfId: normalDbfId = ReadInt(ref reader); break;
                 case CardField.SkinParentId: skinParentId = ReadInt(ref reader); break;
@@ -193,6 +194,7 @@ public sealed partial class CardDb
             IsBattlegroundsPoolSpell = poolSpell,
             IsBattlegroundsHero = hero,
             IsBattlegroundsDuosExclusive = duosExclusive,
+            IsTimewarp = timewarp,
             BattlegroundsPremiumDbfId = premiumDbfId,
             BattlegroundsNormalDbfId = normalDbfId,
             BattlegroundsSkinParentId = skinParentId,
@@ -205,7 +207,7 @@ public sealed partial class CardDb
     {
         Other, Id, DbfId, Name, Text, Cost, Attack, Health, Armor, Type, Rarity, CardClass, Set, Race, Races, Mechanics,
         RuneCost, Collectible, TechLevel, PoolMinion, PoolSpell, Hero, DuosExclusive, PremiumDbfId, NormalDbfId, SkinParentId,
-        CountAsCopyOf, HowToEarn,
+        CountAsCopyOf, HowToEarn, Timewarp,
     }
 
     private static CardField FieldOf(ref Utf8JsonReader reader) =>
@@ -231,6 +233,7 @@ public sealed partial class CardDb
         : reader.ValueTextEquals("isBattlegroundsPoolSpell"u8) ? CardField.PoolSpell
         : reader.ValueTextEquals("battlegroundsHero"u8) ? CardField.Hero
         : reader.ValueTextEquals("isBattlegroundsDuosExclusive"u8) ? CardField.DuosExclusive
+        : reader.ValueTextEquals("battlegroundsTimewarpCard"u8) ? CardField.Timewarp
         : reader.ValueTextEquals("battlegroundsPremiumDbfId"u8) ? CardField.PremiumDbfId
         : reader.ValueTextEquals("battlegroundsNormalDbfId"u8) ? CardField.NormalDbfId
         : reader.ValueTextEquals("battlegroundsSkinParentId"u8) ? CardField.SkinParentId
@@ -261,6 +264,10 @@ public sealed partial class CardDb
         SkipValue(ref reader);
         return false;
     }
+
+    /// <summary>A flag HearthstoneJSON writes as a number (<c>"battlegroundsTimewarpCard":1</c>): true for non-zero or true.</summary>
+    private static bool ReadFlag(ref Utf8JsonReader reader) =>
+        reader.TokenType == JsonTokenType.Number ? ReadInt(ref reader) != 0 : ReadBool(ref reader);
 
     private static int ReadInt(ref Utf8JsonReader reader)
     {

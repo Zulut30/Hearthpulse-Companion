@@ -42,6 +42,12 @@ public enum OwnStatsState
     /// numbers in the data may still be null (too few installations or games behind them).
     /// </summary>
     Ok,
+
+    /// <summary>
+    /// Not answered yet: a live source has asked and no answer of this pool is in. A load never returns it; only a
+    /// source the overlay reads while its load runs (the Timewarped tavern, bg-overlay-redesign K1) gives it.
+    /// </summary>
+    Loading,
 }
 
 /// <summary>

@@ -135,15 +135,15 @@ public sealed class PickRowLayoutTests
                     $"scale {scale}, {count} trinkets: the label of place {label.Place} {room} meets the badge {b}"));
             }
 
-            // Seven opponents have a label; a label is gone only where it would meet a badge, and comes back after the choice.
-            var gone = Enumerable.Range(1, 8).Except([Me]).Except(labels.Select(l => l.Place)).ToList();
+            // Every player has a label, the player too; a label is gone only where it would meet a badge, and comes back after the choice.
+            var gone = Enumerable.Range(1, 8).Except(labels.Select(l => l.Place)).ToList();
             Assert.All(gone, place =>
             {
                 var (top, tile) = WpfGeometryTile(place - 1, height, settings);
                 Assert.True(WpfOverlay.LabelMeetsBadges(labels[0].Left, top, tile, badges), $"place {place} has no label and no badge near it");
             });
             model.Update(Live(Trinkets(0)), CardDb.Empty, settings, null);
-            Assert.Equal(7, ((IEnumerable<dynamic>)model.BgBadges).Count());
+            Assert.Equal(8, ((IEnumerable<dynamic>)model.BgBadges).Count());
         }
         finally
         {
@@ -151,7 +151,11 @@ public sealed class PickRowLayoutTests
         }
     }
 
-    /// <summary>A panel the player moved: the labels give way to the badges where they are now, not where they would be by default.</summary>
+    /// <summary>
+    /// A panel the player moved: the badges give way to the trinket badges where they are now, not where they would be by
+    /// default. At its default spot the row clears the 64-unit badges (task TASK-2026-12-02 AC2): all eight stay. Dragged
+    /// onto the strip, exactly the places whose badge room it covers go, and only those.
+    /// </summary>
     [Fact]
     public void Labels_follow_a_trinket_row_the_player_moved()
     {
@@ -159,13 +163,26 @@ public sealed class PickRowLayoutTests
         var model = new WpfOverlay();
         model.ArrangeLeaderboard(1920, 1080, settings);
         model.Update(Live(Trinkets(4)), CardDb.Empty, settings, null);
-        var atDefault = model.BgBadges.Count;
-        Assert.InRange(atDefault, 1, 6);
+        Assert.Equal(8, model.BgBadges.Count);
+
+        // Dragged onto the strip beside the tiles, its leftmost badge over place 4: that one gives way, the rest stay.
+        var moved = new PanelPlacement { X = 0.1, Y = 0.4, Scale = 1 };
+        settings.Panels["trinket-row"] = moved;
+        model.Update(Live(Trinkets(4)), CardDb.Empty, settings, null);
+        var row = WpfRow.Trinkets.OnSurface(4, 1920, 1080, 1, moved);
+        var beside = LeaderboardGeometry.Beside(1920, 1080, settings);
+        var covered = Enumerable.Range(1, 8).Where(place =>
+        {
+            var (top, tile) = WpfGeometryTile(place - 1, 1080, settings);
+            return WpfOverlay.LabelMeetsBadges(beside, top, tile, row);
+        }).ToList();
+        Assert.Equal([4], covered);
+        Assert.Equal(Enumerable.Range(1, 8).Except(covered), model.BgBadges.Select(b => b.Place));
 
         // Dragged to the bottom of the screen, clear of every tile's strip.
         settings.Panels["trinket-row"] = new PanelPlacement { X = 0.4, Y = 0.9, Scale = 1 };
         model.Update(Live(Trinkets(4)), CardDb.Empty, settings, null);
-        Assert.Equal(7, model.BgBadges.Count);
+        Assert.Equal(8, model.BgBadges.Count);
     }
 
     /// <summary>

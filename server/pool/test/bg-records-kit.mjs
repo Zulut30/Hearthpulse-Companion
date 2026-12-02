@@ -129,10 +129,24 @@ export function bgAuditPool(kit) {
 
 const offersOf = bg => new Set([...(bg.trinkets?.o ?? []), ...(bg.trinkets?.p ?? [])]);
 
+/** The turns of a whole tier-up list (tier 2, 3, ... in a row), tier 2 first; empty for any other list. */
+export function wholeTurns(list) {
+  const turns = [];
+  for (const step of list ?? []) {
+    if (step[1] !== turns.length + 2) return [];
+    turns.push(step[0]);
+  }
+  return turns;
+}
+
+/** The turn of a record's last fight, 0 without one. */
+const lastFight = bg => Math.max(0, ...(bg.combats ?? []).map(c => c[0]));
+
 /**
  * The sets of records whose numbers the views `keys` published in every window and query ({mode, mmr}), from the answers
  * and the record fields, not from the views; `places`: their places are published too (a hero's or a trinket's picks, a
- * comp, a tier row), not only their count (a slice, offers, the games with a comp).
+ * comp, a tier row, a hero's games with hp, a tier's turn, a curve), not only their count (a slice, offers, the games
+ * with a comp, a hero's games that pressed or still played on a turn, the games that reached a tier).
  */
 export function bgPublished(kit, keys, queries) {
   const out = [];
@@ -145,7 +159,29 @@ export function bgPublished(kit, keys, queries) {
         if (data.games === null) continue;
         const add = (name, has, places = false) => out.push({ name: `${key} ${w.patch}/${w.window} ${q.mode}/${q.mmr} ${name}`, places,
           has: r => win.has(r) && r.mode === q.mode && r.mmr.includes(q.mmr) && has(r) });
+        if (key === 'bg-heropower') {
+          add('slice', r => Array.isArray(r.bg.hp));
+          for (const row of data.rows) {
+            const hero = r => Array.isArray(r.bg.hp) && r.bg.picked === row.hero;
+            add(`hero ${row.hero}`, hero, row.placement !== null);
+            if (row.first !== null) add(`pressed ${row.hero}`, r => hero(r) && r.bg.hp.length > 0);
+            row.turns.forEach((turn, i) => { if (turn !== null) add(`turn ${i + 1} ${row.hero}`, r => hero(r) && lastFight(r.bg) >= i + 1); });
+          }
+          continue;
+        }
         add('slice', () => true);
+        if (key === 'bg-curves') {
+          const reached = t => r => wholeTurns(r.bg.tierups).length >= t - 1;
+          for (const row of data.tiers) {
+            if (row.share !== null) add(`reached ${row.tier}`, reached(row.tier));
+            add(`tier ${row.tier} on ${row.turn}`, r => wholeTurns(r.bg.tierups)[row.tier - 2] === row.turn, true);
+          }
+          for (const row of data.curves) {
+            if (row.share !== null) add('reached 4', reached(4));
+            add(`curve ${row.curve}`, r => wholeTurns(r.bg.tierups).slice(0, 3).join('-') === row.curve, true);
+          }
+          continue;
+        }
         if (key === 'bg-comps' && data.rows.some(row => row.share !== null)) add('with a comp', r => typeof r.bg.comp === 'string');
         for (const row of data.rows) {
           if (key === 'bg-heroes') {

@@ -6,10 +6,10 @@ description: Use when adding or changing an in-game overlay panel in Hearthpulse
 # Adding or changing an overlay panel
 
 The overlay is a transparent, click-through window over the game. Every panel is a `MovablePanel` the player can
-drag, resize and reset in layout mode. Both UIs have the same panels with the same Ids. There are 29:
+drag, resize and reset in layout mode. Both UIs have the same panels with the same Ids. There are 31:
 `deck`, `opponent`, `opponent-archetype`, `ladder-session`, `turn-timer-opponent`, `turn-timer`, `opponent-hand-fan`,
 `secrets`, `graveyard`, `opponent-deck`, `counters`, `bg-counters`, `card-pool`, `card-pool-browser`, `mulligan-bars`,
-`mulligan-summary`, `bg-lobby`, `bgbar`, `hero-row`, `trinket-row`, `tavern-row`, `odds`, `choice-row`, `lobby-popup`,
+`mulligan-summary`, `bg-minion-pool`, `bg-timewarp-pool`, `bg-lobby`, `bgbar`, `hero-row`, `trinket-row`, `tavern-row`, `odds`, `choice-row`, `lobby-popup`,
 `arena-picks`, `arena-draft`, `session`, `lobby`, `toast`. The two surface files are authoritative; compare their
 `MovablePanel` Id sets after a change.
 Arena draft panels show in the `DRAFT` scene, outside games (`docs/arena-draft.md`).
@@ -108,6 +108,10 @@ while the cross-platform test project continues to reference Avalonia UI.
   `<Trigger SourceName="RowRoot" Property="o:MovablePanel.Compact" Value="True">` (inherited attached property),
   Avalonia: `o|MovablePanel.compact Grid.cardRow` styles (heights in styles, not local values, or they never yield).
 - Dragging snaps to the screen guides and to the edges of other shown panels (`PanelSnap.Snap` with neighbours).
+- A panel with clickable content that must also move from it (`bg-counters`): `DragsFromContent="True"` on the panel
+  lets an armed press on its buttons wait - released within `PanelArming.DragDistance` (4 units) it is the button's
+  click, past it a drag. An element with the attached `MovablePanel.MoveHandle="True"` (plus `OverlayHit.Interactive`)
+  is a grip that drags the panel without Ctrl or unlocking; only `bg-counters` has one. Rules: `PanelArming.Press`.
 - During a game Ctrl over a shown panel arms it (`IsDragArmed`; the overlay tick, `ArmedArea`): frame, the
   `Overlay.Move.Hint` tag and the corner marker `PART_Grip`, whose drag resizes in wheel steps
   (`PanelSnap.CornerScale`, top-left fixed). A drag ends on button up or when the panel loses the mouse

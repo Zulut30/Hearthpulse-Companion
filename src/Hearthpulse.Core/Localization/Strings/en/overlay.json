@@ -78,14 +78,8 @@
 
   "Overlay.Bar.Turn": "Turn",
   "Overlay.Bar.TurnTip": "Current turn",
-  "Overlay.Bar.TierTip": "Click to see this tier's minions in your lobby. Filled = your tavern tier.",
-  "Overlay.Bar.TribesTip": "Tribes in this lobby. Comps that need other tribes are left out.",
-  "Overlay.Bar.TribeFilterTip": "Click to show only this tribe in the tier list; again for every tribe",
   "Overlay.Bar.ReadingLobby": "Reading the lobby…",
   "Overlay.Bar.LobbyReadingOff": "Client reading is off",
-  "Overlay.Bar.Tavern": "Tavern",
-  "Overlay.Bar.TribesLine": "Tribes: {0}",
-  "Overlay.Bar.TribesReading": "Tribes: reading the lobby…",
   "Overlay.Bar.Anomaly": "Anomaly",
   "Overlay.Phase.HeroSelection": "Hero selection",
   "Overlay.Phase.Combat": "Combat",
@@ -130,7 +124,6 @@
   "Overlay.Discover.CloseCall": "{0}  ·  close call, no clear best",
 
   "Overlay.Odds.Win": "Win",
-  "Overlay.Odds.Tie": "Tie",
   "Overlay.Odds.Loss": "Loss",
   "Overlay.Odds.KillLabel": "You kill",
   "Overlay.Odds.LethalLabel": "You die",
@@ -175,7 +168,6 @@
   "Overlay.LobbyPopup.BoardAgo": "Board seen {0} turn ago|Board seen {0} turns ago",
   "Overlay.LobbyPopup.EmptyBoard": "No minions on the board",
 
-  "Overlay.LeaderboardBadge.Tier": "Tavern",
   "Overlay.LeaderboardBadge.TribeCount": "{0}: {1} of {2}",
   "Overlay.LeaderboardBadge.Tribe.BEAST": "Beasts",
   "Overlay.LeaderboardBadge.Tribe.DEMON": "Demons",

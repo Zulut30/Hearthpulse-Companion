@@ -1,6 +1,10 @@
 using System.Collections.Concurrent;
 
+#if HEARTHPULSE_WPF
 namespace Hearthpulse.App.Infrastructure;
+#else
+namespace Hearthpulse.UI.Infrastructure;
+#endif
 
 /// <summary>
 /// Card art that had no file and no download, by key, until the time it may be asked for again. A key leaves as soon as

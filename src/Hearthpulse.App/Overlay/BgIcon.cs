@@ -37,7 +37,25 @@ public static class BgIcons
         own = name;
     }
 
-    /// <summary>An icon is one picture for UI Automation: the parts it is drawn from stay out of the tree.</summary>
+    /// <summary>
+    /// Rebuilds <paramref name="element"/>'s words (its name, a ribbon) when the interface language switches, while it is
+    /// in a window. WPF may raise Loaded again without an Unloaded in between: one subscription at most, or the app-wide
+    /// event keeps a closed window.
+    /// </summary>
+    internal static void FollowLanguage(FrameworkElement element, Action rebuild)
+    {
+        element.Loaded += (_, _) =>
+        {
+            Loc.Instance.LanguageChanged -= rebuild;
+            Loc.Instance.LanguageChanged += rebuild;
+        };
+        element.Unloaded += (_, _) => Loc.Instance.LanguageChanged -= rebuild;
+    }
+
+    /// <summary>
+    /// An icon is one picture for UI Automation: the parts it is drawn from stay out of the tree, and an icon that draws
+    /// nothing (an unknown key, a medal with no data) has no name and is no element of it.
+    /// </summary>
     internal sealed class ImagePeer(FrameworkElement owner) : FrameworkElementAutomationPeer(owner)
     {
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Image;
@@ -45,6 +63,12 @@ public static class BgIcons
         protected override string GetClassNameCore() => Owner.GetType().Name;
 
         protected override List<AutomationPeer>? GetChildrenCore() => null;
+
+        protected override bool IsContentElementCore() => Named;
+
+        protected override bool IsControlElementCore() => Named;
+
+        private bool Named => !string.IsNullOrEmpty(AutomationProperties.GetName(Owner));
     }
 }
 
@@ -68,6 +92,8 @@ public sealed class BgIcon : Decorator
 
     private string _ownName = string.Empty;
 
+    public BgIcon() => BgIcons.FollowLanguage(this, Build);
+
     /// <summary>A tribe (<c>Races.ById</c> name, <see cref="BgIconSet.Mixed"/> or ALL).</summary>
     public string? Tribe { get => (string?)GetValue(TribeProperty); set => SetValue(TribeProperty, value); }
 
@@ -87,6 +113,16 @@ public sealed class BgIcon : Decorator
         DependencyProperty.Register(name, type, typeof(BgIcon), new FrameworkPropertyMetadata(fallback, (d, _) => ((BgIcon)d).Build()));
 
     protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
+
+    // Transparent, not empty: a tooltip on the icon takes the mouse over its whole box, between the strokes too. An icon
+    // that draws nothing takes no mouse.
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        if (Child is not null)
+        {
+            drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        }
+    }
 
     private void Build()
     {
@@ -112,6 +148,7 @@ public sealed class BgIcon : Decorator
         }
 
         Child = icon is not null && Muted ? Struck(icon) : icon;
+        InvalidateVisual();
         BgIcons.Label(this, ref _ownName, name);
     }
 
@@ -194,6 +231,7 @@ public sealed class TribeMedallion : Decorator
     {
         Child = _glyph;
         Build();
+        BgIcons.FollowLanguage(this, Build);
     }
 
     public string? Tribe { get => (string?)GetValue(TribeProperty); set => SetValue(TribeProperty, value); }
@@ -270,7 +308,11 @@ public sealed class TierMark : Decorator
 
     private string _ownName = string.Empty;
 
-    public TierMark() => Build();
+    public TierMark()
+    {
+        Build();
+        BgIcons.FollowLanguage(this, Build);
+    }
 
     public TierMarkSize Size { get => (TierMarkSize)GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
 
@@ -316,7 +358,8 @@ public sealed class TierMark : Decorator
 
         root.Children.Add(Medal(size, graded));
         Child = root;
-        var name = graded ? Loc.F("Overlay.BgIcon.Mark", Letter, Value ?? string.Empty) : Value ?? string.Empty;
+        var name = graded ? Loc.F("Overlay.BgIcon.Mark", Letter, Value ?? string.Empty)
+            : string.IsNullOrEmpty(Value) ? string.Empty : Loc.F("Overlay.BgIcon.MarkNoData", Value);
         BgIcons.Label(this, ref _ownName, name);
     }
 
