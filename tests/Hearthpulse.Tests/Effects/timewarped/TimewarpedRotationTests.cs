@@ -44,10 +44,11 @@ public sealed class TimewarpedRotationTests
     }
 
     [Theory]
-    [InlineData(false, "B 5/14")]
-    [InlineData(true, "B 9/18")]
-    public void Goldrinn_gives_the_beasts_four_four(bool golden, string beast)
+    [InlineData(false, "B 3/12")]
+    [InlineData(true, "B 5/14")]
+    public void Goldrinn_casts_goldrinns_blessing_twice_or_four_times(bool golden, string beast)
     {
+        // Patch 37.2: each Goldrinn's Blessing gives the Beasts +1/+1 (no Tavern spell bonus here); golden casts it 4 times.
         var stats = golden ? 12 : 6;
         var ours = Side(Minion(stats, stats, cardId: "BG34_Giant_362", tribes: Tribe.Beast, golden: golden, mechanics: CardMechanic.Deathrattle),
                         Minion(1, 10, cardId: "B", tribes: Tribe.Beast), Minion(1, 10, cardId: "N"));

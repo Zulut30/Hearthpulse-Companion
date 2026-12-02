@@ -25,25 +25,33 @@ internal sealed class TimewarpedChimera : CombatEffect
 
     public override void OnDamaged(Fight fight, Unit self, Unit? source, int amount)
     {
-        var side = self.Side;
         for (var time = 0; time < self.Pick(1, 2); time++)
         {
-            var chosen = 0;
-            foreach (var type in Types)
-            {
-                var index = Pick(fight, self, side, type, chosen);
-                if (index >= 0)
-                {
-                    chosen |= 1 << index;
-                }
-            }
+            BuffOneOfEachType(fight, self, self.Side, 2, 1);
+        }
+    }
 
-            for (var i = 0; i < side.Count; i++)
+    /// <summary>
+    /// "Give a friendly minion of each type +attack/+health": the minions this selection picks (see the remarks) get it once
+    /// each. <paramref name="source"/> decides the random picks.
+    /// </summary>
+    internal static void BuffOneOfEachType(Fight fight, Unit source, Side side, int attack, int health)
+    {
+        var chosen = 0;
+        foreach (var type in Types)
+        {
+            var index = Pick(fight, source, side, type, chosen);
+            if (index >= 0)
             {
-                if ((chosen & (1 << i)) != 0)
-                {
-                    fight.Buff(side.Minions[i], 2, 1);
-                }
+                chosen |= 1 << index;
+            }
+        }
+
+        for (var i = 0; i < side.Count; i++)
+        {
+            if ((chosen & (1 << i)) != 0)
+            {
+                fight.Buff(side.Minions[i], attack, health);
             }
         }
     }
@@ -138,7 +146,10 @@ internal sealed class TimewarpedGemsplitter : CombatEffect
         TimewarpedKit.ImproveBloodGems(self.Side, self.Pick(1, 2), 0);
 }
 
-/// <summary>Timewarped Hyena (BG34_Giant_581): "Whenever a friendly Beast dies, gain +2/+2 permanently." Golden: +4/+4.</summary>
+/// <summary>
+/// Timewarped Hyena (BG34_Giant_581): "Whenever a friendly Beast dies, gain +2/+3 permanently." Golden: +4/+6 (patch 37.2,
+/// build 258741).
+/// </summary>
 [CardEffect("BG34_Giant_581")]
 internal sealed class TimewarpedHyena : CombatEffect
 {
@@ -146,8 +157,7 @@ internal sealed class TimewarpedHyena : CombatEffect
     {
         if (self.IsAlive && dead.Is(Tribe.Beast))
         {
-            var bonus = self.Pick(2, 4);
-            fight.Buff(self, bonus, bonus);
+            fight.Buff(self, self.Pick(2, 4), self.Pick(3, 6));
         }
     }
 }

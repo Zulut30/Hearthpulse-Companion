@@ -162,7 +162,6 @@ internal static class RelevanceAuditReasons
     internal static readonly Dictionary<string, string> KnownGaps = new(StringComparer.Ordinal)
     {
         // Out of today's pool: real combat effects labelled "no effect" (owners: E6a Timewarped, E6b trinkets).
-        ["BG34_Giant_376"] = "вне пула; «Your Battlecries, Deathrattles, and Rallies trigger twice» — боевая аура, размечена None (E6a)",
         ["BG30_MagicItem_989"] = "вне пула; аура «Your Undead have +3 Attack» на призванных в бою, как у BG30_MagicItem_989t (E6b: добавить id к ArtisanalUrn)",
         ["BG30_MagicItem_843t"] = "вне пула; аура «minions from Tier 3 or lower have +7/+5» на призванных в бою (E6b)",
         ["BG30_MagicItem_921"] = "вне пула; аура «Your Sky Pirates have +6 Attack» на призванных в бою (E6b)",

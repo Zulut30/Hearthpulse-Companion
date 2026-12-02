@@ -62,7 +62,11 @@ internal sealed class TimewarpedGhoulAcabra : CombatEffect
     }
 }
 
-/// <summary>Timewarped Saurolisk (BG34_Giant_202): "After you trigger a Deathrattle, gain +3/+2 permanently." Golden: "+6/+4".</summary>
+/// <summary>
+/// Timewarped Saurolisk (BG34_Giant_202): "After you trigger a Deathrattle, gain +4/+3 permanently." Golden: "+8/+6" (patch
+/// 37.2, build 258741). The number is the captured TAG_SCRIPT_DATA_NUM_1/2 when present (4/3 in the real log of 2026-12-02,
+/// a Saurolisk offered in the Timewarped Tavern), else the printed one.
+/// </summary>
 [CardEffect("BG34_Giant_202")]
 internal sealed class TimewarpedSaurolisk : CombatEffect
 {
@@ -70,7 +74,8 @@ internal sealed class TimewarpedSaurolisk : CombatEffect
     {
         if (self.IsAlive)
         {
-            fight.Buff(self, self.Pick(3, 6), self.Pick(2, 4));
+            var (attack, health) = Deaths.DeathKit.Shown(self, (4, 3), (8, 6));
+            fight.Buff(self, attack, health);
         }
     }
 }
@@ -175,19 +180,18 @@ internal sealed class TimewarpedCalligrapher : CombatEffect
 /// <summary>
 /// "Avenge (X): Get ...": Timewarped Copter (BG34_Giant_302, X = 3, a random Mech), Mothership (BG34_Giant_598, 4, a Protoss
 /// minion), Pashmar (BG34_Giant_211, 3, a Spellcraft spell and a Tavern spell), Traveler (BG34_Giant_605, 4, a Minor
-/// Timewarp card), Prismscale (BG34_PreMadeChamp_022, 2, an Azerite Empowerment).
+/// Timewarp card). Timewarped Prismscale (BG34_PreMadeChamp_022) left this list in patch 37.2: it now casts Azerite
+/// Empowerment at the end of the turn, in the Tavern only (build 258741).
 /// </summary>
 [CardEffect("BG34_Giant_302")]
 [CardEffect("BG34_Giant_598")]
 [CardEffect("BG34_Giant_211")]
 [CardEffect("BG34_Giant_605")]
-[CardEffect("BG34_PreMadeChamp_022")]
 internal sealed class TimewarpedGetOnAvenge : AvengeEffect
 {
     protected override int Threshold(Unit self) => self.CardId switch
     {
         "BG34_Giant_598" or "BG34_Giant_605" => 4,
-        "BG34_PreMadeChamp_022" => 2,
         _ => 3,
     };
 
@@ -209,8 +213,8 @@ internal sealed class TimewarpedStormcloud : AvengeEffect
 
 /// <summary>
 /// Timewarped Geomancer (BG34_Giant_305): "Avenge (5): Get a Blood Gem. Your Blood Gems give an extra +1/+1 this game."
-/// Both sentences are read as the Avenge's (assumption: the golden text is the same, so no "passive" doubling to tell
-/// them apart); the better gems count for the Blood Gems played later in the fight.
+/// Golden (patch 37.2, build 258741): "Get 2 Blood Gems. … an extra +2/+2". Both sentences are read as the Avenge's; the
+/// better gems count for the Blood Gems played later in the fight.
 /// </summary>
 [CardEffect("BG34_Giant_305")]
 internal sealed class TimewarpedGeomancer : AvengeEffect
@@ -219,8 +223,13 @@ internal sealed class TimewarpedGeomancer : AvengeEffect
 
     protected override void Avenge(Fight fight, Unit self)
     {
-        fight.AddToHand(self.Side, "BG20_GEM");
-        TimewarpedKit.ImproveBloodGems(self.Side, 1, 1);
+        for (var i = self.Pick(1, 2); i > 0; i--)
+        {
+            fight.AddToHand(self.Side, "BG20_GEM");
+        }
+
+        var bonus = self.Pick(1, 2);
+        TimewarpedKit.ImproveBloodGems(self.Side, bonus, bonus);
     }
 }
 

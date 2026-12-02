@@ -3,32 +3,27 @@ using Hearthpulse.Core.Battlegrounds.Effects.Deaths;
 namespace Hearthpulse.Core.Battlegrounds.Effects.Timewarped;
 
 /// <summary>
-/// Timewarped Collector (BG34_Giant_680): "Also damages adjacent minions. Rally: If you control 4 Golden minions, gain
-/// Divine Shield." Golden: same text.
+/// Timewarped Collector (BG34_Giant_680): "Also damages adjacent minions. Rally: If you control another Golden minion, gain
+/// Divine Shield." Golden: same text (patch 37.2, build 258741; it was "4 Golden minions").
 /// </summary>
 /// <remarks>
 /// Cleave as Blade Collector: during its combat damage the target's neighbours take its Attack too and do not hit back.
-/// The Rally runs when it attacks, before damage, so the Divine Shield already protects it in that attack; the four
-/// Golden minions are the living friendly ones, itself included.
+/// The Rally runs when it attacks, before damage, so the Divine Shield already protects it in that attack; "another Golden
+/// minion" is a living friendly one other than itself.
 /// </remarks>
 [CardEffect("BG34_Giant_680")]
 internal sealed class TimewarpedCollector : CombatEffect
 {
     public override void OnAttack(Fight fight, Unit self, Unit target)
     {
-        var golden = 0;
         var side = self.Side;
         for (var i = 0; i < side.Count; i++)
         {
-            if (side.Minions[i].IsAlive && side.Minions[i].Golden)
+            if (side.Minions[i] is { IsAlive: true, Golden: true } other && other != self)
             {
-                golden++;
+                fight.GiveKeywords(self, Keyword.DivineShield);
+                return;
             }
-        }
-
-        if (golden >= 4)
-        {
-            fight.GiveKeywords(self, Keyword.DivineShield);
         }
     }
 

@@ -44,7 +44,7 @@ public sealed class RelevanceAuditEffectsTests
 
     [Theory]
     [InlineData("BG34_Giant_609", 3, 22)] // Ghoul-acabra 0/20: "give your minions +3/+2"
-    [InlineData("BG34_Giant_202", 3, 22)] // Saurolisk 0/20: "gain +3/+2"
+    [InlineData("BG34_Giant_202", 4, 23)] // Saurolisk 0/20: "gain +4/+3" (patch 37.2)
     public void After_a_friendly_deathrattle_the_timewarped_minion_grows(string cardId, int attack, int health)
     {
         // The Sewer Rat 1/1 trades with the 1/1: its Deathrattle triggers (a Half-Shell) and the minion grows once.

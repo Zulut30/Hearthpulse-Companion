@@ -29,12 +29,13 @@ public sealed class TimewarpedAttacksAndHagTests
     [Theory]
     [InlineData(true, "BG34_Giant_680(G) 24/24")]
     [InlineData(false, null)]
-    public void Collector_rally_gives_divine_shield_with_four_golden_minions(bool fourGolden, string? collector)
+    public void Collector_rally_gives_divine_shield_with_another_golden_minion(bool anotherGolden, string? collector)
     {
-        // The golden Collector 24/24 attacks E 30/1 and kills it. With three more Golden minions (four with itself) the
-        // Rally gives it Divine Shield first, which takes E's 30; with one of them plain it dies.
-        var ours = Side(Minion(24, 24, cardId: Collector, tribes: Tribe.Pirate, golden: true), Minion(1, 1, cardId: "G1", golden: true),
-                        Minion(1, 1, cardId: "G2", golden: true), Minion(1, 1, cardId: "G3", golden: fourGolden));
+        // Patch 37.2: "If you control another Golden minion". The golden Collector 24/24 attacks E 30/1 and kills it. With
+        // another Golden minion the Rally gives it Divine Shield first, which takes E's 30; with only plain ones it dies
+        // (being golden itself does not count).
+        var ours = Side(Minion(24, 24, cardId: Collector, tribes: Tribe.Pirate, golden: true), Minion(1, 1, cardId: "G1"),
+                        Minion(1, 1, cardId: "G2", golden: anotherGolden));
         var result = Fight(ours, Side(Minion(30, 1, cardId: "E")), oursFirst: true, Only(typeof(TimewarpedCollector)));
 
         Assert.Equal(1, result.Outcome);

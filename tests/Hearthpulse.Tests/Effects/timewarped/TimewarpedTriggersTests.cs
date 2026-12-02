@@ -103,13 +103,13 @@ public sealed class TimewarpedTriggersTests
     [Fact]
     public void Hyena_grows_when_a_friendly_beast_dies_only()
     {
-        // Their Killer kills our Taunt Beast: the Hyena 3/5 becomes 5/7. A Taunt Mech dying instead changes nothing.
+        // Their Killer kills our Taunt Beast: the Hyena 3/5 becomes 5/8 (+2/+3, patch 37.2). A Taunt Mech dying instead changes nothing.
         var beast = Fight(Side(Minion(1, 1, Keyword.Taunt, "B", Tribe.Beast), Minion(3, 5, cardId: "BG34_Giant_581", tribes: Tribe.Beast)),
                           Side(Killer(5, 1), Wall), oursFirst: false, Only(typeof(TimewarpedHyena)));
         var mech = Fight(Side(Minion(1, 1, Keyword.Taunt, "M", Tribe.Mech), Minion(3, 5, cardId: "BG34_Giant_581", tribes: Tribe.Beast)),
                          Side(Killer(5, 1), Wall), oursFirst: false, Only(typeof(TimewarpedHyena)));
 
-        Assert.Equal(["BG34_Giant_581 5/7"], Board(beast.Ours));
+        Assert.Equal(["BG34_Giant_581 5/8"], Board(beast.Ours));
         Assert.Equal(["BG34_Giant_581 3/5"], Board(mech.Ours));
     }
 

@@ -1,3 +1,5 @@
+using Hearthpulse.Core.Battlegrounds.Effects.Spells;
+
 namespace Hearthpulse.Core.Battlegrounds.Effects.Timewarped;
 
 // Timewarped minions out of today's pool (Hearthpulse API in_pool, 2026-11-19) that come back when the Timewarp Tavern
@@ -53,22 +55,17 @@ internal sealed class TimewarpedBristler : CombatEffect
 }
 
 /// <summary>
-/// Timewarped Goldrinn (BG34_Giant_362): "Deathrattle: Your Beasts have +4/+4 this game (wherever they are)." Golden:
-/// "+8/+8".
+/// Timewarped Goldrinn (BG34_Giant_362): "Deathrattle: Cast Goldrinn's Blessing twice." Golden: "four times" (patch 37.2,
+/// HearthstoneJSON enUS build 258741; it was "Your Beasts have +4/+4 this game").
 /// </summary>
 /// <remarks>
-/// As Goldrinn, the Great Wolf: living friendly Beasts get it now, Beasts summoned later this fight when they arrive. The
-/// Beasts in the hand are not changed (no effect of the fight reads their stats after this).
+/// Each cast is the player's Tavern spell (<see cref="GoldrinnsBlessing"/>): "whenever you cast" effects react to every
+/// one, and every one gives the Beasts +1/+1 plus the player's Tavern spell bonus as it stands when that cast resolves.
 /// </remarks>
 [CardEffect("BG34_Giant_362")]
 internal sealed class TimewarpedGoldrinn : CombatEffect
 {
-    public override void Deathrattle(Fight fight, Unit self)
-    {
-        var bonus = self.Pick(4, 8);
-        TimewarpedKit.BuffAll(fight, self.Side, Tribe.Beast, bonus, bonus);
-        self.Side.AddSummonBuff(Tribe.Beast, bonus, bonus);
-    }
+    public override void Deathrattle(Fight fight, Unit self) => GoldrinnsBlessing.Cast(fight, self, self.Pick(2, 4));
 }
 
 /// <summary>
