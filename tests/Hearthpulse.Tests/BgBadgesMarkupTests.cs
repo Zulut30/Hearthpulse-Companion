@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Localization;
@@ -5,8 +6,9 @@ using Hearthpulse.Core.Localization;
 namespace Hearthpulse.Tests;
 
 /// <summary>
-/// The leaderboard badges ("bg-badges") never take the mouse, sit under the hover popup and say everything in words (no
-/// tribe glyphs), and their switch stands next to the lobby panel's in both settings pages. Read from the markup, so it
+/// The leaderboard badges ("bg-badges") never take the mouse, sit under the hover popup and are icons (the tier shield and
+/// the tribe medallion), the hover popup draws the tribe icon and the keyword effects, the "bg-lobby" panel keeps its
+/// words, and the badges' switch stands next to the lobby panel's in both settings pages. Read from the markup, so it
 /// runs on every platform.
 /// </summary>
 public sealed class BgBadgesMarkupTests
@@ -33,18 +35,59 @@ public sealed class BgBadgesMarkupTests
         Assert.Same(badges, badges.Parent!.Elements().First(e => !e.Name.LocalName.Contains('.', StringComparison.Ordinal)));
     }
 
-    /// <summary>The tribe is a word everywhere it was an icon: the badges, the popup and the "bg-lobby" panel.</summary>
+    /// <summary>
+    /// The owner asked for icons beside the leaderboard (task TASK-2026-12-02, AC2): the badges draw the tier shield and
+    /// the tribe medallion, with no word or count on them; the tribe's words stay for UI Automation.
+    /// </summary>
     [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/BgBadgesLayer.xaml")]
     [InlineData("src/Hearthpulse.UI/Overlay/BgBadgesLayer.axaml")]
+    public void The_badges_are_a_tier_shield_and_a_tribe_medallion(string file)
+    {
+        var elements = XDocument.Load(Path.Combine(RepoFiles.Root, file)).Root!.Descendants().ToList();
+        var shield = Assert.Single(elements, e => e.Name.LocalName == "BgIcon");
+        Assert.Equal("{Binding Tier}", (string?)shield.Attribute("Tier"));
+        Assert.Equal("31", (string?)shield.Attribute("Size"));
+        var medallion = Assert.Single(elements, e => e.Name.LocalName == "TribeMedallion");
+        Assert.Equal("{Binding TribeKey}", (string?)medallion.Attribute("Tribe"));
+        Assert.Equal("28", (string?)medallion.Attribute("Size"));
+        Assert.Equal("{Binding Tribe}", (string?)medallion.Attribute("AutomationProperties.Name"));
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "TextBlock");
+        Assert.DoesNotContain("Overlay.LeaderboardBadge", File.ReadAllText(Path.Combine(RepoFiles.Root, file)), StringComparison.Ordinal);
+    }
+
+    /// <summary>The popup names the main tribe with its icon and its words, and draws every keyword's effect on the tokens.</summary>
+    [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/LobbyPopupPanel.xaml")]
     [InlineData("src/Hearthpulse.UI/Overlay/LobbyPopupPanel.axaml")]
+    public void The_popup_draws_the_tribe_icon_and_the_keyword_effects(string file)
+    {
+        var elements = XDocument.Load(Path.Combine(RepoFiles.Root, file)).Root!.Descendants().ToList();
+        Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tribe") == "{Binding TribeKey}");
+        Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tier") == "{Binding Tier}" && (string?)e.Attribute("Size") == "19");
+        Assert.Contains(elements, e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Text") == "{Binding Tribe}");
+        // Each effect shows on its own keyword's flag and on no other (a swapped pair of bindings fails here).
+        foreach (var (effect, keyword) in new[]
+                 {
+                     ("TauntShield", "Taunt"), ("ShieldBubble", "DivineShield"), ("WindSwirls", "Windfury"), ("MegaSwirls", "MegaWindfury"),
+                     ("RebornHaze", "Reborn"), ("PoisonDrop", "Poisonous"), ("VenomDrop", "Venomous"), ("StealthVeil", "Stealth"),
+                 })
+        {
+            var shown = Assert.Single(elements, e => NameOf(e) == effect).Attributes().Single(a => a.Name.LocalName is "Visibility" or "IsVisible").Value;
+            Assert.True(Regex.IsMatch(shown, @"^\{Binding " + keyword + @"(\}|,)", RegexOptions.None, TimeSpan.FromSeconds(1)), $"{effect}: {shown}");
+        }
+    }
+
+    /// <summary>The "bg-lobby" panel keeps the tribes in words (the task leaves it as it is).</summary>
+    [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/BgLobbyPanel.xaml")]
     [InlineData("src/Hearthpulse.UI/Overlay/BgLobbyPanel.axaml")]
-    public void Tribes_are_written_out_without_glyphs(string file)
+    public void The_lobby_panel_writes_tribes_out_without_glyphs(string file)
     {
         var markup = File.ReadAllText(Path.Combine(RepoFiles.Root, file));
         Assert.DoesNotContain("Glyph", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("BgIcon", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("TribeMedallion", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("TribeCount}", markup, StringComparison.Ordinal);
     }
 

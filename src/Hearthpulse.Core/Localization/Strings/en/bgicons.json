@@ -12,5 +12,6 @@
   "Overlay.BgIcon.Tier": "Tavern tier {0}",
   "Overlay.BgIcon.Missing": "{0}: not in this lobby",
   "Overlay.BgIcon.Guessed": "{0}: not confirmed yet",
+  "Overlay.BgIcon.MarkNoData": "Tier: {0}",
   "Overlay.BgIcon.Mark": "Tier {0}, average place {1}"
 }

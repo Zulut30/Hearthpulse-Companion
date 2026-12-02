@@ -12,5 +12,6 @@
   "Overlay.BgIcon.Tier": "Уровень таверны {0}",
   "Overlay.BgIcon.Missing": "{0}: нет в этом лобби",
   "Overlay.BgIcon.Guessed": "{0}: ещё не подтверждено",
+  "Overlay.BgIcon.MarkNoData": "Тир: {0}",
   "Overlay.BgIcon.Mark": "Тир {0}, среднее место {1}"
 }

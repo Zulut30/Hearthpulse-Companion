@@ -4,9 +4,10 @@
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
              IsHitTestVisible="False" Focusable="False">
-    <!-- Labels beside the leaderboard tiles ("bg-badges", DataContext: the overlay view model), in words: "Tavern 5", then the
-         main tribe of the board last seen ("Quilboar: 4 of 7"). No glyphs. Each item fills the strip right of its tile and
-         centres on it; the whole layer hides while the mouse is on the leaderboard (the game's popup sits there). -->
+    <!-- Badges beside the leaderboard tiles ("bg-badges", DataContext: the overlay view model; design section 3): every player's
+         tavern tier on a shield, the player's own tile too, then the main tribe of the board last seen as a medallion (faded
+         when that board is three turns old). Each item fills the strip right of its tile and centres on it; the whole layer
+         hides while the mouse is on the leaderboard (the game's popup sits there). Same tree as BgBadgesLayer.axaml. -->
     <UserControl.Resources>
         <i:VisibleWhen x:Key="Vis" />
     </UserControl.Resources>
@@ -25,23 +26,22 @@
         </ItemsControl.ItemContainerStyle>
         <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type o:BgBadge}">
-                <!-- The label in words, two lines: "Tavern 5", then "Quilboar: 4 of 7" once a fight showed the board -->
+                <!-- The tier shield 26 x 31, then 4 apart the tribe medallion 28 once a fight showed a tribe: 58 x 31 -->
                 <Grid x:Name="Badge" VerticalAlignment="Center" HorizontalAlignment="Left">
-                    <Border x:Name="Label" MinWidth="72" MaxWidth="{x:Static o:OverlayViewModel.BgBadgeLabelWidth}" CornerRadius="4" Padding="6,2" Background="{DynamicResource OverlayBadgeShade}"
-                            BorderBrush="{StaticResource AccentDeep}" BorderThickness="1" VerticalAlignment="Center">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{i:Loc Overlay.LeaderboardBadge.Tier}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}"
-                                           VerticalAlignment="Center" Margin="0,0,4,0" />
-                                <TextBlock Text="{Binding Tier}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
-                                           Foreground="{StaticResource Text}" VerticalAlignment="Center" />
-                            </StackPanel>
-                            <!-- Empty until a board was seen and a tribe has two minions on it -->
-                            <TextBlock Text="{Binding Tribe}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Text}" TextWrapping="Wrap"
-                                       Visibility="{Binding HasTribe, Converter={StaticResource Vis}}" />
+                    <Border x:Name="Label" MaxWidth="{x:Static o:OverlayViewModel.BgBadgeLabelWidth}" MaxHeight="{x:Static o:OverlayViewModel.BgBadgeLabelHeight}"
+                            VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <o:BgIcon x:Name="Tier" Tier="{Binding Tier}" Size="31" VerticalAlignment="Center" />
+                            <o:TribeMedallion x:Name="Medallion" Tribe="{Binding TribeKey}" Size="28" Margin="4,0,0,0" VerticalAlignment="Center"
+                                              AutomationProperties.Name="{Binding Tribe}" Visibility="{Binding HasTribe, Converter={StaticResource Vis}}" />
                         </StackPanel>
                     </Border>
                 </Grid>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Stale}" Value="True">
+                        <Setter TargetName="Medallion" Property="Opacity" Value="0.6" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
             </DataTemplate>
         </ItemsControl.ItemTemplate>
     </ItemsControl>
