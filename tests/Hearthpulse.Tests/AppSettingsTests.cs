@@ -72,6 +72,8 @@ public sealed class AppSettingsTests : IDisposable
             TrackedAchievements = [12, 7],
             LeaderboardGeometryVersion = 2,
             OverlayDefaultsVersion = 1,
+            OverlayDensityVersion = 1,
+            TimewarpCollapsed = true,
         };
 
         // Exercise each persisted switch with a value its constructor would not restore by default.
@@ -115,7 +117,7 @@ public sealed class AppSettingsTests : IDisposable
         var json = $$$"""
             {"PickHints":{{{hints}}},"PanelLooks":{"deck":{"Compact":true}},"PanelLooks":{},
              "SettingsTab":"Tracker","SettingsTab":"Data","LeaderboardGeometryVersion":2,"OverlayDefaultsVersion":1,
-             "ClientLocale":{"ignored":true},"unknown":[1,{"nested":true}]}
+             "OverlayDensityVersion":1,"ClientLocale":{"ignored":true},"unknown":[1,{"nested":true}]}
             """;
         var reference = JsonSerializer.Deserialize<AppSettings>(json, ReflectionJson);
         Assert.Equal(JsonSerializer.Serialize(reference, ReflectionJson), AppSettings.FromJson(json).ToJson());

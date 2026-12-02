@@ -36,6 +36,37 @@ public sealed class OverlayDensityTests
         Assert.Equal(0.6, settings.PanelLooks["opponent"].Opacity, 3);
         Assert.Equal(compact, settings.PanelLooks.ContainsKey("deck"));
         Assert.Equal(preset, OverlayDensity.Of(settings));
+        // The bar keeps its own look: its compact one drops the lobby's tribes.
+        Assert.False(settings.PanelLooks.ContainsKey("bgbar"));
+    }
+
+    /// <summary>
+    /// Settings saved on the Compact preset before the Battlegrounds pools joined it (size 0.85, four panels compact) stay
+    /// on Compact after the update, the pools compact too and the bar as it was; it happens once, so a pool the player
+    /// opens up again by hand stays so. Other settings are left alone.
+    /// </summary>
+    [Fact]
+    public void Settings_on_the_old_compact_preset_stay_on_it_with_the_new_panels()
+    {
+        var old = AppSettings.FromJson("""
+            {"OverlayScale":0.85,"PanelLooks":{"deck":{"Compact":true},"opponent":{"Compact":true,"Opacity":0.7},
+             "graveyard":{"Compact":true},"opponent-deck":{"Compact":true}}}
+            """);
+
+        Assert.Equal(OverlayDensityPreset.Compact, OverlayDensity.Of(old));
+        Assert.True(old.PanelLooks["bg-minion-pool"].Compact);
+        Assert.True(old.PanelLooks["bg-timewarp-pool"].Compact);
+        Assert.False(old.PanelLooks.ContainsKey("bgbar"));
+        Assert.Equal(0.7, old.PanelLooks["opponent"].Opacity, 3);
+
+        old.PanelLooks.Remove("bg-timewarp-pool");
+        var again = AppSettings.FromJson(old.ToJson());
+        Assert.False(again.PanelLooks.ContainsKey("bg-timewarp-pool"));
+        Assert.Null(OverlayDensity.Of(again));
+
+        var normal = AppSettings.FromJson("""{"OverlayScale":0.85,"PanelLooks":{"deck":{"Compact":true}}}""");
+        Assert.False(normal.PanelLooks.ContainsKey("bg-minion-pool"));
+        Assert.Null(OverlayDensity.Of(normal));
     }
 
     [Fact]
@@ -69,7 +100,10 @@ public sealed class OverlayDensityTests
         Assert.Equal(Loc.T("Settings.Overlay.PreviewDeck"), preview.DeckName);
     }
 
-    /// <summary>The panels a preset makes compact are exactly those whose tag offers compact rows, in both overlay views.</summary>
+    /// <summary>
+    /// The panels a preset makes compact are those whose tag offers compact rows, in both overlay views, but the ones that
+    /// keep their own look (the bar).
+    /// </summary>
     [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/OverlayWindow.xaml")]
     [InlineData("src/Hearthpulse.UI/Overlay/OverlayView.axaml")]
@@ -79,6 +113,7 @@ public sealed class OverlayDensityTests
         var offered = Regex.Matches(markup, @"<o:MovablePanel\s[^>]*?Id=""([^""]+)""[^>]*?CanCompact=""True""")
             .Select(m => m.Groups[1].Value)
             .Order(StringComparer.Ordinal);
-        Assert.Equal(OverlayDensity.CompactPanels.Order(StringComparer.Ordinal), offered);
+        Assert.Equal(OverlayDensity.CompactPanels.Concat(OverlayDensity.OwnLookPanels).Order(StringComparer.Ordinal), offered);
+        Assert.Empty(OverlayDensity.CompactPanels.Intersect(OverlayDensity.OwnLookPanels));
     }
 }
