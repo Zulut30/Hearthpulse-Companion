@@ -10,10 +10,10 @@ export const rules = 'bg-rec-timewarp-1';
 export const line = 'battlegrounds';
 export const modes = ['bg', 'duos'];
 export const query = battlegroundsQuery;
-// A game offers several cards, so rows and picks overlap the slice. A tribe row is inside its card's ALL row, and a game
-// the tavern opened in at two boards is in two tribe rows of one card: the tribes overlap too, as a split they would
-// make a line whose parts add up past their whole.
-export const nesting = { card: 'overlap', pick: 'overlap', tribe: 'overlap' };
+// A game offers several cards, so rows and picks overlap the slice. A game is in one tribe row of a card at most, so a
+// card's tribe rows split its ALL row: the line (ALL, its tribe rows) leaves the games without the 6th element, and the
+// check hides a part when that rest is too small (review C1 M1).
+export const nesting = { card: 'overlap', pick: 'overlap', tribe: 'split' };
 
 /** The cards whose choice is the Timewarped tavern (BgTimewarp.TavernSource in the app). */
 export const TIMEWARP_SOURCES = Object.freeze(['BG34_BlackMarket']);
@@ -37,26 +37,30 @@ function tribeOf(table) {
 
 /**
  * The record's rows of the tavern, by card and tribe (ALL for every board): whether the game offered the card there and
- * took it there. A game counts once a row however many of its offers held the card. A choice of another shape is
- * skipped, since a view that throws is not published at all.
+ * took it. A game counts once a row however many of its offers held the card, and in one tribe row of a card: the
+ * tribe of the offer it took the card from, else of its first offer of the card with a 6th element; with none, in ALL
+ * only. A choice of another shape is skipped, since a view that throws is not published at all.
  */
 function rowsOf(bg) {
-  const rows = new Map();
-  const note = (card, tribe, took) => {
-    const k = `${card}\u0000${tribe}`;
-    const row = rows.get(k);
-    if (row) row.took ||= took;
-    else rows.set(k, { card, tribe, took });
-  };
+  const cards = new Map();
   for (const choice of Array.isArray(bg?.choices) ? bg.choices : []) {
     if (!Array.isArray(choice) || !SOURCES.has(choice[2]) || !Array.isArray(choice[3]) || !Array.isArray(choice[4])) continue;
     const tribe = tribeOf(choice[5]);
     for (const card of new Set(choice[3])) {
       if (typeof card !== 'string') continue;
       const took = choice[4].includes(card);
-      note(card, ALL, took);
-      if (tribe !== null) note(card, tribe, took);
+      let c = cards.get(card);
+      if (!c) cards.set(card, c = { took: false, offeredAt: null, tookAt: null });
+      c.offeredAt ??= tribe;
+      if (took && !c.took) c.tookAt = tribe;
+      c.took ||= took;
     }
+  }
+  const rows = new Map();
+  for (const [card, c] of cards) {
+    rows.set(`${card}\u0000${ALL}`, { card, tribe: ALL, took: c.took });
+    const tribe = c.tookAt ?? c.offeredAt;
+    if (tribe !== null) rows.set(`${card}\u0000${tribe}`, { card, tribe, took: c.took });
   }
   return rows;
 }

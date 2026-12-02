@@ -72,7 +72,7 @@ test('AC11b: a card counts in ALL from every tavern offer and in the tribe row o
     `${A} MIXED`, `${B} BEAST`, `${B} MIXED`, `${C} BEAST`, `${D} MIXED`]);
 });
 
-test('a game counts once a row however many offers held the card, and in each tribe row it was offered at', () => {
+test('a game counts once a row however many offers held the card, and in one tribe row: where it took the card', () => {
   const kit = recordsKit({ views: [view] });
   // Installs 1-5, two games each (places 2 and 4): the tavern opens twice, A and B on 4 Beasts of 6 (B taken), then A and
   // C on a board without tribes (A taken).
@@ -83,12 +83,27 @@ test('a game counts once a row however many offers held the card, and in each tr
   const d = kit.answer('bg-timewarp', { mode: 'solo' }).data;
   const row = (card, tribe) => d.rows.find(r => r.card === card && r.tribe === tribe);
   const places = placementByHand(repeat([2, 4], 5));
-  // A: 10 games offered it twice, not 20; taken in each, at the board without tribes.
+  // A: 10 games offered it twice, not 20; taken in each, at the board without tribes, so its games are in MIXED and not
+  // in BEAST, where it was offered first.
   assert.deepEqual(row(A, 'ALL'), { card: A, tribe: 'ALL', offered: 10, installs: 5, pick: rateByHand(10, 10), placement: places, quality: 'ok' });
-  assert.deepEqual(row(A, 'BEAST'), { card: A, tribe: 'BEAST', offered: 10, installs: 5, pick: null, placement: null, quality: 'small_sample' });
   assert.deepEqual(row(A, 'MIXED'), { card: A, tribe: 'MIXED', offered: 10, installs: 5, pick: rateByHand(10, 10), placement: places, quality: 'ok' });
+  assert.equal(row(A, 'BEAST'), undefined);
   assert.deepEqual([row(B, 'BEAST').pick, row(C, 'MIXED').pick], [rateByHand(10, 10), null]);
-  assert.equal(d.rows.length, 7);
+  assert.deepEqual(d.rows.map(rowKey).sort(), [`${A} ALL`, `${A} MIXED`, `${B} ALL`, `${B} BEAST`, `${C} ALL`, `${C} MIXED`].sort());
+});
+
+test('a card offered at two boards and never taken is in the tribe row of its first offer with a 6th element', () => {
+  const kit = recordsKit({ views: [view] });
+  // Installs 1-5, two games each: the tavern offers A and B without the element (B taken), A and C on 4 Beasts (C
+  // taken), A and D on 3 Demons (D taken). A's games are in BEAST, its first offer with a board; B's in ALL only.
+  for (let n = 1; n <= 5; n++) {
+    kit.add(n, ...[3, 5].map(placement => game([tavern(6, [A, B], [B]), tavern(7, [A, C], [C], ['BEAST', 4, 6]), tavern(9, [A, D], [D], ['DEMON', 3, 7])], placement)));
+  }
+  kit.refresh();
+  const d = kit.answer('bg-timewarp', { mode: 'solo' }).data;
+  assert.deepEqual(d.rows.map(r => [rowKey(r), r.offered]).sort(), [
+    [`${A} ALL`, 10], [`${A} BEAST`, 10], [`${B} ALL`, 10], [`${C} ALL`, 10], [`${C} BEAST`, 10], [`${D} ALL`, 10], [`${D} DEMON`, 10],
+  ].sort());
 });
 
 test('in Duos the places are 1 to 4, and a record placed above 4 counts nowhere', () => {
@@ -140,18 +155,20 @@ test('a slice is the games the tavern opened in: other choices and games without
 });
 
 /**
- * The known limit: installs 1-10 play two games on 4 Beasts and two on 4 Murlocs, A taken from A and B, places 1-4;
- * install 11 two games of an older app, A taken, places 8 and 8. Each tribe row of A is far from its ALL row (42 − 20 =
- * 22 games of 11 installations), so both pairs pass; ALL − BEAST − MURLOC is install 11's two games, places 16 in all.
+ * The line of a card: installs 1-10 play two games on 4 Beasts and two on 4 Murlocs, A taken from A and B, places 1-4;
+ * install 11 plays two games with A taken, places 8 and 8, either from an app before the 6th element (`table`
+ * undefined) or on 3 Naga, a tribe row of one installation. Each tribe row of A is far from its ALL row (42 − 20 = 22
+ * games of 11 installations), so each pair passes; ALL − BEAST − MURLOC is install 11's two games, and the line hides
+ * a tribe row for it.
  */
-function olderGames(kit) {
+const lineGames = table => kit => {
   for (let n = 1; n <= 10; n++) {
     kit.add(n, ...[1, 2].map(p => game([tavern(6, [A, B], [A], ['BEAST', 4, 6])], p)), ...[3, 4].map(p => game([tavern(6, [A, B], [A], ['MURLOC', 4, 6])], p)));
   }
-  kit.add(11, ...[8, 8].map(p => game([tavern(6, [A, B], [A])], p)));
-}
+  kit.add(11, ...[8, 8].map(p => game([tavern(6, [A, B], [A], table)], p)));
+};
 
-/** A's ALL row minus its published tribe rows, from an answer: {n, places}, or null without the three. */
+/** A's ALL row minus its published tribe rows, from an answer: {n, places}, or null without the ALL row and two tribe rows. */
 function minusTribes(data) {
   const rows = data('bg-timewarp').rows.filter(r => r.card === A && r.placement?.dist);
   const all = rows.find(r => r.tribe === 'ALL');
@@ -161,21 +178,25 @@ function minusTribes(data) {
     places: Math.round(placeSum(all.placement) - parts.reduce((t, r) => t + placeSum(r.placement), 0)) };
 }
 
-test('known limit: a card\'s ALL row minus its published tribe rows is the places of the games without the 6th element', {
-  todo: 'docs/analytics-metrics.md, bg.timewarp.records: the tribe rows of a card overlap and make no line',
-}, () => {
-  const [exact] = noisyReads([view], [null], olderGames, minusTribes);
-  assert.equal(exact, null, 'nothing published reads install 11\'s two games');
-});
+for (const [name, table] of [['the games without the 6th element', undefined], ['a tribe row hidden for its one installation', ['NAGA', 3, 5]]]) {
+  test(`review C1 M1: a card's ALL row minus its published tribe rows never reads ${name}`, () => {
+    const scene = lineGames(table);
+    const [exact] = noisyReads([view], [null], scene, minusTribes);
+    assert.equal(exact, null, 'without the noise');
+    const reads = noisyReads([view], noiseKeys(), scene, minusTribes);
+    assert.deepEqual(reads, reads.map(() => null), 'under every noise key');
+  });
+}
 
-test('A6 round 4: under noise the known limit reads install 11\'s games only roughly', () => {
-  // Without noise the subtraction is exact; with it each count and sum takes its own shift, and the same subtraction gives
-  // other numbers under other keys.
-  const [exact] = noisyReads([view], [null], olderGames, minusTribes);
-  assert.deepEqual(exact, { n: 2, places: 16 });
-  const reads = noisyReads([view], noiseKeys(), olderGames, minusTribes);
-  assert.equal(reads.includes(null), false);
-  assert.ok(new Set(reads.map(v => v.n)).size > 1 && new Set(reads.map(v => v.places)).size > 1, JSON.stringify(reads));
+test('review C1 M1: without install 11 the line has nothing left and every row of A stands', () => {
+  const kit = recordsKit({ views: [view] });
+  for (let n = 1; n <= 10; n++) {
+    kit.add(n, ...[1, 2].map(p => game([tavern(6, [A, B], [A], ['BEAST', 4, 6])], p)), ...[3, 4].map(p => game([tavern(6, [A, B], [A], ['MURLOC', 4, 6])], p)));
+  }
+  kit.refresh();
+  const d = kit.answer('bg-timewarp', { mode: 'solo' }).data;
+  assert.deepEqual(d.rows.filter(r => r.card === A).map(r => [r.tribe, r.offered, r.placement?.n]).sort(), [['ALL', 40, 40], ['BEAST', 20, 20], ['MURLOC', 20, 20]]);
+  assert.equal(d.suppressed, 0);
 });
 
 test('A6 round 4: every count moves with the noise, the installations too; only suppressed stays', () => {
