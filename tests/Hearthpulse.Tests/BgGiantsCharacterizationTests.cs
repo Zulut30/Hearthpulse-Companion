@@ -66,7 +66,9 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // without that property the views hash is still 353E1634374395D9.
         // 2026-11-26 (release cleanup, O-11): every view's counters carry CounterView.NothingCounted (false for the
         // Battlegrounds counters); the replay and data hashes did not change, the views hash was 911DF8F2524AB527.
-        Assert.Equal("views D7A6094C273046B0 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
+        // 2026-12-02 (C2): every view carries BattlegroundsView.HeroPowers (no press in this game); without that property
+        // (checked) the views hash is still D7A6094C273046B0, and the replay and data hashes did not change.
+        Assert.Equal("views 2AACA8A9DA6702D1 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
     }
 
     /// <summary>The pool's totals with missing numbers, malformed rows and brackets (review m10).</summary>

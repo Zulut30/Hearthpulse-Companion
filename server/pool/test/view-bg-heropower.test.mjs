@@ -6,7 +6,7 @@ import test from 'node:test';
 import * as view from '../node/records/views/bg-heropower.mjs';
 import * as heroes from '../node/records/views/bg-heroes.mjs';
 import { battlegrounds, recordsKit } from './records-kit.mjs';
-import { golden, meanByHand, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
+import { bgAudit, bgAuditPool, bgPublished, golden, meanByHand, noiseKeys, placementByHand, rateByHand, repeat } from './bg-records-kit.mjs';
 
 const H = n => `TB_BaconShop_HERO_0${n}`;
 const P = n => `TB_BaconShop_HP_00${n}`;
@@ -137,6 +137,54 @@ test('the slice is the records with hp, under a coordinate of its own: what it h
   const total = (key, mmr) => { const d = kit.answer(key, { mode: 'solo', mmr }).data; return [d.games, d.installs]; };
   assert.deepEqual([total('bg-heropower', 'all'), total('bg-heropower', '6000-7999')], [[21, 11], [null, null]]);
   assert.deepEqual([total('bg-heroes', 'all'), total('bg-heroes', '6000-7999')], [[42, 22], [21, 11]]);
+});
+
+/**
+ * Review M1's scene: installations 1-6 play H1 twice with hp, at their own place (1-6); installation 9, from an app without
+ * the field, plays H1 twice at 8th; installations 12-16, without it too, play H2 twice (4th, 5th), and installations 17-21
+ * play H2 twice with hp (3rd, 6th). bg-heroes publishes H1's picks with their places. Round 1 published H1 here as well,
+ * under a coordinate of its own: the two places differed by installation 9's two 8th places, with no check between them.
+ */
+function olderApps(add) {
+  for (let n = 1; n <= 6; n++) add(n, ...[n, n].map(placement => battlegrounds({ picked: H(1), offered: [H(1), H(2)], hp: [], combats: fights(4), placement })));
+  add(9, ...[8, 8].map(placement => battlegrounds({ picked: H(1), offered: [H(1), H(2)], combats: fights(4), placement })));
+  for (let n = 12; n <= 16; n++) add(n, ...[4, 5].map(placement => battlegrounds({ picked: H(2), offered: [H(2), H(1)], combats: fights(4), placement })));
+  for (let n = 17; n <= 21; n++) add(n, ...[3, 6].map(placement => battlegrounds({ picked: H(2), offered: [H(2), H(1)], hp: [], combats: fights(4), placement })));
+}
+
+test("review M1: a hero's games with hp are checked against its picks in every record, so bg-heroes minus this view is no installation's places", () => {
+  const kit = recordsKit({ views: [heroes, view] });
+  olderApps((n, ...games) => kit.add(n, ...games));
+  kit.refresh();
+  // The slice with hp (22 games of 11 installations) leaves 12 games of 6 installations in every record: published. H1
+  // with hp leaves installation 9's two games of H1's 14: hidden, and bg-heroes keeps H1. H2 goes with it: the slice
+  // minus H2 would be H1 again.
+  const d = kit.answer('bg-heropower', { mode: 'solo' }).data;
+  assert.deepEqual([d.games, d.installs, d.suppressed, d.rows], [22, 11, 2, []]);
+  const h1 = kit.answer('bg-heroes', { mode: 'solo' }).data.rows.find(r => r.hero === H(1));
+  assert.deepEqual(h1.placement.dist, [2, 2, 2, 2, 2, 2, 0, 2]);
+});
+
+test("review M1: with part of the records without hp, no combination of bg-heroes' and this view's numbers with places is fewer than 5 installations", () => {
+  const kit = recordsKit({ views: [heroes, view] });
+  const pool = bgAuditPool(kit);
+  olderApps(pool.add);
+  kit.refresh();
+  const groups = bgPublished(kit, ['bg-heroes', 'bg-heropower'], [{ mode: 'solo', mmr: 'all' }]).filter(g => g.places);
+  assert.deepEqual(bgAudit(pool, groups), []);
+});
+
+test('review m1: the games that pressed are one number, used.num and first.n, under every noise key', () => {
+  const pairs = noiseKeys(8).flatMap(key => {
+    const kit = recordsKit({ views: [view], noise: key });
+    games(kit);
+    kit.refresh();
+    const rows = ['solo', 'duos'].flatMap(mode => kit.answer('bg-heropower', { mode }).data.rows);
+    kit.close();
+    return rows.filter(r => r.used !== null && r.first !== null).map(r => [r.used.num, r.first.n]);
+  });
+  assert.ok(pairs.length >= 16);
+  assert.deepEqual(pairs.filter(([a, b]) => a !== b), []);
 });
 
 test('golden: the worked example as the route answers it, which OwnBgHeroPowerTests reads', () => {

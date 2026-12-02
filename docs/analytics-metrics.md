@@ -462,11 +462,11 @@ places of its games. A press is the PLAY block of a hero power the player contro
 one that goes off by itself (start of turn, start of combat) give none, and their `used` is 0. The games with a press
 and those still playing on a turn are checked against the hero's games. `quality` reads `used`, `uses` and
 `placement`; `first` and each turn are null by their own thresholds. Order: `placement`, the rest by games. Display:
-none yet (a later task); the app reads it with `OwnBattlegrounds.LoadHeroPowersAsync`. Known limit: the slice is
-under a coordinate of its own (`hp`), since under the other views' it would share their fate while its records differ,
-so it is never checked against them: while some records come from apps without the field, a hero's places here and
-its picks' places in `bg.hero.records` differ by the places of its games without it, and the noise is all that keeps
-that difference inexact.
+none yet (a later task); the app reads it with `OwnBattlegrounds.LoadHeroPowersAsync`. The slice and a hero's games
+with `bg.hp` (coordinate `hp`) are checked against the slice and the hero's picks of every record, the groups of
+`bg.hero.records`: while some records come without the field (older apps, reconnects, recovered games), a slice or
+hero whose games without it are the games of fewer than 5 installations or 10 games is hidden here, and
+`bg.hero.records` keeps its row, so its places minus these are never one installation's (review M1).
 
 ### `arena.class.runs`: Arena classes by finished runs
 
