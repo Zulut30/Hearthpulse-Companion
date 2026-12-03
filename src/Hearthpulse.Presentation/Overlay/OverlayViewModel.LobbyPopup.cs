@@ -28,10 +28,23 @@ public sealed partial class OverlayViewModel
     /// <summary>A board seen this many turns ago or earlier is old news: its tribe medallion and its tokens fade.</summary>
     public const int StaleBoardTurns = 3;
 
-    private string _lobbyKey = string.Empty;
+    /// <summary>Every opponent's popup, built when the leaderboard changes, with the inputs it was built from.</summary>
+    private readonly Dictionary<int, (string Key, LobbyPopup Popup)> _lobbyPopups = [];
+
+    /// <summary>The leaderboard <see cref="_lobbyPopups"/> was last checked against: a hover on it only looks the popup up.</summary>
+    private BattlegroundsView? _lobbyPopupsOf;
+
+    private LobbyPopup? _lobbyContent;
 
     /// <summary>The "lobby-popup" panel shows: the mouse is on an opponent's tile.</summary>
     public bool ShowLobbyPopup => Lobby is not null;
+
+    /// <summary>
+    /// What the panel draws: the popup under the mouse, and the last one while the panel is hidden, so the panel keeps its
+    /// tree between hovers and the next hover only rebinds it. Before the first hover it is the popup with the largest
+    /// board, built ahead (<see cref="PrepareLobbyPopups"/>).
+    /// </summary>
+    public LobbyPopup? LobbyContent { get => _lobbyContent; private set => Set(ref _lobbyContent, value); }
 
     /// <summary>Updates the popup for leaderboard place <paramref name="slot"/> (1..8), or clears it for 0.</summary>
     public void HoverLeaderboard(int slot)
@@ -72,18 +85,86 @@ public sealed partial class OverlayViewModel
             return;
         }
 
-        var fights = FightsWith(opponent);
-        // Built 10 times a second while the mouse rests on a tile: only a change of what it shows rebuilds it, the
-        // interface language too (its texts are words).
-        var key = string.Create(CultureInfo.InvariantCulture,
-            $"{opponent.PlayerId}|{opponent.HeroCardId}|{opponent.Place}|{opponent.Health}|{opponent.Armor}|{opponent.Dead}|{opponent.IsNextOpponent}|{opponent.LastResult}|{opponent.LastDamage}|{opponent.LastBoardTurn}|{opponent.LastBoard.Count}|{bg.Turn}|{fights.Count}|{Loc.Instance.Language}");
-        if (Lobby is not null && key == _lobbyKey)
+        var popup = PopupFor(opponent, bg);
+        Lobby = popup;
+        LobbyContent = popup;
+    }
+
+    /// <summary>
+    /// Builds every opponent's popup when the leaderboard changes, not on the hover, and starts loading the portraits they
+    /// draw into the art cache, so a hover finds both ready. Off with <see cref="AppSettings.ShowOpponentBoards"/>.
+    /// </summary>
+    private void PrepareLobbyPopups(BattlegroundsView? bg, AppSettings settings)
+    {
+        if (bg is null || !settings.ShowOpponentBoards)
+        {
+            _lobbyPopups.Clear();
+            _lobbyPopupsOf = null;
+            if (bg is null)
+            {
+                LobbyContent = null;
+            }
+
+            return;
+        }
+
+        if (ReferenceEquals(bg, _lobbyPopupsOf))
         {
             return;
         }
 
-        _lobbyKey = key;
-        Lobby = BuildLobbyPopup(opponent, bg, fights);
+        LobbyPopup? largest = null;
+        foreach (var opponent in bg.Opponents)
+        {
+            var popup = PopupFor(opponent, bg);
+            if (largest is null || popup.Board.Count > largest.Board.Count)
+            {
+                largest = popup;
+            }
+        }
+
+        foreach (var gone in _lobbyPopups.Keys.Where(id => !bg.Opponents.Any(o => o.PlayerId == id)).ToList())
+        {
+            _lobbyPopups.Remove(gone);
+        }
+
+        _lobbyPopupsOf = bg;
+        if (Lobby is null && largest is not null && (LobbyContent is null || LobbyContent.Board.Count < largest.Board.Count))
+        {
+            LobbyContent = largest;
+        }
+    }
+
+    /// <summary>The opponent's popup, rebuilt only when what it shows changes (the interface language too: its texts are words).</summary>
+    private LobbyPopup PopupFor(BgOpponent opponent, BattlegroundsView bg)
+    {
+        // The overlay asks 30 times a second while the mouse rests on a tile: on the leaderboard already prepared it is a lookup.
+        if (ReferenceEquals(bg, _lobbyPopupsOf) && _lobbyPopups.TryGetValue(opponent.PlayerId, out var prepared))
+        {
+            return prepared.Popup;
+        }
+
+        var fights = FightsWith(opponent);
+        var key = string.Create(CultureInfo.InvariantCulture,
+            $"{opponent.HeroCardId}|{opponent.Place}|{opponent.Health}|{opponent.Armor}|{opponent.TechLevel}|{opponent.Dead}|{opponent.IsNextOpponent}|{opponent.LastResult}|{opponent.LastDamage}|{opponent.LastBoardTurn}|{opponent.LastBoard.Count}|{bg.Turn}|{fights.Count}|{Loc.Instance.Language}");
+        if (_lobbyPopups.TryGetValue(opponent.PlayerId, out var cached) && cached.Key == key)
+        {
+            return cached.Popup;
+        }
+
+        var popup = BuildLobbyPopup(opponent, bg, fights);
+        _lobbyPopups[opponent.PlayerId] = (key, popup);
+        PrefetchArt(popup);
+        return popup;
+    }
+
+    /// <summary>Starts decoding the hero's and every minion's portrait off the UI thread; art already in memory costs nothing.</summary>
+    private static void PrefetchArt(LobbyPopup popup)
+    {
+        foreach (var cardId in popup.Board.Select(m => m.CardId).Prepend(popup.HeroCardId).Where(id => id.Length > 0).Distinct(StringComparer.Ordinal))
+        {
+            CardArt.GetAsync(ArtKind.Portrait, cardId).Forget("Lobby popup art");
+        }
     }
 
     private LobbyPopup BuildLobbyPopup(BgOpponent opponent, BattlegroundsView bg, List<CombatRecord> fights)
@@ -107,6 +188,8 @@ public sealed partial class OverlayViewModel
             opponent.LastBoard.Select(ToLobbyMinion).ToList())
         {
             Place = opponent.Place,
+            Tier = opponent.TechLevel,
+            OutText = !opponent.Dead ? string.Empty : opponent.Place > 0 ? Loc.F("Overlay.LobbyPopup.OutPlace", opponent.Place) : Loc.T("Overlay.LobbyPopup.Out"),
             Health = opponent.Health,
             Armor = opponent.Armor,
             TribeKey = main?.Tribe.Key ?? string.Empty,

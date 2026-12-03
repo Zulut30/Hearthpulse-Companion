@@ -91,6 +91,12 @@ public sealed record BrowserCard(string CardId, string Name) : IImmutableView;
 /// </summary>
 public sealed record LobbyMinion(string CardId, string Name, int Attack, int Health, bool Golden, int Tier) : IImmutableView
 {
+    /// <summary>An empty token slot of <see cref="LobbyPopup.Slots"/>: not drawn.</summary>
+    public static LobbyMinion None { get; } = new(string.Empty, string.Empty, 0, 0, false, 0);
+
+    /// <summary>A minion of the board, not an empty slot.</summary>
+    public bool Shown => CardId.Length > 0;
+
     /// <summary>The keywords the minion had when its board was seen, GameTag names of <see cref="BgIconSet.Keywords"/>.</summary>
     public IReadOnlyList<string> Keywords { get; init; } = [];
 
@@ -156,9 +162,9 @@ public sealed record TribeIcon(string Key, string Name, string Plural) : IImmuta
 /// <summary>
 /// The opponent under the mouse on the leaderboard ("lobby-popup"): what the game's leaderboard shows (place, health,
 /// next opponent, out) and what the player's own fights with them revealed - the last one, the board last seen and how
-/// long ago, its main tribe. The tavern tier and triples are left to the game's own popup. <see cref="Summary"/> is the
-/// header in words ("Place 4 · 32 HP") for UI Automation; the popup draws <see cref="Place"/>, <see cref="Health"/> and
-/// <see cref="Armor"/> as numbers.
+/// long ago, its main tribe. Triples are left to the game's own popup. <see cref="Summary"/> is the header in words
+/// ("Place 4 · 32 HP") for UI Automation; the popup draws <see cref="Place"/>, <see cref="Health"/>, <see cref="Armor"/>
+/// and <see cref="Tier"/> as numbers.
 /// </summary>
 public sealed record LobbyPopup(
     string HeroCardId,
@@ -168,8 +174,28 @@ public sealed record LobbyPopup(
     bool Dead,
     IReadOnlyList<LobbyMinion> Board) : IImmutableView
 {
+    /// <summary>The most minions a board holds: the popup has this many token slots.</summary>
+    public const int SlotCount = 7;
+
     /// <summary>The leaderboard place, 0 when not known.</summary>
     public int Place { get; init; }
+
+    /// <summary>The tavern tier the leaderboard shows, 0 before it is read.</summary>
+    public int Tier { get; init; }
+
+    public bool HasTier => Tier > 0;
+
+    /// <summary>"Out · place 7" for a player who is out (just "Out" with no place); empty while in.</summary>
+    public string OutText { get; init; } = string.Empty;
+
+    /// <summary>Health and armor are shown while the player is in; out, the place stands in for them.</summary>
+    public bool Alive => !Dead;
+
+    /// <summary>
+    /// <see cref="Board"/> in <see cref="SlotCount"/> fixed slots, <see cref="LobbyMinion.None"/> past its end: the panel keeps
+    /// one token per slot and only rebinds it when another opponent is hovered.
+    /// </summary>
+    public IReadOnlyList<LobbyMinion> Slots => Board.Take(SlotCount).Concat(Enumerable.Repeat(LobbyMinion.None, SlotCount)).Take(SlotCount).ToArray();
 
     public int Health { get; init; }
 
