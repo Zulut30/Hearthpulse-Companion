@@ -61,12 +61,14 @@ Theme.xaml through `ThemePalette.Map` (see SKILL.md), so never copy these hex va
 | KeywordPoison | #5BEB8B | Poisonous and Venomous glyphs (colder than `Positive`) |
 | KeywordStealth(Color) | #A99FC6 | Stealth glyph |
 
-The lobby popup's minion tokens draw the other effects (Taunt's shield, the Divine Shield bubble, Reborn's ring,
-Stealth's mist, the poison vial) as the game's own pictures, `Assets/BgKeywords` of both UIs (cut by
-`tools/bgtokens/cut_keyword_effects.py`, credited in `THIRD-PARTY-NOTICES.txt`), not as brushes. Every token is one
-72 x 88 cell whatever its effects: the portrait at the same spot, the effects drawn at 11/12 so they stay 3 inside the
-cell, the tier shield top left, the vial top right, attack and health as pills on the portrait's lower edge, each in
-its half of the cell, with `StatNumber` keeping their numbers to four signs ("9999", "12K", "1.2M").
+The lobby popup's minion tokens draw the other effects (Taunt's stone shield, the Divine Shield bubble, Reborn's
+spectral oval, Stealth's smoke, the poison vial) as the game's own pictures at full strength, `Assets/BgKeywords` of both
+UIs (cut by `tools/bgtokens/cut_keyword_effects.py`, credited in `THIRD-PARTY-NOTICES.txt`), not as brushes. Every token
+is one 88 x 120 cell whatever its effects: the 64 x 78 portrait at the same spot, every effect filling the same 88 x 100
+box, the tier shield top left, the vial top right, attack and health as pills on the portrait's lower edge, each in its
+half of the cell, with `StatNumber` keeping their numbers to four signs ("9999", "12K", "1.2M"), and under them each
+keyword's `BgIcon` mark on one dark pill (the cue that still names an effect at overlay scale 0.7). A golden minion has a
+thick `TierS` rim and a star on top, so Divine Shield's gold never stands for it.
 
 "Gilded Tavern" gradients (both files): `GildedText` (Display headings), `StatText` (Stat numbers), `WindowFill`,
 `ContentEdge`, `CardFill`, `CardEdge` (lit top, the rim catches the accent), `GhostFill`, `GhostEdge`, `PrimaryEdge`,

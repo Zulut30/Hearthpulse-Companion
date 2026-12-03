@@ -119,6 +119,14 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 
     public bool Stealth => Has("STEALTH");
 
+    /// <summary>
+    /// The keyword marks under the token, one per effect drawn, in <see cref="BgIconSet.Keywords"/> order: Windfury gives way
+    /// to Mega-Windfury and Venomous to Poisonous, as the effects do, so six at most.
+    /// </summary>
+    public IReadOnlyList<string> Marks => BgIconSet.Keywords
+        .Where(k => Has(k) && !(k == "WINDFURY" && MegaWindfury) && !(k == "VENOMOUS" && Poisonous))
+        .ToList();
+
     /// <summary>The token in words for UI Automation: "Golden Murloc, 4/4, Taunt, Divine Shield".</summary>
     public string Spoken => string.Join(", ", new[]
     {

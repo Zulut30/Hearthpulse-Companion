@@ -23,8 +23,8 @@ public sealed partial class LocBindingTests
     public void Bg_badges_draw_the_tier_shield_and_the_tribe_medallion_on_the_leaderboard_tiles() => Headless.Run(BgBadgesBindings);
 
     /// <summary>
-    /// The Avalonia hover popup (AC8): the header's numbers, the fight dots 10 across, the tribe icon, and one 72 x 88 token per
-    /// minion showing exactly the effects of its keywords, Mega-Windfury's two gusts a side in place of Windfury's one.
+    /// The Avalonia hover popup (AC8): the header's numbers, the fight dots 10 across, the tribe icon, and one 88 x 120 token per
+    /// minion showing exactly the effects and marks of its keywords, Mega-Windfury's two gusts a side in place of Windfury's one.
     /// </summary>
     [Fact]
     public void Lobby_popup_draws_each_token_with_exactly_its_keyword_effects() => Headless.Run(LobbyPopupBindings);
@@ -145,23 +145,25 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
             panel.UpdateLayout();
 
-            Assert.Equal(560, panel.Bounds.Width, 6);
+            Assert.Equal(672, panel.Bounds.Width, 6);
             var tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
             Assert.Equal(7, tokens.Count);
-            Assert.All(tokens, t => Assert.Equal((72.0, 88.0), (t.Bounds.Width, t.Bounds.Height)));
-            string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist"];
+            Assert.All(tokens, t => Assert.Equal((88.0, 120.0), (t.Bounds.Width, t.Bounds.Height)));
+            string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist", "GoldenStar"];
             string[] Shown(Control token) => effects.Where(name => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name).IsEffectivelyVisible).ToArray();
             Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["RebornRing", "StealthMist"], ["PoisonVial"]], tokens.Select(Shown));
-            // Seven tokens fill the plate's 516 with 2 between them: the health of one never touches the next one's attack.
+            string?[] Marks(Control token) => token.GetVisualDescendants().OfType<BgIcon>().Where(i => i.Keyword is not null && i.IsEffectivelyVisible).Select(i => i.Keyword).ToArray();
+            Assert.Equal([[], ["TAUNT"], ["DIVINE_SHIELD"], ["WINDFURY"], ["MEGA_WINDFURY"], ["REBORN", "STEALTH"], ["POISONOUS"]], tokens.Select(Marks));
+            // Seven tokens fill the plate's 628 with 2 between them: the health of one never touches the next one's attack.
             Control Part(Control token, string name) => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
             double Left(Control c) => c.TranslatePoint(default, panel)!.Value.X;
             Assert.All(tokens.Zip(tokens.Skip(1)), pair =>
             {
-                Assert.Equal(74, Left(pair.Second) - Left(pair.First), 3);
+                Assert.Equal(90, Left(pair.Second) - Left(pair.First), 3);
                 var health = Part(pair.First, "HealthBadge");
                 Assert.True(Left(Part(pair.Second, "AttackBadge")) - (Left(health) + health.Bounds.Width) >= 2 - 0.001);
             });
-            Assert.All(tokens, t => Assert.Equal(2, t.GetVisualDescendants().OfType<BgIcon>().Single().Tier));
+            Assert.All(tokens, t => Assert.Equal(2, t.GetVisualDescendants().OfType<BgIcon>().Single(i => i.Name == "TierShield").Tier));
             Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", AutomationProperties.GetName(tokens[4]));
             // Three turns old: the board fades.
             Assert.Equal(0.6, panel.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "Board").Opacity);
@@ -192,9 +194,11 @@ public sealed partial class LocBindingTests
             panel.UpdateLayout();
             tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
             Assert.Equal([["VenomVial"], ["PoisonVial"], ["StealthMist"], ["RebornRing"]], tokens.Select(Shown));
+            Assert.Equal([["VENOMOUS"], ["POISONOUS"], ["STEALTH"], ["REBORN"]], tokens.Select(Marks));
 
-            // Late game, every effect, stats to int.MaxValue: the portrait, the tier shield and the badges' line stay where
-            // they are, the badges ("2.1B") stay in the cell, apart, and clear of the vial.
+            // Late game, every effect on golden minions, stats to int.MaxValue: the portrait, the tier shield and the badges'
+            // line stay where they are, the badges ("2.1B") stay in the cell, apart, and clear of the vial; the six marks shrink
+            // to fit the cell's width below the badges.
             // The widest badges: "9999", "999K", "2.1B".
             bob = bob with
             {
@@ -216,16 +220,19 @@ public sealed partial class LocBindingTests
             Assert.Equal(7, tokens.Count);
             Assert.All(tokens, token =>
             {
-                Assert.Equal((72.0, 88.0), (token.Bounds.Width, token.Bounds.Height));
-                Assert.Equal(new Rect(6, 4, 60, 72), Box(token, "Ring"));
+                Assert.Equal((88.0, 120.0), (token.Bounds.Width, token.Bounds.Height));
+                Assert.Equal(new Rect(12, 7, 64, 78), Box(token, "Ring"));
                 Assert.Equal(new Point(2, 2), Box(token, "TierShield").TopLeft);
-                var (attack, health, vial) = (Box(token, "AttackBadge"), Box(token, "HealthBadge"), Box(token, "PoisonVial"));
+                Assert.True(Part(token, "GoldenStar").IsEffectivelyVisible);
+                var (attack, health, vial, marks) = (Box(token, "AttackBadge"), Box(token, "HealthBadge"), Box(token, "PoisonVial"), Box(token, "Marks"));
                 // Centred on one line (the headless test font is wider than the real one, so a badge's height is checked in
                 // the WPF test).
-                Assert.Equal(70, attack.Center.Y, 0.5);
-                Assert.Equal(70, health.Center.Y, 0.5);
-                Assert.True(attack.Left >= 0 && health.Right <= 72 && health.Left - attack.Right >= 2, $"{attack} {health}");
+                Assert.Equal(85, attack.Center.Y, 0.5);
+                Assert.Equal(85, health.Center.Y, 0.5);
+                Assert.True(attack.Left >= 0 && health.Right <= 88 && health.Left - attack.Right >= 2, $"{attack} {health}");
                 Assert.False(vial.Intersects(attack) || vial.Intersects(health));
+                Assert.Equal(6, Marks(token).Length);
+                Assert.True(marks.Left >= 0 && marks.Right <= 88 && marks.Top >= attack.Bottom && marks.Bottom <= 120, $"{marks}");
             });
             Assert.Equal([StatNumber.Short(1_234_567), StatNumber.Short(int.MaxValue)], new[] { "AttackBadge", "HealthBadge" }.Select(n => Part(tokens[0], n).GetVisualDescendants().OfType<TextBlock>().Single().Text));
         }

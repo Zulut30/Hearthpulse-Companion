@@ -56,7 +56,10 @@ public sealed class BgBadgesMarkupTests
         Assert.DoesNotContain("Overlay.LeaderboardBadge", File.ReadAllText(Path.Combine(RepoFiles.Root, file)), StringComparison.Ordinal);
     }
 
-    /// <summary>The popup names the main tribe with its icon and its words, and draws every keyword's effect on the tokens.</summary>
+    /// <summary>
+    /// The popup names the main tribe with its icon and its words, and draws every keyword's effect on the tokens, the golden
+    /// star on golden ones, and under each token the marks of its keywords.
+    /// </summary>
     [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/LobbyPopupPanel.xaml")]
     [InlineData("src/Hearthpulse.UI/Overlay/LobbyPopupPanel.axaml")]
@@ -64,18 +67,23 @@ public sealed class BgBadgesMarkupTests
     {
         var elements = XDocument.Load(Path.Combine(RepoFiles.Root, file)).Root!.Descendants().ToList();
         Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tribe") == "{Binding TribeKey}");
-        Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tier") == "{Binding Tier}" && (string?)e.Attribute("Size") == "19");
+        Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tier") == "{Binding Tier}" && (string?)e.Attribute("Size") == "22");
         Assert.Contains(elements, e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Text") == "{Binding Tribe}");
         // Each effect shows on its own keyword's flag and on no other (a swapped pair of bindings fails here).
         foreach (var (effect, keyword) in new[]
                  {
                      ("TauntShield", "Taunt"), ("ShieldBubble", "DivineShield"), ("WindGusts", "Windfury"), ("MegaGusts", "MegaWindfury"),
-                     ("RebornRing", "Reborn"), ("PoisonVial", "Poisonous"), ("VenomVial", "Venomous"), ("StealthMist", "Stealth"),
+                     ("RebornRing", "Reborn"), ("PoisonVial", "Poisonous"), ("VenomVial", "Venomous"), ("StealthMist", "Stealth"), ("GoldenStar", "Golden"),
+                     ("Marks", "Marks"),
                  })
         {
             var shown = Assert.Single(elements, e => NameOf(e) == effect).Attributes().Single(a => a.Name.LocalName is "Visibility" or "IsVisible").Value;
             Assert.True(Regex.IsMatch(shown, @"^\{Binding " + keyword + @"(\}|,)", RegexOptions.None, TimeSpan.FromSeconds(1)), $"{effect}: {shown}");
         }
+
+        var marks = Assert.Single(elements, e => NameOf(e) == "Marks").Descendants().ToList();
+        Assert.Contains(marks, e => e.Name.LocalName == "ItemsControl" && (string?)e.Attribute("ItemsSource") == "{Binding Marks}");
+        Assert.Contains(marks, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Keyword") == "{Binding}");
     }
 
     /// <summary>The "bg-lobby" panel keeps the tribes in words (the task leaves it as it is).</summary>

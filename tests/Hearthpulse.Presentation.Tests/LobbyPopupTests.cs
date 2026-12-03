@@ -183,6 +183,15 @@ public sealed class LobbyPopupTests
             ],
             board.Select(Drawn));
 
+        // The marks under each token: one per effect drawn, Mega-Windfury over Windfury, Poisonous over Venomous, an unknown
+        // keyword none.
+        Assert.Equal(
+            [
+                [], ["TAUNT"], ["DIVINE_SHIELD"], ["WINDFURY"], ["MEGA_WINDFURY"], ["MEGA_WINDFURY"], ["REBORN"], ["POISONOUS"], ["VENOMOUS"], ["POISONOUS"],
+                ["STEALTH"], ["TAUNT", "DIVINE_SHIELD", "REBORN"],
+            ],
+            board.Select(m => (IEnumerable<string>)m.Marks));
+
         // In words for UI Automation: name, attack/health, the golden word and every keyword.
         Assert.Equal("Golden G, 3/5, Taunt, Divine Shield, Reborn", (string)board[^1].Spoken);
         Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", (string)board[5].Spoken);
@@ -232,8 +241,8 @@ public sealed class LobbyPopupTests
 
     /// <summary>
     /// The WPF popup as drawn (AC8): the header's numbers and plate, the fight dots 10 across, the tribe icon, and on the
-    /// plate one token 72 x 88 per minion, 2 apart, each showing exactly the effects of its keywords and nothing for one
-    /// without. Both rows of the made-up board are drawn, so an effect bound to another keyword's flag (Poisonous's vial to
+    /// plate one token 88 x 120 per minion, 2 apart, each showing exactly the effects and marks of its keywords and nothing
+    /// for one without. Both rows of the made-up board are drawn, so an effect bound to another keyword's flag (Poisonous's vial to
     /// Venomous, Venomous's to Poisonous) fails. Then a late-game board: every token keeps one geometry with every effect
     /// and stats up to int.MaxValue.
     /// </summary>
@@ -260,35 +269,39 @@ public sealed class LobbyPopupTests
         }
 
         var tokens = Lay();
-        Assert.Equal(560, panel.ActualWidth, 6);
+        Assert.Equal(672, panel.ActualWidth, 6);
         Assert.Equal(7, tokens.Count);
-        Assert.All(tokens, t => Assert.Equal((72.0, 88.0), (t.ActualWidth, t.ActualHeight)));
-        string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist"];
+        Assert.All(tokens, t => Assert.Equal((88.0, 120.0), (t.ActualWidth, t.ActualHeight)));
+        string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist", "GoldenStar"];
         string[] Effects(System.Windows.FrameworkElement token) =>
             effects.Where(name => Shown(Descendants<System.Windows.FrameworkElement>(token).Single(e => e.Name == name), token)).ToArray();
         Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["MegaGusts"], ["RebornRing"]], tokens.Select(Effects));
 
-        // Seven tokens fill the plate's 516 with 2 between them, so the health of one never touches the next one's attack.
+        // The marks under the token: one per effect, the same keywords.
+        string?[] Marks(System.Windows.FrameworkElement token) =>
+            Descendants<Hearthpulse.App.Overlay.BgIcon>(token).Where(i => i.Keyword is not null && Shown(i, token)).Select(i => i.Keyword).ToArray();
+        Assert.Equal([[], ["TAUNT"], ["DIVINE_SHIELD"], ["WINDFURY"], ["MEGA_WINDFURY"], ["MEGA_WINDFURY"], ["REBORN"]], tokens.Select(Marks));
+
+        // Seven tokens fill the plate's 628 with 2 between them, so the health of one never touches the next one's attack.
         System.Windows.FrameworkElement Badge(System.Windows.FrameworkElement token, string name) => Descendants<System.Windows.FrameworkElement>(token).Single(e => e.Name == name);
         double Left(System.Windows.FrameworkElement e) => e.TranslatePoint(default, panel).X;
         Assert.All(tokens.Zip(tokens.Skip(1)), pair =>
         {
-            Assert.Equal(74, Left(pair.Second) - Left(pair.First), 3);
+            Assert.Equal(90, Left(pair.Second) - Left(pair.First), 3);
             var health = Badge(pair.First, "HealthBadge");
             Assert.True(Left(Badge(pair.Second, "AttackBadge")) - (Left(health) + health.ActualWidth) >= 2 - 0.001);
         });
-        Assert.True(Left(tokens[0]) >= 0 && Left(tokens[^1]) + 72 <= panel.ActualWidth);
+        Assert.True(Left(tokens[0]) >= 0 && Left(tokens[^1]) + 88 <= panel.ActualWidth);
 
-        // Each effect is the game's picture (Assets/BgKeywords, a 72 x 92 cut at 3 pixels a unit) drawn at 11/12 about the
-        // portrait's centre, 3 inside the cell, decoded once and shared by every token. A golden minion's rim is the
-        // portrait's own border.
+        // Each effect is the game's picture (Assets/BgKeywords, cut at 3 pixels a unit) filling the token's 88 x 100 effect
+        // box, decoded once and shared by every token. A golden minion's rim is the portrait's own border.
         var bubble = Assert.IsType<System.Windows.Controls.Image>(Badge(tokens[2], "ShieldBubble"));
-        Assert.Equal((66.0, 84.3), (bubble.ActualWidth, Math.Round(bubble.ActualHeight, 1)));
+        Assert.Equal((88.0, 100.0), (bubble.ActualWidth, bubble.ActualHeight));
         var picture = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(bubble.Source);
-        Assert.Equal((216, 276), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Equal((264, 300), (picture.PixelWidth, picture.PixelHeight));
         Assert.Same(picture, Assert.IsType<System.Windows.Controls.Image>(Badge(tokens[0], "ShieldBubble")).Source);
         // The tier shield on every token, named for UI Automation, as is the token itself.
-        Assert.All(tokens, t => Assert.Equal(1, Descendants<Hearthpulse.App.Overlay.BgIcon>(t).Single().Tier));
+        Assert.All(tokens, t => Assert.Equal(1, Descendants<Hearthpulse.App.Overlay.BgIcon>(t).Single(i => i.Name == "TierShield").Tier));
         Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", System.Windows.Automation.AutomationProperties.GetName(tokens[5]));
 
         // The header: place 4 on the portrait, 32 health and 4 armor as numbers, the words kept for UI Automation.
@@ -311,12 +324,14 @@ public sealed class LobbyPopupTests
         model.Update(Live(View([Bob with { LastBoard = KeywordBoard().Skip(7).ToList() }])), Cards, new AppSettings(), null);
         model.HoverLeaderboard(4);
         tokens = Lay();
-        Assert.Equal([["PoisonVial"], ["VenomVial"], ["PoisonVial"], ["StealthMist"], ["TauntShield", "ShieldBubble", "RebornRing"]], tokens.Select(Effects));
+        Assert.Equal([["PoisonVial"], ["VenomVial"], ["PoisonVial"], ["StealthMist"], ["TauntShield", "ShieldBubble", "RebornRing", "GoldenStar"]], tokens.Select(Effects));
+        Assert.Equal([["POISONOUS"], ["VENOMOUS"], ["POISONOUS"], ["STEALTH"], ["TAUNT", "DIVINE_SHIELD", "REBORN"]], tokens.Select(Marks));
         var rings = tokens.Select(t => Descendants<System.Windows.Controls.Border>(t).Single(b => b.Name == "Ring").BorderBrush).ToList();
         Assert.Equal([false, false, false, false, true], rings.Select(r => ReferenceEquals(r, System.Windows.Application.Current.FindResource("TierS"))));
 
         // Late game, every effect on every token, stats to int.MaxValue: the portrait, the tier shield and the badges' line
-        // stay where they are, the badges ("2.1B") stay in the cell, apart, and clear of the vial.
+        // stay where they are, the badges ("2.1B") stay in the cell, apart, and clear of the vial; the six marks shrink to fit
+        // the cell's width below the badges.
         model.Update(Live(View([Bob with { LastBoard = HugeBoard() }])), Cards, new AppSettings(), null);
         model.HoverLeaderboard(4);
         tokens = Lay();
@@ -329,14 +344,16 @@ public sealed class LobbyPopupTests
         Assert.Equal(7, tokens.Count);
         Assert.All(tokens, token =>
         {
-            Assert.Equal((72.0, 88.0), (token.ActualWidth, token.ActualHeight));
-            Assert.Equal(new System.Windows.Rect(6, 4, 60, 72), Box(token, "Ring"));
+            Assert.Equal((88.0, 120.0), (token.ActualWidth, token.ActualHeight));
+            Assert.Equal(new System.Windows.Rect(12, 7, 64, 78), Box(token, "Ring"));
             Assert.Equal(new System.Windows.Point(2, 2), Box(token, "TierShield").TopLeft);
-            var (attack, health, vial) = (Box(token, "AttackBadge"), Box(token, "HealthBadge"), Box(token, "PoisonVial"));
-            // 18 high: no badge is shrunk to fit its half of the cell.
-            Assert.Equal((61.0, 18.0, 61.0, 18.0), (attack.Top, attack.Height, health.Top, health.Height));
-            Assert.True(attack.Left >= 0 && health.Right <= 72 && health.Left - attack.Right >= 2, $"{attack} {health}");
+            var (attack, health, vial, marks) = (Box(token, "AttackBadge"), Box(token, "HealthBadge"), Box(token, "PoisonVial"), Box(token, "Marks"));
+            // 20 high: no badge is shrunk to fit its half of the cell.
+            Assert.Equal((75.0, 20.0, 75.0, 20.0), (attack.Top, attack.Height, health.Top, health.Height));
+            Assert.True(attack.Left >= 0 && health.Right <= 88 && health.Left - attack.Right >= 2, $"{attack} {health}");
             Assert.False(vial.IntersectsWith(attack) || vial.IntersectsWith(health));
+            Assert.Equal(6, Marks(token).Length);
+            Assert.True(marks.Left >= 0 && marks.Right <= 88 && marks.Top >= attack.Bottom && marks.Bottom <= 120, $"{marks}");
         });
         Assert.Equal([Hearthpulse.App.Overlay.StatNumber.Short(1_234_567), Hearthpulse.App.Overlay.StatNumber.Short(int.MaxValue)], new[] { "AttackBadge", "HealthBadge" }.Select(n => Descendants<System.Windows.Controls.TextBlock>(Badge(tokens[0], n)).Single().Text));
         Assert.Equal("Golden Huge, 1234567/2147483647, Taunt, Divine Shield, Windfury, Reborn, Poisonous, Stealth", System.Windows.Automation.AutomationProperties.GetName(tokens[0]));
