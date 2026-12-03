@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as comps from '../node/records/views/bg-comps.mjs';
-import * as curves from '../node/records/withheld/bg-curves.mjs';
+import * as curves from '../node/records/views/bg-curves.mjs';
 import * as heroes from '../node/records/views/bg-heroes.mjs';
 import * as heropower from '../node/records/views/bg-heropower.mjs';
 import * as tierups from '../node/records/views/bg-tierups.mjs';
@@ -75,7 +75,7 @@ test('random small pools: no combination of the views\' numbers with places is f
 
 /**
  * The rows of an answer by what they are of (hero, trinket, comp, tier, curve), not by their place: rows sort by published
- * numbers. The tier rows of bg-curves sort by tier and turn.
+ * numbers.
  */
 const byWhat = rows => Object.fromEntries(rows.map(r => [r.hero ?? r.trinket ?? r.comp ?? r.curve ?? r.tier, r]));
 const byRow = data => ({ ...data, ...(data.rows ? { rows: byWhat(data.rows) } : { curves: byWhat(data.curves) }) });
@@ -85,9 +85,9 @@ test('A6 round 5: every count of the views moves with the noise, the installatio
   // picked from T1 and T2, five DEMON at 4-8 with T2; installs 7-11 leave at the hero pick twice (H2; 8, 7). Every
   // view lists rows. Round 2 published a comp's and a tier's games and a hero's and a trinket's offered as they are,
   // and the rows' installations until round 5: the noise did not reach them, and a reader subtracted them exactly.
-  // Installs 1-6 fight on turns 1 and 2; their MURLOC games press the hero power on turn 2 and reach tiers 2 and 3 on
-  // turns 2 and 4, the DEMON ones never press and reach them on 3 and 5 (no share of all: a count published twice is
-  // one number, and all of the games publish 1 exactly). Installs 7-11 send no presses.
+  // Installs 1-6 fight on turns 1 and 2; their MURLOC games press the hero power on turn 2 and reach tiers 2, 3 and 4
+  // on turns 2, 4 and 6 (curve 2-4-6), the DEMON ones never press and reach them on 3, 5 and 7 (no share of all: a
+  // count published twice is one number, and all of the games publish 1 exactly). Installs 7-11 send no presses.
   const build = key => {
     const kit = recordsKit({ views: VIEWS, noise: key });
     const H = n => HEROES[n - 1];
@@ -95,8 +95,8 @@ test('A6 round 5: every count of the views moves with the noise, the installatio
     for (let n = 1; n <= 6; n++) {
       for (let i = 0; i < 5; i++) {
         const c = { offered: [H(1), H(2)], picked: H(1), combats: [[1, 'W', 0, 3], [2, 'L', 3, 0]] };
-        kit.add(n, battlegrounds({ ...c, comp: 'MURLOC', placement: 1 + i, trinkets: { o: [T(1), T(2)], p: [T(1)] }, tierups: [[2, 2], [4, 3]], hp: [[2, 'TB_BaconShop_HP_001']] }),
-          battlegrounds({ ...c, comp: 'DEMON', placement: 4 + i, trinkets: { o: [T(1), T(2)], p: [T(2)] }, tierups: [[3, 2], [5, 3]], hp: [] }));
+        kit.add(n, battlegrounds({ ...c, comp: 'MURLOC', placement: 1 + i, trinkets: { o: [T(1), T(2)], p: [T(1)] }, tierups: [[2, 2], [4, 3], [6, 4]], hp: [[2, 'TB_BaconShop_HP_001']] }),
+          battlegrounds({ ...c, comp: 'DEMON', placement: 4 + i, trinkets: { o: [T(1), T(2)], p: [T(2)] }, tierups: [[3, 2], [5, 3], [7, 4]], hp: [] }));
       }
     }
     for (let n = 7; n <= 11; n++) kit.add(n, ...[8, 7].map(placement => battlegrounds({ offered: [H(1), H(2)], picked: H(2), placement, tierups: [] })));
@@ -104,5 +104,5 @@ test('A6 round 5: every count of the views moves with the noise, the installatio
     return kit;
   };
   assert.deepEqual(steadyNumbers(build, kit => KEYS.map(key => byRow(kit.answer(key, { mode: 'solo' }).data))),
-    ['*.rows.*.tier', '*.suppressed', '*.tiers.*.tier', '*.tiers.*.turn']);
+    ['*.rows.*.tier', '*.suppressed']);
 });

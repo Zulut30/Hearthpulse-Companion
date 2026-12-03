@@ -7,13 +7,11 @@ using Microsoft.Extensions.Time.Testing;
 namespace Hearthpulse.Tests.OwnStats;
 
 /// <summary>
-/// AC13c of TASK-2026-12-02-bg-overlay-redesign (C2, contract K5): the app reads the pool's <c>bg-curves</c> view as the
-/// pool writes it. The golden file (<c>server/pool/test/golden/bg-curves.json</c>, the answers
-/// <c>view-bg-curves.test.mjs</c> checks against its hand calculation) is served by a fake pool and read field by field;
-/// the hand-calculated numbers are checked again on the app's side. Also: the request, an answer under rules this version
-/// does not read, values that cannot be true, and a shape the view does not know. The pool does not publish the view
-/// now (review M2 of C2, round 4): its 404 <c>unknown_view</c> is read as unsupported; the golden comes from the withheld
-/// module, for the package that returns it.
+/// The app reads the pool's <c>bg-curves</c> view (rules <c>bg-rec-curve-2</c>) as the pool writes it. The golden file
+/// (<c>server/pool/test/golden/bg-curves.json</c>, the answers <c>view-bg-curves.test.mjs</c> checks against its hand
+/// calculation) is served by a fake pool and read field by field; the hand-calculated numbers are checked again on the
+/// app's side. Also: the request, an answer under rules this version does not read, a pool without the view, values
+/// that cannot be true, and a shape the view does not know.
 /// </summary>
 public sealed class OwnBgCurvesTests : IDisposable
 {
@@ -33,24 +31,13 @@ public sealed class OwnBgCurvesTests : IDisposable
             var slice = Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(text), query));
             Assert.Equal((NullableInt(data, "games"), NullableInt(data, "installs"), Text(data, "quality"), NullableInt(data, "suppressed")),
                 (slice.Games, slice.Installs, slice.Quality, slice.Suppressed));
-            var tiers = data.GetProperty("tiers").EnumerateArray().ToList();
-            Assert.Equal(tiers.Count, slice.Tiers.Count);
-            for (var i = 0; i < tiers.Count; i++)
-            {
-                var (json, row) = (tiers[i], slice.Tiers[i]);
-                Assert.Equal((Int(json, "tier"), Int(json, "turn"), Int(json, "games"), Int(json, "installs"), Text(json, "quality")),
-                    (row.Tier, row.Turn, row.Games, row.Installs, row.Quality));
-                Assert.Equal(Rate(json.GetProperty("share")), row.Share);
-                SamePlacement(json.GetProperty("placement"), row.Placement);
-            }
-
             var curves = data.GetProperty("curves").EnumerateArray().ToList();
             Assert.Equal(curves.Count, slice.Curves.Count);
             for (var i = 0; i < curves.Count; i++)
             {
                 var (json, row) = (curves[i], slice.Curves[i]);
                 Assert.Equal((Text(json, "curve"), Int(json, "games"), Int(json, "installs"), Text(json, "quality")), (row.Curve, row.Games, row.Installs, row.Quality));
-                Assert.Equal(Rate(json.GetProperty("share")), row.Share);
+                Assert.Equal((Rate(json.GetProperty("share")), Rate(json.GetProperty("top")), Rate(json.GetProperty("first"))), (row.Share, row.Top, row.First));
                 SamePlacement(json.GetProperty("placement"), row.Placement);
             }
         }
@@ -58,29 +45,28 @@ public sealed class OwnBgCurvesTests : IDisposable
 
     // The worked example of view-bg-curves.test.mjs, by hand (the comment there counts every game).
     [Fact]
-    public async Task The_numbers_are_the_hand_calculation_of_AC13c()
+    public async Task The_numbers_are_the_hand_calculation_of_the_worked_example()
     {
         using var golden = Golden();
         var solo = Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(AnswerOf(golden, "solo", "all")), new OwnBgQuery("solo")));
-        Assert.Equal((35, 10, "ok", 0), (solo.Games!.Value, solo.Installs!.Value, solo.Quality, solo.Suppressed!.Value));
-        Assert.Equal([(2, 2), (3, 3), (3, 4), (4, 5), (4, 6), (5, 7)], solo.Tiers.Select(t => (t.Tier, t.Turn)));
+        Assert.Equal((55, 10, "ok", 0), (solo.Games!.Value, solo.Installs!.Value, solo.Quality, solo.Suppressed!.Value));
+        Assert.Equal(["2-3-5", "2-4-6"], solo.Curves.Select(c => c.Curve));
 
-        // "3 on 3": half of the 20 games that reached tier 3, all of them 2nd.
-        var threeOnThree = solo.Tiers.Single(t => t.Tier == 3 && t.Turn == 3);
-        Assert.Equal((10, 10, new OwnRate(10, 20, 0.5, 0.299, 0.701, false)), (threeOnThree.Games, threeOnThree.Installs, threeOnThree.Share));
-        Assert.Equal((10, 2.0, true), (threeOnThree.Placement!.N, threeOnThree.Placement.Mean, threeOnThree.Placement.Rankable));
+        // 2-3-5: half of the 40 games that reached tier 4, 2nd and 4th, all of them in the top 4.
+        var a = solo.Curves[0];
+        Assert.Equal((20, 10, new OwnRate(20, 40, 0.5, 0.352, 0.648, false)), (a.Games, a.Installs, a.Share));
+        Assert.Equal((20, 3.0, false), (a.Placement!.N, a.Placement.Mean, a.Placement.Rankable));
+        Assert.Equal((1.0, 0.0), (a.Top!.Value, a.First!.Value));
+        // 2-4-6: 6th and 3rd, half in the top 4.
+        Assert.Equal(new OwnRate(10, 20, 0.5, 0.299, 0.701, false), solo.Curves[1].Top);
 
-        // Tier 5 on turn 7: every game that reached tier 5.
-        Assert.Equal(new OwnRate(10, 10, 1, 0.722, 1, false), solo.Tiers[^1].Share);
-
-        // The pool publishes no curves (review M2 of C2).
-        Assert.Empty(solo.Curves);
-
-        // Duos: four places.
+        // Duos: four places, top is the top 2.
         var duos = Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(AnswerOf(golden, "duos", "all")), new OwnBgQuery("duos")));
-        Assert.All(duos.Tiers, t => Assert.Equal([5, 0, 0, 5], t.Placement!.Distribution!));
+        var curve = Assert.Single(duos.Curves);
+        Assert.Equal([5, 0, 0, 5], curve.Placement!.Distribution!);
+        Assert.Equal((0.5, 0.5), (curve.Top!.Value, curve.First!.Value));
         var high = Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(AnswerOf(golden, "solo", "8000+")), new OwnBgQuery("solo", "8000+")));
-        Assert.Equal(((int?)null, "small_sample", 0, 0), (high.Games, high.Quality, high.Tiers.Count, high.Curves.Count));
+        Assert.Equal(((int?)null, "small_sample", 0), (high.Games, high.Quality, high.Curves.Count));
     }
 
     [Fact]
@@ -96,13 +82,13 @@ public sealed class OwnBgCurvesTests : IDisposable
     public async Task Numbers_counted_by_rules_this_version_does_not_read_are_not_shown()
     {
         using var golden = Golden();
-        var text = AnswerOf(golden, "solo", "all").Replace("\"rulesVersion\":\"bg-rec-curve-1\"", "\"rulesVersion\":\"bg-rec-curve-2\"", StringComparison.Ordinal);
+        var text = AnswerOf(golden, "solo", "all").Replace("\"rulesVersion\":\"bg-rec-curve-2\"", "\"rulesVersion\":\"bg-rec-curve-1\"", StringComparison.Ordinal);
         var answer = await OwnBattlegrounds.LoadCurvesAsync(Client(text), new OwnBgQuery("solo"));
-        Assert.Equal((OwnStatsState.Unsupported, "bg-rec-curve-2"), (answer.State, answer.RulesVersion));
+        Assert.Equal((OwnStatsState.Unsupported, "bg-rec-curve-1"), (answer.State, answer.RulesVersion));
         Assert.Null(answer.Data);
     }
 
-    // What the pool answers while the view is withheld: nothing to show, no error, no data.
+    // A pool from before the view (or one that withholds it): nothing to show, no error, no data.
     [Fact]
     public async Task The_pool_that_does_not_publish_the_view_is_unsupported()
     {
@@ -118,38 +104,29 @@ public sealed class OwnBgCurvesTests : IDisposable
     {
         using var golden = Golden();
         var text = ReplaceFirst(AnswerOf(golden, "duos", "all"), "\"mean\":2.5,\"low\":1.52", "\"mean\":4.5,\"low\":1.52");
-        var rows = Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(text), new OwnBgQuery("duos"))).Tiers;
-        Assert.Null(rows[0].Placement);
-        Assert.Equal(new OwnRate(10, 10, 1, 0.722, 1, false), rows[0].Share);
-        Assert.NotNull(rows[1].Placement);
+        var row = Assert.Single(Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(text), new OwnBgQuery("duos"))).Curves);
+        Assert.Null(row.Placement);
+        Assert.Equal(new OwnRate(10, 10, 1, 0.722, 1, false), row.Share);
     }
 
     public static TheoryData<string, string> NotTheViewsShape => new()
     {
-        { "\"tier\":2,", "\"tier\":7," },
-        { "\"tier\":2,", "\"tier\":1," },
-        { "\"turn\":2,", "\"turn\":-1," },
-        { "\"curves\":[]", "\"curves\":[" + CurveRow("2-3") + "]" },
-        { "\"curves\":[]", "\"curves\":[" + CurveRow("2-x-5") + "]" },
+        { "\"curve\":\"2-3-5\"", "\"curve\":\"2-3\"" },
+        { "\"curve\":\"2-3-5\"", "\"curve\":\"2-x-5\"" },
+        { "\"curve\":\"2-3-5\"", "\"curve\":\"2-3-5++\"" },
+        { "\"curve\":\"2-3-5\"", "\"curve\":\"2-+-5\"" },
+        { "\"games\":20,", "\"games\":-1," },
         { "\"curves\":[", "\"curves\":{\"x\":0},\"c\":[" },
-        { "\"tiers\":[", "\"rows\":[" },
+        { "\"curves\":[", "\"rows\":[" },
     };
 
-    // The pool publishes no curves now; the later package that does is read as the tier rows are.
     [Fact]
-    public async Task A_curve_row_is_read_when_the_pool_publishes_one()
+    public async Task A_late_turn_is_read_with_its_plus()
     {
         using var golden = Golden();
-        var text = ReplaceFirst(AnswerOf(golden, "solo", "all"), "\"curves\":[]", "\"curves\":[" + CurveRow("2-3-5") + "]");
-        var curve = Assert.Single(Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(text), new OwnBgQuery("solo"))).Curves);
-        Assert.Equal(("2-3-5", 10, 5, new OwnRate(10, 20, 0.5, 0.299, 0.701, false)), (curve.Curve, curve.Games, curve.Installs, curve.Share));
-        Assert.Equal([0, 10, 0, 0, 0, 0, 0, 0], curve.Placement!.Distribution!);
+        var text = ReplaceFirst(AnswerOf(golden, "solo", "all"), "\"curve\":\"2-3-5\"", "\"curve\":\"4+-7+-9+\"");
+        Assert.Equal("4+-7+-9+", Ok(await OwnBattlegrounds.LoadCurvesAsync(Client(text), new OwnBgQuery("solo"))).Curves[0].Curve);
     }
-
-    /// <summary>A curve row as the view wrote it before review M2: 10 games of 5 installations, all 2nd.</summary>
-    private static string CurveRow(string curve) =>
-        "{\"curve\":\"" + curve + "\",\"games\":10,\"installs\":5,\"share\":{\"num\":10,\"den\":20,\"value\":0.5,\"low\":0.299,\"high\":0.701,\"rankable\":false},"
-        + "\"placement\":{\"n\":10,\"mean\":2,\"low\":2,\"high\":2,\"dist\":[0,10,0,0,0,0,0,0],\"rankable\":true},\"quality\":\"ok\"}";
 
     [Theory]
     [MemberData(nameof(NotTheViewsShape))]
