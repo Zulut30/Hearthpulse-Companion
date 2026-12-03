@@ -29,7 +29,7 @@ internal static partial class OffscreenRenderer
                 settings.OverlayScale = size;
                 var tag = "-s" + (size * 10).ToString("00", CultureInfo.InvariantCulture);
                 await HubFrame("tiers" + tag, OverlayViewModel.HubTiers, tier: 3, ratings: false);
-                await HubFrame("lobby-mmr" + tag, OverlayViewModel.HubLobby, tier: 3, ratings: true);
+                await HubFrame("lobby-mmr" + tag, OverlayViewModel.HubLobby, tier: 0, ratings: true);
                 if (size != 1.0)
                 {
                     continue;
@@ -42,6 +42,7 @@ internal static partial class OffscreenRenderer
                 await HubFrame("lobby-empty" + tag, OverlayViewModel.HubLobby, tier: 0, ratings: false, confirmed: false);
                 hub.SetRecentBattlegrounds(BgHubScenes.Games());
                 hub.ToggleHub.Execute(null);
+                hub.Update(BgHubScenes.Lobby(host.Cards, mmr: false), host.Cards, settings, null);
                 overlayView.Fit(1920, 1080);
                 await Save(overlay, Path.Combine(folder, "overlay-bghub-collapsed" + tag + ".png"));
                 hub.ToggleHub.Execute(null);
@@ -62,6 +63,9 @@ internal static partial class OffscreenRenderer
         async Task HubFrame(string name, string tab, int tier, bool ratings, bool confirmed = true)
         {
             settings.ShowBgOpponentMmr = ratings;
+            // A new tab is saved, and the host then shows its own (empty) snapshot again, which closes the tier: the tab
+            // first, the moment after it, the tier last (on "Tiers" it changes no setting).
+            hub.SelectHubTab.Execute(tab);
             hub.Update(BgHubScenes.Lobby(host.Cards, ratings, confirmed), host.Cards, settings, null);
             if (hub.SelectedTier != tier)
             {
@@ -75,7 +79,6 @@ internal static partial class OffscreenRenderer
                 }
             }
 
-            hub.SelectHubTab.Execute(tab);
             overlayView.Fit(1920, 1080);
             await Save(overlay, Path.Combine(folder, "overlay-bghub-" + name + ".png"));
         }

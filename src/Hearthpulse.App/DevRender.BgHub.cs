@@ -27,7 +27,7 @@ public partial class App
                 _settings.OverlayScale = size;
                 var tag = "-s" + (size * 10).ToString("00", CultureInfo.InvariantCulture);
                 await HubFrame(folder, "tiers" + tag, OverlayViewModel.HubTiers, tier: 3, ratings: false);
-                await HubFrame(folder, "lobby-mmr" + tag, OverlayViewModel.HubLobby, tier: 3, ratings: true);
+                await HubFrame(folder, "lobby-mmr" + tag, OverlayViewModel.HubLobby, tier: 0, ratings: true);
                 if (size != 1.0)
                 {
                     continue;
@@ -40,6 +40,7 @@ public partial class App
                 await HubFrame(folder, "lobby-empty" + tag, OverlayViewModel.HubLobby, tier: 0, ratings: false, confirmed: false);
                 _overlayViewModel.SetRecentBattlegrounds(BgHubScenes.Games());
                 _overlayViewModel.ToggleHub.Execute(null);
+                _overlayViewModel.Update(BgHubScenes.Lobby(_cards, mmr: false), _cards, _settings, null);
                 await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-collapsed" + tag + ".png"), 1920, 1080, 0);
                 _overlayViewModel.ToggleHub.Execute(null);
             }
@@ -60,6 +61,9 @@ public partial class App
     private async Task HubFrame(string folder, string name, string tab, int tier, bool ratings, bool confirmed = true)
     {
         _settings.ShowBgOpponentMmr = ratings;
+        // A new tab is saved, and the host then shows its own (empty) snapshot again, which closes the tier: the tab
+        // first, the moment after it, the tier last (on "Tiers" it changes no setting).
+        _overlayViewModel.SelectHubTab.Execute(tab);
         _overlayViewModel.Update(BgHubScenes.Lobby(_cards, ratings, confirmed), _cards, _settings, null);
         if (_overlayViewModel.SelectedTier != tier)
         {
@@ -73,7 +77,6 @@ public partial class App
             }
         }
 
-        _overlayViewModel.SelectHubTab.Execute(tab);
         await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-" + name + ".png"), 1920, 1080, 0);
     }
 }

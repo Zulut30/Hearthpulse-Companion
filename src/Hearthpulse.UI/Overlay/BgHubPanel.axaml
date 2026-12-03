@@ -63,7 +63,7 @@
                 <StackPanel Margin="0,0,0,8" Background="Transparent" ToolTip.Tip="{Binding Name}">
                     <o:TribeMedallion Tribe="{Binding Key}" Size="32" Missing="{Binding Missing}" Guessed="{Binding Guessed}" HorizontalAlignment="Center" />
                     <TextBlock Text="{Binding Name}" FontSize="10.5" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
-                               Margin="2,3,2,0" />
+                               Margin="0,3,0,0" />
                 </StackPanel>
             </DataTemplate>
 
@@ -168,7 +168,7 @@
                 </ContentControl>
 
                 <!-- ===== Lobby (screenshot 5): ratings, minion types, MMR, latest games ===== -->
-                <ScrollViewer MaxHeight="640" VerticalScrollBarVisibility="Auto" IsVisible="{Binding HubOnLobby}">
+                <ScrollViewer MaxHeight="720" VerticalScrollBarVisibility="Auto" IsVisible="{Binding HubOnLobby}">
                     <StackPanel Margin="12,10,12,12">
                         <!-- Only with the opponents' MMR setting on (docs/bg-opponent-mmr.md) -->
                         <StackPanel Margin="0,0,0,16" IsVisible="{Binding ShowHubRatings}">

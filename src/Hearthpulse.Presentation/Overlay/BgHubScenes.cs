@@ -58,7 +58,7 @@ public static class BgHubScenes
         (string Hero, int Place, int Before, int After)[] games =
         [
             ("TB_BaconShop_HERO_72", 6, 6779, 6751), ("TB_BaconShop_HERO_08", 1, 6702, 6779), ("TB_BaconShop_HERO_17", 4, 6690, 6702),
-            ("TB_BaconShop_HERO_20", 8, 6754, 6690), ("TB_BaconShop_HERO_11", 2, 6702, 6754),
+            ("TB_BaconShop_HERO_22", 8, 6754, 6690), ("TB_BaconShop_HERO_11", 2, 6702, 6754),
         ];
         var start = new DateTime(2026, 12, 3, 20, 0, 0, DateTimeKind.Utc);
         return
