@@ -345,8 +345,11 @@ public sealed partial class AppSettings
     /// <summary>The hub's tab shown last: "Tiers", "Strategies" or "Lobby" (anything else reads as "Tiers").</summary>
     public string BgHubTab { get; set; } = "Tiers";
 
-    /// <summary>The player folded the hub to its head and tabs.</summary>
-    public bool BgHubCollapsed { get; set; }
+    /// <summary>
+    /// The player folded the hub to its head and tabs (true) or opened it (false), kept between runs; null until they
+    /// choose, when the hub folds where it would lie on the tavern's cards (narrow screens, a large overlay scale).
+    /// </summary>
+    public bool? BgHubCollapsed { get; set; }
 
     /// <summary>
     /// Battlegrounds: a badge beside every opponent's leaderboard tile with their tavern tier and, after a fight with

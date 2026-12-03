@@ -58,7 +58,36 @@ public sealed partial class OverlayViewModel
     /// <summary>The hub shows: a Battlegrounds game past the hero pick, with its setting on or opened by the bar's "Pool" button.</summary>
     public bool ShowBgHub { get => _showBgHub; private set => Set(ref _showBgHub, value); }
 
-    /// <summary>Only the head and the tabs show.</summary>
+    /// <summary>The hub's default spot in the overlay files: its top and right margins, in overlay units.</summary>
+    public const double HubSpotTop = 172;
+    public const double HubSpotRight = 12;
+
+    /// <summary>The open hub's width in the panel files, in overlay units.</summary>
+    public const double HubWidth = 340;
+
+    /// <summary>
+    /// The open hub at its default spot would lie on the tavern's cards: the game draws its seven around the screen's
+    /// centre at its own size, so the hub, anchored right and scaled with the overlay, reaches over the last card on
+    /// screens narrower than 16:9 and at a large overlay scale (overlay scales above 1.34 on 16:9, 1.07 on 16:10, 0.66 on
+    /// 4:3). It runs from under the top to the screen's bottom, so it always spans the row's height. The surface is in
+    /// overlay units (<paramref name="surfaceHeight"/> = 1080 / overlay scale); unknown (0), the hub stays open.
+    /// </summary>
+    public static bool HubFoldsByDefault(double surfaceWidth, double surfaceHeight)
+    {
+        if (surfaceWidth <= 0 || surfaceHeight <= 0)
+        {
+            return false;
+        }
+
+        var toSurface = surfaceHeight / 1080;
+        var tavernRight = (surfaceWidth / 2) + ((((ShopRowWidth - ShopMinionPitch) / 2) + (TripleGlowWidth / 2)) * toSurface);
+        return surfaceWidth - HubSpotRight - HubWidth < tavernRight;
+    }
+
+    /// <summary>
+    /// Only the head and the tabs show: the player's last choice (<see cref="AppSettings.BgHubCollapsed"/>), else folded
+    /// where the open hub would lie on the tavern's cards (<see cref="HubFoldsByDefault"/>).
+    /// </summary>
     public bool HubCollapsed
     {
         get => _hubCollapsed;
@@ -167,9 +196,9 @@ public sealed partial class OverlayViewModel
         {
             _hubSettings = settings;
             HubTab = settings.BgHubTab is HubStrategies or HubLobby ? settings.BgHubTab : HubTiers;
-            HubCollapsed = settings.BgHubCollapsed;
         }
 
+        FoldHubByDefault();
         if (view is null or { IsHeroSelection: true })
         {
             _hubOpenedByPool = false;
@@ -203,6 +232,16 @@ public sealed partial class OverlayViewModel
         HubCollapsed = false;
         SaveHub();
         RefreshPool();
+    }
+
+    /// <summary>Without the player's choice the hub folds where it would lie on the tavern's cards; on each update and resize.</summary>
+    private void FoldHubByDefault()
+    {
+        if (_hubSettings is { } settings && (settings.BgHubCollapsed ?? HubFoldsByDefault(_surfaceWidth, _surfaceHeight)) is var folded && folded != HubCollapsed)
+        {
+            HubCollapsed = folded;
+            RefreshPool();
+        }
     }
 
     private void SaveHub()

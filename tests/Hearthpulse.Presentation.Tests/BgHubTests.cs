@@ -156,6 +156,44 @@ public sealed class BgHubTests : IDisposable
         Assert.Equal("Choose a tavern tier to see this lobby's minions", (string)fresh.HubTierHint);
     }
 
+    /// <summary>
+    /// Until the player folds or opens it, the hub starts folded where the open hub at its default spot would lie on the
+    /// tavern's last card (the tavern row's frame boxes round the screen's centre, the game's size at any overlay scale),
+    /// and open elsewhere; it follows a resize. The player's choice then holds on every screen.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_hub_folds_by_default_where_it_would_lie_on_the_tavern(bool wpf)
+    {
+        var model = Model(wpf);
+        var settings = new AppSettings();
+        var lobby = Scenes.Lobby(BgBarTests.SeasonCards(), mmr: false);
+        foreach (var (width, scale, folds) in new[] { (1920.0, 1.0, false), (1920.0, 1.4, true), (1728.0, 1.0, false), (1728.0, 1.4, true), (1440.0, 0.7, true), (1440.0, 1.0, true), (2520.0, 1.6, false) })
+        {
+            // The surface in overlay units: 1080 / scale high, its width following the screen.
+            var (surfaceWidth, surfaceHeight) = (width / scale, 1080 / scale);
+            var hubLeft = surfaceWidth - AvaOverlay.HubSpotRight - AvaOverlay.HubWidth;
+            var tavernRight = (width / 2 / scale) + (((3 * AvaOverlay.ShopMinionPitch) + (AvaOverlay.TripleGlowWidth / 2)) / scale);
+            model.ArrangeLeaderboard(surfaceWidth, surfaceHeight, settings);
+            Show(model, lobby, settings);
+            Assert.Equal(hubLeft < tavernRight, (bool)model.HubCollapsed);
+            Assert.Equal(hubLeft < tavernRight, AvaOverlay.HubFoldsByDefault(surfaceWidth, surfaceHeight));
+        }
+
+        model.ArrangeLeaderboard(1920.0, 1080.0, settings);
+        Assert.False((bool)model.HubCollapsed);
+        model.ArrangeLeaderboard(1440.0, 1080.0, settings);
+        Assert.True((bool)model.HubCollapsed);
+        Assert.Null(settings.BgHubCollapsed);
+
+        model.ToggleHub.Execute(null);
+        Assert.Equal(false, settings.BgHubCollapsed);
+        model.ArrangeLeaderboard(1440.0 / 1.4, 1080.0 / 1.4, settings);
+        Show(model, lobby, settings);
+        Assert.False((bool)model.HubCollapsed);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
