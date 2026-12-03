@@ -17,17 +17,21 @@ public partial class LobbyPopupPanel : UserControl
         DataContextChanged += (_, _) => Watch(DataContext as OverlayViewModel);
     }
 
+    /// <summary>
+    /// A weak subscription: the view model lives with the app, and a closed overlay window (a theme change builds a new
+    /// one) keeps its DataContext, so a plain one would keep the old window alive.
+    /// </summary>
     private void Watch(OverlayViewModel? model)
     {
         if (_model is not null)
         {
-            _model.PropertyChanged -= OnModelChanged;
+            PropertyChangedEventManager.RemoveHandler(_model, OnModelChanged, nameof(OverlayViewModel.LobbyContent));
         }
 
         _model = model;
         if (model is not null)
         {
-            model.PropertyChanged += OnModelChanged;
+            PropertyChangedEventManager.AddHandler(model, OnModelChanged, nameof(OverlayViewModel.LobbyContent));
             BuildAhead();
         }
     }
