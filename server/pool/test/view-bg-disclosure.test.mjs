@@ -20,7 +20,10 @@ const QUERIES = ['all', '0-3999', '6000-7999'].map(mmr => ({ mode: 'solo', mmr }
 const HEROES = [1, 2, 3, 4].map(n => `TB_BaconShop_HERO_0${n}`);
 const TRINKETS = [1, 2, 3].map(n => `BG30_MagicItem_40${n}`);
 const COMPS = ['MURLOC', 'DEMON'];
-const LISTS = [[], [[2, 2]], [[2, 2], [4, 3]], [[2, 2], [4, 3], [6, 4]]];
+// Two curves (2-4-6 and 3-5-7), each stopping at tier 4, 5 or 6: rows 5 and 6 of bg-tierups cut across them (review M1
+// of bg-rec-curve-2).
+const LISTS = [[], [[2, 2]], [[2, 2], [4, 3]], ...[[[2, 2], [4, 3], [6, 4]], [[3, 2], [5, 3], [7, 4]]].flatMap(curve =>
+  [curve, [...curve, [8, 5]], [...curve, [8, 5], [9, 6]]])];
 
 /** A seeded generator (mulberry32): the same pools on every run. */
 function random(seed) {
@@ -36,8 +39,8 @@ function random(seed) {
 const label = r => `i${r.iid} ${r.mmr.at(-1)} ${r.bg.picked} ${r.bg.comp ?? '-'} tier ${tierReached(r.bg.tierups)} place ${r.bg.placement}`;
 
 test('random small pools: no combination of the views\' numbers with places is fewer than 5 installations', () => {
-  // Pools of 6 to 14 installations, 1 to 4 games each: no rating, 3500 or 6000; a pick of two offered of H1-H4; a comp
-  // (none for an older app, 15 %); a whole list to tier 1-4 or, one game in ten, one after a reconnect; a trinket picked
+  // Pools of 8 to 18 installations, 1 to 4 games each: no rating, 3500 or 6000; a pick of two offered of H1-H4; a comp
+  // (none for an older app, 15 %); a whole list of LISTS or, one game in ten, one after a reconnect; a trinket picked
   // of two offered (70 %). Counts without a place (a share's complement among them) and a trinket's picks (the todo test
   // of view-bg-trinkets.test.mjs) are left out. Round 1 gave such a set in 56 pools of 300. Every game and cell has an
   // empty list of hero power presses (bg-heropower: its heroes' games are then the picks of bg-heroes).
@@ -45,18 +48,20 @@ test('random small pools: no combination of the views\' numbers with places is f
   const cells = bgCells(kit0, { mmrs: [undefined, 3500, 6000], heroes: HEROES, comps: COMPS, lists: LISTS, trinkets: TRINKETS })
     .map(cell => ({ ...cell, bg: { ...cell.bg, hp: [] } }));
   kit0.close();
-  for (let seed = 1; seed <= 100; seed++) {
+  let curveRows = 0;
+  let middle = 0;
+  for (let seed = 1; seed <= 150; seed++) {
     const next = random(seed);
     const pick = list => list[Math.floor(next() * list.length)];
     const kit = recordsKit({ views: VIEWS });
     const pool = bgAuditPool(kit);
-    const installs = 6 + Math.floor(next() * 9);
+    const installs = 8 + Math.floor(next() * 11);
     for (let n = 1; n <= installs; n++) {
       const mmr = pick([undefined, 3500, 6000]);
       const older = next() < 0.15;
       for (let g = 1 + Math.floor(next() * 4); g > 0; g--) {
         const picked = pick(HEROES);
-        const list = pick([LISTS[0], LISTS[1], LISTS[2], LISTS[2], LISTS[3]]);
+        const list = pick([LISTS[0], LISTS[1], LISTS[2], LISTS[2], ...LISTS.slice(3)]);
         const trinket = pick(TRINKETS);
         pool.add(n, battlegrounds({
           offered: [picked, pick(HEROES)], picked, placement: 1 + Math.floor(next() * 8), mmr, hp: [],
@@ -69,8 +74,15 @@ test('random small pools: no combination of the views\' numbers with places is f
     kit.refresh();
     const groups = bgPublished(kit, KEYS, QUERIES).filter(g => g.places && !g.name.startsWith('bg-trinkets'));
     assert.deepEqual(exactDisclosures(pool.records, cells, groups, { label }), [], `seed ${seed}`);
+    for (const q of QUERIES) {
+      curveRows += kit.answer('bg-curves', q).data.curves.length;
+      const tiers = kit.answer('bg-tierups', q).data.rows.map(r => r.tier);
+      if (!tiers.includes(5) && tiers.includes(6)) middle++;
+    }
     kit.close();
   }
+  assert.ok(curveRows >= 20, `curves published: ${curveRows}`);
+  assert.ok(middle >= 25, `ranges with row 5 hidden under a shown row 6: ${middle}`);
 });
 
 /**

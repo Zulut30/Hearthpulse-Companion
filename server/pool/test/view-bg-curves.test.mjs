@@ -164,6 +164,34 @@ for (const [name, scene, found] of [['one curve', oneThroughA, [[1, 2]]], ['two 
   });
 }
 
+/**
+ * Review M1 of bg-rec-curve-2: bg-tierups hides row 5 (row 4 minus it is installation 31's two games) and shows row 6, so
+ * a reader has the games that stopped at tier 4 or 5 as one column. 1-8: C to tier 5, 12 games, 3rd; 11-22: B to tier
+ * 6, 2nd; 31: A stopping at 4 twice, 8th; 32-33: A to tier 6, 4th; 41-50: no list, 5th. With C published, row 4 minus
+ * row 6 minus C is installation 31's games: C lies in the merged column alone.
+ */
+function rowFiveHidden(pool) {
+  const one = (from, to, tierups, placement) => { for (let n = from; n <= to; n++) pool.add(n, battlegrounds({ tierups, placement })); };
+  one(1, 4, C5, 3);
+  one(1, 8, C5, 3);
+  one(11, 22, [...B5, [9, 6]], 2);
+  adder(pool)(31, 31, A, 8);
+  one(32, 33, [...A5, [8, 6]], 4);
+  one(41, 50, [], 5);
+}
+
+test('review M1: a curve inside the column of a hidden tier row does not split it again', () => {
+  const kit = recordsKit({ views: [view, tierups] });
+  const pool = bgAuditPool(kit);
+  rowFiveHidden(pool);
+  kit.refresh();
+  const rows = kit.answer('bg-tierups', { mode: 'solo' }).data.rows;
+  assert.deepEqual(rows.map(r => [r.tier, r.games]), [[2, 28], [3, 28], [4, 28], [6, 14]], 'bg-tierups hides row 5 only');
+  assert.deepEqual(bgAudit(pool, bgPublished(kit, ['bg-curves', 'bg-tierups'], SOLO).filter(g => g.places)), []);
+  const d = kit.answer('bg-curves', { mode: 'solo' }).data;
+  assert.deepEqual([d.curves, d.suppressed], [[], 3]);
+});
+
 /** A seeded generator (mulberry32): the same pools on every run. */
 function random(seed) {
   let a = seed;
@@ -175,31 +203,60 @@ function random(seed) {
   };
 }
 
-test('random pools: no combination of curves and tier rows is the places of fewer than 5 installations', () => {
-  // 15 to 34 installations, 1 to 3 games each of one curve (A, B or C); each curve goes on to tier 5 in 10 % or 90 % of
-  // its games, so tier 5 often lies in a curve or two; 10 % of the games stop at tier 3. Strict audit (records-audit.mjs:
-  // the reader knows which cells are empty). Without the table check 3 of these 400 pools give a set.
+const RANGES = ['all', '0-3999', '6000-7999'].map(mmr => ({ mode: 'solo', mmr }));
+/** A whole list `list` to tier 4 that goes on to tier `top` (4 to 7) on turns 8, 9 and 10. */
+const onTo = (list, top) => [...list, ...[[8, 5], [9, 6], [10, 7]].slice(0, top - 4)];
+
+test('random pools: no combination of curves and tier rows in a range is the places of fewer than 5 installations', () => {
+  // 15 to 44 installations, each with no rating, 3500 or 6000 and 1 to 3 games of one curve (A, B, C or D, the last
+  // 3-5-7, each drawn 10 %, 30 % or 100 % as often); a curve stops at tier 4, 5, 6 or 7 by weights drawn per pool (0,
+  // 10 % or 100 %, half of them 0), so a row of tiers 5-7 is often hidden under a shown one (review M1) and a curve
+  // lies in one column or across them; 10 % of the games stop at tier 3. Strict audit (records-audit.mjs: the reader
+  // knows which cells are empty) of each range apart: combinations across ranges are past these rules (the metric's
+  // "Known limits"). With the columns taken from the rows' installations only (600f6e29), 7 of these 1000 pools give
+  // a set.
+  const curves = [A, B, C, [[3, 2], [5, 3], [7, 4]]];
+  const failed = [];
   let published = 0;
-  for (let seed = 1; seed <= 400; seed++) {
+  let middle = 0;
+  for (let seed = 1; seed <= 1000; seed++) {
     const next = random(seed);
+    const pick = list => list[Math.floor(next() * list.length)];
     const kit = recordsKit({ views: [view, tierups] });
     const pool = bgAuditPool(kit);
-    const onward = [0, 1, 2].map(() => (next() < 0.5 ? 0.1 : 0.9));
-    const installs = 15 + Math.floor(next() * 20);
+    const popular = curves.map(() => pick([0.1, 0.3, 1]));
+    const weights = curves.map(() => {
+      const w = [0, 1, 2, 3].map(() => pick([0, 0, 0.1, 1]));
+      return w.some(x => x > 0) ? w : [1, 0, 0, 0];
+    });
+    const draw = w => {
+      let i = 0;
+      for (let x = next() * w.reduce((a, b) => a + b); x >= w[i] && i < w.length - 1; i++) x -= w[i];
+      return i;
+    };
+    const installs = 15 + Math.floor(next() * 30);
     for (let n = 1; n <= installs; n++) {
-      const c = Math.floor(next() * 3);
+      const c = draw(popular);
+      const mmr = pick([undefined, 3500, 6000]);
       for (let g = 1 + Math.floor(next() * 3); g > 0; g--) {
-        const tierups = next() < 0.1 ? [[2, 2], [4, 3]] : next() < onward[c] ? [A5, B5, C5][c] : [A, B, C][c];
-        pool.add(n, battlegrounds({ tierups, placement: 1 + Math.floor(next() * 8) }));
+        const top = 4 + draw(weights[c]);
+        const tierups = next() < 0.1 ? [[2, 2], [4, 3]] : onTo(curves[c], top);
+        pool.add(n, battlegrounds({ tierups, placement: 1 + Math.floor(next() * 8), mmr }));
       }
     }
     kit.refresh();
-    published += kit.answer('bg-curves', { mode: 'solo' }).data.curves.length;
-    const groups = bgPublished(kit, ['bg-curves', 'bg-tierups'], SOLO).filter(g => g.places);
-    assert.deepEqual(bgAudit(pool, groups), [], `seed ${seed}`);
+    for (const q of RANGES) {
+      published += kit.answer('bg-curves', q).data.curves.length;
+      const tiers = kit.answer('bg-tierups', q).data.rows.map(r => r.tier);
+      if ([5, 6].some(t => !tiers.includes(t) && tiers.some(u => u > t))) middle++;
+      const found = bgAudit(pool, bgPublished(kit, ['bg-curves', 'bg-tierups'], [q]).filter(g => g.places));
+      if (found.length > 0) failed.push(`seed ${seed} ${q.mmr}: ${JSON.stringify(found[0])}`);
+    }
     kit.close();
   }
-  assert.ok(published >= 40, `curves published in the pools: ${published}`);
+  assert.deepEqual(failed, []);
+  assert.ok(published >= 150, `curves published in the pools: ${published}`);
+  assert.ok(middle >= 400, `ranges with a hidden row of tier 5 or 6 under a shown one: ${middle}`);
 });
 
 test('the check hides the games that reached tier 4: no curve, as curves and tier 5 would add up to them', () => {

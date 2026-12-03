@@ -10,8 +10,10 @@ export const rules = 'bg-rec-curve-2';
 export const line = 'battlegrounds';
 export const modes = ['bg', 'duos'];
 export const query = battlegroundsQuery;
-// The games that reached tier 4 carry tier2, tier3 and tier4 as bg-tierups' row 4 does; the curves split them.
-export const nesting = { tier2: 'overlap', tier3: 'overlap', tier4: 'overlap', curve: 'split' };
+// The games that reached tier 4 carry tier2, tier3 and tier4 as bg-tierups' row 4 does; the curves split them. The
+// games that went on to tier 5, 6 or 7 are bg-tierups' rows 5-7 under the same coordinates (one fate): the view reads
+// which of them the check left (review M1 of bg-rec-curve-2).
+export const nesting = { tier2: 'overlap', tier3: 'overlap', tier4: 'overlap', tier5: 'overlap', tier6: 'overlap', tier7: 'overlap', curve: 'split' };
 
 /** A whole list of tier-ups goes 2, 3, ... up to 7, one step a tier. */
 const CHAIN = Object.freeze([2, 3, 4, 5, 6, 7]);
@@ -42,6 +44,13 @@ export const curveOf = turns => turns.slice(0, 3).map((turn, i) => (turn >= LATE
 /** One cell per level (highest tier 4 to 7): its games and their count per installation. */
 const levels = () => Array.from({ length: LEVELS }, () => ({ games: 0, installs: new Map() }));
 
+/** The coordinates of bg-tierups' row of `tier` in a slice: the slice's, and tier2 … tier<tier>. */
+function rowCoords(coords, tier) {
+  const at = { ...coords };
+  for (const t of CHAIN.slice(0, tier - 1)) at[`tier${t}`] = true;
+  return at;
+}
+
 function addTo(cell, iid) {
   cell.games++;
   cell.installs.set(iid, (cell.installs.get(iid) ?? 0) + 1);
@@ -56,12 +65,17 @@ export function add(acc, rec) {
   const reachedFour = turns.length >= 3;
   const curve = reachedFour ? curveOf(turns) : null;
   const level = turns.length - 3;
-  for (const slice of slicesOf(acc, rec, game.mode, coords => Object.assign(new Group(coords), { reached: null, curves: new Map(), shown: [] }))) {
+  for (const slice of slicesOf(acc, rec, game.mode, coords => Object.assign(new Group(coords), { reached: null, curves: new Map(), rows: new Map(), shown: [] }))) {
     slice.add(rec.iid);
     if (!reachedFour) continue;
-    slice.reached ??= Object.assign(new Group({ ...slice.coords, tier2: true, tier3: true, tier4: true }), { levels: levels() });
+    slice.reached ??= Object.assign(new Group(rowCoords(slice.coords, 4)), { levels: levels() });
     slice.reached.add(rec.iid);
     addTo(slice.reached.levels[level], rec.iid);
+    for (let l = 1; l <= level; l++) {
+      let row = slice.rows.get(l);
+      if (!row) slice.rows.set(l, row = new Group(rowCoords(slice.coords, 4 + l)));
+      row.add(rec.iid);
+    }
     let r = slice.curves.get(curve);
     if (!r) slice.curves.set(curve, r = Object.assign(new Group({ ...slice.reached.coords, curve }), { curve, places: [], top: 0, first: 0, levels: levels() }));
     r.add(rec.iid);
@@ -98,14 +112,27 @@ function sumOf(cells, sign = 1) {
 }
 
 /**
- * The columns a reader can tell apart, as lists of levels: bg-tierups publishes the row of tier t only from minInstalls
- * installations, so the levels from a tier under that on are one column with the level below it.
+ * The levels l (1 to 3) whose row of bg-tierups (tier 4 + l) its check will likely leave, before it has run: a row of
+ * minInstalls installations whose games less those of the row kept above it pass the thresholds, or the check hides it
+ * and the next row is held against the one above. `finish` reads the rows the check did leave.
  */
-function columnsOf(levels, minInstalls) {
+function likelyRows(levels, thresholds) {
+  const rows = [];
+  for (let l = 1; l < LEVELS; l++) {
+    const own = new Set(levels.slice(l).flatMap(cell => [...cell.installs.keys()]));
+    if (own.size >= thresholds.minInstalls && passes(levels.slice(rows.at(-1) ?? 0, l), thresholds)) rows.push(l);
+  }
+  return rows;
+}
+
+/**
+ * The columns a reader can tell apart, as lists of levels: a level begins one when bg-tierups publishes its row (`rows`,
+ * levels 1 to 3), else it is one column with the level below it.
+ */
+function columnsOf(rows) {
   const columns = [[0]];
   for (let l = 1; l < LEVELS; l++) {
-    const reached = new Set(levels.slice(l).flatMap(cell => [...cell.installs.keys()]));
-    if (reached.size >= minInstalls) columns.push([l]); else columns.at(-1).push(l);
+    if (rows.includes(l)) columns.push([l]); else columns.at(-1).push(l);
   }
   return columns;
 }
@@ -151,13 +178,13 @@ function leakOf(rows, thresholds) {
 const smallest = list => list.reduce((x, y) => ((x.games - y.games || x.installs.size - y.installs.size || (x.curve < y.curve ? -1 : 1)) <= 0 ? x : y));
 
 /**
- * The curves of a slice the nesting check may see: those of minInstalls installations, less curves until `leakOf`
- * finds no failing set. A failing set loses its smallest curve to the rest; a set of the rest alone, the smallest curve
- * with games in its columns. Hiding a curve later (the nesting check) only takes generators away, so what passed here
- * stays safe.
+ * The curves of minInstalls installations of `curves`, less curves until `leakOf` finds no failing set, the columns
+ * those of bg-tierups' published `rows` (levels 1 to 3; by default the likely ones). A failing set loses its smallest
+ * curve to the rest; a set of the rest alone, the smallest curve with games in its columns. Hiding a curve later only
+ * takes generators away, so what passed stays safe.
  */
-export function auditCurves(reached, curves, thresholds) {
-  const columns = columnsOf(reached.levels, thresholds.minInstalls);
+export function auditCurves(reached, curves, thresholds, rows = likelyRows(reached.levels, thresholds)) {
+  const columns = columnsOf(rows);
   const merged = levels => columns.map(col => sumOf(col.map(l => levels[l])));
   const all = merged(reached.levels);
   const open = curves.filter(c => c.installs.size >= thresholds.minInstalls).map(curve => ({ curve, cells: merged(curve.levels) }));
@@ -176,7 +203,7 @@ export function groups(acc, ctx) {
   return [...acc.values()].flatMap(slice => {
     if (slice.reached === null) return [slice];
     slice.shown = auditCurves(slice.reached, [...slice.curves.values()], ctx.stats);
-    return [slice, slice.reached, ...slice.shown];
+    return [slice, slice.reached, ...slice.rows.values(), ...slice.shown];
   });
 }
 
@@ -184,9 +211,13 @@ export function finish(acc, ctx) {
   const { stats } = ctx;
   return finishSlices(acc, ctx, slice => {
     const last = lastPlace(slice.coords.mode);
-    // The check hid the games that reached tier 4 (bg-tierups' row 4, one fate) for what lies around them: the curves
-    // and the rows of tiers 5-7 would add up to it again, so the slice lists none. Fewer published groups never leak.
-    const curves = slice.reached !== null && stats.shown(slice.reached) ? slice.shown : [];
+    // The check hid the games that reached tier 4 (bg-tierups' row 4, one fate): the curves and the rows of tiers 5-7
+    // would add up to them again, so the slice lists none. Else the table again, its columns the rows 5-7 the check
+    // left, whatever hid the others (review M1 of bg-rec-curve-2). Fewer published groups never leak.
+    const curves = slice.reached !== null && stats.shown(slice.reached)
+      ? auditCurves(slice.reached, slice.shown.filter(c => stats.enough(c)), stats,
+        [...slice.rows].filter(([, row]) => stats.enough(row)).map(([l]) => l))
+      : [];
     const { rows, suppressed } = stats.rows(curves, r => {
       // A share of a group's games in a wider group's: the published counts of both (A6 round 4, "Noise").
       const share = stats.rate(r, slice.reached, slice.reached);
