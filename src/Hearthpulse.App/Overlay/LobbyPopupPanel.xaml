@@ -180,10 +180,9 @@
          so the tree is built once and each hover only rebinds it -->
     <Border Style="{StaticResource OverlayCardSolid}" MinWidth="360" MaxWidth="672" Padding="12">
         <StackPanel DataContext="{Binding LobbyContent}">
-            <!-- Header: the portrait (the leaderboard place on its corner) beside one column of text, the hero and "Next opponent"
-                 or "Out · place 7", health, armor and tavern tier as numbers, the player's last fight with every fight as
-                 dots, how long ago the board was seen with its main tribe. Out: the portrait fades under a skull, the name
-                 turns muted (a faded text would drop below AA), the place stands in for the health -->
+            <!-- Header: the portrait with the place on its corner beside one column: hero and "Next opponent" or "Out · place 7";
+                 health, armor, tavern tier; the last fight and its dots; the board's age and main tribe. Out: a skull over the
+                 faded portrait, the name muted (faded text would drop below AA) -->
             <!-- Docked, not star columns: a star column would take the card's whole width and keep it 672 wide for any board -->
             <DockPanel>
                 <Grid Width="56" Height="56" VerticalAlignment="Top" DockPanel.Dock="Left">

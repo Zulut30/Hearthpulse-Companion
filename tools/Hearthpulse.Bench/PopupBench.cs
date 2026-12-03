@@ -67,9 +67,10 @@ internal static class PopupBench
         var type = typeof(Hearthpulse.App.Overlay.OverlayWindow);
         var flags = BindingFlags.NonPublic | BindingFlags.Instance;
         ((Grid)type.GetField("Root", flags)!.GetValue(window)!).Visibility = Visibility.Visible;
-        type.GetMethod("LayOutFor", flags)!.Invoke(window, [1920.0, 1080.0]);
+        window.LayOutFor(1920, 1080);
         WpfBench.Pump();
-        var popup = Find<Hearthpulse.App.Overlay.LobbyPopupPanel>(window)!;
+        // The panel's content is built at its first show.
+        Hearthpulse.App.Overlay.LobbyPopupPanel? popup = null;
 
         Scenarios("WPF", slot =>
         {
@@ -80,7 +81,8 @@ internal static class PopupBench
             WpfBench.Pump(DispatcherPriority.Loaded);
             var frame = clock.Elapsed.TotalMilliseconds;
             var bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
-            var art = slot == 0 ? 0 : WaitWpfArt(popup, clock);
+            popup ??= Find<Hearthpulse.App.Overlay.LobbyPopupPanel>(window);
+            var art = slot == 0 || popup is null ? 0 : WaitWpfArt(popup, clock);
             return (frame, art, bytes);
         });
         window.Close();
@@ -102,6 +104,10 @@ internal static class PopupBench
             Thread.Sleep(1);
         }
 
+        var empty = Descendants(popup).OfType<Border>()
+            .Where(b => b.IsVisible && !string.IsNullOrEmpty(Hearthpulse.App.Infrastructure.CardArt.GetPortrait(b)) && b.Background is not ImageBrush)
+            .Select(b => Hearthpulse.App.Infrastructure.CardArt.GetPortrait(b));
+        Console.WriteLine($"[popup] WPF art not filled in 3 s: {string.Join(' ', empty)}");
         return double.NaN;
     }
 
@@ -123,7 +129,7 @@ internal static class PopupBench
         window.Show();
         view.Fit(1920, 1080);
         AvaloniaFrame();
-        var popup = view.GetVisualDescendants().OfType<Hearthpulse.UI.Overlay.LobbyPopupPanel>().First();
+        Hearthpulse.UI.Overlay.LobbyPopupPanel? popup = null;
 
         Scenarios("Avalonia", slot =>
         {
@@ -133,7 +139,8 @@ internal static class PopupBench
             AvaloniaFrame();
             var frame = clock.Elapsed.TotalMilliseconds;
             var bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
-            var art = slot == 0 ? 0 : WaitAvaloniaArt(popup, clock);
+            popup ??= view.GetVisualDescendants().OfType<Hearthpulse.UI.Overlay.LobbyPopupPanel>().FirstOrDefault();
+            var art = slot == 0 || popup is null ? 0 : WaitAvaloniaArt(popup, clock);
             return (frame, art, bytes);
         });
         window.Close();
