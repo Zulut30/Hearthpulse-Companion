@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
@@ -34,7 +36,7 @@ internal static partial class OffscreenRenderer
                     await Save(overlay, Path.Combine(folder, $"overlay-popup-{name}-{suffix}.png"));
                     if (overlayView.GetVisualDescendants().OfType<LobbyPopupPanel>().FirstOrDefault() is { } popup)
                     {
-                        SaveCrop(overlay, popup, Path.Combine(folder, $"overlay-popup-{name}-{suffix}-crop.png"));
+                        CropScaled(overlay, popup, OverlayViewModel.SurfaceScale(settings), Path.Combine(folder, $"overlay-popup-{name}-{suffix}-crop.png"));
                     }
                 }
             }
@@ -50,6 +52,32 @@ internal static partial class OffscreenRenderer
             settings.OverlayScale = scale;
             overlayView.Fit(1920, 1080);
         }
+    }
+
+    /// <summary>
+    /// The popup cut from the window's last frame at the overlay's scale, with a margin: the control's own size is in surface
+    /// units, so it is scaled here (SaveCrop takes it as it is).
+    /// </summary>
+    private static void CropScaled(Window window, Control control, double surfaceScale, string path)
+    {
+        const int pad = 12;
+        if (window.CaptureRenderedFrame() is not { } frame || control.TranslatePoint(default, window) is not { } topLeft)
+        {
+            return;
+        }
+
+        var scale = frame.PixelSize.Width / window.Bounds.Width;
+        var box = new Rect(topLeft, control.Bounds.Size * surfaceScale);
+        var source = new Rect((box.X * scale) - pad, (box.Y * scale) - pad, (box.Width * scale) + (2 * pad), (box.Height * scale) + (2 * pad))
+            .Intersect(new Rect(0, 0, frame.PixelSize.Width, frame.PixelSize.Height));
+        using var crop = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize((int)source.Width, (int)source.Height));
+        using (var context = crop.CreateDrawingContext())
+        {
+            context.DrawImage(frame, source, new Rect(0, 0, source.Width, source.Height));
+        }
+
+        crop.Save(path, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        Console.WriteLine("wrote " + path);
     }
 
     /// <summary>The scenes: name, the leaderboard place hovered, the lobby.</summary>
