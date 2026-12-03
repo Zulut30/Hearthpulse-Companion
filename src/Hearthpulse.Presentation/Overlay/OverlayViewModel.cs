@@ -352,6 +352,7 @@ public sealed partial class OverlayViewModel : Observable
         _bg = bg;
         UpdateBgCounters(overlayBg, settings);
         UpdateBgLobby(overlayBg, settings);
+        UpdateBgStrategies(overlayBg, settings);
         UpdateArena(snapshot.ArenaDraft, settings);
         // The bar waits for the first tavern turn: at the hero pick there is no turn, no tavern and no lobby read yet.
         ShowBattlegrounds = bg is { IsHeroSelection: false } && settings.ShowBattlegroundsBar;

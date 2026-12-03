@@ -98,9 +98,13 @@ public sealed class ThemeFileTests
         Assert.Contains("KeywordShield", wpf.Keys);
         Assert.Contains("TierTripleGlow", wpf.Keys);
         Assert.Equal(wpf, Fixed("src/Hearthpulse.UI/Themes/Theme.axaml"));
-        var stops = XDocument.Load(RepoFile("src/Hearthpulse.App/Themes/Theme.xaml")).Root!.Elements()
-            .Where(e => ((string?)e.Attribute(X + "Key"))?.StartsWith("Keyword", StringComparison.Ordinal) is true || (string?)e.Attribute(X + "Key") == "TierTripleGlow")
-            .SelectMany(e => e.Elements()).Select(s => (string)s.Attribute("Color")!).ToList();
+        var theme = XDocument.Load(RepoFile("src/Hearthpulse.App/Themes/Theme.xaml")).Root!.Elements().ToList();
+        // The gradients' stops, and the triple frame's halo, name the fixed colours, never a hex the theme engine recolours.
+        var stops = theme
+            .Where(e => ((string?)e.Attribute(X + "Key"))?.StartsWith("Keyword", StringComparison.Ordinal) is true)
+            .SelectMany(e => e.Elements()).Select(s => (string)s.Attribute("Color")!)
+            .Append((string)theme.Single(e => (string?)e.Attribute(X + "Key") == "TierTripleGlow").Attribute("Color")!)
+            .ToList();
         Assert.NotEmpty(stops);
         Assert.All(stops, colour => Assert.Matches("^\\{StaticResource (Keyword|TierTriple)[A-Za-z]*Color\\}$", colour));
     }

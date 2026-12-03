@@ -147,6 +147,12 @@ public partial class App
             await RenderBgShopAsync(folder);
         }
 
+        if (RenderOnly("bgstrategies"))
+        {
+            // The strategy tier list of the hub's tab and the tavern marks of a pinned strategy (DevRender.BgStrategies.cs).
+            await RenderBgStrategiesAsync(folder);
+        }
+
         if (RenderOnly("odds"))
         {
             // The combat odds and the Battlegrounds bar (DevRender.CombatOdds.cs).

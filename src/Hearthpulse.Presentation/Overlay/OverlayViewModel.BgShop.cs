@@ -13,19 +13,19 @@ namespace Hearthpulse.UI.Overlay;
 
 /// <summary>
 /// The tavern row (panel <c>tavern-row</c>, design sections 6 and 11): a capsule of marks over each minion worth one and
-/// a gold ring around a minion that makes a triple; while the Timewarped tavern is open, a tier medal over each of its
+/// a gold frame round a minion that makes a triple and corner brackets round a pinned strategy's minion; while the Timewarped tavern is open, a tier medal over each of its
 /// options instead, or one line saying why there are none. Every card has a slot one step of the row wide, centred the
 /// way the game centres its cards.
 /// </summary>
 public sealed partial class OverlayViewModel
 {
-    /// <summary>The triple ring's width: the minion's oval and the game's own glow around it.</summary>
+    /// <summary>The width of a tavern minion's frame box (<see cref="ShopGlow"/>): the whole card and the game's own glow around it.</summary>
     public const double TripleGlowWidth = 148;
 
-    /// <summary>The triple ring's height.</summary>
+    /// <summary>The height of a tavern minion's frame box.</summary>
     public const double TripleGlowHeight = 188;
 
-    /// <summary>How far under the capsules' top the ring starts: the minion's top edge.</summary>
+    /// <summary>How far under the capsules' top the frame box starts: the minion's top edge.</summary>
     public const double TripleGlowTop = 50;
 
     private IReadOnlyList<ShopGlow> _shopGlows = [];
@@ -40,7 +40,7 @@ public sealed partial class OverlayViewModel
     public double TavernRowWidth { get => _tavernRowWidth; private set => Set(ref _tavernRowWidth, value); }
 
     /// <summary>
-    /// What the tavern row is scaled by: it undoes the overlay scale, so its slots and rings keep the game's own step and
+    /// What the tavern row is scaled by: it undoes the overlay scale, so its slots and frames keep the game's own step and
     /// size whatever the player's overlay scale is (the row is in screen units, as the hero row's step is).
     /// </summary>
     public double TavernRowZoom { get => _tavernRowZoom; private set => Set(ref _tavernRowZoom, value); }
@@ -51,7 +51,7 @@ public sealed partial class OverlayViewModel
     /// </summary>
     public double TavernMarkZoom { get => _tavernMarkZoom; private set => Set(ref _tavernMarkZoom, value); }
 
-    /// <summary>A ring around each minion of the tavern (frozen or not) whose purchase makes a triple.</summary>
+    /// <summary>A frame round each minion of the tavern (frozen or not) whose purchase makes a triple or that a pinned strategy wants.</summary>
     public IReadOnlyList<ShopGlow> ShopGlows { get => _shopGlows; private set => Set(ref _shopGlows, value); }
 
     /// <summary>A tier medal over each option of the open Timewarped tavern; none while <see cref="TimewarpOfferState"/> says why.</summary>
@@ -74,7 +74,7 @@ public sealed partial class OverlayViewModel
     private static double ShopSlotLeft(int slot, int count, double width) =>
         ShopRowCenter + ((slot - ((count - 1) / 2.0)) * ShopMinionPitch) - (width / 2);
 
-    /// <summary>The tavern row's scale and the triple ring's switch from the settings, on every snapshot.</summary>
+    /// <summary>The tavern row's scale and the triple frame's switch from the settings, on every snapshot.</summary>
     private void UpdateTavernRow(AppSettings settings)
     {
         var scale = SurfaceScale(settings);
@@ -91,20 +91,24 @@ public sealed partial class OverlayViewModel
         IReadOnlyList<ShopPick> advice = timewarp ? [] : view.ShopAdvice;
         // The race the advisor gave "Board synergy" for, by the advisor's own rule.
         var tribe = BattlegroundsAdvisor.BoardTribe(view.Board, _cards);
-        Replace(nameof(ShopBadges), advice, s => $"{mode}{shopSize}{tribe}{s.Slot}{s.Score}{s.Best}{s.Reason}{s.Placement:0.000}", () => ShopBadges =
-            [.. advice.Select(s => Capsule(s, shopSize, tribe, highlight)).OfType<ShopBadge>()]);
-        IReadOnlyList<ShopPick> triples = _tripleGlow ? [.. advice.Where(s => s.Reason.Split(" · ").Contains("Triple"))] : [];
-        Replace(nameof(ShopGlows), triples, s => $"{shopSize}{s.Slot}", () => ShopGlows =
-            [.. triples.Select(s => new ShopGlow(ShopSlotLeft(s.Slot, shopSize, TripleGlowWidth)))]);
+        // The minions of the strategies the player pinned (BgStrategiesPanel): a pin on the capsule and corner brackets.
+        var pinned = timewarp ? new HashSet<int>() : BgStrategies.PinnedShopSlots(view.Shop, view.Strategies, _pinnedStrategies, _cards);
+        Replace(nameof(ShopBadges), advice, s => $"{mode}{shopSize}{tribe}{s.Slot}{s.Score}{s.Best}{s.Reason}{s.Placement:0.000}{pinned.Contains(s.Slot)}", () => ShopBadges =
+            [.. advice.Select(s => Capsule(s, shopSize, tribe, highlight, pinned.Contains(s.Slot))).OfType<ShopBadge>()]);
+        IReadOnlyList<ShopPick> framed = [.. advice.Where(s => pinned.Contains(s.Slot) || (_tripleGlow && IsTriple(s)))];
+        Replace(nameof(ShopGlows), framed, s => $"{shopSize}{s.Slot}{_tripleGlow && IsTriple(s)}{pinned.Contains(s.Slot)}", () => ShopGlows =
+            [.. framed.Select(s => new ShopGlow(ShopSlotLeft(s.Slot, shopSize, TripleGlowWidth), _tripleGlow && IsTriple(s), pinned.Contains(s.Slot)))]);
         UpdateTimewarpMarks(view, timewarp, highlight, mode);
     }
 
+    private static bool IsTriple(ShopPick pick) => pick.Reason.Split(" · ").Contains("Triple");
+
     /// <summary>
     /// The capsule of one minion: its copies as dots, the board's tribe for a synergy, the flexed arm for the best stats,
-    /// the buyers' place, the star of the best buy. Null when there is nothing to show, or in "Mark the best" when it is
-    /// neither the best buy nor a strong one.
+    /// the pin of a pinned strategy, the buyers' place, the star of the best buy. Null when there is nothing to show, or in
+    /// "Mark the best" when it is neither the best buy nor a strong one nor a pinned strategy's.
     /// </summary>
-    private static ShopBadge? Capsule(ShopPick pick, int shopSize, string? tribe, bool highlight)
+    private static ShopBadge? Capsule(ShopPick pick, int shopSize, string? tribe, bool highlight, bool strategy)
     {
         var tags = pick.Reason.Split(" · ");
         var copies = tags.Contains("Triple") ? 2 : tags.Contains("Pair") ? 1 : 0;
@@ -112,7 +116,7 @@ public sealed partial class OverlayViewModel
         var bestStats = highlight && tags.Contains("Best stats available");
         var best = highlight && pick.Best;
         var place = pick.Placement is { } p ? p.ToString("0.00", CultureInfo.CurrentCulture) : string.Empty;
-        if ((copies == 0 && synergy.Length == 0 && !bestStats && !best && place.Length == 0) || (highlight && !pick.Best && pick.Score < StrongPick))
+        if (!strategy && ((copies == 0 && synergy.Length == 0 && !bestStats && !best && place.Length == 0) || (highlight && !pick.Best && pick.Score < StrongPick)))
         {
             return null;
         }
@@ -142,6 +146,12 @@ public sealed partial class OverlayViewModel
             words.Add(Loc.T("Overlay.Tag.BestStats"));
         }
 
+        if (strategy)
+        {
+            tip.Add(Loc.T("Overlay.BgPicks.StrategyTip"));
+            words.Add(Loc.T("Overlay.Tag.Strategy"));
+        }
+
         if (best)
         {
             tip.Add(Loc.T("Overlay.BgPicks.BestTip"));
@@ -155,6 +165,7 @@ public sealed partial class OverlayViewModel
 
         return new ShopBadge(ShopSlotLeft(pick.Slot, shopSize, ShopMinionPitch), copies, synergy, bestStats, best, place)
         {
+            Strategy = strategy,
             Tip = string.Join('\n', tip),
             Label = string.Join(" · ", words),
         };

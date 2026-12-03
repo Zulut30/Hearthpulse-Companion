@@ -22,8 +22,11 @@ public sealed record ShopBadge(double Left, int Copies, string Tribe, bool BestS
     /// <summary>Two copies: buying it makes a triple.</summary>
     public bool Triple => Copies >= 2;
 
+    /// <summary>The minion belongs to a strategy the player pinned: the pin mark, in the strategy colour.</summary>
+    public bool Strategy { get; init; }
+
     /// <summary>A rule between the marks and the place: both are on the capsule.</summary>
-    public bool Divided => Placement.Length > 0 && (Best || Copies > 0 || Tribe.Length > 0 || BestStats);
+    public bool Divided => Placement.Length > 0 && (Best || Copies > 0 || Tribe.Length > 0 || BestStats || Strategy);
 
     /// <summary>The marks in words, one line each: the capsule's tooltip.</summary>
     public string Tip { get; init; } = string.Empty;
@@ -33,10 +36,12 @@ public sealed record ShopBadge(double Left, int Copies, string Tribe, bool BestS
 }
 
 /// <summary>
-/// The gold ring around a tavern minion whose purchase makes a triple (design section 6, task AC12): <see cref="Left"/>
-/// is the ring's left edge inside the tavern row, in overlay units, so its centre is the minion's.
+/// The highlight of a tavern minion's card (design section 6, task AC12): a gold frame round the card when its purchase
+/// makes a triple (<see cref="Triple"/>), corner brackets in the strategy colour just outside it when it belongs to a
+/// pinned strategy (<see cref="Strategy"/>). <see cref="Left"/> is the box's left edge inside the tavern row, in overlay
+/// units, so its centre is the minion's.
 /// </summary>
-public sealed record ShopGlow(double Left) : IImmutableView;
+public sealed record ShopGlow(double Left, bool Triple = true, bool Strategy = false) : IImmutableView;
 
 /// <summary>
 /// The tier medal over one option of the Timewarped tavern (design section 11, task AC11c): the letter and the average

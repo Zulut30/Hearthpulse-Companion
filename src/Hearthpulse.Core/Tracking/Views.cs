@@ -371,6 +371,9 @@ public sealed record BattlegroundsView(
 {
     public IReadOnlyList<CompAdvice> Comps { get; init; } = Array.Empty<CompAdvice>();
 
+    /// <summary>The strategy tier list of this game, buildable or not (<see cref="BgStrategies.Build"/>); empty without the meta.</summary>
+    public IReadOnlyList<BgStrategy> Strategies { get; init; } = [];
+
     public IReadOnlyList<ShopPick> ShopAdvice { get; init; } = Array.Empty<ShopPick>();
 
     /// <summary>Trinkets currently offered to the player (empty when no trinket choice is open).</summary>

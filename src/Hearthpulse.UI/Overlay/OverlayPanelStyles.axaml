@@ -179,6 +179,9 @@
     <Style Selector="Border.shopBadge TextBlock#Arm">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
     </Style>
+    <Style Selector="Border.shopBadge TextBlock#Pin">
+        <Setter Property="Foreground" Value="{StaticResource Info}" />
+    </Style>
     <Style Selector="Border.shopBadge Rectangle#Rule">
         <Setter Property="Fill" Value="{StaticResource OverlayBorder}" />
     </Style>

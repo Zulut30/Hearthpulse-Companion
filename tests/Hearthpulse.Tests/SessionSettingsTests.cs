@@ -7,7 +7,7 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// <see cref="GameSession.ApplySettings"/>: what both hosts used to set one by one at start and after a settings change
-/// (no game plan comp, the card pool, the Arena helper, BG opponents' MMR, the ladder session break clamped to 1-12 h).
+/// (the game plan from the first pinned strategy, the card pool, the Arena helper, BG opponents' MMR, the ladder session break clamped to 1-12 h).
 /// </summary>
 public sealed class SessionSettingsTests : IDisposable
 {
@@ -59,6 +59,16 @@ public sealed class SessionSettingsTests : IDisposable
         _session.ApplySettings(AppSettings.FromJson("""{"CompMode":"Auto","ChosenCompId":"old-comp"}"""));
 
         Assert.Equal(CompMode.Manual, _session.Advisor.CompMode);
+        Assert.Null(_session.Advisor.PinnedCompId);
+    }
+
+    [Fact]
+    public void The_first_pinned_strategy_is_the_game_plan_until_unpinned()
+    {
+        _session.ApplySettings(new AppSettings { PinnedBgStrategies = ["elementals", "beasts"] });
+        Assert.Equal((CompMode.Manual, "elementals"), (_session.Advisor.CompMode, _session.Advisor.PinnedCompId));
+
+        _session.ApplySettings(new AppSettings());
         Assert.Null(_session.Advisor.PinnedCompId);
     }
 }

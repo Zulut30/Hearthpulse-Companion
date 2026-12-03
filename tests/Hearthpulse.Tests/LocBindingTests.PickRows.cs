@@ -71,8 +71,8 @@ public sealed partial class LocBindingTests
                         Assert.True(Math.Abs(capsules[1].Center.X - Slot(6, 7)) <= 1.5, $"{tested}: the last capsule at {capsules[1]}");
                         Assert.All(capsules, c => Assert.True(c.Width <= (138 * unit) + 0.5 && c.Bottom <= (314 * unit) + 0.5, $"{tested}: a capsule at {c}"));
 
-                        var ring = OnScreen(Assert.Single(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>(),
-                            e => e.IsEffectivelyVisible && e.Bounds.Width == OverlayViewModel.TripleGlowWidth), overlay);
+                        var ring = OnScreen(Assert.Single(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Panel>(),
+                            e => e.Name == "TripleFrame" && e.IsEffectivelyVisible && e.Bounds.Width == OverlayViewModel.TripleGlowWidth), overlay);
                         Assert.True(Math.Abs(ring.Center.X - Slot(6, 7)) <= 6, $"{tested}: the ring is centred at {ring.Center.X:0.#}");
                         Assert.True(Math.Abs(ring.Top - ((274 + OverlayViewModel.TripleGlowTop) * unit)) <= 6, $"{tested}: the ring's top at {ring.Top:0.#}");
                         Assert.Equal(OverlayViewModel.TripleGlowWidth * unit, ring.Width, 1);
@@ -147,8 +147,8 @@ public sealed partial class LocBindingTests
                     Assert.All(capsules, c => Assert.True(c.Box.Height == 24 && c.Box.Width <= 126 && c.Box.Bottom <= 314.5, $"{count} minions: a capsule at {c.Box}"));
                     Assert.True(overlay.IsInteractiveAt(capsules[0].Box.Center));
 
-                    var ring = Assert.Single(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>(),
-                        e => e.IsEffectivelyVisible && e.Bounds.Width == OverlayViewModel.TripleGlowWidth);
+                    var ring = Assert.Single(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Panel>(),
+                        e => e.Name == "TripleFrame" && e.IsEffectivelyVisible && e.Bounds.Width == OverlayViewModel.TripleGlowWidth);
                     var box = OnScreen(ring, overlay);
                     Assert.True(Math.Abs(box.Center.X - Slot(count - 1, count)) <= 6, $"{count} minions: the ring is centred at {box.Center.X:0.#}");
                     Assert.Equal(274 + OverlayViewModel.TripleGlowTop, box.Top, 1);

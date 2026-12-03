@@ -40,6 +40,7 @@ public sealed partial class AppSettings
         ThemeBaseTint = Bounded(ThemeBaseTint, 0, 1.5, 1);
         NormalizeAppearance();
         NormalizeGrowth();
+        NormalizeBgStrategies();
     }
 
     // Dictionary.Remove preserves active enumerators on .NET. Repair entries in place.
