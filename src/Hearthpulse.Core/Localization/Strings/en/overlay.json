@@ -166,6 +166,9 @@
   "Overlay.LobbyPopup.BoardThisTurn": "Board seen this turn",
   "Overlay.LobbyPopup.BoardAgo": "Board seen {0} turn ago|Board seen {0} turns ago",
   "Overlay.LobbyPopup.EmptyBoard": "No minions on the board",
+  "Overlay.Stat.Thousands": "{0}K",
+  "Overlay.Stat.Millions": "{0}M",
+  "Overlay.Stat.Billions": "{0}B",
 
   "Overlay.LeaderboardBadge.TribeCount": "{0}: {1} of {2}",
   "Overlay.LeaderboardBadge.Tribe.BEAST": "Beasts",

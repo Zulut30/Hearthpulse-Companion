@@ -3,8 +3,9 @@
 The effects are Blizzard artwork taken from the wiki: the owner's decision of 2026-12-03 against legal finding
 LEGAL-2026-12-02 2a. Sources, authors and dates: THIRD-PARTY-NOTICES.txt ("Battlegrounds keyword effects").
 
-Every effect but the poison vial is drawn into the token's own cell (72 x 92 units, the portrait an ellipse of 30 x 36
-semi-axes round (36, 40)) at 3 pixels a unit, so a view stacks it as an Image the size of the cell:
+Every effect but the poison vial is drawn into a 72 x 92 unit frame (the portrait an ellipse of 30 x 36 semi-axes round
+(36, 40)) at 3 pixels a unit. The views stack Stealth's veil at that size on the portrait and the others at 11/12 about
+the portrait's centre, so they stay 3 units inside the token's 72 x 88 cell:
 - taunt: the stone shield of Taunt_ss.jpg, keyed off the parchment, the stat gems painted out, its minion frame mapped
   onto the token's ring (which covers the frame and the art);
 - divine shield: DivineShield_Bubble2.png, its rim just outside the ring, the glow fading out before the cell's edge;

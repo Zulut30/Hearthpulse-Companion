@@ -232,9 +232,10 @@ public sealed class LobbyPopupTests
 
     /// <summary>
     /// The WPF popup as drawn (AC8): the header's numbers and plate, the fight dots 10 across, the tribe icon, and on the
-    /// plate one token 72 x 92 per minion, 2 apart, each showing exactly the effects of its keywords and nothing for one
+    /// plate one token 72 x 88 per minion, 2 apart, each showing exactly the effects of its keywords and nothing for one
     /// without. Both rows of the made-up board are drawn, so an effect bound to another keyword's flag (Poisonous's vial to
-    /// Venomous, Venomous's to Poisonous) fails.
+    /// Venomous, Venomous's to Poisonous) fails. Then a late-game board: every token keeps one geometry with every effect
+    /// and stats up to int.MaxValue.
     /// </summary>
     [Fact]
     public void Wpf_popup_draws_each_token_with_exactly_its_keyword_effects() => WpfThread.RunThemed(() =>
@@ -261,7 +262,7 @@ public sealed class LobbyPopupTests
         var tokens = Lay();
         Assert.Equal(560, panel.ActualWidth, 6);
         Assert.Equal(7, tokens.Count);
-        Assert.All(tokens, t => Assert.Equal((72.0, 92.0), (t.ActualWidth, t.ActualHeight)));
+        Assert.All(tokens, t => Assert.Equal((72.0, 88.0), (t.ActualWidth, t.ActualHeight)));
         string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist"];
         string[] Effects(System.Windows.FrameworkElement token) =>
             effects.Where(name => Shown(Descendants<System.Windows.FrameworkElement>(token).Single(e => e.Name == name), token)).ToArray();
@@ -278,10 +279,11 @@ public sealed class LobbyPopupTests
         });
         Assert.True(Left(tokens[0]) >= 0 && Left(tokens[^1]) + 72 <= panel.ActualWidth);
 
-        // Each effect is the game's picture over the whole cell (Assets/BgKeywords, 3 pixels a unit), decoded once and
-        // shared by every token. A golden minion's rim is the portrait's own border.
+        // Each effect is the game's picture (Assets/BgKeywords, a 72 x 92 cut at 3 pixels a unit) drawn at 11/12 about the
+        // portrait's centre, 3 inside the cell, decoded once and shared by every token. A golden minion's rim is the
+        // portrait's own border.
         var bubble = Assert.IsType<System.Windows.Controls.Image>(Badge(tokens[2], "ShieldBubble"));
-        Assert.Equal((72.0, 92.0), (bubble.ActualWidth, bubble.ActualHeight));
+        Assert.Equal((66.0, 84.3), (bubble.ActualWidth, Math.Round(bubble.ActualHeight, 1)));
         var picture = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(bubble.Source);
         Assert.Equal((216, 276), (picture.PixelWidth, picture.PixelHeight));
         Assert.Same(picture, Assert.IsType<System.Windows.Controls.Image>(Badge(tokens[0], "ShieldBubble")).Source);
@@ -312,7 +314,39 @@ public sealed class LobbyPopupTests
         Assert.Equal([["PoisonVial"], ["VenomVial"], ["PoisonVial"], ["StealthMist"], ["TauntShield", "ShieldBubble", "RebornRing"]], tokens.Select(Effects));
         var rings = tokens.Select(t => Descendants<System.Windows.Controls.Border>(t).Single(b => b.Name == "Ring").BorderBrush).ToList();
         Assert.Equal([false, false, false, false, true], rings.Select(r => ReferenceEquals(r, System.Windows.Application.Current.FindResource("TierS"))));
+
+        // Late game, every effect on every token, stats to int.MaxValue: the portrait, the tier shield and the badges' line
+        // stay where they are, the badges ("2.1B") stay in the cell, apart, and clear of the vial.
+        model.Update(Live(View([Bob with { LastBoard = HugeBoard() }])), Cards, new AppSettings(), null);
+        model.HoverLeaderboard(4);
+        tokens = Lay();
+        System.Windows.Rect Box(System.Windows.FrameworkElement token, string name)
+        {
+            var part = Badge(token, name);
+            return part.TransformToAncestor(token).TransformBounds(new System.Windows.Rect(part.RenderSize));
+        }
+
+        Assert.Equal(7, tokens.Count);
+        Assert.All(tokens, token =>
+        {
+            Assert.Equal((72.0, 88.0), (token.ActualWidth, token.ActualHeight));
+            Assert.Equal(new System.Windows.Rect(6, 4, 60, 72), Box(token, "Ring"));
+            Assert.Equal(new System.Windows.Point(2, 2), Box(token, "TierShield").TopLeft);
+            var (attack, health, vial) = (Box(token, "AttackBadge"), Box(token, "HealthBadge"), Box(token, "PoisonVial"));
+            // 18 high: no badge is shrunk to fit its half of the cell.
+            Assert.Equal((61.0, 18.0, 61.0, 18.0), (attack.Top, attack.Height, health.Top, health.Height));
+            Assert.True(attack.Left >= 0 && health.Right <= 72 && health.Left - attack.Right >= 2, $"{attack} {health}");
+            Assert.False(vial.IntersectsWith(attack) || vial.IntersectsWith(health));
+        });
+        Assert.Equal([Hearthpulse.App.Overlay.StatNumber.Short(1_234_567), Hearthpulse.App.Overlay.StatNumber.Short(int.MaxValue)], new[] { "AttackBadge", "HealthBadge" }.Select(n => Descendants<System.Windows.Controls.TextBlock>(Badge(tokens[0], n)).Single().Text));
+        Assert.Equal("Golden Huge, 1234567/2147483647, Taunt, Divine Shield, Windfury, Reborn, Poisonous, Stealth", System.Windows.Automation.AutomationProperties.GetName(tokens[0]));
     });
+
+    /// <summary>Seven golden minions with every effect, the busiest token, and the widest badges: "9999", "999K", "2.1B".</summary>
+    private static List<BgMinion> HugeBoard() =>
+        new (int Attack, int Health)[] { (1_234_567, int.MaxValue), (9_999, 9_999), (99_999, 999_999), (int.MaxValue, 1_000_000), (9_999, 999_999), (1, 1), (99, 99) }
+            .Select(s => new BgMinion("BG_NEUTRAL", "Huge", s.Attack, s.Health, true, 6, ["TAUNT", "DIVINE_SHIELD", "WINDFURY", "REBORN", "POISONOUS", "STEALTH"]))
+            .ToList();
 
     /// <summary>Shown in <paramref name="root"/> as laid out: neither the element nor a parent up to it is collapsed (IsVisible needs a window).</summary>
     private static bool Shown(System.Windows.DependencyObject element, System.Windows.DependencyObject root)

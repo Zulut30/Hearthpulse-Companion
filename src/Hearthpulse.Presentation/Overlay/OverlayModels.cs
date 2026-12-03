@@ -96,6 +96,11 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 
     public bool HasTier => Tier > 0;
 
+    /// <summary>Attack on the token's badge, short past 9999 (<see cref="StatNumber.Short"/>); the whole number is in <see cref="Spoken"/>.</summary>
+    public string AttackText => StatNumber.Short(Attack);
+
+    public string HealthText => StatNumber.Short(Health);
+
     public bool Taunt => Has("TAUNT");
 
     public bool DivineShield => Has("DIVINE_SHIELD");

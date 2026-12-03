@@ -14,7 +14,8 @@ namespace Hearthpulse.Desktop;
 /// every player still in, the player's own too, a tribe medallion where a fight showed one, faded for a board seen three
 /// turns ago, nothing for a player out or without a tier), <c>overlay-lobby-popup</c> (a board of seven tokens, one per
 /// keyword effect, Windfury beside Mega-Windfury on a golden minion) and <c>-lobby-popup-old</c> (a board seen four
-/// turns ago with Poisonous and Stealth, low health).
+/// turns ago with Poisonous and Stealth, low health) and <c>-lobby-popup-stats</c> (fifth place's board of every effect,
+/// golden minions and stats from 1/1 to 2147483647: the badges' short numbers and the row's geometry).
 /// The popup frames come with a crop of the popup at 1x. Same scenes as the WPF ones.
 /// </summary>
 internal static partial class OffscreenRenderer
@@ -33,9 +34,9 @@ internal static partial class OffscreenRenderer
                 await Save(overlay, Path.Combine(folder, name + ".png"));
             }
 
-            foreach (var (name, place) in new[] { ("overlay-lobby-popup", 1), ("overlay-lobby-popup-old", 2) })
+            foreach (var (name, place) in new[] { ("overlay-lobby-popup", 1), ("overlay-lobby-popup-old", 2), ("overlay-lobby-popup-stats", 5) })
             {
-                host.Overlay.Update(LeaderboardSnapshot(host.Cards, duos: false), host.Cards, settings, null);
+                host.Overlay.Update(LeaderboardSnapshot(host.Cards, duos: false, hugeStats: place == 5), host.Cards, settings, null);
                 overlayView.Fit(1920, 1080);
                 overlayView.ShowLeaderboardSlot(place);
                 await Save(overlay, Path.Combine(folder, name + ".png"));
@@ -61,9 +62,10 @@ internal static partial class OffscreenRenderer
     /// The made-up lobby on turn 9: the player third with three quilboar; first place's board seen last turn with every
     /// keyword effect but Stealth, Windfury beside a golden Mega-Windfury (quilboar, three of seven); second place's murlocs
     /// seen on turn 5 (Taunt, Poisonous, Stealth); fourth place never fought, fifth a board of no shared tribe, sixth with
-    /// no tier read yet, two players out.
+    /// no tier read yet, two players out. <paramref name="hugeStats"/>: fifth place's board is seven tokens of every effect
+    /// and late-game stats instead.
     /// </summary>
-    private static LiveSnapshot LeaderboardSnapshot(CardDb cards, bool duos)
+    private static LiveSnapshot LeaderboardSnapshot(CardDb cards, bool duos, bool hugeStats = false)
     {
         BgMinion M(string id, int attack, int health, int tier, params string[] keywords) => new(id, cards.NameOf(id), attack, health, false, tier, keywords);
 
@@ -82,6 +84,16 @@ internal static partial class OffscreenRenderer
         ];
         IReadOnlyList<BgMinion> murlocs = [M("BG29_300", 2, 6, 2, "TAUNT"), M("BG33_318", 1, 10, 5, "POISONOUS"), M("BG29_300", 2, 6, 2, "STEALTH")];
         IReadOnlyList<BgMinion> mixed = [M("BG21_004", 4, 6, 5), M("BG28_583", 4, 6, 4), M("BG25_009", 8, 1, 5)];
+        IReadOnlyList<BgMinion> huge =
+        [
+            M("BG21_004", 1, 1, 5, "TAUNT") with { Golden = true },
+            M("BG28_583", 99, 99, 4, "DIVINE_SHIELD", "POISONOUS"),
+            M("BG20_104", 9999, 9999, 4, "WINDFURY", "REBORN", "VENOMOUS"),
+            M("BG20_104", 12345, 67890, 4, "MEGA_WINDFURY", "STEALTH") with { Golden = true },
+            M("BG25_009", 1234567, int.MaxValue, 5, "TAUNT", "DIVINE_SHIELD", "REBORN", "POISONOUS", "WINDFURY"),
+            M("BG33_318", 99999, 999999, 5, "TAUNT", "STEALTH", "VENOMOUS"),
+            M("BG26_175", int.MaxValue, 1000000, 6, "TAUNT", "DIVINE_SHIELD", "REBORN", "MEGA_WINDFURY", "POISONOUS", "STEALTH") with { Golden = true },
+        ];
         IReadOnlyList<BgMinion> mine = [M("BG28_583", 4, 6, 4), M("BG20_104", 2, 7, 4), M("BG20_104", 2, 7, 4), M("BG25_016", 3, 4, 4)];
 
         var view = new BattlegroundsView(9, 4, 6, "TB_BaconShop_HERO_72", 24, 3, 3, duos, false, false, [], ["QUILBOAR", "MURLOC", "UNDEAD", "DEMON", "ELEMENTAL"], true,
@@ -89,7 +101,7 @@ internal static partial class OffscreenRenderer
                 Opponent(2, "TB_BaconShop_HERO_08", 31, 6, 5, 1, false, keywords, 8, "Win", 6),
                 Opponent(3, "TB_BaconShop_HERO_11", 8, 0, 4, 2, false, murlocs, 5, "Loss", 9),
                 Opponent(4, "TB_BaconShop_HERO_14", 22, 0, 4, 4, false, [], 0, null, 0),
-                Opponent(5, "TB_BaconShop_HERO_17", 18, 2, 3, 5, false, mixed, 7, "Tie", 0),
+                Opponent(5, "TB_BaconShop_HERO_17", 18, 2, 3, 5, false, hugeStats ? huge : mixed, 7, "Tie", 0),
                 Opponent(6, "TB_BaconShop_HERO_20", 15, 0, 0, 6, false, [], 0, null, 0),
                 Opponent(7, "TB_BaconShop_HERO_22", 0, 0, 3, 7, true, [], 0, null, 0),
                 Opponent(8, "TB_BaconShop_HERO_23", 0, 0, 2, 8, true, [], 0, null, 0),

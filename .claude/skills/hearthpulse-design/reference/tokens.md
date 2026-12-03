@@ -63,7 +63,10 @@ Theme.xaml through `ThemePalette.Map` (see SKILL.md), so never copy these hex va
 
 The lobby popup's minion tokens draw the other effects (Taunt's shield, the Divine Shield bubble, Reborn's ring,
 Stealth's mist, the poison vial) as the game's own pictures, `Assets/BgKeywords` of both UIs (cut by
-`tools/bgtokens/cut_keyword_effects.py`, credited in `THIRD-PARTY-NOTICES.txt`), not as brushes.
+`tools/bgtokens/cut_keyword_effects.py`, credited in `THIRD-PARTY-NOTICES.txt`), not as brushes. Every token is one
+72 x 88 cell whatever its effects: the portrait at the same spot, the effects drawn at 11/12 so they stay 3 inside the
+cell, the tier shield top left, the vial top right, attack and health as pills on the portrait's lower edge, each in
+its half of the cell, with `StatNumber` keeping their numbers to four signs ("9999", "12K", "1.2M").
 
 "Gilded Tavern" gradients (both files): `GildedText` (Display headings), `StatText` (Stat numbers), `WindowFill`,
 `ContentEdge`, `CardFill`, `CardEdge` (lit top, the rim catches the accent), `GhostFill`, `GhostEdge`, `PrimaryEdge`,

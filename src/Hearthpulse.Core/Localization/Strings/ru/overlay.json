@@ -166,6 +166,9 @@
   "Overlay.LobbyPopup.BoardThisTurn": "Стол виден на этом ходу",
   "Overlay.LobbyPopup.BoardAgo": "Стол виден {0} ход назад|Стол виден {0} хода назад|Стол виден {0} ходов назад",
   "Overlay.LobbyPopup.EmptyBoard": "На столе не было существ",
+  "Overlay.Stat.Thousands": "{0}К",
+  "Overlay.Stat.Millions": "{0}М",
+  "Overlay.Stat.Billions": "{0}Б",
 
   "Overlay.LeaderboardBadge.TribeCount": "{0}: {1} из {2}",
   "Overlay.LeaderboardBadge.Tribe.BEAST": "Звери",
