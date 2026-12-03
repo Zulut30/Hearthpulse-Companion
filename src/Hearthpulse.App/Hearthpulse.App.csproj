@@ -42,6 +42,8 @@
     <Resource Include="Assets\hearthpulse.ico" />
     <!-- Hearthstone's mana gem (c) Blizzard Entertainment, cut by tools/mana/extract_mana_gem.py -->
     <Resource Include="Assets\mana-gem.png" />
+    <!-- Battlegrounds keyword effects (c) Blizzard Entertainment, via hearthstone.wiki.gg, cut by tools/bgtokens/cut_keyword_effects.py -->
+    <Resource Include="Assets\BgKeywords\*.png" />
     <!-- Montserrat: SIL Open Font License 1.1. Material Design Icons: Pictogrammers (Apache 2.0). -->
     <Resource Include="Assets\Fonts\*.ttf" />
     <!-- The theme source is also kept as text so other colour themes can be built from it at runtime. -->

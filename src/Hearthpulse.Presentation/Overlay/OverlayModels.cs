@@ -100,7 +100,7 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 
     public bool DivineShield => Has("DIVINE_SHIELD");
 
-    /// <summary>Three swirls a side; <see cref="Windfury"/>'s two give way to them.</summary>
+    /// <summary>Two gusts a side; <see cref="Windfury"/>'s one gives way to them.</summary>
     public bool MegaWindfury => Has("MEGA_WINDFURY");
 
     public bool Windfury => !MegaWindfury && Has("WINDFURY");
@@ -109,7 +109,7 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 
     public bool Poisonous => Has("POISONOUS");
 
-    /// <summary>The hollow drop; a minion that is Poisonous as well shows the full one.</summary>
+    /// <summary>The poison vial, as Poisonous's; a minion that is Poisonous as well shows that one.</summary>
     public bool Venomous => !Poisonous && Has("VENOMOUS");
 
     public bool Stealth => Has("STEALTH");

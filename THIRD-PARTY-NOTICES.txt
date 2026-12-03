@@ -133,6 +133,16 @@ Card names, texts and art are (c) Blizzard Entertainment, Inc.
 The mana gem picture (Assets/mana-gem.png) is cut from a HearthstoneJSON card render and is (c) Blizzard
 Entertainment, Inc.
 
+Battlegrounds keyword effects (Assets/BgKeywords: taunt.png, divine-shield.png, reborn.png, stealth.png, poison.png),
+the effects on the lobby popup's minion tokens, are cut by tools/bgtokens/cut_keyword_effects.py from these files,
+(c) Blizzard Entertainment, via hearthstone.wiki.gg, downloaded 2026-12-03:
+  taunt.png          https://hearthstone.wiki.gg/wiki/File:Taunt_ss.jpg
+  divine-shield.png  https://hearthstone.wiki.gg/wiki/File:DivineShield_Bubble2.png
+  reborn.png         https://hearthstone.wiki.gg/wiki/File:Reborn.png
+  stealth.png        https://hearthstone.wiki.gg/wiki/File:Stealth_ss.jpg
+  poison.png         https://hearthstone.wiki.gg/wiki/File:Poison.png
+Used by the owner's decision of 2026-12-03 against legal finding LEGAL-2026-12-02 2a.
+
 ==============================================================================
 MIT License - Avalonia
 ==============================================================================

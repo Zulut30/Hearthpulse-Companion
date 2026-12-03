@@ -158,8 +158,8 @@ public sealed class LobbyPopupTests
 
     /// <summary>
     /// AC8: each minion carries exactly the keywords it had when the board was seen, Mega-Windfury too (made up here: the
-    /// tracker reads it once the C2 package is in), and draws one effect per keyword: Mega-Windfury's three swirls replace
-    /// Windfury's two, the full poison drop replaces Venomous's hollow one, a minion without keywords draws none.
+    /// tracker reads it once the C2 package is in), and draws one effect per keyword: Mega-Windfury's two gusts a side replace
+    /// Windfury's one, Poisonous's vial replaces Venomous's, a minion without keywords draws none.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -233,8 +233,8 @@ public sealed class LobbyPopupTests
     /// <summary>
     /// The WPF popup as drawn (AC8): the header's numbers and plate, the fight dots 10 across, the tribe icon, and on the
     /// plate one token 72 x 92 per minion, 2 apart, each showing exactly the effects of its keywords and nothing for one
-    /// without. Both rows of the made-up board are drawn, so an effect bound to another keyword's flag (the full drop to
-    /// Venomous, the hollow one to Poisonous) fails.
+    /// without. Both rows of the made-up board are drawn, so an effect bound to another keyword's flag (Poisonous's vial to
+    /// Venomous, Venomous's to Poisonous) fails.
     /// </summary>
     [Fact]
     public void Wpf_popup_draws_each_token_with_exactly_its_keyword_effects() => WpfThread.RunThemed(() =>
@@ -262,10 +262,10 @@ public sealed class LobbyPopupTests
         Assert.Equal(560, panel.ActualWidth, 6);
         Assert.Equal(7, tokens.Count);
         Assert.All(tokens, t => Assert.Equal((72.0, 92.0), (t.ActualWidth, t.ActualHeight)));
-        string[] effects = ["TauntShield", "ShieldBubble", "WindSwirls", "MegaSwirls", "RebornHaze", "PoisonDrop", "VenomDrop", "StealthVeil"];
+        string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist"];
         string[] Effects(System.Windows.FrameworkElement token) =>
             effects.Where(name => Shown(Descendants<System.Windows.FrameworkElement>(token).Single(e => e.Name == name), token)).ToArray();
-        Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindSwirls"], ["MegaSwirls"], ["MegaSwirls"], ["RebornHaze"]], tokens.Select(Effects));
+        Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["MegaGusts"], ["RebornRing"]], tokens.Select(Effects));
 
         // Seven tokens fill the plate's 516 with 2 between them, so the health of one never touches the next one's attack.
         System.Windows.FrameworkElement Badge(System.Windows.FrameworkElement token, string name) => Descendants<System.Windows.FrameworkElement>(token).Single(e => e.Name == name);
@@ -278,12 +278,13 @@ public sealed class LobbyPopupTests
         });
         Assert.True(Left(tokens[0]) >= 0 && Left(tokens[^1]) + 72 <= panel.ActualWidth);
 
-        // The bubble of Divine Shield stands off the portrait (68 x 80 around 60 x 72) with a glint; a golden minion's rim
-        // is the portrait's own border.
-        var bubble = Descendants<System.Windows.Shapes.Ellipse>(Badge(tokens[2], "ShieldBubble")).First();
-        Assert.Equal((68.0, 80.0), (bubble.ActualWidth, bubble.ActualHeight));
-        Assert.Contains(Descendants<System.Windows.Shapes.Shape>(Badge(tokens[2], "ShieldBubble")),
-            s => ReferenceEquals(s.Fill ?? s.Stroke, System.Windows.Application.Current.FindResource("KeywordShieldGlint")));
+        // Each effect is the game's picture over the whole cell (Assets/BgKeywords, 3 pixels a unit), decoded once and
+        // shared by every token. A golden minion's rim is the portrait's own border.
+        var bubble = Assert.IsType<System.Windows.Controls.Image>(Badge(tokens[2], "ShieldBubble"));
+        Assert.Equal((72.0, 92.0), (bubble.ActualWidth, bubble.ActualHeight));
+        var picture = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(bubble.Source);
+        Assert.Equal((216, 276), (picture.PixelWidth, picture.PixelHeight));
+        Assert.Same(picture, Assert.IsType<System.Windows.Controls.Image>(Badge(tokens[0], "ShieldBubble")).Source);
         // The tier shield on every token, named for UI Automation, as is the token itself.
         Assert.All(tokens, t => Assert.Equal(1, Descendants<Hearthpulse.App.Overlay.BgIcon>(t).Single().Tier));
         Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", System.Windows.Automation.AutomationProperties.GetName(tokens[5]));
@@ -303,12 +304,12 @@ public sealed class LobbyPopupTests
         Assert.Contains(Descendants<Hearthpulse.App.Overlay.BgIcon>(panel), i => i.Tribe == "ELEMENTAL" && Shown(i, panel));
         Assert.Contains("Elementals: 2 of 7", texts);
 
-        // The rest of the board: the full drop, the hollow one, the full one over both poisons, the veil, a golden minion
+        // The rest of the board: Poisonous's vial, Venomous's, Poisonous's over both poisons, the mist, a golden minion
         // with three effects in a gold rim.
         model.Update(Live(View([Bob with { LastBoard = KeywordBoard().Skip(7).ToList() }])), Cards, new AppSettings(), null);
         model.HoverLeaderboard(4);
         tokens = Lay();
-        Assert.Equal([["PoisonDrop"], ["VenomDrop"], ["PoisonDrop"], ["StealthVeil"], ["TauntShield", "ShieldBubble", "RebornHaze"]], tokens.Select(Effects));
+        Assert.Equal([["PoisonVial"], ["VenomVial"], ["PoisonVial"], ["StealthMist"], ["TauntShield", "ShieldBubble", "RebornRing"]], tokens.Select(Effects));
         var rings = tokens.Select(t => Descendants<System.Windows.Controls.Border>(t).Single(b => b.Name == "Ring").BorderBrush).ToList();
         Assert.Equal([false, false, false, false, true], rings.Select(r => ReferenceEquals(r, System.Windows.Application.Current.FindResource("TierS"))));
     });
