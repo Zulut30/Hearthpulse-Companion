@@ -11,7 +11,7 @@ semi-axes round (36, 40)) at 3 pixels a unit, so a view stacks it as an Image th
 - reborn: the cyan spectral ring of Reborn.png (the pixels' cyan excess as alpha), the parts the stat gems hide filled
   from the mirrored upper half;
 - stealth: the mist inside the frame of Stealth_ss.jpg, the "Zz" and the stat gems painted out, on the portrait.
-The poison vial (Poison.png, Poisonous and Venomous) is kept at its own 40 x 57 pixels, trimmed.
+The poison vial (Poison.png, for Poisonous and Venomous) keeps its own pixels, trimmed to 32 x 43.
 
 Run (needs Pillow and numpy):
     python -I tools/bgtokens/cut_keyword_effects.py <folder with the downloaded wiki files>
@@ -126,7 +126,7 @@ def taunt(folder):
     pixels = np.dstack([colour / 255, alpha])
     # The minion frame's outer edge goes onto the token's ring (30 x 36), which covers it and the art.
     out, u, v = onto_cell(pixels, (67, 83.5, 52.5, 69), (30, 36))
-    out[..., :][(u * u + v * v) < 0.9 ** 2] = 0
+    out[u * u + v * v < 0.9 ** 2] = 0
     save("taunt.png", unpremultiply(shrink(out)))
 
 

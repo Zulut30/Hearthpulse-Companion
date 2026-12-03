@@ -25,14 +25,15 @@
                  516), bottom up Taunt's stone shield, the portrait (a golden minion: a solid TierS rim), Stealth's mist, Reborn's
                  spectral ring, the Divine Shield bubble, Windfury's gusts, then the tier shield, the poison vial (Poisonous or
                  Venomous, as the game shows both), attack and health. The effects are the game's own pictures
-                 (TokenEffects), each over the whole cell; the portrait and the effects scale with the high quality filter -->
+                 (TokenEffects), each over the whole cell and scaled with the high quality filter; the portrait keeps the default
+                 one, which stays sharper at the popup's scale 0.7 -->
             <DataTemplate x:Key="PopupMinionTemplate" x:DataType="o:LobbyMinion">
                 <Panel Name="Token" Width="72" Height="92" Margin="1,0" AutomationProperties.Name="{Binding Spoken}">
                     <Image Name="TauntShield" Classes="tokenEffect" Source="{x:Static o:TokenEffects.Taunt}" RenderOptions.BitmapInterpolationMode="HighQuality"
                            IsVisible="{Binding Taunt}" />
                     <Border Classes="popupRing" Classes.golden="{Binding Golden}" Width="60" Height="72" CornerRadius="30" HorizontalAlignment="Center" VerticalAlignment="Top"
                             Margin="0,4,0,0" Background="{StaticResource Surface4}" Padding="1.5">
-                        <Border CornerRadius="28.5" ClipToBounds="True" RenderOptions.BitmapInterpolationMode="HighQuality" i:CardArt.Portrait="{Binding CardId}" />
+                        <Border CornerRadius="28.5" ClipToBounds="True" i:CardArt.Portrait="{Binding CardId}" />
                     </Border>
                     <Image Name="StealthMist" Classes="tokenEffect" Source="{x:Static o:TokenEffects.Stealth}" RenderOptions.BitmapInterpolationMode="HighQuality"
                            IsVisible="{Binding Stealth}" />
