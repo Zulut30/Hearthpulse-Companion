@@ -12,10 +12,11 @@ namespace Hearthpulse.UI.Overlay;
 
 /// <summary>
 /// One Battlegrounds icon: exactly one of <see cref="PathData"/> and <see cref="MdiGlyph"/>, in the theme brush
-/// <see cref="BrushKey"/>. Path boxes: a tribe's 512 x 512 (game-icons.net, drawn by GoldGlyph), a keyword's 24 x 24,
-/// the tier shield's stretched to its 20 x 24 frame.
+/// <see cref="BrushKey"/>. Path boxes: a tribe's 512 x 512 (game-icons.net, drawn by GoldGlyph), a keyword's 24 x 24.
+/// <see cref="Picture"/>: the game's own picture of a tribe (Assets/BgIcons/&lt;Picture&gt;.png), drawn instead of the
+/// vector when set.
 /// </summary>
-public sealed record BgIconShape(string? PathData, string? MdiGlyph, string BrushKey);
+public sealed record BgIconShape(string? PathData, string? MdiGlyph, string BrushKey, string? Picture = null);
 
 /// <summary>The tier medal's sizes (design section 1.3): Large on the hero row, Medium on the Timewarped tavern's offers, Small in list rows.</summary>
 public enum TierMarkSize
@@ -34,9 +35,11 @@ public sealed record TierMarkMetrics(
     double Medal, string LetterSize, double CapsuleLeft, double CapsuleWidth, double CapsuleHeight, double PadLeft, double PadRight, string NumberSize, string NoteSize);
 
 /// <summary>
-/// The Battlegrounds icons both overlays draw (task TASK-2026-12-02 K6, design section 1): tribes as game-icons.net
-/// silhouettes (<see cref="GameIconData"/>), keywords as marks in the style of the game's own effects, the tavern tier
-/// as a shield with its number. Vectors only, no pictures and no network; an unknown key has no shape and no name.
+/// The Battlegrounds icons both overlays draw (task TASK-2026-12-02 K6, design section 1): tribes as the game's tribe
+/// pictures (TASK-2026-12-03 P1; a tribe without one as a game-icons.net silhouette, <see cref="GameIconData"/>),
+/// keywords as marks in the style of the game's own effects, the tavern tier as the shield of a Battlegrounds card with
+/// its number. The pictures are cut from hearthstone.wiki.gg files by tools/bgicons/cut_bg_icons.py into
+/// Assets/BgIcons of both UIs; no network. An unknown key has no shape and no name.
 /// </summary>
 public static class BgIconSet
 {
@@ -52,30 +55,36 @@ public static class BgIconSet
     /// <summary>A muted icon's opacity (a tribe not in the lobby), under its stroke.</summary>
     public const double MutedOpacity = 0.45;
 
-    /// <summary>The tier shield (design section 1.2; the lobby popup's shield), in a 20 x 24 frame.</summary>
+    /// <summary>The tier shield's picture (Assets/BgIcons): the stone frame and magenta plate of a Battlegrounds card, its stars removed.</summary>
+    public const string TierPicture = "tier-shield";
+
+    /// <summary><see cref="TierPicture"/>'s width over its height (111 x 120 px).</summary>
+    public const double TierPictureAspect = 111.0 / 120;
+
+    /// <summary>The middle of the plate, where the tier number sits, as a share of the shield's height from its top.</summary>
+    public const double TierNumberMiddle = 0.43;
+
+    /// <summary>The tier number's font size as a share of the shield's height.</summary>
+    public const double TierNumberSize = 0.5;
+
+    /// <summary>The lobby popup's vector shield (design section 1.2, BgLook's TierShieldGeometry), in a 20 x 24 frame.</summary>
     public const string ShieldPath = "M0.5,0.5 H19.5 V11 C19.5,17 15.5,21.5 10,23.5 C4.5,21.5 0.5,17 0.5,11 Z";
-
-    /// <summary>The shield's fill; its outline is <see cref="TierShield"/>'s brush.</summary>
-    public const string ShieldFill = "OverlayBadgeShade";
-
-    /// <summary>The brush of the tier number on the shield.</summary>
-    public const string ShieldNumber = "Text";
 
     /// <summary>Material Design Icons "all-inclusive" (F06BE): many tribes at once.</summary>
     private const string AllInclusive = "\U000F06BE";
 
     private static readonly Dictionary<string, BgIconShape> TribeShapes = new(StringComparer.Ordinal)
     {
-        ["BEAST"] = new(GameIconData.TribeBeast, null, Gold),
-        ["DEMON"] = new(GameIconData.TribeDemon, null, Gold),
-        ["DRAGON"] = new(GameIconData.TribeDragon, null, Gold),
-        ["ELEMENTAL"] = new(GameIconData.TribeElemental, null, Gold),
-        ["MECHANICAL"] = new(GameIconData.TribeMech, null, Gold),
-        ["MURLOC"] = new(GameIconData.TribeMurloc, null, Gold),
-        ["NAGA"] = new(GameIconData.TribeNaga, null, Gold),
-        ["PIRATE"] = new(GameIconData.TribePirate, null, Gold),
-        ["QUILBOAR"] = new(GameIconData.TribeQuilboar, null, Gold),
-        ["UNDEAD"] = new(GameIconData.TribeUndead, null, Gold),
+        ["BEAST"] = new(GameIconData.TribeBeast, null, Gold, "tribe-beast"),
+        ["DEMON"] = new(GameIconData.TribeDemon, null, Gold, "tribe-demon"),
+        ["DRAGON"] = new(GameIconData.TribeDragon, null, Gold, "tribe-dragon"),
+        ["ELEMENTAL"] = new(GameIconData.TribeElemental, null, Gold, "tribe-elemental"),
+        ["MECHANICAL"] = new(GameIconData.TribeMech, null, Gold, "tribe-mechanical"),
+        ["MURLOC"] = new(GameIconData.TribeMurloc, null, Gold, "tribe-murloc"),
+        ["NAGA"] = new(GameIconData.TribeNaga, null, Gold, "tribe-naga"),
+        ["PIRATE"] = new(GameIconData.TribePirate, null, Gold, "tribe-pirate"),
+        ["QUILBOAR"] = new(GameIconData.TribeQuilboar, null, Gold, "tribe-quilboar"),
+        ["UNDEAD"] = new(GameIconData.TribeUndead, null, Gold, "tribe-undead"),
         ["ABERRATION"] = new(GameIconData.TribeAberration, null, Gold),
         [Mixed] = new(null, AllInclusive, "Muted"),
         ["ALL"] = new(null, AllInclusive, "Muted"),
@@ -105,9 +114,6 @@ public static class BgIconSet
     public static IReadOnlyList<string> Keywords { get; } =
         ["TAUNT", "DIVINE_SHIELD", "POISONOUS", "VENOMOUS", "REBORN", "WINDFURY", "MEGA_WINDFURY", "STEALTH"];
 
-    /// <summary>The tier shield; the tier's number is drawn as text over it.</summary>
-    public static BgIconShape TierShield { get; } = new(ShieldPath, null, "AccentDeep");
-
     /// <summary>The tribe's shape (a <see cref="Races.ById"/> name, <see cref="Mixed"/> or ALL); null for an unknown key.</summary>
     public static BgIconShape? Tribe(string? key) => key is not null && TribeShapes.TryGetValue(key, out var shape) ? shape : null;
 
@@ -117,17 +123,17 @@ public static class BgIconSet
     /// <summary>A tavern tier the shield shows: 1 to <see cref="MaxTier"/>.</summary>
     public static bool IsTier(int tier) => tier is >= 1 and <= MaxTier;
 
-    /// <summary>The theme's font size key for the number on a shield <paramref name="height"/> units high: 14 at the leaderboard's 31, 10 on a minion's 19.</summary>
-    public static string ShieldNumberSize(double height) => height switch
-    {
-        >= 30 => "FontSizeLead",
-        >= 24 => "FontSizeLabel",
-        >= 20 => "FontSizeSmall",
-        _ => "FontSizeMicro",
-    };
-
     /// <summary>The glyph in a tribe medallion <paramref name="size"/> across: 16 in 24, 18 in 28.</summary>
     public static double MedallionGlyph(double size) => Math.Round(size * 0.65);
+
+    /// <summary>A tribe's picture in a medallion <paramref name="size"/> across: the whole plate inside its rim.</summary>
+    public static double MedallionPicture(double size) => size - 2;
+
+    /// <summary>The size of <paramref name="key"/>'s icon in a medallion <paramref name="size"/> across: its picture's or its glyph's.</summary>
+    public static double MedallionIcon(string? key, double size) => Tribe(key)?.Picture is not null ? MedallionPicture(size) : MedallionGlyph(size);
+
+    /// <summary>The width of the tier shield <paramref name="height"/> units high.</summary>
+    public static double TierWidth(double height) => Math.Round(height * TierPictureAspect);
 
     /// <summary>The tier medal's metrics for <paramref name="size"/> (design section 1.3).</summary>
     public static TierMarkMetrics Mark(TierMarkSize size) => size switch

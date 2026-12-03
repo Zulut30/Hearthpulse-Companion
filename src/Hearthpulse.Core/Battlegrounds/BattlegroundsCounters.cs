@@ -73,9 +73,9 @@ public static class BattlegroundsCounters
             c => TagStats(c, "TAVERN_SPELL_ATTACK_INCREASE", "TAVERN_SPELL_HEALTH_INCREASE")),
 
         // Not yet confirmed in a real Power.log. Source: HearthstoneJSON enchantment BG34_854pe "Random minion Tavern Minion Buff
-        // Player Ench"; no current card text names this buff, so the chip has no related cards.
+        // Player Ench"; no current card text names this buff, so the chip has no related cards and shows Bob, the Tavern's keeper.
         new("bg-random-tavern", "Random Tavern minion", "Stats a random minion in the Tavern gains.", false, [],
-            c => EnchantStats(c, "BG34_854pe")),
+            c => EnchantStats(c, "BG34_854pe"), Icon: "TB_BaconShopBob"),
 
         // Not yet confirmed in a real Power.log. Source: HearthstoneJSON enchantment BG34_170pe "Volumizer Player Enchant".
         new("bg-volumizer", "Volumizers", "Extra stats your Volumizers have this game.", false,
@@ -222,7 +222,7 @@ public static class BattlegroundsCounters
             var value = def.Compute(context);
             var seenCard = def.Related.FirstOrDefault(seen.Contains);
             var relevant = value.Active || (def.Confirmed && seenCard is not null);
-            var icon = value.IconCardId ?? seenCard ?? def.Related.FirstOrDefault();
+            var icon = value.IconCardId ?? seenCard ?? def.Related.FirstOrDefault() ?? def.Icon;
             result.Add(new CounterView(def.Id, value.Title ?? def.LocalTitle, value.Value, value.Progress, false, icon, def.LocalDescription,
                 value.Details ?? (value.Value == NoData ? [Loc.T("Core.BgCounter.NoData")] : []), relevant)
             {
@@ -275,7 +275,9 @@ public static class BattlegroundsCounters
 
     /// <param name="Title">English title; <see cref="LocalTitle"/> is what the player reads.</param>
     /// <param name="Description">English description; <see cref="LocalDescription"/> is what the player reads.</param>
-    private sealed record CounterDef(string Id, string Title, string Description, bool Confirmed, string[] Related, Func<CounterContext, CounterValue> Compute)
+    /// <param name="Icon">The chip's art when the counter has no related card to show.</param>
+    private sealed record CounterDef(string Id, string Title, string Description, bool Confirmed, string[] Related, Func<CounterContext, CounterValue> Compute,
+        string? Icon = null)
     {
         // Keys made once: Build reads them for every counter on every overlay update.
         private readonly string _titleKey = $"Core.Counter.{Id}.Title";

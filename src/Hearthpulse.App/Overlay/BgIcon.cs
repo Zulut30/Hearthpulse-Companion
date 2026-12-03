@@ -5,6 +5,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Hearthpulse.App.Controls;
 using Hearthpulse.App.Infrastructure;
@@ -17,12 +18,21 @@ namespace Hearthpulse.App.Overlay;
 public static class BgIcons
 {
     private static readonly ConcurrentDictionary<string, Geometry> Parsed = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, ImageSource> Pictures = new(StringComparer.Ordinal);
 
     public static Geometry Parse(string data) => Parsed.GetOrAdd(data, static d =>
     {
         var geometry = Geometry.Parse(d);
         geometry.Freeze();
         return geometry;
+    });
+
+    /// <summary>A picture of Assets/BgIcons (<see cref="BgIconShape.Picture"/>, <see cref="BgIconSet.TierPicture"/>), decoded once and frozen.</summary>
+    public static ImageSource Picture(string name) => Pictures.GetOrAdd(name, static n =>
+    {
+        var image = new BitmapImage(new Uri($"pack://application:,,,/Hearthpulse;component/Assets/BgIcons/{n}.png"));
+        image.Freeze();
+        return image;
     });
 
     /// <summary>Gives <paramref name="element"/> its automation name unless the markup set one of its own.</summary>
@@ -73,8 +83,9 @@ public static class BgIcons
 }
 
 /// <summary>
-/// A Battlegrounds icon (task K6): a tribe in the theme's gold (<see cref="GoldGlyph"/>), a keyword's mark in the game's
-/// colour, or the tavern tier's shield with its number. Set exactly one of <see cref="Tribe"/>, <see cref="Keyword"/> and
+/// A Battlegrounds icon (task K6): a tribe's picture from the game (a tribe without one in the theme's gold,
+/// <see cref="GoldGlyph"/>), a keyword's mark in the game's colour, or the tavern tier's shield with its number
+/// (<see cref="TavernTierShield"/>). Set exactly one of <see cref="Tribe"/>, <see cref="Keyword"/> and
 /// <see cref="Tier"/>; an unknown key draws nothing and takes no room. <see cref="Muted"/> is a tribe missing from the
 /// lobby: the icon at 45 % under a stroke. The icon names itself for UI Automation. Same as the Avalonia BgIcon.
 /// </summary>
@@ -103,7 +114,7 @@ public sealed class BgIcon : Decorator
     /// <summary>A tavern tier, 1 to 7 (0: none).</summary>
     public int Tier { get => (int)GetValue(TierProperty); set => SetValue(TierProperty, value); }
 
-    /// <summary>The icon's side in units (the shield's height; it is 20/24 of that wide).</summary>
+    /// <summary>The icon's side in units (the shield's height; <see cref="BgIconSet.TierWidth"/> is its width).</summary>
     public double Size { get => (double)GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
 
     /// <summary>A tribe missing from the lobby.</summary>
@@ -131,7 +142,12 @@ public sealed class BgIcon : Decorator
         var name = string.Empty;
         if (BgIconSet.Tribe(Tribe) is { } tribe)
         {
-            icon = tribe.PathData is { } glyph ? new GoldGlyph { Glyph = BgIcons.Parse(glyph), Width = size, Height = size } : Mdi(tribe, size);
+            icon = tribe switch
+            {
+                { Picture: { } picture } => Pictured(picture, size),
+                { PathData: { } glyph } => new GoldGlyph { Glyph = BgIcons.Parse(glyph), Width = size, Height = size },
+                _ => Mdi(tribe, size),
+            };
             name = BgIconSet.Name("tribe", Tribe!);
         }
         else if (BgIconSet.Keyword(Keyword) is { PathData: { } mark } keyword)
@@ -143,13 +159,20 @@ public sealed class BgIcon : Decorator
         }
         else if (BgIconSet.IsTier(Tier))
         {
-            icon = Shield(Tier, size);
+            icon = new TavernTierShield { Tier = Tier, Width = BgIconSet.TierWidth(size), Height = size };
             name = BgIconSet.Name("tier", Tier.ToString(CultureInfo.InvariantCulture));
         }
 
         Child = icon is not null && Muted ? Struck(icon) : icon;
         InvalidateVisual();
         BgIcons.Label(this, ref _ownName, name);
+    }
+
+    private static Image Pictured(string picture, double size)
+    {
+        var image = new Image { Source = BgIcons.Picture(picture), Width = size, Height = size, Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
     }
 
     private static TextBlock Mdi(BgIconShape shape, double size)
@@ -168,26 +191,6 @@ public sealed class BgIcon : Decorator
         text.SetResourceReference(TextBlock.FontFamilyProperty, "IconFont");
         text.SetResourceReference(TextBlock.ForegroundProperty, shape.BrushKey);
         return text;
-    }
-
-    /// <summary>The tier shield (design section 1.2) with the number raised 2 units over its point.</summary>
-    private static Grid Shield(int tier, double size)
-    {
-        var outline = new Path { Data = BgIcons.Parse(BgIconSet.ShieldPath), Stretch = Stretch.Fill, StrokeThickness = size >= 24 ? 1.5 : 1 };
-        outline.SetResourceReference(Shape.FillProperty, BgIconSet.ShieldFill);
-        outline.SetResourceReference(Shape.StrokeProperty, BgIconSet.TierShield.BrushKey);
-        var number = new TextBlock
-        {
-            Text = tier.ToString(CultureInfo.InvariantCulture),
-            FontWeight = FontWeights.Bold,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 2),
-        };
-        number.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        number.SetResourceReference(TextBlock.FontSizeProperty, BgIconSet.ShieldNumberSize(size));
-        number.SetResourceReference(TextBlock.ForegroundProperty, BgIconSet.ShieldNumber);
-        return new Grid { Width = Math.Round(size * 20 / 24), Height = size, Children = { outline, number } };
     }
 
     /// <summary>The icon at 45 % with a stroke from its top right to its bottom left corner.</summary>
@@ -210,9 +213,53 @@ public sealed class BgIcon : Decorator
 }
 
 /// <summary>
-/// A tribe on a round plate (design section 1.1): <see cref="Size"/> 24 in the bar (glyph 16), 28 at the leaderboard
-/// (glyph 18). <see cref="Missing"/>: not in the lobby (faint rim, muted struck glyph); <see cref="Guessed"/>: seen in the
-/// tavern, not confirmed (dashed rim). An unknown tribe draws nothing. Same as the Avalonia TribeMedallion.
+/// The tavern tier as the game shows it on a Battlegrounds card: its shield (<see cref="BgIconSet.TierPicture"/>) with the
+/// tier's number on the plate, white in a dark outline like the game's numbers, so it reads on the magenta in every theme.
+/// The shield fills the control; <see cref="BgIcon"/> gives it <see cref="BgIconSet.TierWidth"/>. Same as the Avalonia one.
+/// </summary>
+public sealed class TavernTierShield : FrameworkElement
+{
+    public static readonly DependencyProperty TierProperty = DependencyProperty.Register(
+        nameof(Tier), typeof(int), typeof(TavernTierShield), new FrameworkPropertyMetadata(0, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    public TavernTierShield() => RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
+
+    /// <summary>The tier the number shows; outside 1 to <see cref="BgIconSet.MaxTier"/> the shield is blank.</summary>
+    public int Tier { get => (int)GetValue(TierProperty); set => SetValue(TierProperty, value); }
+
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        var height = ActualHeight;
+        if (height <= 0)
+        {
+            return;
+        }
+
+        drawingContext.DrawImage(BgIcons.Picture(BgIconSet.TierPicture), new Rect(RenderSize));
+        if (!BgIconSet.IsTier(Tier))
+        {
+            return;
+        }
+
+        var family = TryFindResource("DisplayFont") as FontFamily ?? TextFont.Family;
+        var digit = new FormattedText(Tier.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface(family, FontStyles.Normal, FontWeights.Bold, FontStretches.Normal), height * BgIconSet.TierNumberSize, Brushes.White,
+            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var glyphs = digit.BuildGeometry(new Point((ActualWidth - digit.Width) / 2, (height * BgIconSet.TierNumberMiddle) - (digit.Height / 2)));
+
+        // Stroke first, then fill on top, so the outline sits outside the glyph instead of eating into it.
+        var pen = new Pen(Brushes.Black, Math.Max(1.5, height * 0.1)) { LineJoin = PenLineJoin.Round };
+        pen.Freeze();
+        drawingContext.DrawGeometry(null, pen, glyphs);
+        drawingContext.DrawGeometry(Brushes.White, null, glyphs);
+    }
+}
+
+/// <summary>
+/// A tribe on a round plate (design section 1.1): <see cref="Size"/> 24 in the bar, 28 at the leaderboard; a tribe's
+/// picture fills the plate inside its rim (a glyph: 16 and 18). <see cref="Missing"/>: not in the lobby (faint rim,
+/// muted struck icon); <see cref="Guessed"/>: seen in the tavern, not confirmed (dashed rim). An unknown tribe draws
+/// nothing. Same as the Avalonia TribeMedallion.
 /// </summary>
 public sealed class TribeMedallion : Decorator
 {
@@ -256,7 +303,7 @@ public sealed class TribeMedallion : Decorator
     private void Build()
     {
         _glyph.Tribe = Tribe;
-        _glyph.Size = BgIconSet.MedallionGlyph(Size);
+        _glyph.Size = BgIconSet.MedallionIcon(Tribe, Size);
         _glyph.Muted = Missing;
         var name = Shown ? BgIconSet.Name("tribe", Tribe!) : string.Empty;
         if (name.Length > 0 && (Missing || Guessed))

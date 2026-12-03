@@ -79,7 +79,8 @@ public sealed partial class LocBindingTests
 
                     var shield = item.GetVisualDescendants().OfType<BgIcon>().Single(i => i.Name == "Tier");
                     Assert.Equal(badge.Tier, shield.Tier);
-                    Assert.Equal((26.0, 31.0), (shield.Bounds.Width, shield.Bounds.Height));
+                    Assert.Equal((BgIconSet.TierWidth(31), 31.0), (shield.Bounds.Width, shield.Bounds.Height));
+                    Assert.Equal(badge.Tier, Assert.IsType<TavernTierShield>(shield.Child).Tier);
                     Assert.InRange(Middle(shield, layer), centre - 2, centre + 2);
                     Assert.Equal(Loc.F("Overlay.BgIcon.Tier", badge.Tier), AutomationProperties.GetName(shield));
 
@@ -89,14 +90,13 @@ public sealed partial class LocBindingTests
                     {
                         Assert.Equal(("MURLOC", 28.0, 28.0), (medallion.Tribe, medallion.Bounds.Width, medallion.Bounds.Height));
                         Assert.InRange(Middle(medallion, layer), centre - 2, centre + 2);
-                        Assert.Equal(30, medallion.TranslatePoint(default, shield.GetVisualParent()!)!.Value.X, 6);
+                        Assert.Equal(BgIconSet.TierWidth(31) + 4, medallion.TranslatePoint(default, shield.GetVisualParent()!)!.Value.X, 6);
                         Assert.Equal("Murlocs: 3 of 3", AutomationProperties.GetName(medallion));
                         Assert.Equal(stale ? 0.6 : 1.0, medallion.Opacity);
                     }
 
-                    // On the screen only the tier's number: no "Tavern", no tribe or count in words.
-                    Assert.Equal([badge.Tier.ToString(System.Globalization.CultureInfo.InvariantCulture)],
-                        item.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+                    // On the screen only the tier's number, drawn on the shield: no "Tavern", no tribe or count in words.
+                    Assert.Empty(item.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
                     Assert.True(item.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Label").Bounds is { Width: <= OverlayViewModel.BgBadgeLabelWidth, Height: <= OverlayViewModel.BgBadgeLabelHeight },
                         tested);
                 }

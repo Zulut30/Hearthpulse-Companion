@@ -25,8 +25,9 @@ namespace Hearthpulse.Tests;
 /// <summary>
 /// The Battlegrounds icons (task TASK-2026-12-02, AC15): every tribe but ALL, MIXED, every keyword the tracker reads plus
 /// Mega-Windfury, and tavern tiers 1 to 7 have a vector shape, a name in both languages and a theme colour; an unknown key
-/// has none. The Avalonia controls build every icon (the WPF ones: Presentation.Tests BgIconTests), and the Avalonia theme
-/// engine leaves the keyword colours alone in every preset.
+/// has none. The game's tribe pictures and tier shield (TASK-2026-12-03 P1) are in both UIs. The Avalonia controls build
+/// every icon (the WPF ones: Presentation.Tests BgIconTests), and the Avalonia theme engine leaves the keyword colours
+/// alone in every preset.
 /// </summary>
 [Collection(nameof(GlobalLanguage))]
 public sealed class BgIconSetTests
@@ -107,6 +108,40 @@ public sealed class BgIconSetTests
         }
     }
 
+    /// <summary>
+    /// TASK-2026-12-03 P1: every tribe of the game has its picture, the same file in both UIs, a disc of 96 px (two pixels
+    /// a unit for a 28-unit medallion at scale 1.6); Aberration, MIXED and ALL keep their vectors. The tier shield's aspect
+    /// is the one the views lay it out with. The WPF app embeds the folder, and each picture is credited in the notices.
+    /// </summary>
+    [Fact]
+    public void Tribes_have_the_games_pictures_and_the_tier_its_shield_in_both_uis()
+    {
+        var pictured = BgIconSet.Tribes.Where(t => BgIconSet.Tribe(t)!.Picture is not null).ToList();
+        Assert.Equal(["BEAST", "DEMON", "DRAGON", "ELEMENTAL", "MECHANICAL", "MURLOC", "NAGA", "PIRATE", "QUILBOAR", "UNDEAD"], pictured.Order(StringComparer.Ordinal));
+        var notices = File.ReadAllText(System.IO.Path.Combine(RepoFiles.Root, "THIRD-PARTY-NOTICES.txt"));
+        foreach (var picture in pictured.Select(t => BgIconSet.Tribe(t)!.Picture!).Append(BgIconSet.TierPicture))
+        {
+            var wpf = File.ReadAllBytes(System.IO.Path.Combine(RepoFiles.Root, "src/Hearthpulse.App/Assets/BgIcons", picture + ".png"));
+            Assert.Equal(wpf, File.ReadAllBytes(System.IO.Path.Combine(RepoFiles.Root, "src/Hearthpulse.UI/Assets/BgIcons", picture + ".png")));
+            Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, wpf[..4]);
+            var (width, height) = (System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(wpf.AsSpan(16)), System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(wpf.AsSpan(20)));
+            if (picture == BgIconSet.TierPicture)
+            {
+                Assert.Equal(BgIconSet.TierPictureAspect, (double)width / height, 3);
+                Assert.True(height >= 31 * 1.6 * 2, $"{picture}: {height} px");
+            }
+            else
+            {
+                Assert.Equal((96, 96), (width, height));
+            }
+
+            Assert.Contains(picture + ".png", notices, StringComparison.Ordinal);
+        }
+
+        Assert.All(new[] { "ABERRATION", BgIconSet.Mixed, "ALL" }, t => Assert.Null(BgIconSet.Tribe(t)!.Picture));
+        Assert.Contains("Assets\\BgIcons\\*.png", File.ReadAllText(System.IO.Path.Combine(RepoFiles.Root, "src/Hearthpulse.App/Hearthpulse.App.csproj")), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]
@@ -142,7 +177,12 @@ public sealed class BgIconSetTests
                     var icon = Laid(new BgIcon { Tribe = tribe, Size = size });
                     Assert.Equal(new Size(size, size), icon.DesiredSize);
                     Assert.Equal(BgIconSet.Name("tribe", tribe), AutomationProperties.GetName(icon));
-                    if (BgIconSet.Tribe(tribe)!.PathData is not null)
+                    var shape = BgIconSet.Tribe(tribe)!;
+                    if (shape.Picture is not null)
+                    {
+                        Assert.Same(BgIcons.Picture(shape.Picture), Assert.IsType<Image>(icon.Child).Source);
+                    }
+                    else if (shape.PathData is not null)
                     {
                         Assert.NotNull(Assert.IsType<GoldGlyph>(icon.Child).Glyph);
                     }
@@ -171,10 +211,8 @@ public sealed class BgIconSetTests
                 for (var tier = 1; tier <= BgIconSet.MaxTier; tier++)
                 {
                     var icon = Laid(new BgIcon { Tier = tier, Size = size });
-                    Assert.Equal(new Size(Math.Round(size * 20.0 / 24), size), icon.DesiredSize);
-                    var shield = Assert.IsType<Grid>(icon.Child);
-                    Assert.Same(ThemeBrushes.Get("AccentDeep"), Assert.IsType<Path>(shield.Children[0]).Stroke);
-                    Assert.Equal(tier.ToString(CultureInfo.InvariantCulture), Assert.IsType<TextBlock>(shield.Children[1]).Text);
+                    Assert.Equal(new Size(BgIconSet.TierWidth(size), size), icon.DesiredSize);
+                    Assert.Equal(tier, Assert.IsType<TavernTierShield>(icon.Child).Tier);
                     Assert.Equal(BgIconSet.Name("tier", tier.ToString(CultureInfo.InvariantCulture)), AutomationProperties.GetName(icon));
                 }
             }
@@ -209,14 +247,15 @@ public sealed class BgIconSetTests
         Application.Current!.Styles.Add(theme);
         try
         {
-            foreach (var (size, glyph) in new[] { (24.0, 16.0), (28.0, 18.0) })
+            // A picture fills the plate inside its 1-unit rim; a glyph (Aberration) keeps its margin.
+            foreach (var (tribe, size, inner) in new[] { ("DRAGON", 24.0, 22.0), ("DRAGON", 28.0, 26.0), ("ABERRATION", 24.0, 16.0), ("ABERRATION", 28.0, 18.0) })
             {
-                var medallion = Laid(new TribeMedallion { Tribe = "DRAGON", Size = size });
+                var medallion = Laid(new TribeMedallion { Tribe = tribe, Size = size });
                 Assert.Equal(new Size(size, size), medallion.DesiredSize);
                 var icon = Assert.IsType<BgIcon>(medallion.Child);
-                Assert.Equal(glyph, icon.Size);
+                Assert.Equal(inner, icon.Size);
                 Assert.False(icon.Muted);
-                Assert.Equal(BgIconSet.Name("tribe", "DRAGON"), AutomationProperties.GetName(medallion));
+                Assert.Equal(BgIconSet.Name("tribe", tribe), AutomationProperties.GetName(medallion));
             }
 
             var missing = Laid(new TribeMedallion { Tribe = "DRAGON", Missing = true });
@@ -257,7 +296,7 @@ public sealed class BgIconSetTests
     /// <summary>
     /// Review U0 m3-m4, QA U0 Q3-Q4: the words follow a language switch while the icon is in a window and stop once it
     /// leaves; an icon that draws nothing, or a medal with no data at all, is no element of the automation tree; the tier
-    /// number is 14 on the leaderboard's shield (31) and 10 on a minion's (19), raised 2 over the point.
+    /// shield keeps its picture's aspect on the leaderboard (31) and on a minion (19).
     /// </summary>
     [Fact]
     public void Avalonia_icons_follow_the_language_and_stay_out_of_the_tree_when_empty() => LocBindingTests.Headless.Run(() =>
@@ -300,11 +339,11 @@ public sealed class BgIconSetTests
             Assert.False(Element(Laid(new TribeMedallion { Tribe = "TOTEM" })));
             Assert.False(Element(Laid(new TierMark { Size = TierMarkSize.Medium })));
 
-            foreach (var (height, key, size) in new[] { (31.0, "FontSizeLead", 14.0), (19.0, "FontSizeMicro", 10.0) })
+            // The leaderboard's shield (31) and a minion's (19): the picture at the aspect it was cut to.
+            foreach (var (height, width) in new[] { (31.0, 29.0), (19.0, 18.0) })
             {
-                var number = Assert.IsType<TextBlock>(Assert.IsType<Grid>(Laid(new BgIcon { Tier = 3, Size = height }).Child).Children[1]);
-                Assert.Equal((size, size), (BgIcons.FontSize(key), number.FontSize));
-                Assert.Equal(new Thickness(0, 0, 0, 2), number.Margin);
+                var shield = Assert.IsType<TavernTierShield>(Laid(new BgIcon { Tier = 3, Size = height }).Child);
+                Assert.Equal((width, height), (shield.Width, shield.Height));
             }
         }
         finally

@@ -97,6 +97,24 @@ public sealed class BattlegroundsCountersTests
     private static CounterView Counter((GameState Game, BattlegroundsTracker Tracker) state, string id) =>
         Assert.Single(state.Tracker.BuildView(state.Game).Counters, c => c.Id == id);
 
+    /// <summary>
+    /// A chip without an art id drew an empty circle (TASK-2026-12-03 P1, the owner's screenshot of "Random Tavern
+    /// minion"). Every Battlegrounds counter has its art before any card is seen: the first related card, or the counter's
+    /// own icon when no card names it. The Constructed counters with no related card (any card of a kind counts) show the
+    /// first card counted, and before that the counter mark the chip draws under the art.
+    /// </summary>
+    [Fact]
+    public void Every_counter_has_an_icon_card_before_any_card_is_seen()
+    {
+        var state = Play();
+        var counters = state.Tracker.BuildView(state.Game).Counters;
+
+        Assert.Empty(counters.Where(c => string.IsNullOrEmpty(c.IconCardId)).Select(c => c.Id));
+        Assert.Equal("TB_BaconShopBob", Assert.Single(counters, c => c.Id == "bg-random-tavern").IconCardId);
+        Assert.Equal(["board-damage", "spells-arcane", "spells-fire", "spells-shadow", "dragons", "quests"],
+            Counters.All.Where(c => CounterCards.Related.GetValueOrDefault(c.Id) is not { Length: > 0 }).Select(c => c.Id));
+    }
+
     [Fact]
     public void Every_counter_has_a_unique_bg_id_apart_from_the_constructed_ones()
     {

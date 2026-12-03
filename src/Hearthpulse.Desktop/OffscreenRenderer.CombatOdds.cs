@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
 using Hearthpulse.UI;
 using Hearthpulse.UI.Overlay;
@@ -110,6 +111,9 @@ internal static partial class OffscreenRenderer
     [
         new("bg-blood-gem", cards.NameOf("BG23_017"), "+3/+2", null, false, "BG23_017", string.Empty, [], true),
         new("bg-tavern-spells", cards.NameOf("BG30_123"), "7", null, false, "BG30_123", string.Empty, [], true),
+        // The owner's empty circle (TASK-2026-12-03 P1): the counter no card names shows Bob; art that never arrives, the counter mark.
+        new("bg-random-tavern", Loc.T("Core.Counter.bg-random-tavern.Title"), "+4/+4", null, false, "TB_BaconShopBob", string.Empty, [], true),
+        new("bg-undead", Loc.T("Core.Counter.bg-undead.Title"), "+5", null, false, "BG34_854pe", string.Empty, [], true),
     ];
 
     /// <summary>The made-up fight on turn 11 at tavern tier 5, with five lobby tribes and four fights behind it.</summary>
