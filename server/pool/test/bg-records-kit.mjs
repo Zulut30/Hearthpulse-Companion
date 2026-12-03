@@ -139,13 +139,23 @@ export function wholeTurns(list) {
   return turns;
 }
 
+/**
+ * The curve of a tier-up list as bg.curve.records defines it, null without a whole list to tier 4: the turns of tiers 2,
+ * 3 and 4 joined by hyphens, a turn from 4, 7 and 9 on written "4+", "7+" and "9+".
+ */
+export function curveByHand(list) {
+  const turns = wholeTurns(list);
+  if (turns.length < 3) return null;
+  return [[turns[0], 4], [turns[1], 7], [turns[2], 9]].map(([turn, late]) => (turn >= late ? `${late}+` : `${turn}`)).join('-');
+}
+
 /** The turn of a record's last fight, 0 without one. */
 const lastFight = bg => Math.max(0, ...(bg.combats ?? []).map(c => c[0]));
 
 /**
  * The sets of records whose numbers the views `keys` published in every window and query ({mode, mmr}), from the answers
  * and the record fields, not from the views; `places`: their places are published too (a hero's or a trinket's picks, a
- * comp, a tier row, a hero's games with hp, a tier's turn, a curve), not only their count (a slice, offers, the games
+ * comp, a tier row, a hero's games with hp, a curve), not only their count (a slice, offers, the games
  * with a comp, a hero's games that pressed or still played on a turn, the games that reached a tier).
  */
 export function bgPublished(kit, keys, queries) {
@@ -171,15 +181,8 @@ export function bgPublished(kit, keys, queries) {
         }
         add('slice', () => true);
         if (key === 'bg-curves') {
-          const reached = t => r => wholeTurns(r.bg.tierups).length >= t - 1;
-          for (const row of data.tiers) {
-            if (row.share !== null) add(`reached ${row.tier}`, reached(row.tier));
-            add(`tier ${row.tier} on ${row.turn}`, r => wholeTurns(r.bg.tierups)[row.tier - 2] === row.turn, true);
-          }
-          for (const row of data.curves) {
-            if (row.share !== null) add('reached 4', reached(4));
-            add(`curve ${row.curve}`, r => wholeTurns(r.bg.tierups).slice(0, 3).join('-') === row.curve, true);
-          }
+          if (data.curves.some(row => row.share !== null)) add('reached 4', r => wholeTurns(r.bg.tierups).length >= 3);
+          for (const row of data.curves) add(`curve ${row.curve}`, r => curveByHand(r.bg.tierups) === row.curve, true);
           continue;
         }
         if (key === 'bg-comps' && data.rows.some(row => row.share !== null)) add('with a comp', r => typeof r.bg.comp === 'string');

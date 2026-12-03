@@ -232,7 +232,7 @@ implemented`, `rulesVersion` and `api` in its own JSON block and the status line
 | `bg.timewarp.records` | `bg-timewarp` | `mode`, `mmr` | TASK-2026-12-02-bg-overlay-redesign C1 · `bg-rec-timewarp-1` |
 | `bg.comp.records` | `bg-comps` | `mode`, `mmr` | D1 · `bg-rec-comp-1` |
 | `bg.tierup.records` | `bg-tierups` | `mode`, `mmr` | D1 · `bg-rec-tierup-1` |
-| `bg.curve.records` | `bg-curves` | `mode`, `mmr` | withheld (C2 of TASK-2026-12-02-bg-overlay-redesign); a later package · a new rules version, not `bg-rec-curve-1` |
+| `bg.curve.records` | `bg-curves` | `mode`, `mmr` | 2026-12-03, after review M2 of C2 · `bg-rec-curve-2` |
 | `bg.heropower.records` | `bg-heropower` | `mode`, `mmr` | C2 of TASK-2026-12-02-bg-overlay-redesign · `bg-rec-heropower-1` |
 | `arena.class.runs` | `arena-classes` | `kind` (`arena` or `underground`) | E1 · `arena-run-1` |
 
@@ -457,38 +457,57 @@ or the games back from a reconnect without a whole list (see there).
 
 ### `bg.curve.records`: tavern curves from records
 
-Status: defined. The pool does not publish this view (below); the rules as C2 built them are kept for the package that
-returns it.
+Status: implemented (rules `bg-rec-curve-2`, metric version 2).
 
 Battlegrounds game records; slices: mode, MMR range, every record as in `bg.tierup.records`, and only a whole list of
-tier-ups counts, by the same rule. `tiers`: for tier t (2–6) and turn k, the games that reached t on turn k, with
-`share` of the games that reached t and `placement` of their own; "3 on 3" is the row (3, 3). A turn is a
-Battlegrounds round and a free tier-up counts on its turn, as in `bg.tierup.records`. The games that reached a tier
-carry that view's coordinates (the same records: one fate); the turns of a tier split its games, so a row whose rest
-would be the games of fewer than 5 installations goes with the smallest published row beside it. Rows under the
-threshold count in `suppressed`. Order: by tier and turn. Display: none.
+tier-ups counts, by the same rule. A curve is the turns on which the tavern reached tiers 2, 3 and 4, one key:
+`2-5-7` is tier 2 on turn 2, 3 on 5 and 4 on 7 ("3 на 5, 4 на 7"). A turn is a Battlegrounds round and a free tier-up
+counts on its turn, as in `bg.tierup.records`; late turns share a curve: tier 2 from turn 4 is `4+`, tier 3 from 7 is
+`7+`, tier 4 from 9 is `9+`. A curve's games are the games that reached tier 4 on those turns, whatever came after.
+`share`: its games / the games that reached tier 4 (row 4 of `bg.tierup.records`); `placement` (with `dist`), `top`
+(top 4 solo, top 2 Duos) and `first` among its games. Rows under the threshold count in `suppressed`. Order: by games
+(more first), then by name. Display: none yet; the app reads it with `OwnBattlegrounds.LoadCurvesAsync`. An
+association between a curve and the place, not the curve's effect: a strong hero levels on its own schedule.
 
-**bg-curves is not published** (review M2 of C2, coordinator's decisions 2026-12-02, rounds 3 and 4). A curve (the
-turns of tiers 2, 3 and 4 together, `2-3-5`) lies in three rows, (2, j), (3, k) and (4, m), and the nesting check
-holds a group against one coordinate at a time: a turn of tier 3 minus the curves through it gave the places of its
-games that never reached tier 4, of one installation too. Without curves the tier rows still leak the same way: the
-games of (4, m) lie in the rows (3, k) of their own turns of tier 3, and nothing nests them, so when every game of
-(4, 6) came through (3, 4), the row (3, 4) minus (4, 6) is the games of (3, 4) that stopped at tier 3. The audit over
-the records finds that set; the published numbers do not show whether the nesting holds. So the whole view is
-withheld, the way a metric that no view computes is: `status: defined`, no `rulesVersion` or `api`, and no module in
-`server/pool/node/records/views/`, the only folder the loader reads. The route answers 404 `unknown_view`, which
-`OwnBattlegrounds.LoadCurvesAsync` reads as `Unsupported` (nothing to show, asked again later). The module waits in
-`server/pool/node/records/withheld/bg-curves.mjs` with its tests; the records still carry the whole list of tier-ups
-(`bg.tierups`), so nothing is lost for later.
+**Why one key** (review M2 of C2, which withheld `bg-rec-curve-1`). The first rules published rows per tier and turn
+("3 on 4", "4 on 6") beside the curves; those rows lay in each other without nesting, so a turn of tier 3 minus a turn
+of tier 4 whose games all came through it gave the places of one installation. Now the only rows are the curves, one
+`split` value each of the games that reached tier 4, and those games carry the coordinates of row 4 of
+`bg.tierup.records` (the same records: one fate). The nesting check then holds every curve against that group: the
+rest after the published curves passes the thresholds, or the smallest published curve goes too. Turns of tiers 2-4
+together are what a player reads and keep a curve's games enough to publish; tier 5 in the key would split them past the
+thresholds in most slices.
 
-Condition to publish it again: a separate package that (1) makes the turns of tiers 2, 3 and 4 all holders of a row
-that lies in them (`at2`, `at3` and `at4` each a `split` coordinate of a curve, and of a tier row the turns of the
-tiers below it, with the groups between them and their links to `bg.tierup.records`), (2) checks with `bgAudit` over
-`bg-curves` and `bg-tierups` the differences between the rows of different tiers, with games that stop at tier 3
-and turns of tier 4 whose games all came through one turn of tier 3, and finds no set, and (3) publishes under a new
-`rulesVersion`, not `bg-rec-curve-1`, moving the module back to `views/`. Until then
-`server/pool/test/view-bg-curves.test.mjs` checks that the pool loads no such view and answers `unknown_view` in every
-window and MMR range.
+**The tier rows across the curves.** Rows 5, 6 and 7 of `bg.tierup.records` are games that went on past tier 4, and
+they cut across the curves: when every game that reached tier 5 came through one curve, that curve minus row 5 is its
+games that stopped at tier 4, of one installation in the test (`view-bg-curves.test.mjs`, "review M2"). So the view
+takes, for each slice and window, the table of the curves over the installation threshold and their rest by the
+highest tier their games reached (4 to 7). A reader tells two tiers apart only where `bg.tierup.records` publishes the
+row between them: a hidden row joins its column to the one below (row 5 hidden and row 6 shown: the games that stopped
+at tier 4 or 5 are one column, and a curve whose games all stopped at 5 would split it again, review M1 of
+`bg-rec-curve-2`). A reader has each row's games and each column's, so a set of cells they give is where
+`a_row + b_column = 1`, that sum 0 or 1 on every cell with games; the view tries every `b` (0 to 3 per column is
+enough) and, for each, the smallest sets, and hides the smallest curve of a set with games that fails the thresholds,
+again until none does. A set of whole columns is then a difference of two published rows of `bg.tierup.records`, which
+that view's check holds as a pair. The table runs twice. Before the nesting check its columns are the rows that check
+will likely leave (5 installations, and their games less those of the row kept above pass the thresholds). Rows are
+hidden for other reasons too (a table across MMR ranges, a line), so rows 5-7 are groups of this view as well, under
+the coordinates of `bg.tierup.records` (one fate), and after the check the view runs the table again on the curves the
+check left, its columns the rows the check left; a curve hidden there only takes numbers away. One thing the table takes
+as known is the games that reached tier 4: when the nesting check hides them (row 4 of `bg.tierup.records`, one fate;
+for instance tier 3 minus them is a game or two), the slice lists no curve, as the curves and the rows of tiers 5-7
+would add up to them again. Tested (`view-bg-curves.test.mjs`, strict audit of `records-audit.mjs`): with the table
+check off, the set comes out in both M2 scenes (one curve, two curves); in the M1 scene (row 5 hidden, row 6 shown)
+it comes out with the columns of the rows' installations alone (`600f6e29`), not now; in 1,000 random pools (15 to 44
+installations, four curves stopping at tiers 4 to 7, three MMR ranges, each range audited apart; a row of tier 5 or 6
+hidden under a shown one in about 575 ranges) the columns of `600f6e29` give a set in 7, the view now in none (3,000 pools
+in a scratch run: 12 and none); a curve with one game at tier 5 keeps its row when other curves fill both columns.
+The audit of all Battlegrounds views together (`view-bg-disclosure.test.mjs`, exact, across the three ranges) with
+these two curves to tiers 4-6 finds none in 150 pools. Known limits: the nesting check holds the curves in pairs and in
+one table across MMR ranges and windows, as in every view; what it does not see lies past one table: combinations of
+more groups across ranges and windows, with the tier rows of other ranges (a limit of `bg.tierup.records` itself), and
+with the other views' rows (heroes, comps). The noise covers them ([analytics-records.md](analytics-records.md),
+"Combinations the rules do not see").
 
 ### `bg.heropower.records`: hero power presses from records
 
