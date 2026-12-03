@@ -54,7 +54,6 @@ public sealed class OverlayDensityTests
             """);
 
         Assert.Equal(OverlayDensityPreset.Compact, OverlayDensity.Of(old));
-        Assert.True(old.PanelLooks["bg-minion-pool"].Compact);
         Assert.True(old.PanelLooks["bg-timewarp-pool"].Compact);
         Assert.False(old.PanelLooks.ContainsKey("bgbar"));
         Assert.Equal(0.7, old.PanelLooks["opponent"].Opacity, 3);
@@ -65,7 +64,7 @@ public sealed class OverlayDensityTests
         Assert.Null(OverlayDensity.Of(again));
 
         var normal = AppSettings.FromJson("""{"OverlayScale":0.85,"PanelLooks":{"deck":{"Compact":true}}}""");
-        Assert.False(normal.PanelLooks.ContainsKey("bg-minion-pool"));
+        Assert.False(normal.PanelLooks.ContainsKey("bg-timewarp-pool"));
         Assert.Null(OverlayDensity.Of(normal));
     }
 

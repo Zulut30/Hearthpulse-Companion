@@ -6,7 +6,7 @@
              x:DataType="o:OverlayViewModel">
     <!-- "bgbar" from the first tavern turn, one line (design 10): the season's tribes this lobby lacks (struck through, on the
          left as HSReplay puts them), the lobby's tribes, the player's rating, the turn and the "Pool" button that opens the
-         minion pool ("bg-minion-pool"). Compact: the missing tribes, the rating and the button's glyph (styles in
+         minion pool (the hub "bg-hub" on its Tiers tab). Compact: the missing tribes, the rating and the button's glyph (styles in
          OverlayPanelStyles.axaml). Same tree as the WPF BattlegroundsBarPanel.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>

@@ -336,6 +336,19 @@ public sealed partial class AppSettings
     public bool ShowBgLobbyPanel { get; set; }
 
     /// <summary>
+    /// The Battlegrounds hub at the top right ("bg-hub"): the turn and three tabs - the lobby's minions by tavern tier,
+    /// strategies, and the lobby (ratings, tribes, MMR, latest games). Off, the bar's "Pool" button still opens it for
+    /// the rest of the game.
+    /// </summary>
+    public bool ShowBgHub { get; set; } = true;
+
+    /// <summary>The hub's tab shown last: "Tiers", "Strategies" or "Lobby" (anything else reads as "Tiers").</summary>
+    public string BgHubTab { get; set; } = "Tiers";
+
+    /// <summary>The player folded the hub to its head and tabs.</summary>
+    public bool BgHubCollapsed { get; set; }
+
+    /// <summary>
     /// Battlegrounds: a badge beside every opponent's leaderboard tile with their tavern tier and, after a fight with
     /// them, the main tribe of their board. Placed by the leaderboard calibration; never takes the mouse.
     /// </summary>

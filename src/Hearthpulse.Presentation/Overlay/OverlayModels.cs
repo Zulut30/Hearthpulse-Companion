@@ -15,7 +15,7 @@ public sealed record DeckTile(string CardId, string Name, int Cost, string Count
 public sealed record PlayedTile(string CardId, string Name, int Cost, string Count, string Turn, bool Created) : IImmutableView;
 
 /// <summary>
-/// A tavern tier tab of the minion pool ("bg-minion-pool"): <see cref="IsSelected"/> is the tier on show (filled),
+/// A tavern tier tab of the minion pool (the hub "bg-hub" on its Tiers tab): <see cref="IsSelected"/> is the tier on show (filled),
 /// <see cref="IsCurrent"/> the player's own (a ring while another tier shows), <see cref="Locked"/> a tier this lobby
 /// does not have.
 /// </summary>

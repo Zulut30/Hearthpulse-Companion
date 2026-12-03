@@ -25,7 +25,7 @@ public static class OverlayDensity
     /// overlay views) but those in <see cref="OwnLookPanels"/>.
     /// </summary>
     public static readonly IReadOnlyList<string> CompactPanels =
-        ["deck", "opponent", "graveyard", "opponent-deck", "bg-minion-pool", "bg-timewarp-pool"];
+        ["deck", "opponent", "graveyard", "opponent-deck", "bg-timewarp-pool"];
 
     /// <summary>
     /// Panels whose tag offers a compact look that no preset touches: the Battlegrounds bar's compact look drops the

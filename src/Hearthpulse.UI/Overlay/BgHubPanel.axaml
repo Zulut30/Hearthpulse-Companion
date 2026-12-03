@@ -1,0 +1,260 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:o="using:Hearthpulse.UI.Overlay"
+             xmlns:i="using:Hearthpulse.UI.Infrastructure"
+             xmlns:c="using:Hearthpulse.UI.Controls"
+             x:Class="Hearthpulse.UI.Overlay.BgHubPanel"
+             x:DataType="o:OverlayViewModel">
+    <!-- "bg-hub" (task P2a, design p2a-design.md): the turn, then the tabs "Tiers" (the lobby's minions of a tavern tier), "Strategies"
+         (P2b's BgStrategiesPanel goes into StrategiesHost) and "Lobby" (ratings, tribes, MMR, latest games). Folded, only the
+         head and the tabs show. 340 wide on every tab; the lists scroll where the overlay holds the panel to the screen
+         (FitsHeight). The whole card takes the mouse: the player works it. Same tree as the WPF BgHubPanel.xaml. -->
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="avares://Hearthpulse.UI/Overlay/OverlayPanels.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- A tavern tier: its shield on a plate; the tier on show on the accent plate, the player's own ringed, a tier the
+                 lobby lacks faded -->
+            <DataTemplate x:Key="HubTierTemplate" x:DataType="o:TierButton">
+                <Button Classes="bare hubTier" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}" Classes.locked="{Binding Locked}"
+                        Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).SelectTier}" CommandParameter="{Binding Tier}"
+                        IsEnabled="{Binding !Locked}" Margin="0,0,4,0" Focusable="False" Cursor="Hand" AutomationProperties.Name="{Binding Name}"
+                        ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding Tip, Converter={StaticResource Truthy}}" ToolTip.ShowOnDisabled="True">
+                    <Border Name="Plate" Width="38" Height="40" CornerRadius="8" BorderThickness="2">
+                        <o:BgIcon Tier="{Binding Tier}" Size="28" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Button>
+            </DataTemplate>
+
+            <!-- A tribe of the filter ("All tribes" has no glyph): lit when the list shows it -->
+            <DataTemplate x:Key="HubTribeChipTemplate" x:DataType="o:TribeChip">
+                <Button Classes="bare tribeChip" Classes.selected="{Binding Selected}" Margin="0,0,4,4" Focusable="False" Cursor="Hand"
+                        Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).SelectTribe}" CommandParameter="{Binding Key}"
+                        ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding Tip, Converter={StaticResource Truthy}}" AutomationProperties.Name="{Binding Name}">
+                    <Border Name="Chip" Height="24" CornerRadius="12" Padding="8,0" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <o:BgIcon Tribe="{Binding Key}" Size="13" Margin="0,0,4,0" VerticalAlignment="Center" IsVisible="{Binding Key, Converter={StaticResource Truthy}}" />
+                            <TextBlock Name="Name" Text="{Binding Name}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Button>
+            </DataTemplate>
+
+            <!-- A minion of the tier as a deck tracker row: name over a strip of art; the whole card on hover -->
+            <DataTemplate x:Key="HubMinionTemplate" x:DataType="o:BrowserCard">
+                <Grid Height="26" Margin="0,0,0,2" Background="Transparent" AutomationProperties.Name="{Binding Name}"
+                      c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Placement="Adjacent">
+                    <Border Classes="capsule">
+                        <Panel>
+                            <Image i:CardArt.Tile="{Binding CardId}" Width="150" HorizontalAlignment="Right" Stretch="UniformToFill" />
+                            <Rectangle Fill="{StaticResource TileFade}" />
+                            <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource Text}"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="10,0,10,0" />
+                        </Panel>
+                    </Border>
+                    <Border Classes="rarityEdge" BorderBrush="{StaticResource OverlayBorder}" />
+                </Grid>
+            </DataTemplate>
+
+            <!-- A tribe of "Minion types": the medallion over its name -->
+            <DataTemplate x:Key="HubTribeTemplate" x:DataType="o:HubTribe">
+                <StackPanel Margin="0,0,0,8" Background="Transparent" ToolTip.Tip="{Binding Name}">
+                    <o:TribeMedallion Tribe="{Binding Key}" Size="32" Missing="{Binding Missing}" Guessed="{Binding Guessed}" HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" FontSize="10.5" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center"
+                               Margin="0,3,0,0" />
+                </StackPanel>
+            </DataTemplate>
+
+            <ItemsPanelTemplate x:Key="FiveColumns">
+                <UniformGrid Columns="5" />
+            </ItemsPanelTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <UserControl.Styles>
+        <Style Selector="Button.hubTier Border#Plate">
+            <Setter Property="Background" Value="{StaticResource Surface3}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.hubTier:pointerover Border#Plate">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+        </Style>
+        <Style Selector="Button.hubTier.current Border#Plate">
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="Button.hubTier.selected Border#Plate">
+            <Setter Property="Background" Value="{StaticResource AccentContainer}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="Button.hubTier.locked Border#Plate">
+            <Setter Property="Opacity" Value="0.4" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Grid.hubRating.unnamed TextBlock#PlayerName">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        </Style>
+        <Style Selector="Grid.hubRating.you TextBlock#PlayerName">
+            <Setter Property="Foreground" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="Grid.hubRating.dead">
+            <Setter Property="Opacity" Value="0.4" />
+        </Style>
+    </UserControl.Styles>
+
+    <Border Name="HubCard" Classes="overlayCard solid" Width="340" o:OverlayHit.Interactive="True">
+        <DockPanel>
+            <!-- Head: the turn (screenshot 4) and the fold chevron -->
+            <Border DockPanel.Dock="Top" Classes="overlayHeader" Padding="12,4,4,4">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Classes="icon" Content="{Binding HubToggleGlyph}" Width="28" Height="28" Command="{Binding ToggleHub}"
+                            ToolTip.Tip="{Binding HubToggleTip}" AutomationProperties.Name="{Binding HubToggleTip}" Focusable="False" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{i:Loc Overlay.Bar.TurnTip}">
+                        <TextBlock Text="{i:Loc Overlay.Bar.Turn}" Classes="headerTitle" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding Turn}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
+                                   Foreground="{StaticResource Text}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <!-- The tabs (HSReplay's idea): a tab shown while folded opens the panel -->
+            <Border DockPanel.Dock="Top" Classes="segmentBar" CornerRadius="0">
+                <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
+                    <RadioButton Name="TiersTab" Classes="segment" Content="{i:Loc Overlay.BgHub.Tab.Tiers}" IsChecked="{Binding HubOnTiers, Mode=TwoWay}"
+                                 Focusable="False" AutomationProperties.Name="{i:Loc Overlay.BgHub.Tab.Tiers}" />
+                    <RadioButton Name="StrategiesTab" Classes="segment" Content="{i:Loc Overlay.BgHub.Tab.Strategies}" IsChecked="{Binding HubOnStrategies, Mode=TwoWay}"
+                                 Focusable="False" AutomationProperties.Name="{i:Loc Overlay.BgHub.Tab.Strategies}" />
+                    <RadioButton Name="LobbyTab" Classes="segment" Content="{i:Loc Overlay.BgHub.Tab.Lobby}" IsChecked="{Binding HubOnLobby, Mode=TwoWay}"
+                                 Focusable="False" AutomationProperties.Name="{i:Loc Overlay.BgHub.Tab.Lobby}" />
+                </StackPanel>
+            </Border>
+
+            <Panel IsVisible="{Binding !HubCollapsed}">
+                <!-- ===== Tiers: the tier shields, the tribe filter, the lobby's minions of the tier on show ===== -->
+                <DockPanel Margin="12,10,12,12" IsVisible="{Binding HubOnTiers}">
+                    <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Tiers}" ItemTemplate="{StaticResource HubTierTemplate}" ItemsPanel="{StaticResource HRow}" Margin="0,0,0,8" />
+                    <Panel DockPanel.Dock="Top" Margin="0,0,0,4">
+                        <ItemsControl ItemsSource="{Binding TribeChips}" ItemTemplate="{StaticResource HubTribeChipTemplate}" ItemsPanel="{StaticResource WrapRow}"
+                                      IsVisible="{Binding TribeChips, Converter={StaticResource Truthy}}" />
+                        <TextBlock Text="{Binding LobbyWaitText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,4"
+                                   IsVisible="{Binding TribeChips, Converter={StaticResource Truthy}, ConverterParameter=!}" />
+                    </Panel>
+                    <Border DockPanel.Dock="Top" Height="1" Background="{StaticResource OverlaySectionRule}" Margin="0,0,0,8" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding HubTierHint}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                               IsVisible="{Binding HubTierHint, Converter={StaticResource Truthy}}" />
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding PoolEmptyText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                               IsVisible="{Binding PoolEmptyText, Converter={StaticResource Truthy}}" />
+                    <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding Browser}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="o:BrowserGroup">
+                                    <StackPanel Margin="0,0,0,10">
+                                        <DockPanel Margin="0,0,0,4">
+                                            <o:BgIcon DockPanel.Dock="Left" Tribe="{Binding Tribe}" Size="14" Margin="0,0,4,0" VerticalAlignment="Center"
+                                                      IsVisible="{Binding HasTribe}" />
+                                            <ContentControl Classes="overlaySection" Content="{Binding Title}" />
+                                        </DockPanel>
+                                        <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource HubMinionTemplate}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+
+                <!-- ===== Strategies: package P2b's BgStrategiesPanel takes this slot's content ===== -->
+                <ContentControl Name="StrategiesHost" Margin="12,10,12,12" IsVisible="{Binding HubOnStrategies}">
+                    <o:BgStrategiesPanel />
+                </ContentControl>
+
+                <!-- ===== Lobby (screenshot 5): ratings, minion types, MMR, latest games ===== -->
+                <ScrollViewer MaxHeight="720" VerticalScrollBarVisibility="Auto" IsVisible="{Binding HubOnLobby}">
+                    <StackPanel Margin="12,10,12,12">
+                        <!-- Only with the opponents' MMR setting on (docs/bg-opponent-mmr.md) -->
+                        <StackPanel Margin="0,0,0,16" IsVisible="{Binding ShowHubRatings}">
+                            <ContentControl Classes="overlaySection" Content="{i:Loc Overlay.BgHub.Ratings}" Margin="0,0,0,4" />
+                            <ItemsControl ItemsSource="{Binding HubRatings}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="o:HubRating">
+                                        <Grid Classes="hubRating" Classes.unnamed="{Binding !Named}" Classes.you="{Binding You}" Classes.dead="{Binding Dead}"
+                                              Height="22" ColumnDefinitions="16,*,Auto">
+                                            <TextBlock Text="{Binding Place}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                                            <TextBlock Name="PlayerName" Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock Grid.Column="2" Classes="tnum" Text="{Binding Value}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Text}" VerticalAlignment="Center" Background="Transparent"
+                                                       ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding HasTip}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{i:Loc Overlay.BgHub.RatingsSource}" FontSize="10.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+
+                        <!-- The lobby's tribes, then the season's tribes it lacks -->
+                        <ContentControl Classes="overlaySection" Content="{i:Loc Overlay.BgHub.Tribes}" Margin="0,0,0,8" />
+                        <ItemsControl ItemsSource="{Binding HubTribes}" ItemTemplate="{StaticResource HubTribeTemplate}" ItemsPanel="{StaticResource FiveColumns}"
+                                      IsVisible="{Binding HubTribes, Converter={StaticResource Truthy}}" />
+                        <TextBlock Text="{Binding LobbyWaitText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   IsVisible="{Binding HubTribes, Converter={StaticResource Truthy}, ConverterParameter=!}" />
+                        <TextBlock Text="{i:Loc Overlay.BgHub.Guessed}" FontSize="10.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,8"
+                                   IsVisible="{Binding HubTribesGuessed}" />
+                        <StackPanel IsVisible="{Binding HubMissingTribes, Converter={StaticResource Truthy}}">
+                            <TextBlock Text="{i:Loc Overlay.BgHub.Missing}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="0,0,0,6" />
+                            <ItemsControl ItemsSource="{Binding HubMissingTribes}" ItemTemplate="{StaticResource HubTribeTemplate}" ItemsPanel="{StaticResource FiveColumns}" />
+                        </StackPanel>
+
+                        <!-- The session's MMR: start (Solo only) and now with the change -->
+                        <ContentControl Classes="overlaySection" Content="{i:Loc Overlay.BgHub.Mmr}" Margin="0,8,0,8" />
+                        <Grid ColumnDefinitions="*,8,*">
+                            <Border Classes="statPlate" IsVisible="{Binding HubHasStart}">
+                                <StackPanel>
+                                    <TextBlock Text="{i:Loc Overlay.BgHub.Start}" Classes="statLabel" />
+                                    <TextBlock Text="{Binding HubMmrStart}" Classes="statValue" />
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="2" Classes="statPlate">
+                                <StackPanel>
+                                    <TextBlock Text="{i:Loc Overlay.BgHub.Now}" Classes="statLabel" />
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding HubMmrNow}" Classes="statValue" />
+                                        <TextBlock Text="{Binding HubMmrDelta}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="6,0,0,0"
+                                                   Foreground="{Binding HubMmrDeltaValue, Converter={StaticResource SignBrush}}" IsVisible="{Binding HubMmrDelta, Converter={StaticResource Truthy}}" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding SessionOffReason}" FontSize="10.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   IsVisible="{Binding SessionOffReason, Converter={StaticResource Truthy}}" />
+
+                        <!-- The latest games of the mode in play, from the history -->
+                        <ContentControl Classes="overlaySection" Content="{i:Loc Overlay.BgHub.Games}" Margin="0,16,0,4" />
+                        <Grid Margin="0,0,0,2" ColumnDefinitions="*,52,52" IsVisible="{Binding HubGames, Converter={StaticResource Truthy}}">
+                            <TextBlock Text="{i:Loc Overlay.BgHub.Hero}" FontSize="10.5" Foreground="{StaticResource Muted}" />
+                            <TextBlock Grid.Column="1" Text="{i:Loc Overlay.BgHub.Place}" FontSize="10.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="2" Text="{i:Loc Overlay.BgHub.Change}" FontSize="10.5" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding HubGames}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="o:HubGame">
+                                    <Grid Height="26" ColumnDefinitions="26,*,52,52">
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Left"
+                                                i:CardArt.Portrait="{Binding HeroCardId}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding HeroName}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Place}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" Foreground="{Binding PlaceSign, Converter={StaticResource SignBrush}}" />
+                                        <TextBlock Grid.Column="3" Classes="tnum" Text="{Binding Delta}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" Foreground="{Binding DeltaValue, Converter={StaticResource SignBrush}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{i:Loc Overlay.BgHub.NoGames}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                   IsVisible="{Binding HubGames, Converter={StaticResource Truthy}, ConverterParameter=!}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </Panel>
+        </DockPanel>
+    </Border>
+</UserControl>

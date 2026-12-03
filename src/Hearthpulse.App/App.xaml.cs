@@ -263,6 +263,7 @@ public partial class App : Application
             _historyDebounce.Kick();
             _feed.ForgetDeck();
         });
+        FollowBgHub();
 
         if (_renderDir is null)
         {

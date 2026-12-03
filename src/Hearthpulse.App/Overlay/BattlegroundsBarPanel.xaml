@@ -5,7 +5,7 @@
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure">
     <!-- "bgbar" from the first tavern turn, one line (design 10): the season's tribes this lobby lacks (struck through, on the
          left as HSReplay puts them), the lobby's tribes, the player's rating, the turn and the "Pool" button that opens the
-         minion pool ("bg-minion-pool"). Compact: the missing tribes, the rating and the button's glyph. Same tree as the
+         minion pool (the hub "bg-hub" on its Tiers tab). Compact: the missing tribes, the rating and the button's glyph. Same tree as the
          Avalonia BattlegroundsBarPanel.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary>

@@ -154,6 +154,7 @@ internal sealed class DesktopApp : HearthpulseApp
             _host.Overlay.CardPoolControlChanged += _host.Session.SetCardPoolControl;
             _host.Overlay.TimewarpFoldChanged += _host.OnSettingsChanged;
             _host.Overlay.StrategyPinChanged += _host.OnSettingsChanged;
+            _host.FollowBgHub();
             _overlay.Show();
             _overlay.Opened += (_, _) =>
             {

@@ -75,6 +75,7 @@ public sealed class AppSettingsTests : IDisposable
             OverlayDensityVersion = 1,
             TimewarpCollapsed = true,
             PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"],
+            BgHubTab = "Lobby",
         };
 
         // Exercise each persisted switch with a value its constructor would not restore by default.

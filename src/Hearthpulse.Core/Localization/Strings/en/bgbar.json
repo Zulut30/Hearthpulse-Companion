@@ -6,7 +6,6 @@
   "Overlay.BgBar.Pool": "Pool",
   "Overlay.BgBar.PoolTip": "Your lobby's minions by tavern tier",
   "Overlay.BgPool.Title": "Minion pool",
-  "Overlay.BgPool.Close": "Close the pool",
   "Overlay.BgPool.YourTier": "Tier {0}, yours",
   "Overlay.BgPool.LockedTier": "Tier {0} isn't in this lobby",
   "Overlay.BgPool.EmptyFilter": "No minions of this tribe on tier {0}",

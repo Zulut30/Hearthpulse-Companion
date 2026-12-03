@@ -63,7 +63,7 @@ public sealed class OverlayLayoutTests
     }
 
     /// <summary>
-    /// Panels declared later draw on top. The opponent's window ("lobby-popup") opens over the minion pool and the
+    /// Panels declared later draw on top. The opponent's window ("lobby-popup") opens over the hub (its minion pool) and the
     /// Timewarped cards, so both are declared before it.
     /// </summary>
     [Theory]
@@ -72,16 +72,16 @@ public sealed class OverlayLayoutTests
     public void The_opponent_window_draws_over_the_pools(string file)
     {
         var ids = Panels(file).Select(p => p.Id).ToList();
-        Assert.InRange(ids.IndexOf("bg-minion-pool"), 0, ids.IndexOf("lobby-popup") - 1);
+        Assert.InRange(ids.IndexOf("bg-hub"), 0, ids.IndexOf("lobby-popup") - 1);
         Assert.InRange(ids.IndexOf("bg-timewarp-pool"), 0, ids.IndexOf("lobby-popup") - 1);
     }
 
     /// <summary>
-    /// The minion pool and the Timewarped cards at their default spots, in their default state, on 16:9, 16:10, 4:3 and
+    /// The hub and the Timewarped cards at their default spots, in their default state, on 16:9, 16:10, 4:3 and
     /// 21:9 screens at overlay scales 0.7, 1 and 1.4 (the surface is 1080 / scale units high, its width follows the
-    /// screen; the game, the leaderboard with it, keeps its size on screen). Neither lies on the leaderboard: the pool
-    /// (680 wide, its list at 640 under the head) stays right of the tiles and their badges, under the bar and inside the
-    /// screen; the Timewarped cards are open where they fit left of the tiles (16:9 and wider at scale 1 or less) and a
+    /// screen; the game, the leaderboard with it, keeps its size on screen). Neither lies on the leaderboard: the hub
+    /// (340 wide at the top right, up to 800 high open) stays right of the tiles and their badges and the bar, inside the
+    /// screen, its head under the lobby panel's; the Timewarped cards are open where they fit left of the tiles (16:9 and wider at scale 1 or less) and a
     /// tab above the counters and below the last tile elsewhere (AC3, AC9 as the coordinator clarified it, QA Q1, Q2).
     /// Both hold to the screen's height (FitsHeight), so their lists scroll instead of running off the bottom.
     /// </summary>
@@ -96,7 +96,7 @@ public sealed class OverlayLayoutTests
         {
             var panels = Panels(file).ToDictionary(p => p.Id);
             var attributes = PanelAttributes(file);
-            Assert.Equal("True", attributes["bg-minion-pool"].GetValueOrDefault("FitsHeight"));
+            Assert.Equal("True", attributes["bg-hub"].GetValueOrDefault("FitsHeight"));
             Assert.Equal("True", attributes["bg-timewarp-pool"].GetValueOrDefault("FitsHeight"));
             // The tab's spot is one on the game's screen: it keeps its place under the last tile at any overlay scale.
             Assert.Equal("True", attributes["bg-timewarp-pool"].GetValueOrDefault("GameSpot"));
@@ -114,16 +114,14 @@ public sealed class OverlayLayoutTests
                 var bar = Box(panels["bgbar"], 620, 50, width, height);
                 var counters = Box(panels["bg-counters"], 600, 60, width, height);
 
-                var pool = Box(panels["bg-minion-pool"], 680, 800, width, height);
-                pool.H = Math.Min(pool.H, height - pool.Y - Hearthpulse.UI.Overlay.PanelLayout.FitGap);
-                Assert.True(pool.H >= 400, $"{at}: the pool has room for two rows of cards ({pool.H})");
-                Assert.True(pool.X >= 0 && pool.X + pool.W <= width, $"{at}: pool {pool} off the side of {width}");
-                Assert.False(Intersects(pool, badges), $"{at}: pool {pool} / leaderboard {badges}");
-                Assert.False(Intersects(pool, bar), $"{at}: pool / bgbar");
-                if (scale == 1.0)
-                {
-                    Assert.False(Intersects(pool, Box(panels["bg-lobby"], 280, 300, width, height)), $"{at}: pool / bg-lobby");
-                }
+                var hub = Box(panels["bg-hub"], 340, 800, width, height);
+                hub.H = Math.Min(hub.H, height - hub.Y - Hearthpulse.UI.Overlay.PanelLayout.FitGap);
+                Assert.True(hub.H >= 400, $"{at}: the hub has room for its lists ({hub.H})");
+                Assert.True(hub.X >= 0 && hub.X + hub.W <= width, $"{at}: hub {hub} off the side of {width}");
+                Assert.False(Intersects(hub, badges), $"{at}: hub {hub} / leaderboard {badges}");
+                Assert.False(Intersects(hub, bar), $"{at}: hub / bgbar");
+                // Its head sits under the lobby panel's (off by default), in the right column of placeholders.
+                Assert.True(hub.Y >= Box(panels["bg-lobby"], 280, 42, width, height).Y + 42, $"{at}: hub / bg-lobby head");
 
                 var spot = Box(timewarpSpot, Hearthpulse.UI.Overlay.OverlayViewModel.TimewarpWidth, 0, width, height, 1 / scale);
                 var bottom = spot.Y;
