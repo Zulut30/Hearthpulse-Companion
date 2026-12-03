@@ -179,7 +179,7 @@ public sealed partial class AppSettings
     /// </summary>
     public bool? TimewarpCollapsed { get; set; }
 
-    /// <summary>A gold ring around a tavern minion whose purchase completes a triple (Battlegrounds, under the pick hints).</summary>
+    /// <summary>A gold frame round a tavern minion whose purchase completes a triple (Battlegrounds, under the pick hints).</summary>
     public bool ShowTripleGlow { get; set; } = true;
 
     public bool ShowOpponentBoards { get; set; } = true;

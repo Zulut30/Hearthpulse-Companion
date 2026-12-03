@@ -36,10 +36,10 @@ public sealed record ShopBadge(double Left, int Copies, string Tribe, bool BestS
 }
 
 /// <summary>
-/// The ring around a tavern minion (design section 6, task AC12): gold when its purchase makes a triple
-/// (<see cref="Triple"/>), a thinner one in the strategy colour inside it when it belongs to a pinned strategy
-/// (<see cref="Strategy"/>). <see cref="Left"/> is the ring's left edge inside the tavern row, in overlay units, so its
-/// centre is the minion's.
+/// The highlight of a tavern minion's card (design section 6, task AC12): a gold frame round the card when its purchase
+/// makes a triple (<see cref="Triple"/>), corner brackets in the strategy colour just outside it when it belongs to a
+/// pinned strategy (<see cref="Strategy"/>). <see cref="Left"/> is the box's left edge inside the tavern row, in overlay
+/// units, so its centre is the minion's.
 /// </summary>
 public sealed record ShopGlow(double Left, bool Triple = true, bool Strategy = false) : IImmutableView;
 

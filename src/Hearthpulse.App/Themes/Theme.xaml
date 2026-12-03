@@ -411,14 +411,8 @@
     <Color x:Key="KeywordStealthColor">#A99FC6</Color>
     <SolidColorBrush x:Key="KeywordStealth" Color="{StaticResource KeywordStealthColor}" />
     <Color x:Key="TierTripleColor">#FFC857</Color>
-    <Color x:Key="TierTripleClearColor">#00FFC857</Color>
-    <!-- A ring: clear to 0.62 of the radius, the brightest at 0.78 (70 % with the brush's opacity), clear again at the edge -->
-    <RadialGradientBrush x:Key="TierTripleGlow" Opacity="0.7">
-        <GradientStop Color="{StaticResource TierTripleClearColor}" Offset="0" />
-        <GradientStop Color="{StaticResource TierTripleClearColor}" Offset="0.62" />
-        <GradientStop Color="{StaticResource TierTripleColor}" Offset="0.78" />
-        <GradientStop Color="{StaticResource TierTripleClearColor}" Offset="1" />
-    </RadialGradientBrush>
+    <!-- The triple frame's halo: a wide stroke of it under the gold line (twice over, so its core is brighter) -->
+    <SolidColorBrush x:Key="TierTripleGlow" Color="{StaticResource TierTripleColor}" Opacity="0.35" />
 
     <!-- Gold trim for ornaments and frames; the sidebar's plain fill. -->
     <SolidColorBrush x:Key="GoldTrim" Color="#8A6533" />

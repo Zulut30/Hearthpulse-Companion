@@ -14,7 +14,7 @@ namespace Hearthpulse.App;
 /// and 1.6 (suffix <c>-07</c>, <c>-10</c>, <c>-16</c>): <c>overlay-strategies</c> (the strategy tier list alone, as the
 /// hub's tab holds it, comps this lobby cannot build left out), <c>-strategies-pinned</c> (an elemental strategy and an
 /// undead one this lobby cannot build pinned) and <c>overlay-shop-strategy</c> (the tavern row with the pinned strategy's
-/// minions marked next to the triples). Same frames as the Avalonia renderer.
+/// minions in corner brackets next to the triples' gold frames). Same frames as the Avalonia renderer.
 /// </summary>
 public partial class App
 {

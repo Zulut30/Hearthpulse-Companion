@@ -165,11 +165,23 @@ public sealed class BgShopBadgesTests
         Assert.All(Of<System.Windows.Shapes.Ellipse>(triple), d => Assert.Same(gold, d.Fill));
         Assert.Same(gold, Of<System.Windows.Controls.Border>(triple).Single(b => b.Name == "Bd").BorderBrush);
 
-        var ring = Laid(panels, "ShopGlowTemplate", new Hearthpulse.App.Overlay.ShopGlow(0));
+        var ring = Laid(panels, "ShopGlowTemplate", new Hearthpulse.App.Overlay.ShopGlow(0, Triple: true, Strategy: true));
         var box = Of<System.Windows.Controls.Grid>(ring).First();
         Assert.False(box.IsHitTestVisible);
         Assert.Equal((WpfOverlay.TripleGlowWidth, WpfOverlay.TripleGlowHeight), (box.ActualWidth, box.ActualHeight));
-        Assert.Same(System.Windows.Application.Current.FindResource("TierTripleGlow"), Of<System.Windows.Shapes.Ellipse>(ring).First().Fill);
+        // A frame and corners, never an oval or a fill over the portrait (a gold oval read as Divine Shield).
+        Assert.Empty(Of<System.Windows.Shapes.Ellipse>(ring));
+        var paths = Of<System.Windows.Shapes.Path>(ring).ToList();
+        Assert.All(paths, p => Assert.Null(p.Fill));
+        Assert.Contains(paths, p => ReferenceEquals(p.Stroke, System.Windows.Application.Current.FindResource("TierTripleGlow")) && Shown(p));
+        Assert.Contains(paths, p => ReferenceEquals(p.Stroke, gold) && Shown(p));
+        Assert.Contains(paths, p => ReferenceEquals(p.Stroke, System.Windows.Application.Current.FindResource("Info")) && Shown(p));
+
+        // Each mark alone: the other is hidden.
+        var strategy = Laid(panels, "ShopGlowTemplate", new Hearthpulse.App.Overlay.ShopGlow(0, Triple: false, Strategy: true));
+        Assert.DoesNotContain(Of<System.Windows.Shapes.Path>(strategy), p => ReferenceEquals(p.Stroke, gold) && Shown(p));
+        var tripleOnly = Laid(panels, "ShopGlowTemplate", new Hearthpulse.App.Overlay.ShopGlow(0));
+        Assert.DoesNotContain(Of<System.Windows.Shapes.Path>(tripleOnly), p => ReferenceEquals(p.Stroke, System.Windows.Application.Current.FindResource("Info")) && Shown(p));
     });
 
     /// <summary>A template of the overlay's panels laid out with <paramref name="item"/>.</summary>

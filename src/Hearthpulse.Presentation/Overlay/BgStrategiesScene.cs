@@ -75,7 +75,7 @@ public static class BgStrategiesScene
 
     /// <summary>
     /// The tavern: a triple outside the strategy (0), a strategy minion with a synergy (1), a plain minion (2), a triple of
-    /// the strategy (3: both rings), another plain one (4), a pair (5) and the strategy's core minion alone (6).
+    /// the strategy (3: frame and brackets), another plain one (4), a pair (5) and the strategy's core minion alone (6).
     /// </summary>
     private static readonly string[] Tavern = ["BG36_204", "BG35_883", "BG36_208", "BG28_707", "BG25_354", "BG36_202", "BG_LOE_077"];
 
