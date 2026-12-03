@@ -32,5 +32,11 @@
   "Overlay.Timewarp.State.NotPublished": "Статистики пока нет: тиры появятся, когда наберётся достаточно игр.",
   "Overlay.Timewarp.State.Rebuilding": "Статистика пересчитывается: тиры скоро вернутся.",
   "Overlay.Timewarp.State.NoWindow": "Для этого патча статистики пока нет: тиры появятся, когда наберётся достаточно игр.",
-  "Overlay.Timewarp.State.Unsupported": "Для этого режима или этой версии приложения тиров нет."
+  "Overlay.Timewarp.State.Unsupported": "Тиры для этого режима пока не считаются.",
+  "Overlay.Timewarp.TierLabel": "Уровень таверны",
+  "Overlay.Timewarp.ByTribeHint": "Карты по расам: подходящие вашему столу — сверху.",
+  "Overlay.Timewarp.Group.Fit": "Под ваш стол",
+  "Overlay.Timewarp.Group.Rest": "Другие карты",
+  "Overlay.Timewarp.Group.All": "Все карты",
+  "Overlay.Timewarp.GroupName": "{1}: {0} карта|{1}: {0} карты|{1}: {0} карт"
 }

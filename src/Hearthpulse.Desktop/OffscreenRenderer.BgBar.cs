@@ -13,8 +13,8 @@ namespace Hearthpulse.Desktop;
 /// Render-check scenes of the Battlegrounds bar and its pools on a made-up moment (<see cref="BgPoolScenes"/>, render
 /// group <c>bgbar</c>), at the data copy's overlay scale: <c>overlay-bgbar</c> (the bar with the lobby's and the missing
 /// tribes, the rating and the Timewarped cards), <c>overlay-bg-pool</c> (the minion pool at tier 3),
-/// <c>overlay-bg-timewarp</c>, <c>-long</c> (44 tier 3 cards: the list scrolls inside the screen) and <c>-offline</c>
-/// (the Timewarped cards with the pool's numbers, a long list and without a connection), each with a crop, and
+/// <c>overlay-bg-timewarp</c>, <c>-long</c> (44 tier 3 cards: the list scrolls inside the screen), <c>-offline</c>, <c>-nodata</c>, <c>-mixed</c>
+/// (the Timewarped cards with the pool's numbers, a long list, without a connection, without tiers and with them on a mixed board), each with a crop, and
 /// <c>overlay-bg-layout-16x10</c>, <c>-4x3</c>, <c>-21x9</c>: the pool open and the Timewarped cards in their default
 /// state on those screens, 1080 high (the tab alone on 16:10 and 4:3, <c>overlay-bg-timewarp-tab</c>).
 /// </summary>
@@ -72,6 +72,12 @@ internal static partial class OffscreenRenderer
             ShowBgMoment(host, settings, overlayView, snapshot with { Battlegrounds = snapshot.Battlegrounds with { Timewarp = BgPoolScenes.Timewarp(host.Cards, OwnStatsState.Offline) } }, 1920);
             await Save(overlay, Path.Combine(folder, "overlay-bg-timewarp-offline-full.png"));
             SaveTimewarp(overlay, overlayView, Path.Combine(folder, "overlay-bg-timewarp-offline.png"));
+            // The owner's case of 2026-12-03: no tiers for the mode, a mixed board, a long tier 3 (by tribe, the board's main tribe open).
+            var mixed = new BgTableTribe("BEAST", 2, 6);
+            ShowBgMoment(host, settings, overlayView, snapshot with { Battlegrounds = snapshot.Battlegrounds with { Timewarp = BgPoolScenes.Timewarp(host.Cards, OwnStatsState.Unsupported, tier3: 44) with { Table = mixed } } }, 1920);
+            SaveTimewarp(overlay, overlayView, Path.Combine(folder, "overlay-bg-timewarp-nodata.png"));
+            ShowBgMoment(host, settings, overlayView, snapshot with { Battlegrounds = snapshot.Battlegrounds with { Timewarp = BgPoolScenes.Timewarp(host.Cards, OwnStatsState.Ok) with { Table = mixed } } }, 1920);
+            SaveTimewarp(overlay, overlayView, Path.Combine(folder, "overlay-bg-timewarp-mixed.png"));
         }
         catch (IOException ex)
         {

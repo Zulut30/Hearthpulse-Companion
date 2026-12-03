@@ -15,17 +15,16 @@ namespace Hearthpulse.UI.Overlay;
 #endif
 
 /// <summary>
-/// The Timewarped cards of this game's pool ("bg-timewarp-pool", at the left edge): one tier at a time (3 or 5; the tier
-/// of the Timewarped tavern's last offer), each card with its tier letter and mean place for the player's board from the
-/// Hearthpulse pool, best first; the letters too wide to rank by and the cards with too few games under "Not enough
-/// data". Without the pool's numbers the cards are listed by name under one line that says why. Shown in a game whose
-/// tavern has Timewarped cards; folded to a tab by default where the open list would lie on the leaderboard.
+/// The Timewarped cards of this game's pool ("bg-timewarp-pool", at the left edge): one tavern tier at a time (3 or 5;
+/// the tier of the Timewarped tavern's last offer), in foldable sections. With the Hearthpulse pool's numbers: the cards
+/// for the player's board (its tribe or every tribe) first, then the rest, each by mean place with its tier letter; the
+/// letters too wide to rank by and the cards with too few games under "Not enough data". Without them: the cards for the
+/// board, then one section per tribe by name, the board's leading tribe first, under one line that says why. Only the
+/// first section is open until the player opens another. Shown in a game whose tavern has Timewarped cards; folded to a
+/// tab by default where the open list would lie on the leaderboard.
 /// </summary>
 public sealed partial class OverlayViewModel
 {
-    /// <summary>The fewest letters the first word most Timewarped names share must have to be dropped from the rows.</summary>
-    internal const int SharedWordMinLength = 5;
-
     /// <summary>The panel's default left margin in the overlay files, in units of a 1080-high screen (it is a GameSpot).</summary>
     public const double TimewarpSpotLeft = 12;
 
@@ -39,9 +38,10 @@ public sealed partial class OverlayViewModel
     private string _timewarpBoardTribe = string.Empty;
     private string _timewarpState = string.Empty;
     private string _timewarpSource = string.Empty;
+    private string _timewarpHint = string.Empty;
     private SyncList<TierButton> _timewarpTiers = new();
-    private IReadOnlyList<TimewarpRow> _timewarpRows = [];
-    private IReadOnlyList<TimewarpRow> _timewarpFewRows = [];
+    private IReadOnlyList<TimewarpGroup> _timewarpGroups = [];
+    private readonly Dictionary<string, bool> _timewarpOpen = new(StringComparer.Ordinal);
     private IReadOnlyList<BgTimewarpCard>? _timewarpPool;
     private BattlegroundsView? _timewarpView;
     private AppSettings? _timewarpSettings;
@@ -49,6 +49,7 @@ public sealed partial class OverlayViewModel
     private string _timewarpOffer = string.Empty;
     private RelayCommand? _selectTimewarpTier;
     private RelayCommand? _toggleTimewarp;
+    private RelayCommand? _toggleTimewarpGroup;
 
     /// <summary>The player folded or opened the Timewarped cards: the choice is in the settings, which the host saves.</summary>
     public event Action? TimewarpFoldChanged;
@@ -94,14 +95,11 @@ public sealed partial class OverlayViewModel
     /// <summary>The tiers that have Timewarped cards (3 and 5), the one on show selected.</summary>
     public IReadOnlyList<TierButton> TimewarpTiers => _timewarpTiers;
 
-    /// <summary>The cards of the tier on show whose letter ranks them, best place first; by name without the pool's numbers.</summary>
-    public IReadOnlyList<TimewarpRow> TimewarpRows { get => _timewarpRows; private set => Set(ref _timewarpRows, value); }
+    /// <summary>How the list is ordered while the pool's numbers are not in ("by tribe, your board's first"); empty with them.</summary>
+    public string TimewarpHint { get => _timewarpHint; private set => Set(ref _timewarpHint, value); }
 
-    /// <summary>
-    /// Under "Not enough data": the cards of the tier on show whose letter is too wide to rank by (dimmed, by place), then
-    /// those with too few games for a letter (by name).
-    /// </summary>
-    public IReadOnlyList<TimewarpRow> TimewarpFewRows { get => _timewarpFewRows; private set => Set(ref _timewarpFewRows, value); }
+    /// <summary>The sections of the tier on show (see the class summary).</summary>
+    public IReadOnlyList<TimewarpGroup> TimewarpGroups { get => _timewarpGroups; private set => Set(ref _timewarpGroups, value); }
 
     /// <summary>Shows the Timewarped cards of a tier (its number as parameter).</summary>
     public RelayCommand SelectTimewarpTier => _selectTimewarpTier ??= new RelayCommand(p =>
@@ -109,6 +107,17 @@ public sealed partial class OverlayViewModel
         _timewarpTier = Convert.ToInt32(p, CultureInfo.InvariantCulture);
         _timewarpPool = null;
         RebuildTimewarp();
+    });
+
+    /// <summary>Opens or folds a section (its key as parameter); the choice holds for the rest of the game.</summary>
+    public RelayCommand ToggleTimewarpGroup => _toggleTimewarpGroup ??= new RelayCommand(p =>
+    {
+        if (p is string key && TimewarpGroups.FirstOrDefault(g => g.Key == key) is { } group)
+        {
+            _timewarpOpen[key] = !group.Expanded;
+            _timewarpPool = null;
+            RebuildTimewarp();
+        }
     });
 
     /// <summary>Folds the panel to its tab, or opens it again; the choice is kept in the settings.</summary>
@@ -158,9 +167,10 @@ public sealed partial class OverlayViewModel
         ShowTimewarpPool = settings.ShowTimewarpPool && timewarp is { Pool.Count: > 0 };
         if (view is null)
         {
-            // A new game starts at the default tier.
+            // A new game starts at the default tier, with only the first section open.
             _timewarpTier = 0;
             _timewarpOffer = string.Empty;
+            _timewarpOpen.Clear();
         }
 
         TimewarpCollapsed = settings.TimewarpCollapsed ?? TimewarpFoldsByDefault(_surfaceWidth, _surfaceHeight);
@@ -180,7 +190,7 @@ public sealed partial class OverlayViewModel
         }
 
         var offer = string.Join(',', timewarp.Offer.Select(c => c.CardId));
-        var key = string.Join('|', timewarp.State, timewarp.Table?.Key ?? "-", offer, _timewarpTier);
+        var key = string.Join('|', timewarp.State, timewarp.Table?.Key ?? "-", timewarp.Table?.Tribe ?? "-", offer, _timewarpTier);
         // The tracker keeps one Pool list until the slice or the board's tribe changes; a language change clears the key.
         if (ReferenceEquals(timewarp.Pool, _timewarpPool) && _fingerprints.GetValueOrDefault("Timewarp") == key)
         {
@@ -202,7 +212,7 @@ public sealed partial class OverlayViewModel
         }
 
         _timewarpPool = timewarp.Pool;
-        _fingerprints["Timewarp"] = string.Join('|', timewarp.State, timewarp.Table?.Key ?? "-", offer, _timewarpTier);
+        _fingerprints["Timewarp"] = string.Join('|', timewarp.State, timewarp.Table?.Key ?? "-", timewarp.Table?.Tribe ?? "-", offer, _timewarpTier);
         TimewarpToggleTip = ToggleTip();
         // Named apart from the minion pool's tabs: both panels can be open at once.
         Sync(ref _timewarpTiers, nameof(TimewarpTiers), tiers
@@ -218,28 +228,61 @@ public sealed partial class OverlayViewModel
         var graded = timewarp.State == OwnStatsState.Ok;
         TimewarpState = TimewarpStateText(timewarp.State);
         TimewarpSource = graded ? Loc.T("Overlay.Source.Pool") : string.Empty;
+        TimewarpHint = graded ? string.Empty : Loc.T("Overlay.Timewarp.ByTribeHint");
 
-        var shared = SharedFirstWord(timewarp.Pool.Select(c => c.Name));
         var inShop = timewarp.Offer.Select(c => c.CardId).ToHashSet(StringComparer.Ordinal);
         var cards = timewarp.Pool.Where(c => c.Tier == _timewarpTier).ToList();
         var byName = StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true);
+        // A board of one tribe takes that tribe's cards and the cards of every tribe; a mixed board still leads the
+        // tribes' sections with its most common tribe.
+        var fitTribe = table is { Key: not BgIconSet.Mixed } ? table.Key : string.Empty;
+        var leadTribe = table is { Count: > 0 } ? table.Tribe : string.Empty;
+        var groups = new List<TimewarpGroup>();
         if (graded)
         {
-            // The ranked letters by place, so the medals' colours split the list; a letter too wide to rank by goes under
-            // "Not enough data", dimmed and by place, before the cards without one.
+            // By place, so the medals' colours split each section; a letter too wide to rank by goes under "Not enough
+            // data", dimmed and by place, before the cards without one.
             var lettered = cards.Where(c => c.Letter is { Length: > 0 }).OrderBy(c => c.Placement ?? double.MaxValue).ThenBy(c => c.Name, byName).ToList();
-            TimewarpRows = lettered.Where(c => c.Rankable).Select(c => Row(c, graded: true)).ToList();
-            TimewarpFewRows = lettered.Where(c => !c.Rankable)
-                .Concat(cards.Where(c => c.Letter is not { Length: > 0 }).OrderBy(c => c.Name, byName))
-                .Select(c => Row(c, graded: true)).ToList();
+            var ranked = lettered.Where(c => c.Rankable).ToList();
+            Add("fit", Loc.T("Overlay.Timewarp.Group.Fit"), fitTribe, ranked.Where(Fits), showTribe: true);
+            Add("rest", Loc.T(groups.Count > 0 ? "Overlay.Timewarp.Group.Rest" : "Overlay.Timewarp.Group.All"), string.Empty, ranked.Where(c => !Fits(c)), showTribe: true);
+            Add("few", Loc.T("Overlay.Timewarp.FewDataGroup"), string.Empty,
+                lettered.Where(c => !c.Rankable).Concat(cards.Where(c => c.Letter is not { Length: > 0 }).OrderBy(c => c.Name, byName)), showTribe: true);
         }
         else
         {
-            TimewarpRows = cards.OrderBy(c => c.Name, byName).Select(c => Row(c, graded: false)).ToList();
-            TimewarpFewRows = [];
+            Add("fit", Loc.T("Overlay.Timewarp.Group.Fit"), fitTribe, cards.Where(Fits).OrderBy(c => c.Name, byName), showTribe: false);
+            var byTribe = cards.Where(c => !Fits(c)).GroupBy(FirstTribe, StringComparer.Ordinal)
+                .Select(g => (Tribe: g.Key, Title: TribeTitle(g.Key), Cards: g.OrderBy(c => c.Name, byName)))
+                .OrderBy(g => g.Tribe == leadTribe ? 0 : g.Tribe is "ALL" ? 2 : g.Tribe.Length == 0 ? 3 : 1)
+                .ThenBy(g => g.Title, byName);
+            foreach (var (tribe, title, tribeCards) in byTribe)
+            {
+                Add("tribe:" + tribe, title, tribe, tribeCards, showTribe: false);
+            }
         }
 
-        TimewarpRow Row(BgTimewarpCard card, bool graded)
+        TimewarpGroups = groups;
+
+        void Add(string key, string title, string tribe, IEnumerable<BgTimewarpCard> members, bool showTribe)
+        {
+            var rows = members.Select(c => Row(c, graded, showTribe)).ToList();
+            if (rows.Count > 0)
+            {
+                var open = _timewarpOpen.TryGetValue(key, out var chosen) ? chosen : groups.Count == 0;
+                groups.Add(new TimewarpGroup(key, title, tribe, open, Loc.P("Overlay.Timewarp.GroupName", rows.Count, title), rows));
+            }
+        }
+
+        IReadOnlyList<string> RacesOf(BgTimewarpCard card) => _cards.Get(card.CardId)?.Races ?? [];
+
+        bool Fits(BgTimewarpCard card) => fitTribe.Length > 0 && RacesOf(card) is var races && (races.Contains(fitTribe) || races.Contains("ALL"));
+
+        string FirstTribe(BgTimewarpCard card) => RacesOf(card) is var races && races.Contains("ALL") ? "ALL" : races.FirstOrDefault(r => r is not "INVALID") ?? string.Empty;
+
+        string TribeTitle(string tribe) => tribe.Length == 0 ? Loc.T("Overlay.Browser.Neutral") : tribe == "ALL" ? Loc.T("Overlay.Browser.AllTribes") : ToTribeIcon(tribe).Plural;
+
+        TimewarpRow Row(BgTimewarpCard card, bool graded, bool showTribe)
         {
             var lettered = graded && card.Letter is { Length: > 0 };
             var place = lettered && card.Placement is { } p ? p.ToString("0.00", CultureInfo.CurrentCulture) : string.Empty;
@@ -277,7 +320,6 @@ public sealed partial class OverlayViewModel
 
             return new TimewarpRow(
                 card.CardId,
-                WithoutSharedWord(card.Name, shared),
                 card.Name,
                 lettered ? card.Letter! : string.Empty,
                 lettered ? place : few,
@@ -285,43 +327,9 @@ public sealed partial class OverlayViewModel
                 graded,
                 lettered && !card.Rankable,
                 allBoards ? Loc.T("Overlay.Timewarp.AllBoards") : string.Empty,
-                _cards.Get(card.CardId)?.Races.FirstOrDefault() ?? string.Empty,
+                showTribe ? FirstTribe(card) : string.Empty,
                 inShop.Contains(card.CardId),
                 string.Join('\n', lines));
         }
-    }
-
-    /// <summary>
-    /// The first word most Timewarped names share ("Timewarped", "Хрономальн" of "Хрономальный/-ая/-ое"): the prefix of
-    /// at least <see cref="SharedWordMinLength"/> letters that starts the first word of more than half the names of two
-    /// words or more, grown while all of those still share it; else empty. A name that does not start with it (another
-    /// card of the tavern) keeps its words and does not stop the others from losing theirs.
-    /// </summary>
-    internal static string SharedFirstWord(IEnumerable<string> names)
-    {
-        var firstWords = names.Select(n => n.IndexOf(' ', StringComparison.Ordinal) is var space and > 0 ? n[..space] : null).OfType<string>().ToList();
-        var best = firstWords.Where(w => w.Length >= SharedWordMinLength)
-            .GroupBy(w => w[..SharedWordMinLength], StringComparer.Ordinal)
-            .MaxBy(g => g.Count());
-        if (best is null || best.Count() * 2 <= firstWords.Count)
-        {
-            return string.Empty;
-        }
-
-        var words = best.ToList();
-        var shared = best.Key;
-        while (words.TrueForAll(w => w.Length > shared.Length && w[shared.Length] == words[0][shared.Length]))
-        {
-            shared = words[0][..(shared.Length + 1)];
-        }
-
-        return shared;
-    }
-
-    /// <summary>The name without its first word when that word starts with <paramref name="shared"/>; the name as it is otherwise.</summary>
-    internal static string WithoutSharedWord(string name, string shared)
-    {
-        var space = name.IndexOf(' ', StringComparison.Ordinal);
-        return shared.Length > 0 && space >= shared.Length && name.StartsWith(shared, StringComparison.Ordinal) ? name[(space + 1)..].TrimStart() : name;
     }
 }

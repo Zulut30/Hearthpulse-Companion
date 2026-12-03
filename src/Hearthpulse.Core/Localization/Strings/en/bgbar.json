@@ -32,5 +32,11 @@
   "Overlay.Timewarp.State.NotPublished": "No stats yet: tiers appear once enough games are played.",
   "Overlay.Timewarp.State.Rebuilding": "The stats are being recounted: tiers will be back soon.",
   "Overlay.Timewarp.State.NoWindow": "No stats for this patch yet: tiers appear once enough games are played.",
-  "Overlay.Timewarp.State.Unsupported": "No tiers for this mode or this version of the app."
+  "Overlay.Timewarp.State.Unsupported": "Tiers aren't counted for this mode yet.",
+  "Overlay.Timewarp.TierLabel": "Tavern tier",
+  "Overlay.Timewarp.ByTribeHint": "Cards by tribe, the ones for your board first.",
+  "Overlay.Timewarp.Group.Fit": "For your board",
+  "Overlay.Timewarp.Group.Rest": "Other cards",
+  "Overlay.Timewarp.Group.All": "All cards",
+  "Overlay.Timewarp.GroupName": "{1}: {0} card|{1}: {0} cards"
 }

@@ -111,7 +111,7 @@ public sealed class TimewarpOfferTests
     [InlineData(false, OwnStatsState.NotConfigured, "The Hearthpulse stats pool isn't set up: no tiers.")]
     [InlineData(false, OwnStatsState.Rebuilding, "The stats are being recounted: tiers will be back soon.")]
     [InlineData(true, OwnStatsState.NoWindow, "No stats for this patch yet: tiers appear once enough games are played.")]
-    [InlineData(true, OwnStatsState.Unsupported, "No tiers for this mode or this version of the app.")]
+    [InlineData(true, OwnStatsState.Unsupported, "Tiers aren't counted for this mode yet.")]
     public void Without_the_numbers_one_line_says_why(bool wpf, OwnStatsState state, string line)
     {
         Loc.Instance.SetLanguage(Loc.English);
