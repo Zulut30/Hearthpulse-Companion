@@ -153,6 +153,7 @@ internal sealed class DesktopApp : HearthpulseApp
             // The overlay reads Ctrl on its tick: the card pool's hover reads follow it (GameSession.SetCardPoolControl).
             _host.Overlay.CardPoolControlChanged += _host.Session.SetCardPoolControl;
             _host.Overlay.TimewarpFoldChanged += _host.OnSettingsChanged;
+            _host.FollowBgHub();
             _overlay.Show();
             _overlay.Opened += (_, _) =>
             {

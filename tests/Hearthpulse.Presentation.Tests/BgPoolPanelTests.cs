@@ -9,9 +9,8 @@ using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The minion pool in its own panel ("bg-minion-pool", AC3) in both hosts: a tier tab opens it with the lobby's minions of
-/// that tier by tribe, the tabs and the tribe filter live in its head, the cards are 1.4 times the old size, and the bar
-/// no longer opens a list under itself.
+/// The minion pool, the hub's "Tiers" tab ("bg-hub"), in both hosts: a tier opens it with the lobby's minions of that tier
+/// by tribe, the tiers and the tribe filter live in its head, and the bar no longer opens a list under itself.
 /// </summary>
 public sealed class BgPoolPanelTests : IDisposable
 {
@@ -39,7 +38,7 @@ public sealed class BgPoolPanelTests : IDisposable
         var model = Model(wpf, View(["DEMON", "BEAST", "NAGA"]));
 
         model.SelectTier.Execute(1);
-        Assert.True((bool)model.ShowMinionPool);
+        Assert.True((bool)model.ShowBgHub && (bool)model.PoolOpen);
         var groups = ((IEnumerable<dynamic>)model.Browser).ToList();
         // The lobby's tribes in the game's order, then the minions of every tribe, then the neutral ones; Naga has none on 1.
         Assert.Equal(["DEMON", "BEAST", "ALL", string.Empty], groups.Select(g => (string)g.Tribe));
@@ -83,55 +82,46 @@ public sealed class BgPoolPanelTests : IDisposable
         var model = Model(wpf, View(["BEAST"]));
         model.SelectTier.Execute(2);
         model.SelectTier.Execute(2);
-        Assert.False((bool)model.ShowMinionPool);
+        Assert.False((bool)model.PoolOpen);
 
         model.SelectTier.Execute(3);
         model.CloseBrowser.Execute(null);
-        Assert.False((bool)model.ShowMinionPool);
+        Assert.False((bool)model.PoolOpen);
         Assert.Empty((IEnumerable<dynamic>)model.Browser);
 
         // The next game opens at the player's tier, not the tier shown last time.
         model.SelectTier.Execute(6);
         Show(model, View([], heroPick: true));
-        Assert.False((bool)model.ShowMinionPool || (bool)model.PoolOpen);
+        Assert.False((bool)model.ShowBgHub || (bool)model.PoolOpen);
         Show(model, View(["BEAST"]));
         model.TogglePool.Execute(null);
         Assert.Equal(4, (int)model.SelectedTier);
     }
 
-    /// <summary>The pool's cards at 120 x 182 (at least 1.4 times the old 84 x 116, AC3) and 84 x 127 compact, five a row.</summary>
+    /// <summary>
+    /// The pool lives in the hub's "Tiers" tab ("bg-hub", task P2a): the same 340-wide card in both UIs, its rows bound to
+    /// the pool's groups, a slot named StrategiesHost for the strategies panel, and the bar has no list of its own.
+    /// </summary>
     [Fact]
-    public void Both_uis_draw_the_pool_cards_at_least_118_by_163_and_the_bar_has_no_list_of_its_own()
+    public void Both_uis_show_the_pool_in_the_hubs_tiers_tab_and_the_bar_has_no_list_of_its_own()
     {
-        var wpfCard = Markup("src/Hearthpulse.App/Overlay/OverlayPanels.xaml").Descendants()
-            .Single(e => e.Name.LocalName == "DataTemplate" && Key(e) == "BrowserCardTemplate");
-        var root = wpfCard.Elements().First(e => e.Name.LocalName == "Grid");
-        Assert.Equal((120.0, 182.0), (Number(root, "Width"), Number(root, "Height")));
-        var compact = wpfCard.Descendants().Where(e => e.Name.LocalName == "Setter").ToDictionary(e => (string)e.Attribute("Property")!, e => double.Parse((string)e.Attribute("Value")!, CultureInfo.InvariantCulture));
-        Assert.Equal((84.0, 127.0), (compact["Width"], compact["Height"]));
-
-        var styles = Markup("src/Hearthpulse.UI/Overlay/OverlayPanelStyles.axaml").Elements().Where(e => e.Name.LocalName == "Style").ToList();
-        double Ava(string selector, string property) => double.Parse((string)styles.Single(s => (string?)s.Attribute("Selector") == selector)
-            .Elements().Single(e => (string?)e.Attribute("Property") == property).Attribute("Value")!, CultureInfo.InvariantCulture);
-        Assert.Equal((120.0, 182.0), (Ava("Panel.poolCard", "Width"), Ava("Panel.poolCard", "Height")));
-        Assert.Equal((84.0, 127.0), (Ava("o|MovablePanel.compact Panel.poolCard", "Width"), Ava("o|MovablePanel.compact Panel.poolCard", "Height")));
-
         foreach (var (panel, bar) in new[]
                  {
-                     ("src/Hearthpulse.App/Overlay/BgMinionPoolPanel.xaml", "src/Hearthpulse.App/Overlay/BattlegroundsBarPanel.xaml"),
-                     ("src/Hearthpulse.UI/Overlay/BgMinionPoolPanel.axaml", "src/Hearthpulse.UI/Overlay/BattlegroundsBarPanel.axaml"),
+                     ("src/Hearthpulse.App/Overlay/BgHubPanel.xaml", "src/Hearthpulse.App/Overlay/BattlegroundsBarPanel.xaml"),
+                     ("src/Hearthpulse.UI/Overlay/BgHubPanel.axaml", "src/Hearthpulse.UI/Overlay/BattlegroundsBarPanel.axaml"),
                  })
         {
-            // Five cards and their margins (5 x 124), the 12 padding each side and a scroll bar fit in the panel's width.
-            var width = Number(Markup(panel).Descendants().Single(e => (string?)e.Attribute(XName.Get("Name", Xaml)) == "PoolCard" || (string?)e.Attribute("Name") == "PoolCard"), "Width");
-            Assert.InRange(width, (5 * 124) + 24 + 12, 700);
+            var hub = Markup(panel);
+            Assert.Equal(340, Number(Named(hub, "HubCard"), "Width"));
+            Assert.Equal("ContentControl", Named(hub, "StrategiesHost").Name.LocalName);
+            Assert.Contains(hub.Descendants().SelectMany(e => e.Attributes()), a => a.Value == "{Binding Browser}");
             Assert.DoesNotContain(Markup(bar).Descendants().SelectMany(e => e.Attributes()), a => a.Value.Contains("Binding Browser", StringComparison.Ordinal));
         }
+
+        static XElement Named(XElement root, string name) =>
+            root.Descendants().Single(e => (string?)e.Attribute(XName.Get("Name", Xaml)) == name || (string?)e.Attribute("Name") == name);
     }
-
     private const string Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
-
-    private static string? Key(XElement e) => (string?)e.Attribute(XName.Get("Key", Xaml));
 
     private static double Number(XElement e, string attribute) => double.Parse((string)e.Attribute(attribute)!, CultureInfo.InvariantCulture);
 

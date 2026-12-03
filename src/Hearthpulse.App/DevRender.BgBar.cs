@@ -11,7 +11,7 @@ namespace Hearthpulse.App;
 /// <summary>
 /// Render-check scenes of the Battlegrounds bar and its pools on a made-up moment (<see cref="BgPoolScenes"/>, render
 /// group <c>bgbar</c>), at the data copy's overlay scale: <c>overlay-bgbar</c> (the bar with the lobby's and the missing
-/// tribes, the rating and the Timewarped cards), <c>overlay-bg-pool</c> (the minion pool at tier 3),
+/// tribes, the rating and the Timewarped cards), <c>overlay-bg-pool</c> (the hub's minion pool at tier 3),
 /// <c>overlay-bg-timewarp</c>, <c>-long</c> (44 tier 3 cards: the list scrolls inside the screen) and <c>-offline</c>
 /// (the Timewarped cards with the pool's numbers, a long list and without a connection), each with a 2x crop, and
 /// <c>overlay-bg-layout-16x10</c>, <c>-4x3</c>, <c>-21x9</c>: the pool open and the Timewarped cards in their default
@@ -39,7 +39,7 @@ public partial class App
 
             _overlayViewModel.SelectTier.Execute(3);
             await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bg-pool.png"), 1920, 1080, 0);
-            if (FindLogical<BgMinionPoolPanel>(_overlay)?.FindName("PoolCard") is FrameworkElement pool)
+            if (FindLogical<BgHubPanel>(_overlay)?.FindName("HubCard") is FrameworkElement pool)
             {
                 SaveScaled(pool, Path.Combine(folder, "overlay-bg-pool-panel.png"));
             }

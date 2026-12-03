@@ -74,6 +74,7 @@ public sealed class AppSettingsTests : IDisposable
             OverlayDefaultsVersion = 1,
             OverlayDensityVersion = 1,
             TimewarpCollapsed = true,
+            BgHubTab = "Lobby",
         };
 
         // Exercise each persisted switch with a value its constructor would not restore by default.

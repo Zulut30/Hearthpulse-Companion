@@ -121,11 +121,11 @@ public sealed class BgBarTests : IDisposable
     {
         Loc.Instance.SetLanguage(Loc.English);
         var model = Model(wpf, View(["BEAST", "DRAGON"]));
-        Assert.False((bool)model.ShowMinionPool);
+        Assert.False((bool)model.PoolOpen);
 
         // At the player's tavern tier (5), its tab lit.
         model.TogglePool.Execute(null);
-        Assert.True((bool)model.ShowMinionPool && (bool)model.PoolOpen);
+        Assert.True((bool)model.ShowBgHub && (bool)model.PoolOpen);
         Assert.Equal(5, (int)model.SelectedTier);
         Assert.Equal("Tier 5", (string)model.BrowserTitle);
         Assert.Equal([string.Empty, "BEAST", "DRAGON"], ((IEnumerable<dynamic>)model.TribeChips).Select(c => (string)c.Key));
@@ -146,7 +146,7 @@ public sealed class BgBarTests : IDisposable
         // The button again closes the pool; it opens again at the tier shown last.
         model.SelectTier.Execute(3);
         model.TogglePool.Execute(null);
-        Assert.False((bool)model.ShowMinionPool || (bool)model.PoolOpen);
+        Assert.False((bool)model.PoolOpen);
         model.TogglePool.Execute(null);
         Assert.Equal(3, (int)model.SelectedTier);
     }

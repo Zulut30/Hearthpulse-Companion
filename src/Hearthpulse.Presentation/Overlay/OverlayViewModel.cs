@@ -266,6 +266,11 @@ public sealed partial class OverlayViewModel : Observable
             SelectedTier = SelectedTier == tier ? 0 : tier;
             RebuildBrowser();
             RebuildTiers();
+            if (SelectedTier > 0)
+            {
+                OpenHub(HubTiers);
+            }
+
             RefreshPool();
         });
         FinishLayout = new RelayCommand(() => LayoutEditing = false);
@@ -379,7 +384,7 @@ public sealed partial class OverlayViewModel : Observable
             Browser = Array.Empty<BrowserGroup>();
         }
 
-        UpdateBgPools(bg, overlayBg, settings);
+        UpdateBgPools(bg, overlayBg, snapshot, settings);
 
         // The session's rating and places while picking a hero, with a rating to show (O-20); with reading the client off
         // no rating will come, and the panel says why in one line, as the main window's rating blocks do (P5).

@@ -61,15 +61,6 @@
             </FontFeatureCollection>
         </Setter>
     </Style>
-    <!-- A minion card of the pool: 120 x 182, 84 x 127 compact -->
-    <Style Selector="Panel.poolCard">
-        <Setter Property="Width" Value="120" />
-        <Setter Property="Height" Value="182" />
-    </Style>
-    <Style Selector="o|MovablePanel.compact Panel.poolCard">
-        <Setter Property="Width" Value="84" />
-        <Setter Property="Height" Value="127" />
-    </Style>
     <!-- A one-line note under or over a row on the game's cards (where the numbers come from, the free games left, the
          Discover title): the overlay card's frame (D5 frame unification: its radius, edge and solid fill) in a slim strip -->
     <Style Selector="Border.noteChip">

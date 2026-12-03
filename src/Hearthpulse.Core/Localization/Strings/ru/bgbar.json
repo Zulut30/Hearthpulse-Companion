@@ -6,7 +6,6 @@
   "Overlay.BgBar.Pool": "Пул",
   "Overlay.BgBar.PoolTip": "Существа вашего лобби по уровням таверны",
   "Overlay.BgPool.Title": "Пул существ",
-  "Overlay.BgPool.Close": "Закрыть пул",
   "Overlay.BgPool.YourTier": "Уровень {0} — ваш",
   "Overlay.BgPool.LockedTier": "Уровня {0} нет в этом лобби",
   "Overlay.BgPool.EmptyFilter": "На уровне {0} нет существ этой расы",

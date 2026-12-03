@@ -175,6 +175,14 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
+        if (RenderOnly("bghub"))
+        {
+            // The Battlegrounds hub's tabs (OffscreenRenderer.BgHub.cs).
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderBgHubAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
         if (RenderOnly("cardpool"))
         {
             // The card pool panel and browser (CardPoolRender.cs), then Settings → Overlay at the pool's rows.
