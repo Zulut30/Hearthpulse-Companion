@@ -226,8 +226,8 @@ public sealed class OddsEstimateTests : IDisposable
     /// <summary>
     /// The WPF panel's size (AC6): two rows at most 64 high; the widest state (both skull chips, a cap's glyph by both
     /// ranges, the mark, two-digit ranges, in Russian) within the card's 420 (the old card reached 494) with its bottom
-    /// row whole on one line; only the mark, the skulls and the caps take the pointer; compact, the top row alone with the
-    /// red edge.
+    /// row whole on one line; only the mark, the skulls and the caps take the pointer; compact, the top row with the red
+    /// edge and the strip of damage and skulls, gone with none.
     /// </summary>
     [Fact]
     public void Wpf_panel_is_two_rows_and_its_widest_state_fits() => WpfThread.RunThemed(() =>
@@ -256,12 +256,55 @@ public sealed class OddsEstimateTests : IDisposable
         details.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         Assert.True(details.DesiredSize.Width + 26 <= 420, details.DesiredSize.ToString());
 
+        // Compact: the strip of glyphs and numbers instead of the worded row, every mark named, the card no taller.
         Hearthpulse.App.Overlay.MovablePanel.SetCompact(panel, true);
         var compact = Layout(panel, card);
         Assert.Equal(Visibility.Collapsed, details.Visibility);
-        Assert.InRange(compact.Height, 30, plain.Height - 14);
+        Assert.InRange(compact.Height, 40, 64);
+        Assert.InRange(compact.Width, 320, 420);
         Assert.Equal(Application.Current.FindResource("Negative"), card.BorderBrush);
+        var strip = new[] { "StripDealt", "StripKill", "StripLethal", "StripTaken" }.Select(n => (FrameworkElement)panel.FindName(n)).ToList();
+        Assert.Equal(Visibility.Visible, ((FrameworkElement)panel.FindName("Strip")).Visibility);
+        Assert.Equal(Visibility.Visible, ((FrameworkElement)panel.FindName("StripLine")).Visibility);
+        Assert.All(strip, m => Assert.Equal(Visibility.Visible, m.Visibility));
+        Assert.All(strip, m => Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(m)));
+        Assert.Equal(("Нанесёте 10–15", "Вы добиваете", "Вы погибнете", "Получите 12–15"),
+            (AutomationProperties.GetName(strip[0]), AutomationProperties.GetName(strip[1]), AutomationProperties.GetName(strip[2]), AutomationProperties.GetName(strip[3])));
+        Assert.Equal(model.OddsDamageLossTip, strip[3].ToolTip);
+
+        // No lethal either way: the damage alone.
+        Update(model, View(Widest() with { LethalDealt = 0, LethalTaken = 0 }, []));
+        Layout(panel, card);
+        Assert.Equal(new[] { Visibility.Visible, Visibility.Collapsed, Visibility.Collapsed, Visibility.Visible }, strip.Select(m => m.Visibility));
+
+        // A sure tie: no damage, no lethal, the top row alone.
+        Update(model, View(new CombatOdds(0, 1, 0, 0) { Runs = 4000 }, []));
+        var calm = Layout(panel, card);
+        Assert.Equal(Visibility.Collapsed, ((FrameworkElement)panel.FindName("StripLine")).Visibility);
+        Assert.InRange(calm.Height, 30, plain.Height - 14);
     });
+
+    /// <summary>
+    /// The compact look's strip (owner, 2026-12-03): the damage as numbers alone, the line only while damage or a kill
+    /// chance either way is there.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_compact_strip_has_bare_numbers_and_goes_with_nothing_to_show(bool wpf)
+    {
+        var model = Model(wpf, View(Widest(), []));
+        Assert.Equal(("10–15", "12–15"), ((string)model.OddsDealt, (string)model.OddsTaken));
+        Assert.True((bool)model.OddsCompactLine);
+
+        Update(model, View(Widest() with { LethalDealt = 0, LethalTaken = 0, DamageDealt = null }, []));
+        Assert.Equal(string.Empty, (string)model.OddsDealt);
+        Assert.True((bool)model.OddsCompactLine);
+
+        Update(model, View(new CombatOdds(0, 1, 0, 0) { Runs = 4000 }, []));
+        Assert.Equal((string.Empty, string.Empty), ((string)model.OddsDealt, (string)model.OddsTaken));
+        Assert.False((bool)model.OddsCompactLine);
+    }
 
     /// <summary>
     /// Everything at once, as the render's widest scene: a kill chance and a lethal risk, ranges up to the hero damage cap

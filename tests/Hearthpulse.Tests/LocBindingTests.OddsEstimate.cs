@@ -69,7 +69,7 @@ public sealed partial class LocBindingTests
     /// <summary>
     /// The Avalonia odds panel as the overlay shows it (AC6): two rows at most 64 high and at most 420 wide in its widest
     /// state; only the mark, the skull chips and the caps' glyphs take the pointer, the chips named for whose death they
-    /// count; compact (its tag's button), the top row alone with the red edge.
+    /// count; compact (its tag's button), the top row with the red edge and the strip of damage and skulls, gone with none.
     /// </summary>
     [Fact]
     public void Avalonia_odds_panel_is_two_rows_and_compact_keeps_the_top_row() => Headless.Run(OddsRows);
@@ -113,11 +113,29 @@ public sealed partial class LocBindingTests
             Assert.Equal(model.OddsNote, ToolTip.GetTip(panel.FindControl<Border>("DealtCap")!));
             Assert.Equal("Ничья " + OverlayFormat.Percent(0.324), panel.FindControl<TextBlock>("TieLine")!.Text);
 
+            // Compact: the strip of glyphs and numbers instead of the worded row, every mark named, the card no taller.
             view.GetVisualDescendants().OfType<MovablePanel>().Single(p => p.Id == "odds").ApplyLook(new PanelLook { Compact = true });
             var compact = OddsLayout(window, card);
             Assert.False(panel.FindControl<Grid>("Details")!.IsVisible);
-            Assert.InRange(compact.Height, 30, full.Height - 14);
+            Assert.InRange(compact.Height, 40, 64);
+            Assert.InRange(compact.Width, 320, 420);
             Assert.Contains("lethal", card.Classes);
+            var strip = new[] { "StripDealt", "StripKill", "StripLethal", "StripTaken" }.Select(n => panel.FindControl<Border>(n)!).ToList();
+            Assert.All(strip, m => Assert.True(m.IsEffectivelyVisible, m.Name));
+            Assert.All(strip, m => Assert.True(OverlayHit.GetInteractive(m), m.Name));
+            Assert.Equal(new[] { "Нанесёте 10–15", "Вы добиваете", "Вы погибнете", "Получите 12–15" }, strip.Select(m => AutomationProperties.GetName(m)));
+            Assert.Equal(model.OddsDamageLossTip, ToolTip.GetTip(strip[3]));
+
+            // No lethal either way: the damage alone.
+            OddsUpdate(model, widest with { LethalDealt = 0, LethalTaken = 0 }, []);
+            OddsLayout(window, card);
+            Assert.Equal(new[] { true, false, false, true }, strip.Select(m => m.IsEffectivelyVisible));
+
+            // A sure tie: no damage, no lethal, the top row alone.
+            OddsUpdate(model, new CombatOdds(0, 1, 0, 0) { Runs = 4000 }, []);
+            var calm = OddsLayout(window, card);
+            Assert.False(panel.FindControl<Grid>("StripLine")!.IsVisible);
+            Assert.InRange(calm.Height, 30, full.Height - 14);
         }
         finally
         {

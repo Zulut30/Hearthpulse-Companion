@@ -10,7 +10,8 @@ namespace Hearthpulse.UI.Overlay;
 
 /// <summary>
 /// The "odds" panel: two rows, the win and loss shares with the share bar between them, then the damage both ways with
-/// the tie share between. The mark for odds that are not exact, a "≈" after the loss share: effects that did not run
+/// the tie share between; compact, the second row is the damage and the kill chances alone, numbers with glyphs. The
+/// mark for odds that are not exact, a "≈" after the loss share: effects that did not run
 /// (<see cref="CombatOdds.Unsimulated"/>), values the player cannot see or the client has not given yet that the fight
 /// ran on an estimate of (<see cref="CombatOdds.Estimated"/>), or both. Its tooltip says which. The hero damage cap is a
 /// glyph by the damage it cuts, only while the damage shown reaches it (<see cref="CapReached"/>).
@@ -24,6 +25,9 @@ public sealed partial class OverlayViewModel
     private string _oddsTieShare = string.Empty;
     private string _oddsWinLine = string.Empty;
     private string _oddsLossLine = string.Empty;
+    private string _oddsDealt = string.Empty;
+    private string _oddsTaken = string.Empty;
+    private bool _oddsCompactLine;
     private bool _oddsDealtCapped;
     private bool _oddsTakenCapped;
     private bool _oddsWinGap;
@@ -40,6 +44,18 @@ public sealed partial class OverlayViewModel
 
     /// <summary>Under the loss share: the damage you take ("You take 9–17"), or "Loss" when no fight is lost.</summary>
     public string OddsLossLine { get => _oddsLossLine; private set => Set(ref _oddsLossLine, value); }
+
+    /// <summary>The damage you deal as numbers alone ("8–16"), empty without a won fight: the compact look's line.</summary>
+    public string OddsDealt { get => _oddsDealt; private set => Set(ref _oddsDealt, value); }
+
+    /// <summary>The damage you take as numbers alone (<see cref="OddsDealt"/>).</summary>
+    public string OddsTaken { get => _oddsTaken; private set => Set(ref _oddsTaken, value); }
+
+    /// <summary>
+    /// The compact look has a line under the shares: damage or a kill chance either way. Without any the compact panel
+    /// stays one row.
+    /// </summary>
+    public bool OddsCompactLine { get => _oddsCompactLine; private set => Set(ref _oddsCompactLine, value); }
 
     /// <summary>The hero damage cap cuts the damage you deal shown: the cap's glyph by it, the cap in its tooltip (<see cref="OddsNote"/>).</summary>
     public bool OddsDealtCapped { get => _oddsDealtCapped; private set => Set(ref _oddsDealtCapped, value); }
@@ -105,15 +121,18 @@ public sealed partial class OverlayViewModel
 
         // Damage as the range of 8 fights in 10 ("You deal 8–16"); without one the result's name, so colour is never the
         // only sign of which side is which.
-        OddsDamageWin = odds.DamageDealt is null ? string.Empty : Loc.F("Overlay.Odds.DamageDealt", CombatOddsText.Damage(odds.DamageDealt));
+        OddsDealt = CombatOddsText.Damage(odds.DamageDealt);
+        OddsTaken = CombatOddsText.Damage(odds.DamageTaken);
+        OddsDamageWin = OddsDealt.Length > 0 ? Loc.F("Overlay.Odds.DamageDealt", OddsDealt) : string.Empty;
         OddsDamageWinTip = CombatOddsText.DamageTip(odds.DamageDealt, dealt: true);
-        OddsDamageLoss = odds.DamageTaken is null ? string.Empty : Loc.F("Overlay.Odds.DamageTaken", CombatOddsText.Damage(odds.DamageTaken));
+        OddsDamageLoss = OddsTaken.Length > 0 ? Loc.F("Overlay.Odds.DamageTaken", OddsTaken) : string.Empty;
         OddsDamageLossTip = CombatOddsText.DamageTip(odds.DamageTaken, dealt: false);
         OddsWinLine = OddsDamageWin.Length > 0 ? OddsDamageWin : Loc.T("Overlay.Odds.Win");
         OddsLossLine = OddsDamageLoss.Length > 0 ? OddsDamageLoss : Loc.T("Overlay.Odds.Loss");
         OddsLethal = odds.LethalTaken is > 0 and var lethal ? OddsPercent(lethal, odds.Runs) : string.Empty;
         OddsKill = odds.LethalDealt is > 0 and var kill ? OddsPercent(kill, odds.Runs) : string.Empty;
         LethalDanger = OddsLethal.Length > 0;
+        OddsCompactLine = OddsDealt.Length > 0 || OddsTaken.Length > 0 || OddsKill.Length > 0 || LethalDanger;
     }
 
     private void UpdateOddsEstimate(CombatOdds odds, IReadOnlyList<EstimatedItem> estimates)

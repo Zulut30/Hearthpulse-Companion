@@ -9,7 +9,8 @@
          (effects not simulated or values estimated, named in its tooltip); under them the damage you deal (8 fights in 10)
          with the cap's glyph while the hero damage cap cuts it and a skull chip with the share of fights that kill the
          opponent, the tie share, and the damage you take with its cap's glyph and the share of fights that kill you. A red
-         edge while the fight can kill the player. Compact: the top row only. 320 to 420 wide. The bar grows in from the left
+         edge while the fight can kill the player. Compact: the top row, under it a strip of glyphs and numbers (damage
+         both ways and the skull shares) while any is there. 320 to 420 wide. The bar grows in from the left
          once per fight (OddsPanel.Fight). DataContext: OverlayViewModel (inherited). Tokens only. Same tree as the WPF
          OddsPanel.xaml. -->
     <UserControl.Resources>
@@ -61,9 +62,38 @@
         <Style Selector="Grid.details">
             <Setter Property="Margin" Value="0,4,0,0" />
         </Style>
-        <!-- The compact panel keeps the top row; the skulls and the cap go with the bottom one, the red edge stays -->
+        <!-- The compact panel keeps the top row and swaps the worded bottom row for the strip; the red edge stays -->
         <Style Selector="o|MovablePanel.compact Grid.details">
             <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="Border.strip">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
+        <Style Selector="o|MovablePanel.compact Border.strip">
+            <Setter Property="IsVisible" Value="True" />
+        </Style>
+        <Style Selector="TextBlock.stripNumber">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+            <Setter Property="LineHeight" Value="18" />
+            <Setter Property="Margin" Value="3,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontFeatures">
+                <FontFeatureCollection>
+                    <FontFeature Tag="tnum" Value="1" />
+                </FontFeatureCollection>
+            </Setter>
+        </Style>
+        <Style Selector="TextBlock.icon.stripGlyph">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeTitle}" />
+            <Setter Property="LineHeight" Value="18" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.stripMark">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="ToolTip.ShowDelay" Value="250" />
         </Style>
         <!-- Red edge while the fight can kill the player -->
         <Style Selector="Border.lethal">
@@ -136,6 +166,44 @@
                     </Border>
                 </StackPanel>
             </Grid>
+            <!-- Compact: the damage you deal and the kill chance under the win share, the lethal risk and the damage you take
+                 under the loss share, damage at the outer edges; each shown while it is there, the strip gone with none -->
+            <Border x:Name="Strip" Classes="strip">
+                <Grid x:Name="StripLine" Margin="0,2,0,0" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding OddsCompactLine}">
+                    <StackPanel Orientation="Horizontal">
+                        <Border x:Name="StripDealt" Classes="stripMark" Margin="0,0,12,0" ToolTip.Tip="{Binding OddsDamageWinTip}" AutomationProperties.Name="{Binding OddsDamageWin}"
+                                o:OverlayHit.Interactive="True" IsVisible="{Binding OddsDealt, Converter={StaticResource Truthy}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xF04E5;" Classes="icon stripGlyph" Foreground="{StaticResource Positive}" />
+                                <TextBlock Text="{Binding OddsDealt}" Classes="stripNumber" Foreground="{StaticResource Positive}" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="StripKill" Classes="stripMark" ToolTip.Tip="{i:Loc Overlay.Odds.KillTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.KillLabel}"
+                                o:OverlayHit.Interactive="True" IsVisible="{Binding OddsKill, Converter={StaticResource Truthy}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xF068C;" Classes="icon stripGlyph" Foreground="{StaticResource Positive}" />
+                                <TextBlock Text="{Binding OddsKill}" Classes="stripNumber" Foreground="{StaticResource Positive}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal">
+                        <Border x:Name="StripLethal" Classes="stripMark" ToolTip.Tip="{i:Loc Overlay.Odds.LethalTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.LethalLabel}"
+                                o:OverlayHit.Interactive="True" IsVisible="{Binding OddsLethal, Converter={StaticResource Truthy}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xF068C;" Classes="icon stripGlyph" Foreground="{StaticResource Negative}" />
+                                <TextBlock Text="{Binding OddsLethal}" Classes="stripNumber" Foreground="{StaticResource Negative}" />
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="StripTaken" Classes="stripMark" Margin="12,0,0,0" ToolTip.Tip="{Binding OddsDamageLossTip}" AutomationProperties.Name="{Binding OddsDamageLoss}"
+                                o:OverlayHit.Interactive="True" IsVisible="{Binding OddsTaken, Converter={StaticResource Truthy}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xF02D4;" Classes="icon stripGlyph" Foreground="{StaticResource Negative}" />
+                                <TextBlock Text="{Binding OddsTaken}" Classes="stripNumber" Foreground="{StaticResource Negative}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </Border>
         </StackPanel>
     </Border>
 </UserControl>

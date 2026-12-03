@@ -7,8 +7,8 @@ namespace Hearthpulse.App;
 
 /// <summary>
 /// Render-check scenes of the combat odds panel (win/tie/loss, hero damage and lethal on a made-up fight; the compact
-/// panel with its top row only), the counters card with its move grip on two made-up counters (<c>overlay-bg-counters-grip</c>)
-/// and the Battlegrounds bar over it: five lobby tribes, four fights, then the tier 3 list
+/// panel's strip with lethal both ways and with none), the counters card with its move grip on two made-up counters
+/// (<c>overlay-bg-counters-grip</c>) and the Battlegrounds bar over it: five lobby tribes, four fights, then the tier 3 list
 /// with its tribe filter (<c>overlay-bar-browser</c>). Then the Battlegrounds card preview (DevRender.CardZoom.cs).
 /// </summary>
 public partial class App
@@ -52,6 +52,10 @@ public partial class App
                 {
                     await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-odds-compact.png"), 1920, 1080, 0);
                     SaveScaled(full, Path.Combine(folder, "overlay-odds-compact-panel.png"));
+                    // Compact on the plain fight with no lethal either way: the damage alone on the strip.
+                    _overlayViewModel.Update(snapshot with { Battlegrounds = BarScene() with { CombatOdds = Calm(BarScene().CombatOdds!) } }, _cards, _settings, null);
+                    await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-odds-compact-calm.png"), 1920, 1080, 0);
+                    SaveScaled(full, Path.Combine(folder, "overlay-odds-compact-calm-panel.png"));
                 }
                 finally
                 {
@@ -111,6 +115,9 @@ public partial class App
         DamageDealt = new Core.Battlegrounds.DamageSpread(13, 10, 15, 15, [1]),
         DamageTaken = new Core.Battlegrounds.DamageSpread(14, 12, 15, 15, [1]),
     };
+
+    /// <summary>The odds with no lethal either way, the damage left as simulated.</summary>
+    private static Core.Battlegrounds.CombatOdds Calm(Core.Battlegrounds.CombatOdds odds) => odds with { LethalDealt = null, LethalTaken = null };
 
     /// <summary>Two made-up Battlegrounds counters, named after their cards, both shown in the Auto mode.</summary>
     private static List<Core.Tracking.Counters.CounterView> GripCounters(Core.Cards.CardDb cards) =>
