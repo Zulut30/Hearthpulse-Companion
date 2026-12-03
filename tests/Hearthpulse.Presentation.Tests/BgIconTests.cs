@@ -41,7 +41,14 @@ public sealed class BgIconTests
                 var icon = Laid(new BgIcon { Tribe = tribe, Size = size });
                 Assert.Equal(new Size(size, size), icon.DesiredSize);
                 Assert.Equal(BgIconSet.Name("tribe", tribe), AutomationProperties.GetName(icon));
-                if (BgIconSet.Tribe(tribe)!.PathData is not null)
+                var shape = BgIconSet.Tribe(tribe)!;
+                if (shape.Picture is not null)
+                {
+                    var picture = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(Assert.IsType<Image>(icon.Child).Source);
+                    Assert.Same(BgIcons.Picture(shape.Picture), picture);
+                    Assert.Equal((96, 96), (picture.PixelWidth, picture.PixelHeight));
+                }
+                else if (shape.PathData is not null)
                 {
                     Assert.NotNull(Assert.IsType<GoldGlyph>(icon.Child).Glyph);
                 }
@@ -69,10 +76,8 @@ public sealed class BgIconTests
             for (var tier = 1; tier <= BgIconSet.MaxTier; tier++)
             {
                 var icon = Laid(new BgIcon { Tier = tier, Size = size });
-                Assert.Equal(new Size(Math.Round(size * 20 / 24), size), icon.DesiredSize);
-                var shield = Assert.IsType<Grid>(icon.Child);
-                Assert.Same(app.FindResource("AccentDeep"), Assert.IsType<ShapePath>(shield.Children[0]).Stroke);
-                Assert.Equal(tier.ToString(CultureInfo.InvariantCulture), Assert.IsType<TextBlock>(shield.Children[1]).Text);
+                Assert.Equal(new Size(BgIconSet.TierWidth(size), size), icon.DesiredSize);
+                Assert.Equal(tier, Assert.IsType<TavernTierShield>(icon.Child).Tier);
                 Assert.Equal(BgIconSet.Name("tier", tier.ToString(CultureInfo.InvariantCulture)), AutomationProperties.GetName(icon));
             }
         }
@@ -97,14 +102,15 @@ public sealed class BgIconTests
     public void Wpf_medallions_and_medals_have_their_sizes_states_and_names() => WpfThread.RunThemed(() =>
     {
         var app = Application.Current;
-        foreach (var (size, glyph) in new[] { (24.0, 16.0), (28.0, 18.0) })
+        // A picture fills the plate inside its 1-unit rim; a glyph (Aberration) keeps its margin.
+        foreach (var (tribe, size, inner) in new[] { ("DRAGON", 24.0, 22.0), ("DRAGON", 28.0, 26.0), ("ABERRATION", 24.0, 16.0), ("ABERRATION", 28.0, 18.0) })
         {
-            var medallion = Laid(new TribeMedallion { Tribe = "DRAGON", Size = size });
+            var medallion = Laid(new TribeMedallion { Tribe = tribe, Size = size });
             Assert.Equal(new Size(size, size), medallion.DesiredSize);
             var icon = Assert.IsType<BgIcon>(medallion.Child);
-            Assert.Equal(glyph, icon.Size);
+            Assert.Equal(inner, icon.Size);
             Assert.False(icon.Muted);
-            Assert.Equal(BgIconSet.Name("tribe", "DRAGON"), AutomationProperties.GetName(medallion));
+            Assert.Equal(BgIconSet.Name("tribe", tribe), AutomationProperties.GetName(medallion));
         }
 
         var missing = Laid(new TribeMedallion { Tribe = "DRAGON", Missing = true });
@@ -138,8 +144,8 @@ public sealed class BgIconTests
     /// <summary>
     /// Review U0 m3-m5, QA U0 Q3-Q4: the words follow a language switch while the icon is in a window and stop once it
     /// leaves; the icon takes the mouse over its whole box, between a ring's strokes too; an icon that draws nothing, or a
-    /// medal with no data at all, is no element of the automation tree; the tier number is 14 on the leaderboard's shield
-    /// (31) and 10 on a minion's (19), raised 2 over the point.
+    /// medal with no data at all, is no element of the automation tree; the tier shield keeps its picture's aspect on the
+    /// leaderboard (31) and on a minion (19), and the picture is the 120 px one cut for scale 1.6.
     /// </summary>
     [Fact]
     public void Wpf_icons_follow_the_language_take_the_mouse_and_stay_out_of_the_tree_when_empty() => WpfThread.RunThemed(() =>
@@ -193,12 +199,14 @@ public sealed class BgIconTests
         Assert.False(Element(Laid(new TribeMedallion { Tribe = "TOTEM" })));
         Assert.False(Element(Laid(new TierMark { Size = TierMarkSize.Medium })));
 
-        foreach (var (height, key, size) in new[] { (31.0, "FontSizeLead", 14.0), (19.0, "FontSizeMicro", 10.0) })
+        foreach (var (height, width) in new[] { (31.0, 29.0), (19.0, 18.0) })
         {
-            var number = Assert.IsType<TextBlock>(Assert.IsType<Grid>(Laid(new BgIcon { Tier = 3, Size = height }).Child).Children[1]);
-            Assert.Equal((size, size), ((double)app.FindResource(key), number.FontSize));
-            Assert.Equal(new Thickness(0, 0, 0, 2), number.Margin);
+            var shield = Assert.IsType<TavernTierShield>(Laid(new BgIcon { Tier = 3, Size = height }).Child);
+            Assert.Equal((width, height), (shield.Width, shield.Height));
         }
+
+        var plate = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(BgIcons.Picture(BgIconSet.TierPicture));
+        Assert.Equal((111, 120), (plate.PixelWidth, plate.PixelHeight));
     });
 
     /// <summary>The keyword colours are the game's: no preset of the WPF theme engine moves them, nor the triple glow.</summary>

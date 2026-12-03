@@ -419,7 +419,7 @@ public sealed class BgBadgesTests
     }
 
     /// <summary>
-    /// The WPF badge layer with data (AC2): beside each tile still in, the player's own too, the tier shield 26 x 31 with
+    /// The WPF badge layer with data (AC2): beside each tile still in, the player's own too, the tier shield 31 high with
     /// its number and, where a tribe is known, the medallion 28 four units right of it, both centred on the tile within 2
     /// units in solo and in Duos; no words on the screen (the tribe's are the medallion's name), a stale tribe faded, the
     /// mouse never taken.
@@ -448,7 +448,8 @@ public sealed class BgBadgesTests
                 var (top, height) = WpfGeometry.Tile(badge.Place - 1, 1080, settings, duos);
                 var centre = top + (height / 2);
                 var shield = Descendants<Hearthpulse.App.Overlay.BgIcon>(item).Single(i => i.Name == "Tier");
-                Assert.Equal((badge.Tier, 26.0, 31.0), (shield.Tier, shield.ActualWidth, shield.ActualHeight));
+                Assert.Equal((badge.Tier, Hearthpulse.App.Overlay.BgIconSet.TierWidth(31), 31.0), (shield.Tier, shield.ActualWidth, shield.ActualHeight));
+                Assert.Equal(badge.Tier, Assert.IsType<Hearthpulse.App.Overlay.TavernTierShield>(shield.Child).Tier);
                 Assert.InRange(Middle(shield, layer), centre - 2, centre + 2);
                 Assert.Equal(Loc.F("Overlay.BgIcon.Tier", badge.Tier), System.Windows.Automation.AutomationProperties.GetName(shield));
 
@@ -463,9 +464,8 @@ public sealed class BgBadgesTests
                     Assert.Equal(0.6, medallion.Opacity);
                 }
 
-                // On the screen only the tier's number: no "Tavern", no tribe or count in words.
-                Assert.Equal([badge.Tier.ToString(System.Globalization.CultureInfo.InvariantCulture)],
-                    Descendants<TextBlock>(item).Where(t => Visible(t, item)).Select(t => t.Text));
+                // On the screen only the tier's number, drawn on the shield: no "Tavern", no tribe or count in words.
+                Assert.Empty(Descendants<TextBlock>(item).Where(t => Visible(t, item)).Select(t => t.Text));
             }
         }
 

@@ -44,6 +44,8 @@
     <Resource Include="Assets\mana-gem.png" />
     <!-- Battlegrounds keyword effects (c) Blizzard Entertainment, via hearthstone.wiki.gg, cut by tools/bgtokens/cut_keyword_effects.py -->
     <Resource Include="Assets\BgKeywords\*.png" />
+    <!-- Battlegrounds tribe and tavern tier pictures (c) Blizzard Entertainment, via hearthstone.wiki.gg, cut by tools/bgicons/cut_bg_icons.py -->
+    <Resource Include="Assets\BgIcons\*.png" />
     <!-- Montserrat: SIL Open Font License 1.1. Material Design Icons: Pictogrammers (Apache 2.0). -->
     <Resource Include="Assets\Fonts\*.ttf" />
     <!-- The theme source is also kept as text so other colour themes can be built from it at runtime. -->

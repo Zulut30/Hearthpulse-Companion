@@ -137,7 +137,11 @@
                                 <ColumnDefinition Width="Auto" MinWidth="28" SharedSizeGroup="CounterValue" />
                                 <ColumnDefinition Width="22" />
                             </Grid.ColumnDefinitions>
-                            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" i:CardArt.Portrait="{Binding IconCardId}" />
+                            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" />
+                            <!-- The counter mark until the art arrives, and for good when it has none (offline, no file) -->
+                            <TextBlock Text="&#xF0199;" Classes="icon" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border Width="20" Height="20" CornerRadius="10" i:CardArt.Portrait="{Binding IconCardId}" />
                             <Ellipse Width="20" Height="20" Stroke="{StaticResource OverlayBorder}" StrokeThickness="1" />
                             <StackPanel Grid.Column="1" Margin="7,0,8,0" VerticalAlignment="Center">
                                 <!-- A long name (Russian above all) takes a second line instead of an ellipsis; the tooltip repeats it -->
@@ -189,7 +193,13 @@
                 <Button Classes="bare" Focusable="False" AutomationProperties.Name="{Binding Title}"
                         Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).ToggleBgCounter}" CommandParameter="{Binding Id}">
                     <Grid ColumnDefinitions="Auto,Auto" Margin="5,4,28,4">
-                        <Border Width="26" Height="26" CornerRadius="13" Background="{StaticResource Surface3}" VerticalAlignment="Center" i:CardArt.Portrait="{Binding IconCardId}" />
+                        <Grid Width="26" Height="26" VerticalAlignment="Center">
+                            <Border CornerRadius="13" Background="{StaticResource Surface3}" />
+                            <!-- The counter mark until the art arrives, and for good when it has none (offline, no file) -->
+                            <TextBlock Text="&#xF0199;" Classes="icon" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            <Border CornerRadius="13" i:CardArt.Portrait="{Binding IconCardId}" />
+                        </Grid>
                         <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Title}" FontSize="10.5" Foreground="{StaticResource Muted}" MaxWidth="112" TextWrapping="Wrap" MaxLines="2"
                                        LineHeight="13" TextTrimming="CharacterEllipsis" />

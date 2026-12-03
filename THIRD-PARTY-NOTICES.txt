@@ -143,6 +143,28 @@ the effects on the lobby popup's minion tokens, are cut by tools/bgtokens/cut_ke
   poison.png         https://hearthstone.wiki.gg/wiki/File:Poison.png
 Used by the owner's decision of 2026-12-03 against legal finding LEGAL-2026-12-02 2a.
 
+Battlegrounds tribe and tavern tier pictures (Assets/BgIcons), the tribe icons and tier shields of the Battlegrounds
+overlay, are cut by tools/bgicons/cut_bg_icons.py from these files, (c) Blizzard Entertainment, via hearthstone.wiki.gg,
+downloaded 2026-12-03:
+  tribe-beast.png       https://hearthstone.wiki.gg/wiki/File:Beast_static.png
+  tribe-demon.png       https://hearthstone.wiki.gg/wiki/File:Demon_static.png
+  tribe-dragon.png      https://hearthstone.wiki.gg/wiki/File:Dragon_static.png
+  tribe-elemental.png   https://hearthstone.wiki.gg/wiki/File:Elemental_static.png
+  tribe-mechanical.png  https://hearthstone.wiki.gg/wiki/File:Mech_static.png
+  tribe-murloc.png      https://hearthstone.wiki.gg/wiki/File:Murloc_static.png
+  tribe-naga.png        https://hearthstone.wiki.gg/wiki/File:Naga_static.png
+  tribe-pirate.png      https://hearthstone.wiki.gg/wiki/File:Pirate_static.png
+  tribe-quilboar.png    https://hearthstone.wiki.gg/wiki/File:Quilboar_static.png
+  tribe-undead.png      https://hearthstone.wiki.gg/wiki/File:Undead_static.png
+  tier-shield.png       the tier shield of these Battlegrounds card renders:
+                        https://hearthstone.wiki.gg/wiki/File:BG20_100_Battlegrounds.png
+                        https://hearthstone.wiki.gg/wiki/File:BG21_015_Battlegrounds.png
+                        https://hearthstone.wiki.gg/wiki/File:BG23_004_Battlegrounds.png
+                        https://hearthstone.wiki.gg/wiki/File:BG24_018_Battlegrounds.png
+                        https://hearthstone.wiki.gg/wiki/File:BG21_004_Battlegrounds.png
+Used by the owner's decision of 2026-12-03 (task TASK-2026-12-03-bg-hub-icons-reconnect: the decision on the keyword
+effects, taken for the tribe and tier icons too).
+
 ==============================================================================
 MIT License - Avalonia
 ==============================================================================
