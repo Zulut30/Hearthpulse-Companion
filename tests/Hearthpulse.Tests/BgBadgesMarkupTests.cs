@@ -69,8 +69,8 @@ public sealed class BgBadgesMarkupTests
         // Each effect shows on its own keyword's flag and on no other (a swapped pair of bindings fails here).
         foreach (var (effect, keyword) in new[]
                  {
-                     ("TauntShield", "Taunt"), ("ShieldBubble", "DivineShield"), ("WindSwirls", "Windfury"), ("MegaSwirls", "MegaWindfury"),
-                     ("RebornHaze", "Reborn"), ("PoisonDrop", "Poisonous"), ("VenomDrop", "Venomous"), ("StealthVeil", "Stealth"),
+                     ("TauntShield", "Taunt"), ("ShieldBubble", "DivineShield"), ("WindGusts", "Windfury"), ("MegaGusts", "MegaWindfury"),
+                     ("RebornRing", "Reborn"), ("PoisonVial", "Poisonous"), ("VenomVial", "Venomous"), ("StealthMist", "Stealth"),
                  })
         {
             var shown = Assert.Single(elements, e => NameOf(e) == effect).Attributes().Single(a => a.Name.LocalName is "Visibility" or "IsVisible").Value;

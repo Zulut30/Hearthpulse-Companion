@@ -15,65 +15,42 @@
                 <ResourceInclude Source="avares://Hearthpulse.UI/Overlay/OverlayPanels.axaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- Windfury: a curl of air on each side of a token, its tail down the portrait's rim and the curl over it (14 x 24);
-                 Mega-Windfury: two curls a side (14 x 48) and a sparkle. Same geometry as LobbyPopupPanel.xaml -->
-            <StreamGeometry x:Key="WindCurl">M5.5,23 C3,20 2.5,15 2.5,8 A4.5,4.5 0 0 1 11.5,8 A3.3,3.3 0 0 1 5.67,10.12</StreamGeometry>
-            <StreamGeometry x:Key="WindCurlPair">M5.5,23 C3,20 2.5,15 2.5,8 A4.5,4.5 0 0 1 11.5,8 A3.3,3.3 0 0 1 5.67,10.12 M5.5,47 C3,44 2.5,39 2.5,32 A4.5,4.5 0 0 1 11.5,32 A3.3,3.3 0 0 1 5.67,34.12</StreamGeometry>
+            <!-- Windfury (the wiki has no picture of it): a gust of air sweeping round the portrait on each side, turning the
+                 same way, a thin tail growing to its head; Mega-Windfury adds a second, inner gust a side. Pale with a thin
+                 Ink edge, so it reads over any portrait. Same geometry as LobbyPopupPanel.xaml -->
+            <StreamGeometry x:Key="WindGust">M22.4,70.9 L19.5,69.2 L16.7,67.1 L14.0,64.8 L11.5,62.1 L9.1,59.1 L7.0,55.7 L5.1,52.1 L3.6,48.1 L2.5,44.0 L1.9,39.6 L1.8,35.2 L2.4,30.9 L3.7,26.8 L6.0,23.1 L9.1,20.2 L13.1,18.5 L11.3,21.6 L9.8,24.9 L8.6,28.5 L7.7,32.1 L7.2,35.9 L7.0,39.7 L7.1,43.5 L7.6,47.3 L8.5,51.0 L9.6,54.5 L11.1,57.9 L12.8,61.1 L14.9,64.0 L17.2,66.6 L19.7,68.9 Z M49.6,9.1 L52.5,10.8 L55.3,12.9 L58.0,15.2 L60.5,17.9 L62.9,20.9 L65.0,24.3 L66.9,27.9 L68.4,31.9 L69.5,36.0 L70.1,40.4 L70.2,44.8 L69.6,49.1 L68.3,53.2 L66.0,56.9 L62.9,59.8 L58.9,61.5 L60.7,58.4 L62.2,55.1 L63.4,51.5 L64.3,47.9 L64.8,44.1 L65.0,40.3 L64.9,36.5 L64.4,32.7 L63.5,29.0 L62.4,25.5 L60.9,22.1 L59.2,18.9 L57.1,16.0 L54.8,13.4 L52.3,11.1 Z</StreamGeometry>
+            <StreamGeometry x:Key="WindGustInner">M19.5,57.7 L18.3,56.1 L17.2,54.5 L16.0,52.8 L14.9,51.0 L13.9,49.1 L12.9,47.1 L12.1,44.9 L11.4,42.7 L10.9,40.3 L10.6,37.9 L10.6,35.5 L10.9,33.1 L11.6,30.9 L12.9,28.8 L14.8,27.2 L17.4,26.2 L16.6,28.1 L16.0,30.0 L15.4,32.0 L15.0,34.0 L14.7,36.1 L14.5,38.2 L14.5,40.3 L14.6,42.4 L14.8,44.5 L15.1,46.5 L15.6,48.6 L16.1,50.5 L16.8,52.4 L17.6,54.3 L18.5,56.0 Z M52.5,22.3 L53.7,23.9 L54.8,25.5 L56.0,27.2 L57.1,29.0 L58.1,30.9 L59.1,32.9 L59.9,35.1 L60.6,37.3 L61.1,39.7 L61.4,42.1 L61.4,44.5 L61.1,46.9 L60.4,49.1 L59.1,51.2 L57.2,52.8 L54.6,53.8 L55.4,51.9 L56.0,50.0 L56.6,48.0 L57.0,46.0 L57.3,43.9 L57.5,41.8 L57.5,39.7 L57.4,37.6 L57.2,35.5 L56.9,33.5 L56.4,31.4 L55.9,29.5 L55.2,27.6 L54.4,25.7 L53.5,24.0 Z</StreamGeometry>
 
             <!-- A minion of the last seen board (design 1.4): a 72 x 92 cell with 2 between cells (7 x 72 + 6 x 2 fill the plate's
-                 516), bottom up Taunt's stone shield, the portrait (a golden minion: a solid TierS rim), Reborn's haze, Stealth's
-                 veil, the Divine Shield bubble, the curls of Windfury or Mega-Windfury, then the tier shield, the poison drop
-                 (hollow: Venomous), attack and health -->
+                 516), bottom up Taunt's stone shield, the portrait (a golden minion: a solid TierS rim), Stealth's mist, Reborn's
+                 spectral ring, the Divine Shield bubble, Windfury's gusts, then the tier shield, the poison vial (Poisonous or
+                 Venomous, as the game shows both), attack and health. The effects are the game's own pictures
+                 (TokenEffects), each over the whole cell and scaled with the high quality filter; the portrait keeps the default
+                 one, which stays sharper at the popup's scale 0.7 -->
             <DataTemplate x:Key="PopupMinionTemplate" x:DataType="o:LobbyMinion">
                 <Panel Name="Token" Width="72" Height="92" Margin="1,0" AutomationProperties.Name="{Binding Spoken}">
-                    <Path Name="TauntShield" Width="70" Height="86" Stretch="Fill" HorizontalAlignment="Center" VerticalAlignment="Top" Data="M4,14 Q4,4 14,4 H56 Q66,4 66,14 V52 Q66,70 35,84 Q4,70 4,52 Z"
-                          Fill="{StaticResource KeywordTauntFill}" Stroke="{StaticResource KeywordTaunt}" StrokeThickness="2" IsVisible="{Binding Taunt}" />
+                    <Image Name="TauntShield" Classes="tokenEffect" Source="{x:Static o:TokenEffects.Taunt}" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding Taunt}" />
                     <Border Classes="popupRing" Classes.golden="{Binding Golden}" Width="60" Height="72" CornerRadius="30" HorizontalAlignment="Center" VerticalAlignment="Top"
                             Margin="0,4,0,0" Background="{StaticResource Surface4}" Padding="1.5">
                         <Border CornerRadius="28.5" ClipToBounds="True" i:CardArt.Portrait="{Binding CardId}" />
                     </Border>
-                    <Rectangle Name="RebornHaze" Width="60" Height="72" RadiusX="30" RadiusY="30" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0"
-                               Fill="{StaticResource KeywordRebornWash}" Stroke="{StaticResource KeywordReborn}" StrokeThickness="1.5" StrokeDashArray="3,2"
-                               IsVisible="{Binding Reborn}" />
-                    <Rectangle Name="StealthVeil" Width="60" Height="72" RadiusX="30" RadiusY="30" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,4,0,0"
-                               Fill="{StaticResource KeywordStealthVeil}" Stroke="{StaticResource KeywordStealth}" StrokeThickness="1.5" StrokeDashArray="1,2"
-                               IsVisible="{Binding Stealth}" />
-                    <!-- Divine Shield: a glass bubble 68 x 80 around the 60 x 72 portrait, gold thickening toward its thin bright edge, a
-                         glint arcing over its top left and a spark at its bottom right. A golden minion's rim hugs the portrait, solid,
-                         without glass or glint -->
-                    <Panel Name="ShieldBubble" IsVisible="{Binding DivineShield}">
-                        <Ellipse Width="68" Height="80" HorizontalAlignment="Center" VerticalAlignment="Top"
-                                 Fill="{StaticResource KeywordShieldFill}" Stroke="{StaticResource KeywordShield}" StrokeThickness="1.5" />
-                        <Path HorizontalAlignment="Left" VerticalAlignment="Top" Data="M8.75,28.03 A29,35 0 0 1 33.47,5.13" Stroke="{StaticResource KeywordShieldGlint}"
-                              StrokeThickness="3" StrokeLineCap="Round" />
-                        <Ellipse Width="4" Height="4" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="52,60,0,0" Fill="{StaticResource KeywordShieldGlint}" />
-                    </Panel>
-                    <Panel Name="WindSwirls" Height="24" VerticalAlignment="Top" Margin="0,24,0,0" IsVisible="{Binding Windfury}">
-                        <Path Classes="windEdge" Data="{StaticResource WindCurl}" />
-                        <Path Classes="windLine" Data="{StaticResource WindCurl}" />
-                        <Panel Classes="windMirror">
-                            <Path Classes="windEdge" Data="{StaticResource WindCurl}" />
-                            <Path Classes="windLine" Data="{StaticResource WindCurl}" />
-                        </Panel>
-                    </Panel>
-                    <Panel Name="MegaSwirls" IsVisible="{Binding MegaWindfury}">
-                        <Panel Height="48" VerticalAlignment="Top" Margin="0,16,0,0">
-                            <Path Classes="windEdge" Data="{StaticResource WindCurlPair}" />
-                            <Path Classes="windLine" Data="{StaticResource WindCurlPair}" />
-                            <Panel Classes="windMirror">
-                                <Path Classes="windEdge" Data="{StaticResource WindCurlPair}" />
-                                <Path Classes="windLine" Data="{StaticResource WindCurlPair}" />
-                            </Panel>
-                        </Panel>
-                        <Path Name="MegaSpark" Width="14" Height="14" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,1,1,0"
-                              Data="M7,0 Q8,6 14,7 Q8,8 7,14 Q6,8 0,7 Q6,6 7,0 Z" Fill="{StaticResource KeywordWindfury}" Stroke="{StaticResource Ink}" StrokeThickness="1"
-                              StrokeJoin="Round" />
+                    <Image Name="StealthMist" Classes="tokenEffect" Source="{x:Static o:TokenEffects.Stealth}" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding Stealth}" />
+                    <Image Name="RebornRing" Classes="tokenEffect" Source="{x:Static o:TokenEffects.Reborn}" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding Reborn}" />
+                    <Image Name="ShieldBubble" Classes="tokenEffect" Source="{x:Static o:TokenEffects.DivineShield}" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding DivineShield}" />
+                    <Path Name="WindGusts" Classes="windGust" Data="{StaticResource WindGust}" IsVisible="{Binding Windfury}" />
+                    <Panel Name="MegaGusts" IsVisible="{Binding MegaWindfury}">
+                        <Path Classes="windGust" Data="{StaticResource WindGust}" />
+                        <Path Classes="windGust" Data="{StaticResource WindGustInner}" />
                     </Panel>
                     <o:BgIcon Tier="{Binding Tier}" Size="19" HorizontalAlignment="Left" VerticalAlignment="Top" />
-                    <Path Name="PoisonDrop" Width="14" Height="18" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2" Data="M7,0 C7,0 14,9 14,12 A7,6 0 1 1 0,12 C0,9 7,0 7,0 Z"
-                          Fill="{StaticResource KeywordPoison}" Stroke="{StaticResource Ink}" StrokeThickness="1.5" IsVisible="{Binding Poisonous}" />
-                    <Path Name="VenomDrop" Width="14" Height="18" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,2" Data="M7,0 C7,0 14,9 14,12 A7,6 0 1 1 0,12 C0,9 7,0 7,0 Z"
-                          Fill="{DynamicResource OverlayBadgeShade}" Stroke="{StaticResource KeywordPoison}" StrokeThickness="2" IsVisible="{Binding Venomous}" />
+                    <Image Name="PoisonVial" Classes="tokenVial" Source="{x:Static o:TokenEffects.Poison}" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding Poisonous}" />
+                    <Image Name="VenomVial" Classes="tokenVial" Source="{x:Static o:TokenEffects.Poison}" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           IsVisible="{Binding Venomous}" />
                     <Border Name="AttackBadge" HorizontalAlignment="Left" VerticalAlignment="Bottom" MinWidth="22" Height="22" CornerRadius="11" Padding="4,0"
                             Background="{DynamicResource OverlayBadgeShade}" BorderBrush="{StaticResource TierS}" BorderThickness="1">
                         <TextBlock Classes="num" Text="{Binding Attack}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" Foreground="{StaticResource TierS}"
@@ -98,27 +75,28 @@
             <Setter Property="BorderBrush" Value="{StaticResource TierS}" />
             <Setter Property="BorderThickness" Value="2.5" />
         </Style>
-        <!-- A Windfury curl is drawn twice, a dark Ink edge under the pale line, so it reads over any portrait at any overlay
-             scale; the right side mirrors the left -->
-        <Style Selector="Path.windEdge">
-            <Setter Property="Width" Value="14" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
+        <!-- A keyword effect over the whole token cell -->
+        <Style Selector="Image.tokenEffect">
+            <Setter Property="Width" Value="72" />
+            <Setter Property="Height" Value="92" />
+            <Setter Property="Stretch" Value="Fill" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <!-- Poisonous and Venomous: the game's poison vial under the portrait, the same for both -->
+        <Style Selector="Image.tokenVial">
+            <Setter Property="Width" Value="15" />
+            <Setter Property="Height" Value="20" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Margin" Value="0,0,0,1" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+        </Style>
+        <Style Selector="Path.windGust">
+            <Setter Property="Fill" Value="{StaticResource KeywordWindfury}" />
             <Setter Property="Stroke" Value="{StaticResource Ink}" />
-            <Setter Property="StrokeThickness" Value="4.5" />
-            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeThickness" Value="0.8" />
             <Setter Property="StrokeJoin" Value="Round" />
-        </Style>
-        <Style Selector="Path.windLine">
-            <Setter Property="Width" Value="14" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Stroke" Value="{StaticResource KeywordWindfury}" />
-            <Setter Property="StrokeThickness" Value="2.5" />
-            <Setter Property="StrokeLineCap" Value="Round" />
-            <Setter Property="StrokeJoin" Value="Round" />
-        </Style>
-        <Style Selector="Panel.windMirror">
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="RenderTransform" Value="scale(-1,1)" />
+            <Setter Property="IsHitTestVisible" Value="False" />
         </Style>
         <Style Selector="TextBlock.glyph">
             <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />

@@ -24,7 +24,7 @@ public sealed partial class LocBindingTests
 
     /// <summary>
     /// The Avalonia hover popup (AC8): the header's numbers, the fight dots 10 across, the tribe icon, and one 72 x 92 token per
-    /// minion showing exactly the effects of its keywords, Mega-Windfury's three swirls in place of Windfury's two.
+    /// minion showing exactly the effects of its keywords, Mega-Windfury's two gusts a side in place of Windfury's one.
     /// </summary>
     [Fact]
     public void Lobby_popup_draws_each_token_with_exactly_its_keyword_effects() => Headless.Run(LobbyPopupBindings);
@@ -149,9 +149,9 @@ public sealed partial class LocBindingTests
             var tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
             Assert.Equal(7, tokens.Count);
             Assert.All(tokens, t => Assert.Equal((72.0, 92.0), (t.Bounds.Width, t.Bounds.Height)));
-            string[] effects = ["TauntShield", "ShieldBubble", "WindSwirls", "MegaSwirls", "RebornHaze", "PoisonDrop", "VenomDrop", "StealthVeil"];
+            string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist"];
             string[] Shown(Control token) => effects.Where(name => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name).IsEffectivelyVisible).ToArray();
-            Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindSwirls"], ["MegaSwirls"], ["RebornHaze", "StealthVeil"], ["PoisonDrop"]], tokens.Select(Shown));
+            Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["RebornRing", "StealthMist"], ["PoisonVial"]], tokens.Select(Shown));
             // Seven tokens fill the plate's 516 with 2 between them: the health of one never touches the next one's attack.
             Control Part(Control token, string name) => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
             double Left(Control c) => c.TranslatePoint(default, panel)!.Value.X;
@@ -183,15 +183,15 @@ public sealed partial class LocBindingTests
             Assert.Contains(panel.GetVisualDescendants().OfType<BgIcon>(), i => i.Tribe == "MURLOC" && i.IsEffectivelyVisible);
             Assert.Contains(texts, t => t.Text == "Murlocs: 7 of 7");
 
-            // One keyword a token, so each effect is tied to its own flag: the hollow drop only for Venomous, the full one only
-            // for Poisonous, the veil only for Stealth, the haze only for Reborn.
+            // One keyword a token, so each effect is tied to its own flag: Venomous's vial only for Venomous, Poisonous's only
+            // for Poisonous, the mist only for Stealth, the spectral ring only for Reborn.
             bob = bob with { LastBoard = [M("V", "VENOMOUS"), M("P", "POISONOUS"), M("S", "STEALTH"), M("R", "REBORN")] };
             model.Update(LiveSnapshot.Empty with { Battlegrounds = view with { Opponents = [bob] }, InGame = true, HearthstoneRunning = true }, BadgeCards, new AppSettings(), null);
             model.HoverLeaderboard(1);
             Dispatcher.UIThread.RunJobs();
             panel.UpdateLayout();
             tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
-            Assert.Equal([["VenomDrop"], ["PoisonDrop"], ["StealthVeil"], ["RebornHaze"]], tokens.Select(Shown));
+            Assert.Equal([["VenomVial"], ["PoisonVial"], ["StealthMist"], ["RebornRing"]], tokens.Select(Shown));
         }
         finally
         {

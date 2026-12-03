@@ -403,34 +403,13 @@
          Tier, so no theme recolours them; gradient stops name colour keys of the same prefix. -->
     <Color x:Key="KeywordShieldColor">#FFE27A</Color>
     <SolidColorBrush x:Key="KeywordShield" Color="{StaticResource KeywordShieldColor}" />
-    <Color x:Key="KeywordShieldTintColor">#1AFFE27A</Color>
-    <Color x:Key="KeywordShieldEdgeColor">#B3FFE27A</Color>
-    <!-- The bubble's glass: a faint tint over the portrait, thickening to gold toward its edge -->
-    <RadialGradientBrush x:Key="KeywordShieldFill">
-        <GradientStop Color="{StaticResource KeywordShieldTintColor}" Offset="0" />
-        <GradientStop Color="{StaticResource KeywordShieldTintColor}" Offset="0.6" />
-        <GradientStop Color="{StaticResource KeywordShieldEdgeColor}" Offset="1" />
-    </RadialGradientBrush>
-    <!-- The bubble's highlight: a warm white glint -->
-    <SolidColorBrush x:Key="KeywordShieldGlint" Color="#F2FFF8E0" />
     <SolidColorBrush x:Key="KeywordTaunt" Color="#C9C7C2" />
-    <SolidColorBrush x:Key="KeywordTauntFill" Color="#D9474542" />
     <SolidColorBrush x:Key="KeywordWindfury" Color="#D9E8F5FF" />
     <Color x:Key="KeywordRebornColor">#6FE6D6</Color>
-    <Color x:Key="KeywordRebornClearColor">#006FE6D6</Color>
     <SolidColorBrush x:Key="KeywordReborn" Color="{StaticResource KeywordRebornColor}" />
-    <LinearGradientBrush x:Key="KeywordRebornWash" StartPoint="0,0" EndPoint="0,1" Opacity="0.4">
-        <GradientStop Color="{StaticResource KeywordRebornClearColor}" Offset="0" />
-        <GradientStop Color="{StaticResource KeywordRebornColor}" Offset="1" />
-    </LinearGradientBrush>
     <SolidColorBrush x:Key="KeywordPoison" Color="#5BEB8B" />
     <Color x:Key="KeywordStealthColor">#A99FC6</Color>
-    <Color x:Key="KeywordStealthClearColor">#00A99FC6</Color>
     <SolidColorBrush x:Key="KeywordStealth" Color="{StaticResource KeywordStealthColor}" />
-    <RadialGradientBrush x:Key="KeywordStealthVeil" Opacity="0.6">
-        <GradientStop Color="{StaticResource KeywordStealthClearColor}" Offset="0" />
-        <GradientStop Color="{StaticResource KeywordStealthColor}" Offset="1" />
-    </RadialGradientBrush>
     <Color x:Key="TierTripleColor">#FFC857</Color>
     <Color x:Key="TierTripleClearColor">#00FFC857</Color>
     <!-- A ring: clear to 0.62 of the radius, the brightest at 0.78 (70 % with the brush's opacity), clear again at the edge -->

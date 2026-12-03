@@ -208,7 +208,7 @@ public sealed class BgIconTests
         var tavern = ThemeEngine.Build(ThemePalette.Resolve(ThemePalette.DefaultName, 0, 0, 1));
         var keys = tavern.Keys.OfType<string>().Where(k => k.StartsWith("Keyword", StringComparison.Ordinal) || k.StartsWith("TierTriple", StringComparison.Ordinal)).ToList();
         Assert.Contains("KeywordShield", keys);
-        Assert.Contains("KeywordRebornWash", keys);
+        Assert.Contains("KeywordReborn", keys);
         Assert.Contains("TierTripleGlow", keys);
         foreach (var preset in ThemePalette.Presets)
         {
