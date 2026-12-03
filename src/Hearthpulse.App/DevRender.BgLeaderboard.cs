@@ -13,7 +13,8 @@ namespace Hearthpulse.App;
 /// turns ago, nothing for a player out or without a tier), <c>overlay-lobby-popup</c> (a board of seven tokens, one per
 /// keyword effect, Windfury beside Mega-Windfury on a golden minion) and <c>-lobby-popup-old</c> (a board seen four
 /// turns ago with Poisonous and Stealth, low health) and <c>-lobby-popup-stats</c> (fifth place's board of every effect,
-/// golden minions and stats from 1/1 to 2147483647: the badges' short numbers and the row's geometry).
+/// golden minions and stats from 1/1 to 2147483647: the badges' short numbers and the row's geometry), <c>-lobby-popup-effects</c>
+/// and <c>-effects-2</c> (one minion eleven times: no effect, then each effect alone, golden, golden with Divine Shield).
 /// The popup frames come with a crop of the popup at twice its size. Same scenes as the Avalonia ones.
 /// </summary>
 public partial class App
@@ -30,9 +31,15 @@ public partial class App
                 await _overlay.RenderToFileAsync(Path.Combine(folder, name + ".png"), 1920, 1080, 0);
             }
 
-            foreach (var (name, place) in new[] { ("overlay-lobby-popup", 1), ("overlay-lobby-popup-old", 2), ("overlay-lobby-popup-stats", 5) })
+            foreach (var (name, place, fifth) in new[]
+                     {
+                         ("overlay-lobby-popup", 1, PopupBoard.Mixed), ("overlay-lobby-popup-old", 2, PopupBoard.Mixed), ("overlay-lobby-popup-stats", 5, PopupBoard.Huge),
+                         ("overlay-lobby-popup-effects", 5, PopupBoard.Effects), ("overlay-lobby-popup-effects-2", 5, PopupBoard.Effects2),
+                     })
             {
-                _overlayViewModel.Update(LeaderboardSnapshot(_cards, duos: false, hugeStats: place == 5), _cards, _settings, null);
+                // The popup rebuilds only when what it shows changes: a board of the same size at the same place would stay.
+                _overlayViewModel.HoverLeaderboard(0);
+                _overlayViewModel.Update(LeaderboardSnapshot(_cards, duos: false, fifth), _cards, _settings, null);
                 await _overlay.RenderToFileAsync(Path.Combine(folder, name + ".png"), 1920, 1080, place);
                 if (FindLogical<Overlay.LobbyPopupPanel>(_overlay) is { } popup)
                 {
@@ -56,10 +63,10 @@ public partial class App
     /// The made-up lobby on turn 9: the player third with three quilboar; first place's board seen last turn with every
     /// keyword effect but Stealth, Windfury beside a golden Mega-Windfury (quilboar, three of seven); second place's murlocs
     /// seen on turn 5 (Taunt, Poisonous, Stealth); fourth place never fought, fifth a board of no shared tribe, sixth with
-    /// no tier read yet, two players out. <paramref name="hugeStats"/>: fifth place's board is seven tokens of every effect
-    /// and late-game stats instead.
+    /// no tier read yet, two players out. <paramref name="fifth"/>: fifth place's board, by default three minions of no shared
+    /// tribe.
     /// </summary>
-    private static LiveSnapshot LeaderboardSnapshot(CardDb cards, bool duos, bool hugeStats = false)
+    private static LiveSnapshot LeaderboardSnapshot(CardDb cards, bool duos, PopupBoard fifth = PopupBoard.Mixed)
     {
         BgMinion M(string id, int attack, int health, int tier, params string[] keywords) => new(id, cards.NameOf(id), attack, health, false, tier, keywords);
 
@@ -88,6 +95,14 @@ public partial class App
             M("BG33_318", 99999, 999999, 5, "TAUNT", "STEALTH", "VENOMOUS"),
             M("BG26_175", int.MaxValue, 1000000, 6, "TAUNT", "DIVINE_SHIELD", "REBORN", "MEGA_WINDFURY", "POISONOUS", "STEALTH") with { Golden = true },
         ];
+        // One minion eleven times for the effects side by side: none, each keyword alone, golden, golden with Divine Shield.
+        BgMinion[] effects =
+        [
+            M("BG20_104", 4, 6, 4), M("BG20_104", 4, 6, 4, "TAUNT"), M("BG20_104", 4, 6, 4, "DIVINE_SHIELD"), M("BG20_104", 4, 6, 4, "WINDFURY"),
+            M("BG20_104", 4, 6, 4, "WINDFURY", "MEGA_WINDFURY"), M("BG20_104", 4, 6, 4, "REBORN"), M("BG20_104", 4, 6, 4, "POISONOUS"),
+            M("BG20_104", 4, 6, 4, "VENOMOUS"), M("BG20_104", 4, 6, 4, "STEALTH"), M("BG20_104", 8, 12, 4) with { Golden = true },
+            M("BG20_104", 8, 12, 4, "DIVINE_SHIELD") with { Golden = true },
+        ];
         IReadOnlyList<BgMinion> mine = [M("BG28_583", 4, 6, 4), M("BG20_104", 2, 7, 4), M("BG20_104", 2, 7, 4), M("BG25_016", 3, 4, 4)];
 
         var view = new BattlegroundsView(9, 4, 6, "TB_BaconShop_HERO_72", 24, 3, 3, duos, false, false, [], ["QUILBOAR", "MURLOC", "UNDEAD", "DEMON", "ELEMENTAL"], true,
@@ -95,7 +110,7 @@ public partial class App
                 Opponent(2, "TB_BaconShop_HERO_08", 31, 6, 5, 1, false, keywords, 8, "Win", 6),
                 Opponent(3, "TB_BaconShop_HERO_11", 8, 0, 4, 2, false, murlocs, 5, "Loss", 9),
                 Opponent(4, "TB_BaconShop_HERO_14", 22, 0, 4, 4, false, [], 0, null, 0),
-                Opponent(5, "TB_BaconShop_HERO_17", 18, 2, 3, 5, false, hugeStats ? huge : mixed, 7, "Tie", 0),
+                Opponent(5, "TB_BaconShop_HERO_17", 18, 2, 3, 5, false, fifth switch { PopupBoard.Huge => huge, PopupBoard.Effects => effects[..7], PopupBoard.Effects2 => effects[7..], _ => mixed }, 7, "Tie", 0),
                 Opponent(6, "TB_BaconShop_HERO_20", 15, 0, 0, 6, false, [], 0, null, 0),
                 Opponent(7, "TB_BaconShop_HERO_22", 0, 0, 3, 7, true, [], 0, null, 0),
                 Opponent(8, "TB_BaconShop_HERO_23", 0, 0, 2, 8, true, [], 0, null, 0),
@@ -105,4 +120,13 @@ public partial class App
             [], mine, null, 0, [], []);
         return LiveSnapshot.Empty with { Scene = "GAMEPLAY", HearthstoneRunning = true, InGame = true, GameType = "GT_BATTLEGROUNDS", Battlegrounds = view };
     }
+}
+
+/// <summary>Fifth place's board in the popup scenes.</summary>
+internal enum PopupBoard
+{
+    Mixed,
+    Huge,
+    Effects,
+    Effects2,
 }
