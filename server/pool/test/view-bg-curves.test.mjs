@@ -259,6 +259,40 @@ test('random pools: no combination of curves and tier rows in a range is the pla
   assert.ok(middle >= 400, `ranges with a hidden row of tier 5 or 6 under a shown one: ${middle}`);
 });
 
+test('review m3: the table check after the nesting check sees a row the check hid through the all-to-ranges line', () => {
+  // The pool of seed 759 in review round 2: 3 curves over the ranges 3500 and 6000. The nesting check hides row 7 of
+  // 6000-7999 through the line from "all", which the prediction before it misses; without the second table check in
+  // finish, the curves and rows of the three ranges give 6 games of 4 installations.
+  const curves = [A, B, C];
+  const next = random(759);
+  const pick = list => list[Math.floor(next() * list.length)];
+  const weights = curves.map(() => {
+    const w = [0, 1, 2, 3].map(() => pick([0, 0, 0.1, 1]));
+    return w.some(x => x > 0) ? w : [1, 0, 0, 0];
+  });
+  const draw = w => {
+    let i = 0;
+    for (let x = next() * w.reduce((a, b) => a + b); x >= w[i] && i < w.length - 1; i++) x -= w[i];
+    return i;
+  };
+  const kit = recordsKit({ views: [view, tierups] });
+  const pool = bgAuditPool(kit);
+  const installs = 25 + Math.floor(next() * 40);
+  for (let n = 1; n <= installs; n++) {
+    const c = Math.floor(next() * curves.length);
+    const mmr = pick([3500, 6000]);
+    for (let g = 1 + Math.floor(next() * 3); g > 0; g--) {
+      const tierups = next() < 0.1 ? [[2, 2], [4, 3]] : onTo(curves[c], 4 + draw(weights[c]));
+      pool.add(n, battlegrounds({ tierups, placement: 1 + Math.floor(next() * 8), mmr }));
+    }
+  }
+  kit.refresh();
+  const high = kit.answer('bg-tierups', RANGES[2]).data.rows.map(r => r.tier);
+  assert.ok(!high.includes(7), `the pool still hides row 7 of 6000-7999: ${high}`);
+  assert.deepEqual(bgAudit(pool, bgPublished(kit, ['bg-curves', 'bg-tierups'], RANGES).filter(g => g.places)), []);
+  kit.close();
+});
+
 test('the check hides the games that reached tier 4: no curve, as curves and tier 5 would add up to them', () => {
   // 1-6: A twice, 4th; 11-15: B to tier 5 twice, 2nd; 9: one game stopping at tier 3, 6th. bg-tierups hides tier 4
   // (tier 3 minus it is installation 9's game); with A published, tier 3 minus A minus tier 5 would be that game again.
