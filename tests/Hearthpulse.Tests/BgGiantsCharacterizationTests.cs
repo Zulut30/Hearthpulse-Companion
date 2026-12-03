@@ -72,7 +72,11 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // carries HeroPowers (bg-overlay-redesign C2); the replay and data hashes did not change, the views hash was
         // C06ED1AF230A19E4. With C2 rounds 2-3, main of 2026-12-02 and C1 round 2 (BgTimewarpCard.HalfWidth,
         // OwnStatsState.Loading; no view of this game has a Timewarp) every hash is the same.
-        Assert.Equal("views EE4D84307F1AAE29 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
+        // 2026-12-03 (TASK-2026-12-03 P2b, P1): every view carries BattlegroundsView.Strategies (empty: the advisor fills it,
+        // not the tracker), and the Battlegrounds counter bg-random-tavern, which has no related card, shows Bob
+        // (IconCardId TB_BaconShopBob instead of null). The replay and data hashes did not change; without those two (checked)
+        // the views hash is still EE4D84307F1AAE29.
+        Assert.Equal("views D89B08F8AD704602 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
     }
 
     /// <summary>The pool's totals with missing numbers, malformed rows and brackets (review m10).</summary>

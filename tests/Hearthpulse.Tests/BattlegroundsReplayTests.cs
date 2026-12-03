@@ -803,7 +803,10 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
         // OwnStatsState.Loading; Timewarp is null in this game) every hash is the same.
         // 2026-12-02 (37.2 C1): captures carry SimMinion.Resilient (false on every minion of this game); without that property
         // the capture hash is still 29E5D8A06B2D6713. The view change above and this one are independent.
-        Assert.Equal("events 8F4FDA4F4E5DC78D text EC0DC7DE20857ABF view BF7BE18B92A12A41 captures AC099869A6469CA9", actual);
+        // 2026-12-03 (TASK-2026-12-03 P2b, P1): the view carries BattlegroundsView.Strategies (empty: the advisor fills it) and
+        // the counter bg-random-tavern shows Bob (IconCardId TB_BaconShopBob instead of null); the events, text and captures did
+        // not change, and without those two (checked) the view hash is still BF7BE18B92A12A41.
+        Assert.Equal("events 8F4FDA4F4E5DC78D text EC0DC7DE20857ABF view 4F05742EFF7B617D captures AC099869A6469CA9", actual);
     }
 
     [Fact]
