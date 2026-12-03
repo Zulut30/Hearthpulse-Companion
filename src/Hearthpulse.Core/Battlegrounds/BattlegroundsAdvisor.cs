@@ -132,6 +132,7 @@ public sealed partial class BattlegroundsAdvisor
             TrinketOptions = RankTrinkets(view.TrinketOptions, meta, bracket, poolOpen, externalOpen),
             DarkGiftAdvice = DarkGiftTip(view, shop),
             DiscoverAdvice = discover,
+            Strategies = BgStrategies.Build(usable, view.Races, view.IsDuos, cards, bracket),
             FreezeAdvice = FreezeTip(view, shop, target),
             Pairs = pairs,
             ShopPlan = plan,
@@ -318,7 +319,7 @@ public sealed partial class BattlegroundsAdvisor
         return owned;
     }
 
-    private static string NormalId(string cardId, CardDb cards) =>
+    internal static string NormalId(string cardId, CardDb cards) =>
         cards.Get(cardId) is { BattlegroundsNormalDbfId: > 0 } golden && cards.Get(golden.BattlegroundsNormalDbfId) is { } normal
             ? normal.Id
             : cardId;

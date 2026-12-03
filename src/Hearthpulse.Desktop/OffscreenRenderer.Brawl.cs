@@ -159,6 +159,14 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
+        if (RenderOnly("bgstrategies"))
+        {
+            // The strategy tier list of the hub's tab and the tavern marks of a pinned strategy (OffscreenRenderer.BgStrategies.cs).
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderBgStrategiesAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
         if (RenderOnly("odds"))
         {
             // The combat odds and the Battlegrounds bar (OffscreenRenderer.CombatOdds.cs).

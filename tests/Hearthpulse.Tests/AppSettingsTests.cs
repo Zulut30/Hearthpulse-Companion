@@ -74,6 +74,7 @@ public sealed class AppSettingsTests : IDisposable
             OverlayDefaultsVersion = 1,
             OverlayDensityVersion = 1,
             TimewarpCollapsed = true,
+            PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"],
         };
 
         // Exercise each persisted switch with a value its constructor would not restore by default.
@@ -379,5 +380,21 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal("ru", loaded.Language);
         Assert.Equal((0.3, 0.2, 1.1), (loaded.Panels["deck"].X, loaded.Panels["deck"].Y, loaded.Panels["deck"].Scale));
         Assert.Single(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public void Pinned_bg_strategies_survive_a_restart_and_load_cleaned()
+    {
+        var settings = AppSettings.Load(FilePath);
+        settings.PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"];
+        settings.Save(FilePath);
+
+        Assert.Equal(["murloc_mrrgl", "beast_goldrinn"], AppSettings.Load(FilePath).PinnedBgStrategies);
+
+        // Written by hand or by a newer version: blanks and repeats go, the newest pins within the limit stay.
+        File.WriteAllText(FilePath, """{"PinnedBgStrategies":["a"," ",null,"b","a","c"]}""");
+        Assert.Equal(["b", "c"], AppSettings.Load(FilePath).PinnedBgStrategies);
+        File.WriteAllText(FilePath, """{"PinnedBgStrategies":null}""");
+        Assert.Empty(AppSettings.Load(FilePath).PinnedBgStrategies);
     }
 }

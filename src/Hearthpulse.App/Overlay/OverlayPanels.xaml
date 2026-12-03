@@ -486,6 +486,8 @@
                     <o:BgIcon Tribe="{Binding Tribe}" Size="16" Margin="4,0" VerticalAlignment="Center" Visibility="{Binding Tribe, Converter={StaticResource Vis}}" />
                     <TextBlock x:Name="Arm" Text="&#xF0FD7;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}"
                                Margin="4,0" VerticalAlignment="Center" Visibility="{Binding BestStats, Converter={StaticResource Vis}}" />
+                    <TextBlock x:Name="Pin" Text="&#xF0403;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Info}"
+                               Margin="4,0" VerticalAlignment="Center" Visibility="{Binding Strategy, Converter={StaticResource Vis}}" />
                     <Rectangle x:Name="Rule" Width="1" Height="12" Margin="4,0" Fill="{StaticResource OverlayBorder}" VerticalAlignment="Center"
                                Visibility="{Binding Divided, Converter={StaticResource Vis}}" />
                     <TextBlock x:Name="Place" Text="{Binding Placement}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
@@ -509,6 +511,7 @@
                 <Setter TargetName="Dot2" Property="Fill" Value="{StaticResource OnAccent}" />
                 <Setter TargetName="Dot3" Property="Stroke" Value="{StaticResource OnAccent}" />
                 <Setter TargetName="Arm" Property="Foreground" Value="{StaticResource OnAccent}" />
+                <Setter TargetName="Pin" Property="Foreground" Value="{StaticResource OnAccent}" />
                 <Setter TargetName="Rule" Property="Fill" Value="{StaticResource OnAccent}" />
                 <Setter TargetName="Place" Property="Foreground" Value="{StaticResource OnAccent}" />
             </DataTrigger>
@@ -522,12 +525,16 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- Tavern (design section 6, AC12): the gold ring around a minion whose purchase makes a triple, centred on its slot.
+    <!-- Tavern (design section 6, AC12): the gold ring around a minion whose purchase makes a triple, centred on its slot,
+         and inside it the dashed ring in the strategy colour of a pinned strategy's minion (BgStrategiesPanel).
          Static: it comes with the shop and never pulses during the turn; the mouse passes through it to the game. -->
     <DataTemplate x:Key="ShopGlowTemplate" DataType="{x:Type o:ShopGlow}">
         <Grid Width="148" Height="188" IsHitTestVisible="False">
-            <Ellipse Fill="{StaticResource TierTripleGlow}" />
-            <Ellipse Width="132" Height="172" Stroke="{StaticResource TierS}" StrokeThickness="2" Opacity="0.8" />
+            <Grid Visibility="{Binding Triple, Converter={StaticResource Vis}}">
+                <Ellipse Fill="{StaticResource TierTripleGlow}" />
+                <Ellipse Width="132" Height="172" Stroke="{StaticResource TierS}" StrokeThickness="2" Opacity="0.8" />
+            </Grid>
+            <Ellipse Width="120" Height="160" Stroke="{StaticResource Info}" StrokeThickness="3" StrokeDashArray="1.5 1" Visibility="{Binding Strategy, Converter={StaticResource Vis}}" />
         </Grid>
     </DataTemplate>
 

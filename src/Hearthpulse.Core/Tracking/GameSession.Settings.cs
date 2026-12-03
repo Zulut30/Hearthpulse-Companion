@@ -9,9 +9,9 @@ public sealed partial class GameSession
     public void ApplySettings(AppSettings settings)
     {
         SetGameMemoryEnabled(settings.ReadGameMemory);
-        // No game plan panel: no comp to choose or see, so the advisor plans around none (a comp saved by an older
-        // version is no longer read from the settings).
-        SetCompMode(CompMode.Manual, null);
+        // The first pinned strategy of the overlay's tier list is the game plan; none pinned, the advisor plans around
+        // none (a comp saved by the removed game plan panel is no longer read from the settings).
+        SetCompMode(CompMode.Manual, settings.PinnedBgStrategies.FirstOrDefault());
         SetCardPoolEnabled(settings.ShowCardPool);
         SetCardPoolModes(settings.CardPoolHover, settings.CardPoolOnDiscover);
         SetArenaDraftEnabled(settings.ShowArenaDraft);

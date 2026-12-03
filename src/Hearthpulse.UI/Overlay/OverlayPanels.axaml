@@ -298,6 +298,7 @@
                     </StackPanel>
                     <o:BgIcon Tribe="{Binding Tribe}" Size="16" VerticalAlignment="Center" IsVisible="{Binding Tribe, Converter={StaticResource Truthy}}" />
                     <TextBlock Name="Arm" Text="&#xF0FD7;" Classes="icon" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center" IsVisible="{Binding BestStats}" />
+                    <TextBlock Name="Pin" Text="&#xF0403;" Classes="icon" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center" IsVisible="{Binding Strategy}" />
                     <Rectangle Name="Rule" Width="1" Height="12" VerticalAlignment="Center" IsVisible="{Binding Divided}" />
                     <TextBlock Name="Place" Text="{Binding Placement}" FontFamily="{DynamicResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
                                VerticalAlignment="Center" IsVisible="{Binding Placement, Converter={StaticResource Truthy}}" />
@@ -306,13 +307,17 @@
         </Panel>
     </DataTemplate>
 
-    <!-- Tavern (design section 6, AC12): the gold ring around a minion whose purchase makes a triple, centred on its slot.
+    <!-- Tavern (design section 6, AC12): the gold ring around a minion whose purchase makes a triple, centred on its slot,
+         and inside it the dashed ring in the strategy colour of a pinned strategy's minion (BgStrategiesPanel).
          Static: it comes with the shop and never pulses during the turn; the mouse passes through it to the game. -->
     <DataTemplate x:Key="ShopGlowTemplate" x:DataType="o:ShopGlow">
         <Panel Width="148" Height="188" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False"
                Margin="{Binding Left, Converter={StaticResource LeftMargin}}">
-            <Ellipse Fill="{StaticResource TierTripleGlow}" />
-            <Ellipse Width="132" Height="172" Stroke="{StaticResource TierS}" StrokeThickness="2" Opacity="0.8" />
+            <Panel IsVisible="{Binding Triple}">
+                <Ellipse Fill="{StaticResource TierTripleGlow}" />
+                <Ellipse Width="132" Height="172" Stroke="{StaticResource TierS}" StrokeThickness="2" Opacity="0.8" />
+            </Panel>
+            <Ellipse Width="120" Height="160" Stroke="{StaticResource Info}" StrokeThickness="3" StrokeDashArray="1.5,1" IsVisible="{Binding Strategy}" />
         </Panel>
     </DataTemplate>
 
