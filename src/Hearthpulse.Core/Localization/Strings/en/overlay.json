@@ -157,6 +157,7 @@
   "Overlay.LobbyPopup.HpArmor": "{0} HP + {1} armor",
   "Overlay.LobbyPopup.Next": "Next opponent",
   "Overlay.LobbyPopup.Out": "Out",
+  "Overlay.LobbyPopup.OutPlace": "Out · place {0}",
   "Overlay.LobbyPopup.LastFight": "Your last fight:",
   "Overlay.LobbyPopup.Won": "won, dealt {0}",
   "Overlay.LobbyPopup.Lost": "lost, took {0}",

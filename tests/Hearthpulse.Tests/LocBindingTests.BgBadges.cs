@@ -117,6 +117,9 @@ public sealed partial class LocBindingTests
         static double Middle(Control control, Visual root) => control.TranslatePoint(new Point(0, control.Bounds.Height / 2), root)!.Value.Y;
     }
 
+    /// <summary>The tokens the popup draws: its seven slots less the empty ones.</summary>
+    private static List<Panel> Tokens(Control panel) => panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token" && p.IsVisible).ToList();
+
     private static void LobbyPopupBindings()
     {
         Loc.Instance.SetLanguage(Loc.English);
@@ -146,7 +149,7 @@ public sealed partial class LocBindingTests
             panel.UpdateLayout();
 
             Assert.Equal(672, panel.Bounds.Width, 6);
-            var tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
+            var tokens = Tokens(panel);
             Assert.Equal(7, tokens.Count);
             Assert.All(tokens, t => Assert.Equal((88.0, 120.0), (t.Bounds.Width, t.Bounds.Height)));
             string[] effects = ["TauntShield", "ShieldBubble", "WindGusts", "MegaGusts", "RebornRing", "PoisonVial", "VenomVial", "StealthMist", "GoldenStar"];
@@ -166,7 +169,7 @@ public sealed partial class LocBindingTests
             Assert.All(tokens, t => Assert.Equal(2, t.GetVisualDescendants().OfType<BgIcon>().Single(i => i.Name == "TierShield").Tier));
             Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", AutomationProperties.GetName(tokens[4]));
             // Three turns old: the board fades.
-            Assert.Equal(0.6, panel.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "Board").Opacity);
+            Assert.Equal(0.6, panel.GetVisualDescendants().OfType<StackPanel>().Single(i => i.Name == "Board").Opacity);
 
             // The header: place 1 on the portrait in the first place's gold, 9 health in the danger colour, 4 armor, the
             // words kept for UI Automation; the "next opponent" plate.
@@ -190,9 +193,15 @@ public sealed partial class LocBindingTests
             bob = bob with { LastBoard = [M("V", "VENOMOUS"), M("P", "POISONOUS"), M("S", "STEALTH"), M("R", "REBORN")] };
             model.Update(LiveSnapshot.Empty with { Battlegrounds = view with { Opponents = [bob] }, InGame = true, HearthstoneRunning = true }, BadgeCards, new AppSettings(), null);
             model.HoverLeaderboard(1);
+            var built = tokens;
             Dispatcher.UIThread.RunJobs();
             panel.UpdateLayout();
-            tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
+            tokens = Tokens(panel);
+            // The same token trees, rebound: a hover never builds them again. Four tokens: the row is theirs and the card narrows
+            // to the wider of the row and the header (the headless test font makes the header the wider one here).
+            Assert.Equal(built.Take(4), tokens);
+            Assert.Equal(4 * 90, panel.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "Board").Bounds.Width, 3);
+            Assert.InRange(panel.Bounds.Width, 360, 672 - 1);
             Assert.Equal([["VenomVial"], ["PoisonVial"], ["StealthMist"], ["RebornRing"]], tokens.Select(Shown));
             Assert.Equal([["VENOMOUS"], ["POISONOUS"], ["STEALTH"], ["REBORN"]], tokens.Select(Marks));
 
@@ -210,7 +219,7 @@ public sealed partial class LocBindingTests
             model.HoverLeaderboard(1);
             Dispatcher.UIThread.RunJobs();
             panel.UpdateLayout();
-            tokens = panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token").ToList();
+            tokens = Tokens(panel);
             Rect Box(Control token, string name)
             {
                 var part = Part(token, name);
@@ -235,6 +244,21 @@ public sealed partial class LocBindingTests
                 Assert.True(marks.Left >= 0 && marks.Right <= 88 && marks.Top >= attack.Bottom && marks.Bottom <= 120, $"{marks}");
             });
             Assert.Equal([StatNumber.Short(1_234_567), StatNumber.Short(int.MaxValue)], new[] { "AttackBadge", "HealthBadge" }.Select(n => Part(tokens[0], n).GetVisualDescendants().OfType<TextBlock>().Single().Text));
+
+            // Out: the place beside "Out" instead of a 0 health, the portrait faded under a skull, the board faded more.
+            Control Named(string name) => panel.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
+            Assert.True(Named("Health").IsEffectivelyVisible);
+            Assert.Equal((4, true), (((BgIcon)Named("Tier")).Tier, Named("Tier").IsEffectivelyVisible));
+            model.Update(LiveSnapshot.Empty with { Battlegrounds = view with { Opponents = [bob with { Dead = true, Health = 0, Place = 7, IsNextOpponent = false }] }, InGame = true, HearthstoneRunning = true },
+                BadgeCards, new AppSettings(), null);
+            model.HoverLeaderboard(7);
+            Dispatcher.UIThread.RunJobs();
+            panel.UpdateLayout();
+            Assert.False(Named("Health").IsEffectivelyVisible);
+            Assert.True(Named("Skull").IsEffectivelyVisible);
+            Assert.Contains(Named("Out").GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Out · place 7" && t.IsEffectivelyVisible);
+            Assert.Equal(0.4, Named("Hero").Opacity);
+            Assert.Equal(0.45, Named("Board").Opacity);
         }
         finally
         {

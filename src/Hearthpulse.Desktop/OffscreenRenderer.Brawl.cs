@@ -55,6 +55,13 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
+        if (RenderOnly("lobbypopup"))
+        {
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderLobbyPopupAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
         if (RenderOnly("collection")) await RenderCollectionAsync(main, view, host, folder);
         if (RenderOnly("collectionpage")) await RenderCollectionPageAsync(main, view, host, folder);
         if (RenderOnly("narrow")) await RenderNarrowPagesAsync(main, view, host, folder);

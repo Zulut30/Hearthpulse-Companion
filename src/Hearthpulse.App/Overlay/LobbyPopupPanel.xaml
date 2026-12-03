@@ -2,7 +2,10 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
-             xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure">
+             xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
+             mc:Ignorable="po">
     <!-- The opponent under the mouse on the leaderboard ("lobby-popup", top centre, DataContext: the overlay view model;
          design section 8): portrait with the place on its corner, hero, health and armor as numbers, the player's last
          fight with them and every fight as dots, how long ago the board was seen with its main tribe, and that board as
@@ -29,12 +32,13 @@
 
             <!-- The token's keyword effects are the game's own pictures (hearthstone.wiki.gg, (c) Blizzard Entertainment; owner's
                  decision of 2026-12-03, THIRD-PARTY-NOTICES.txt), cut by tools/bgtokens/cut_keyword_effects.py into the
-                 token's 88 x 100 effect box at 3 pixels a unit, at full strength. Decoded once, shared by every token -->
-            <BitmapImage x:Key="TokenTaunt" UriSource="/Hearthpulse;component/Assets/BgKeywords/taunt.png" />
-            <BitmapImage x:Key="TokenDivineShield" UriSource="/Hearthpulse;component/Assets/BgKeywords/divine-shield.png" />
-            <BitmapImage x:Key="TokenReborn" UriSource="/Hearthpulse;component/Assets/BgKeywords/reborn.png" />
-            <BitmapImage x:Key="TokenStealth" UriSource="/Hearthpulse;component/Assets/BgKeywords/stealth.png" />
-            <BitmapImage x:Key="TokenPoison" UriSource="/Hearthpulse;component/Assets/BgKeywords/poison.png" />
+                 token's 88 x 100 effect box at 3 pixels a unit, at full strength. Decoded once when the panel loads, frozen, shared by
+                 every token -->
+            <BitmapImage x:Key="TokenTaunt" UriSource="/Hearthpulse;component/Assets/BgKeywords/taunt.png" CacheOption="OnLoad" po:Freeze="True" />
+            <BitmapImage x:Key="TokenDivineShield" UriSource="/Hearthpulse;component/Assets/BgKeywords/divine-shield.png" CacheOption="OnLoad" po:Freeze="True" />
+            <BitmapImage x:Key="TokenReborn" UriSource="/Hearthpulse;component/Assets/BgKeywords/reborn.png" CacheOption="OnLoad" po:Freeze="True" />
+            <BitmapImage x:Key="TokenStealth" UriSource="/Hearthpulse;component/Assets/BgKeywords/stealth.png" CacheOption="OnLoad" po:Freeze="True" />
+            <BitmapImage x:Key="TokenPoison" UriSource="/Hearthpulse;component/Assets/BgKeywords/poison.png" CacheOption="OnLoad" po:Freeze="True" />
             <!-- Every effect fills the same box from the cell's top left, so tokens with and without effects keep one geometry. The
                  same box as LobbyPopupPanel.axaml -->
             <Style x:Key="TokenEffect" TargetType="Image">
@@ -106,7 +110,7 @@
                  tells Venomous from Poisonous. The portrait keeps the default bitmap filter: the high quality one softened the art at
                  the popup's scale 0.7 (renders of 2026-12-03); the effects, soft glows drawn at three times their size, take it -->
             <DataTemplate x:Key="PopupMinionTemplate" DataType="{x:Type o:LobbyMinion}">
-                <Grid x:Name="Token" Width="88" Height="120" Margin="1,0" AutomationProperties.Name="{Binding Spoken}">
+                <Grid x:Name="Token" Width="88" Height="120" Margin="1,0" AutomationProperties.Name="{Binding Spoken}" Visibility="{Binding Shown, Converter={StaticResource Vis}}">
                     <Image x:Name="TauntShield" Style="{StaticResource TokenEffect}" Source="{StaticResource TokenTaunt}" Visibility="{Binding Taunt, Converter={StaticResource Vis}}" />
                     <Border x:Name="Ring" Width="64" Height="78" CornerRadius="32" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,7,0,0"
                             Background="{StaticResource Surface4}" BorderBrush="{StaticResource Border}" BorderThickness="1.5" Padding="1.5">
@@ -171,29 +175,31 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <Border Style="{StaticResource OverlayCardSolid}" Width="672" Padding="12">
-        <StackPanel DataContext="{Binding Lobby}">
-            <!-- Header, 48 high: the portrait with the leaderboard place on its corner, the hero, health and armor; "Next
-                 opponent" or "Out" on the right. Out: the portrait fades and the name turns muted (a faded text would drop below AA) -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Grid Width="48" Height="48" VerticalAlignment="Center">
-                    <Border x:Name="Hero" Width="48" Height="48" CornerRadius="24" Background="{StaticResource Surface3}" i:CardArt.Portrait="{Binding HeroCardId}">
+    <!-- The card hugs its content: seven tokens make it 672 wide, fewer make it narrower down to the header's width, so no
+         empty plate sits round a short board. DataContext: LobbyContent, the last popup shown, kept while the panel is hidden
+         so the tree is built once and each hover only rebinds it -->
+    <Border Style="{StaticResource OverlayCardSolid}" MinWidth="360" MaxWidth="672" Padding="12">
+        <StackPanel DataContext="{Binding LobbyContent}">
+            <!-- Header: the portrait with the place on its corner beside one column: hero and "Next opponent" or "Out · place 7";
+                 health, armor, tavern tier; the last fight and its dots; the board's age and main tribe. Out: a skull over the
+                 faded portrait, the name muted (faded text would drop below AA) -->
+            <!-- Docked, not star columns: a star column would take the card's whole width and keep it 672 wide for any board -->
+            <DockPanel>
+                <Grid Width="56" Height="56" VerticalAlignment="Top" DockPanel.Dock="Left">
+                    <Border x:Name="Hero" Width="56" Height="56" CornerRadius="28" Background="{StaticResource Surface3}" i:CardArt.Portrait="{Binding HeroCardId}">
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Dead}" Value="True">
-                                        <Setter Property="Opacity" Value="0.5" />
+                                        <Setter Property="Opacity" Value="0.4" />
                                     </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </Border.Style>
                     </Border>
-                    <Border x:Name="Place" Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4"
+                    <TextBlock x:Name="Skull" Text="&#xF068C;" Style="{StaticResource Icon}" FontSize="28" Foreground="{StaticResource Text}" HorizontalAlignment="Center"
+                               VerticalAlignment="Center" Visibility="{Binding Dead, Converter={StaticResource Vis}}" />
+                    <Border x:Name="Place" Width="22" Height="22" CornerRadius="11" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-4"
                             Background="{DynamicResource OverlayBadgeShade}" BorderThickness="1.5" Visibility="{Binding HasPlace, Converter={StaticResource Vis}}">
                         <Border.Style>
                             <Style TargetType="Border">
@@ -209,21 +215,33 @@
                                    Foreground="{StaticResource Text}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </Grid>
-                <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
-                    <TextBlock x:Name="HeroName" Text="{Binding HeroName}" FontSize="{StaticResource FontSizeLead}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{StaticResource Text}" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Dead}" Value="True">
-                                        <Setter Property="Foreground" Value="{StaticResource Muted}" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <!-- Health (danger colour at ten or less) and armor; the words for UI Automation -->
-                    <StackPanel x:Name="Health" Orientation="Horizontal" Margin="0,2,0,0" AutomationProperties.Name="{Binding Summary}">
+                <StackPanel Margin="12,0,0,0">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" Background="{StaticResource Accent}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,2" Margin="8,0,0,0"
+                                VerticalAlignment="Center" Visibility="{Binding NextOpponent, Converter={StaticResource Vis}}">
+                            <TextBlock Text="{i:Loc Overlay.LobbyPopup.Next}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource OnAccent}" />
+                        </Border>
+                        <Border x:Name="Out" DockPanel.Dock="Right" Style="{StaticResource Pill}" Margin="8,0,0,0" VerticalAlignment="Center"
+                                Visibility="{Binding Dead, Converter={StaticResource Vis}}">
+                            <TextBlock Text="{Binding OutText}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                        </Border>
+                        <TextBlock x:Name="HeroName" Text="{Binding HeroName}" FontSize="{StaticResource FontSizeLead}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Dead}" Value="True">
+                                            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </DockPanel>
+                    <!-- Health (danger colour at ten or less), armor and the tavern tier; the words for UI Automation -->
+                    <StackPanel x:Name="Health" Orientation="Horizontal" Margin="0,2,0,0" AutomationProperties.Name="{Binding Summary}"
+                                Visibility="{Binding Alive, Converter={StaticResource Vis}}">
                         <TextBlock Text="&#xF02D1;" Style="{StaticResource PopupGlyph}" Foreground="{StaticResource Negative}" />
                         <TextBlock Text="{Binding Health}">
                             <TextBlock.Style>
@@ -236,68 +254,65 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                        <StackPanel Orientation="Horizontal" Margin="8,0,0,0" Visibility="{Binding HasArmor, Converter={StaticResource Vis}}">
+                        <StackPanel Orientation="Horizontal" Margin="12,0,0,0" Visibility="{Binding HasArmor, Converter={StaticResource Vis}}">
                             <TextBlock Text="&#xF0498;" Style="{StaticResource PopupGlyph}" />
                             <TextBlock Text="{Binding Armor}" Style="{StaticResource PopupNumber}" />
                         </StackPanel>
+                        <o:BgIcon x:Name="Tier" Tier="{Binding Tier}" Size="22" Margin="12,0,0,0" VerticalAlignment="Center"
+                                  Visibility="{Binding HasTier, Converter={StaticResource Vis}}" />
+                    </StackPanel>
+
+                    <!-- The player's last fight with them, from the player's side; every fight as dots once there are two -->
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0" Visibility="{Binding HasFight, Converter={StaticResource Vis}}">
+                        <TextBlock Text="&#xF0787;" Style="{StaticResource PopupGlyph}" />
+                        <TextBlock Text="{i:Loc Overlay.LobbyPopup.LastFight}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding LastResult}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{Binding ResultKey, Converter={StaticResource KeyBrush}}" />
+                        <ItemsControl ItemsSource="{Binding History}" ItemTemplate="{StaticResource CombatTemplate}" ItemsPanel="{StaticResource HRow}" Margin="10,0,0,0"
+                                      VerticalAlignment="Center" Visibility="{Binding History, Converter={StaticResource Vis}}"
+                                      AutomationProperties.Name="{i:Loc Overlay.LobbyPopup.AllFights}" />
+                    </StackPanel>
+
+                    <!-- How long ago the board was seen, and its main tribe: icon and words -->
+                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0" Visibility="{Binding LastSeen, Converter={StaticResource Vis}}">
+                        <TextBlock Text="&#xF0150;" Style="{StaticResource PopupGlyph}" />
+                        <TextBlock Text="{Binding LastSeen}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding Tribe, Converter={StaticResource Vis}}">
+                            <TextBlock Text=" · " FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                            <o:BgIcon Tribe="{Binding TribeKey}" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Tribe}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" VerticalAlignment="Center" />
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
-                <Border Grid.Column="2" Background="{StaticResource Accent}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,2" VerticalAlignment="Top"
-                        Visibility="{Binding NextOpponent, Converter={StaticResource Vis}}">
-                    <TextBlock Text="{i:Loc Overlay.LobbyPopup.Next}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource OnAccent}" />
-                </Border>
-                <Border Grid.Column="2" Style="{StaticResource Pill}" VerticalAlignment="Top" Visibility="{Binding Dead, Converter={StaticResource Vis}}">
-                    <TextBlock Text="{i:Loc Overlay.LobbyPopup.Out}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
-                </Border>
-            </Grid>
-
-            <!-- The player's last fight with them, from the player's side; every fight as dots on the right once there are two -->
-            <Grid Margin="0,12,0,0" Visibility="{Binding HasFight, Converter={StaticResource Vis}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="&#xF0787;" Style="{StaticResource PopupGlyph}" />
-                    <TextBlock Text="{i:Loc Overlay.LobbyPopup.LastFight}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding LastResult}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Margin="4,0,0,0" VerticalAlignment="Center"
-                               Foreground="{Binding ResultKey, Converter={StaticResource KeyBrush}}" />
-                </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0" Visibility="{Binding History, Converter={StaticResource Vis}}">
-                    <TextBlock Text="{i:Loc Overlay.LobbyPopup.AllFights}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,0,8,0"
-                               VerticalAlignment="Center" />
-                    <ItemsControl ItemsSource="{Binding History}" ItemTemplate="{StaticResource CombatTemplate}" ItemsPanel="{StaticResource HRow}" VerticalAlignment="Center" />
-                </StackPanel>
-            </Grid>
-
-            <!-- How long ago the board was seen, and its main tribe: icon and words -->
-            <StackPanel Orientation="Horizontal" Margin="0,4,0,0" Visibility="{Binding LastSeen, Converter={StaticResource Vis}}">
-                <TextBlock Text="&#xF0150;" Style="{StaticResource PopupGlyph}" />
-                <TextBlock Text="{Binding LastSeen}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                <StackPanel Orientation="Horizontal" Visibility="{Binding Tribe, Converter={StaticResource Vis}}">
-                    <TextBlock Text=" · " FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    <o:BgIcon Tribe="{Binding TribeKey}" Size="14" Margin="0,0,4,0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Tribe}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}" VerticalAlignment="Center" />
-                </StackPanel>
-            </StackPanel>
+            </DockPanel>
 
             <!-- The board last seen on a plate, its tokens in a row in the middle as the game lines a warband up (faded when the
-                 board is three turns old), or why there is none -->
-            <Border Margin="0,8,0,0" Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource GrooveEdge}" BorderThickness="1"
+                 board is three turns old, more for a player who is out), or why there is none. Seven fixed slots: a hover
+                 rebinds the tokens, never builds them again -->
+            <Border Margin="0,10,0,0" Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource GrooveEdge}" BorderThickness="1"
                     CornerRadius="{StaticResource RadiusMedium}" Padding="8,8,8,4">
                 <Grid MinHeight="48">
-                    <ItemsControl x:Name="Board" Margin="-1,0" ItemsSource="{Binding Board}" ItemTemplate="{StaticResource PopupMinionTemplate}" ItemsPanel="{StaticResource HRow}"
-                                  HorizontalAlignment="Center" Visibility="{Binding Board, Converter={StaticResource Vis}}">
-                        <ItemsControl.Style>
-                            <Style TargetType="ItemsControl">
+                    <StackPanel x:Name="Board" Orientation="Horizontal" Margin="-1,0" HorizontalAlignment="Center" Visibility="{Binding Board, Converter={StaticResource Vis}}">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
                                 <Style.Triggers>
                                     <DataTrigger Binding="{Binding Stale}" Value="True">
                                         <Setter Property="Opacity" Value="0.6" />
                                     </DataTrigger>
+                                    <DataTrigger Binding="{Binding Dead}" Value="True">
+                                        <Setter Property="Opacity" Value="0.45" />
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
-                        </ItemsControl.Style>
-                    </ItemsControl>
+                        </StackPanel.Style>
+                        <ContentControl Content="{Binding Slots[0]}" ContentTemplate="{StaticResource PopupMinionTemplate}" Focusable="False" IsTabStop="False" />
+                        <ContentControl Content="{Binding Slots[1]}" ContentTemplate="{StaticResource PopupMinionTemplate}" Focusable="False" IsTabStop="False" />
+                        <ContentControl Content="{Binding Slots[2]}" ContentTemplate="{StaticResource PopupMinionTemplate}" Focusable="False" IsTabStop="False" />
+                        <ContentControl Content="{Binding Slots[3]}" ContentTemplate="{StaticResource PopupMinionTemplate}" Focusable="False" IsTabStop="False" />
+                        <ContentControl Content="{Binding Slots[4]}" ContentTemplate="{StaticResource PopupMinionTemplate}" Focusable="False" IsTabStop="False" />
+                        <ContentControl Content="{Binding Slots[5]}" ContentTemplate="{StaticResource PopupMinionTemplate}" Focusable="False" IsTabStop="False" />
+                        <ContentControl Content="{Binding Slots[6]}" ContentTemplate="{StaticResource PopupMinionTemplate}" Focusable="False" IsTabStop="False" />
+                    </StackPanel>
                     <TextBlock Text="{Binding BoardNote}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"
                                VerticalAlignment="Center" TextWrapping="Wrap" Visibility="{Binding BoardNote, Converter={StaticResource Vis}}" />
                 </Grid>

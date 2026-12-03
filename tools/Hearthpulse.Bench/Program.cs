@@ -24,6 +24,9 @@ internal static class Program
           parser    the Power.log parser alone on the kept logs (no network): lines/s, and what the spectator marker check
                     costs per line and the look-behind for a marker when the app joins a log at its last game
           overlay   replay snapshots into the WPF and Avalonia OverlayViewModel: time and bytes per Update, PropertyChanged
+          popup     the leaderboard's opponent popup in WPF and Avalonia (headless Skia): hover to drawn frame and to every
+                    portrait filled, first hover of each opponent (art on disk), again after leaving, tile to tile; bytes
+                    per hover (HP_BENCH_UI=wpf|ava: one UI)
           tick      the WPF overlay tick's click-through hit test and hover along cursor paths, game window lookup
           frames    the shown WPF overlay at 1080p and 4K: process and UI-thread CPU idle, at 10 snapshots/s, a small change
                     30/s and when shown again (HP_BENCH_SIZES=WxH,... other sizes)
@@ -121,6 +124,9 @@ internal static class Program
                 return CaptureBench.Run(options);
             case "overlay":
                 WpfBench.Overlay(options);
+                break;
+            case "popup":
+                PopupBench.Run(options);
                 break;
             case "tick":
                 TickBench.Run(options);

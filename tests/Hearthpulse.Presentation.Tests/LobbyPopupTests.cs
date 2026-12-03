@@ -259,13 +259,18 @@ public sealed class LobbyPopupTests
         var panel = new Hearthpulse.App.Overlay.LobbyPopupPanel { DataContext = model };
         List<System.Windows.Controls.Grid> Lay()
         {
-            panel.Measure(new System.Windows.Size(1920, 1080));
-            panel.Arrange(new System.Windows.Rect(panel.DesiredSize));
-            var frame = new System.Windows.Threading.DispatcherFrame();
-            _ = System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
-            System.Windows.Threading.Dispatcher.PushFrame(frame);
-            panel.UpdateLayout();
-            return Descendants<System.Windows.Controls.Grid>(panel).Where(g => g.Name == "Token").ToList();
+            // Twice: the second pass arranges the parentless panel at the size the first one found once every change was in.
+            for (var pass = 0; pass < 2; pass++)
+            {
+                panel.Measure(new System.Windows.Size(1920, 1080));
+                panel.Arrange(new System.Windows.Rect(panel.DesiredSize));
+                var frame = new System.Windows.Threading.DispatcherFrame();
+                _ = System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                panel.UpdateLayout();
+            }
+
+            return Descendants<System.Windows.Controls.Grid>(panel).Where(g => g.Name == "Token" && Shown(g, panel)).ToList();
         }
 
         var tokens = Lay();
@@ -320,10 +325,14 @@ public sealed class LobbyPopupTests
         Assert.Contains("Elementals: 2 of 7", texts);
 
         // The rest of the board: Poisonous's vial, Venomous's, Poisonous's over both poisons, the mist, a golden minion
-        // with three effects in a gold rim.
+        // with three effects in a gold rim. The same seven token trees, rebound: a hover never builds them again.
+        var built = tokens.ToList();
         model.Update(Live(View([Bob with { LastBoard = KeywordBoard().Skip(7).ToList() }])), Cards, new AppSettings(), null);
         model.HoverLeaderboard(4);
         tokens = Lay();
+        Assert.Equal(built.Take(5), tokens);
+        // Five tokens: the card hugs them (no empty plate round a short board), the header keeps its width.
+        Assert.InRange(panel.ActualWidth, 360, 672 - (2 * 90) + 0.5);
         Assert.Equal([["PoisonVial"], ["VenomVial"], ["PoisonVial"], ["StealthMist"], ["TauntShield", "ShieldBubble", "RebornRing", "GoldenStar"]], tokens.Select(Effects));
         Assert.Equal([["POISONOUS"], ["VENOMOUS"], ["POISONOUS"], ["STEALTH"], ["TAUNT", "DIVINE_SHIELD", "REBORN"]], tokens.Select(Marks));
         var rings = tokens.Select(t => Descendants<System.Windows.Controls.Border>(t).Single(b => b.Name == "Ring").BorderBrush).ToList();
@@ -357,6 +366,90 @@ public sealed class LobbyPopupTests
         });
         Assert.Equal([Hearthpulse.App.Overlay.StatNumber.Short(1_234_567), Hearthpulse.App.Overlay.StatNumber.Short(int.MaxValue)], new[] { "AttackBadge", "HealthBadge" }.Select(n => Descendants<System.Windows.Controls.TextBlock>(Badge(tokens[0], n)).Single().Text));
         Assert.Equal("Golden Huge, 1234567/2147483647, Taunt, Divine Shield, Windfury, Reborn, Poisonous, Stealth", System.Windows.Automation.AutomationProperties.GetName(tokens[0]));
+    });
+
+    /// <summary>
+    /// Speed (P5 of TASK-2026-12-03): the popups are built when the leaderboard changes, a hover only picks one, and the panel
+    /// keeps the last one while hidden, so leaving and coming back or moving to the next tile rebinds the same tree.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Popups_are_built_with_the_leaderboard_and_kept_while_the_panel_is_hidden(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        model.Update(Live(View([Bob, Unseen])), Cards, new AppSettings(), null);
+        // Before any hover the panel already holds the largest board's popup, its tree built while hidden.
+        Assert.Null((object?)model.Lobby);
+        var ahead = (object)model.LobbyContent;
+        Assert.Equal("HERO_BOB", (string)model.LobbyContent.HeroCardId);
+
+        model.HoverLeaderboard(4);
+        Assert.Same(ahead, (object)model.Lobby);
+        model.HoverLeaderboard(6);
+        var cid = (object)model.Lobby;
+        model.HoverLeaderboard(0);
+        Assert.Null((object?)model.Lobby);
+        Assert.Same(cid, (object)model.LobbyContent);
+        model.HoverLeaderboard(4);
+        Assert.Same(ahead, (object)model.Lobby);
+
+        // Seven slots whatever the board: the minions, then empty ones that draw nothing.
+        var slots = ((IEnumerable<dynamic>)model.Lobby.Slots).ToList();
+        Assert.Equal(7, slots.Count);
+        Assert.Equal([true, true, true, true, true, true, false], slots.Select(m => (bool)m.Shown));
+        Assert.Equal(((IEnumerable<dynamic>)model.Lobby.Board).Select(m => (object)m), slots.Take(6).Select(m => (object)m));
+
+        // A new leaderboard rebuilds only the popups whose content changed; the game's end lets the last one go.
+        model.Update(Live(View([Bob, Unseen with { Health = 30 }])), Cards, new AppSettings(), null);
+        model.HoverLeaderboard(4);
+        Assert.Same(ahead, (object)model.Lobby);
+        model.HoverLeaderboard(6);
+        Assert.NotSame(cid, (object)model.Lobby);
+        model.Update(LiveSnapshot.Empty, Cards, new AppSettings(), null);
+        Assert.Null((object?)model.LobbyContent);
+    }
+
+    /// <summary>
+    /// A player who is out: the place in words beside "Out" instead of a 0 health, the portrait faded under a skull, the last
+    /// board faded more than an old one; the tavern tier beside the health of a player still in.
+    /// </summary>
+    [Fact]
+    public void Wpf_popup_marks_a_player_who_is_out_and_shows_the_tier() => WpfThread.RunThemed(() =>
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var model = new WpfOverlay();
+        var dead = Bob with { Dead = true, Health = 0, Place = 7, IsNextOpponent = false, PlayerId = 8 };
+        model.Update(Live(View([Bob, dead])), Cards, new AppSettings(), null);
+        var panel = new Hearthpulse.App.Overlay.LobbyPopupPanel { DataContext = model };
+        void Lay()
+        {
+            panel.Measure(new System.Windows.Size(1920, 1080));
+            panel.Arrange(new System.Windows.Rect(panel.DesiredSize));
+            panel.UpdateLayout();
+        }
+
+        T Part<T>(string name) where T : System.Windows.FrameworkElement => Descendants<T>(panel).Single(e => e.Name == name);
+
+        model.HoverLeaderboard(4);
+        Lay();
+        Assert.True(Shown(Part<System.Windows.FrameworkElement>("Health"), panel));
+        var tier = Part<Hearthpulse.App.Overlay.BgIcon>("Tier");
+        Assert.Equal(4, tier.Tier);
+        Assert.True(Shown(tier, panel));
+        Assert.False(Shown(Part<System.Windows.FrameworkElement>("Skull"), panel));
+        Assert.Equal(1.0, Part<System.Windows.Controls.StackPanel>("Board").Opacity);
+
+        model.HoverLeaderboard(7);
+        Lay();
+        Assert.Equal("Out · place 7", (string)model.Lobby!.OutText);
+        Assert.False(Shown(Part<System.Windows.FrameworkElement>("Health"), panel));
+        Assert.True(Shown(Part<System.Windows.FrameworkElement>("Skull"), panel));
+        Assert.True(Shown(Part<System.Windows.FrameworkElement>("Out"), panel));
+        Assert.Contains("Out · place 7", Descendants<System.Windows.Controls.TextBlock>(Part<System.Windows.FrameworkElement>("Out")).Select(t => t.Text));
+        Assert.Equal(0.4, Part<System.Windows.Controls.Border>("Hero").Opacity);
+        Assert.Equal(0.45, Part<System.Windows.Controls.StackPanel>("Board").Opacity);
     });
 
     /// <summary>Seven golden minions with every effect, the busiest token, and the widest badges: "9999", "999K", "2.1B".</summary>

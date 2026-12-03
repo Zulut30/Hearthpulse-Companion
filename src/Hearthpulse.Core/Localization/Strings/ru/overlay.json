@@ -157,6 +157,7 @@
   "Overlay.LobbyPopup.HpArmor": "{0} ОЗ + {1} брони",
   "Overlay.LobbyPopup.Next": "Следующий соперник",
   "Overlay.LobbyPopup.Out": "Выбыл",
+  "Overlay.LobbyPopup.OutPlace": "Выбыл · {0}-е место",
   "Overlay.LobbyPopup.LastFight": "Ваш прошлый бой:",
   "Overlay.LobbyPopup.Won": "победа, нанесли {0}",
   "Overlay.LobbyPopup.Lost": "поражение, получили {0}",

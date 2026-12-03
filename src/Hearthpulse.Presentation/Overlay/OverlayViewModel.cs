@@ -296,6 +296,7 @@ public sealed partial class OverlayViewModel : Observable
         _handMarksKey = string.Empty;
         RaiseDataNotes();
         Lobby = null;
+        _lobbyPopupsOf = null;
         RebuildBrowser();
         RebuildCounters();
         RebuildBgCounters();
@@ -394,6 +395,7 @@ public sealed partial class OverlayViewModel : Observable
         ShowSession = bg is { IsHeroSelection: true } && settings.ShowSessionPanel && (_sessionRated || readingOff);
 
         UpdateBgBadges(overlayBg, settings);
+        PrepareLobbyPopups(bg, settings);
         if (bg is null)
         {
             Lobby = null;
