@@ -222,6 +222,31 @@ public sealed partial class ReplayRecorder
     }
 
     /// <summary>
+    /// Drops what was kept about an earlier card under this entity id: after a rewind (RESET_GAME) the game hands the id
+    /// to a new card. The old card leaves the table, and its card backs stay unnamed rather than take the new card's name.
+    /// </summary>
+    private void Forget(int entityId)
+    {
+        Remove(_shown.GetValueOrDefault(entityId), entityId);
+        _decks[0].Remove(entityId);
+        _decks[1].Remove(entityId);
+        _left.Remove(entityId);
+        _known.Remove(entityId);
+        _played.Remove(entityId);
+        _wasInPlay.Remove(entityId);
+        if (!_hiddenEntities.Remove(entityId))
+        {
+            return;
+        }
+
+        // Only a hidden card has card backs.
+        foreach (var back in _backs.Where(b => b.Value == entityId).Select(b => b.Key).ToList())
+        {
+            _backs.Remove(back);
+        }
+    }
+
+    /// <summary>
     /// Notes the first card id the log gives an entity, for the post-game part only (never written as an event), and
     /// whether it was created: kept up to date while the entity still is that card (a reveal's tags come one by one), then
     /// left as it was (a transformation on the table brings a CREATOR the deck card never had).

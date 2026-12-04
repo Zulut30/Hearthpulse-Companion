@@ -334,8 +334,7 @@ public sealed partial class PowerParser
         if (creating.Success)
         {
             var id = int.Parse(creating.Groups["id"].Value, CultureInfo.InvariantCulture);
-            var isNew = !game.Entities.ContainsKey(id);
-            var entity = game.GetOrCreate(id);
+            var (entity, isNew) = game.Announce(id);
             entity.CardId = _strings.Get(creating.Groups["card"].ValueSpan);
             if (isNew)
             {

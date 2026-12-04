@@ -74,6 +74,10 @@ BLOCK_END
   entity has a `PlayerID` (1/2 in 1v1; in Battlegrounds the opponents are represented differently, see below).
 - `FULL_ENTITY` creates an entity followed by indented `tag=X value=Y` lines; `SHOW_ENTITY`/`CHANGE_ENTITY` reveal or
   transform it (new `CardID`); `HIDE_ENTITY` hides it again; `TAG_CHANGE` changes one tag.
+- A rewind (Rewind cards, e.g. a Wormhole option) writes `BLOCK_START BlockType=GAME_RESET` with `RESET_GAME`, then
+  re-sends the table (`FULL_ENTITY - Updating ...`, hidden cards as `Creating`). The ids created since the rewind
+  point are handed out again later to new cards: outside that block a second `FULL_ENTITY - Creating` for an id
+  is a new entity (`GameState.Announce`; `GameResetTests`).
 - `Entity=` references are a bare id, a name (`GameEntity`, a player name) or a bracket form
   `[entityName=.. id=.. zone=.. zonePos=.. cardId=.. player=..]`.
 - `BLOCK_START`/`BLOCK_END` group what one action caused: `ATTACK`, `TRIGGER`, `POWER`, `PLAY`, `DEATHS`... The

@@ -175,6 +175,11 @@ public sealed partial class ReplayRecorder : IPowerListener
             return;
         }
 
+        if (entity.ReusesId)
+        {
+            Forget(entity.Id);
+        }
+
         Sync(game, entity, created: true);
     }
 

@@ -213,6 +213,27 @@ public sealed class GameState
     public IEnumerable<Entity> Controlled(int playerId, string zone) =>
         Entities.Values.Where(e => e.Controller == playerId && e.Zone == zone);
 
+    /// <summary>
+    /// The entity of a <c>FULL_ENTITY - Creating</c> line, and whether it is new. A rewind (RESET_GAME) takes the game back
+    /// and hands out the ids created since then again, so an id already created names a new card, and nothing of the
+    /// discarded one (its card id, reveal, creator) carries over. Inside the reset block a repeated id is the same card
+    /// restored; an id only referenced before is the same card too.
+    /// </summary>
+    internal (Entity Entity, bool IsNew) Announce(int id)
+    {
+        var reused = Entities.GetValueOrDefault(id) is { Announced: true } && !BlockStack.Exists(b => b.Type == "GAME_RESET");
+        if (reused)
+        {
+            Entities.Remove(id);
+        }
+
+        var isNew = !Entities.ContainsKey(id);
+        var entity = GetOrCreate(id);
+        entity.Announced = true;
+        entity.ReusesId = reused;
+        return (entity, isNew);
+    }
+
     public Entity GetOrCreate(int id)
     {
         if (!Entities.TryGetValue(id, out var entity))
