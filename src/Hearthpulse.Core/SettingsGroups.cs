@@ -51,7 +51,7 @@ public static class SettingsGroups
             nameof(AppSettings.ShowOpponentBoards), nameof(AppSettings.ShowLobbyPanel), nameof(AppSettings.ShowBgLobbyPanel), nameof(AppSettings.BgLobbyCollapsed),
             nameof(AppSettings.ShowBgHub), nameof(AppSettings.BgHubTab),
             nameof(AppSettings.ShowBgLeaderboardBadges), nameof(AppSettings.ShowCombatOdds), nameof(AppSettings.ShowSessionPanel),
-            nameof(AppSettings.OverlayPanelsUnlocked), nameof(AppSettings.PanelLooks), nameof(AppSettings.TimewarpCollapsed),
+            nameof(AppSettings.OverlayPanelsUnlocked), nameof(AppSettings.PanelLooks),
         ],
         [Leaderboard] =
         [

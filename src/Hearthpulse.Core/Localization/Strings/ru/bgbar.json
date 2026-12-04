@@ -14,8 +14,6 @@
   "Overlay.Timewarp.AllBoardsTip": "Для расы вашего стола чисел пока нет: это данные по всем столам",
   "Overlay.Timewarp.RoughTip": "Игр мало: место ещё может сдвинуться",
   "Overlay.Timewarp.InShop": "Сейчас в таверне",
-  "Overlay.Timewarp.Expand": "Показать хрономальные карты",
-  "Overlay.Timewarp.Collapse": "Свернуть хрономальные карты к краю",
   "Overlay.Timewarp.TierTab": "Хрономальные, уровень {0}",
   "Overlay.Timewarp.Spread": "{0}, ±{1} места",
   "Overlay.Timewarp.State.Loading": "Тиры загружаются…",
