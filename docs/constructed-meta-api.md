@@ -31,6 +31,16 @@ versions map onto the new ones, for example `past-7` → `past_week` and `top-20
 (`ConstructedMeta.Key`). The page caption and the status line name the source "Hearthpulse data" (`HearthpulseData.Attribution`), in both
 interface languages; the player never reads HSReplay or HSGuru.
 
+The page opens on hearthpulse.net's slice (checked on 2026-12-04): Standard, Diamond to Legend, the current patch,
+100 games (`AppSettings.DefaultMetaRank` / `DefaultMetaPeriod`). A settings file still on the old pair (all ranks,
+7 days) moves to it once (`MetaDefaultsVersion` 1); a slice the player picked stays.
+
+Tiers as on the site's "Тиры" view (its code, chunk 5493 / module 97437): the tier is read from the lower end of the
+Wilson interval of the win rate, z = 1.2816 (`MetaTiers.Bound`), S from 53 %, A from 51 %, B from 49 %, C from 47 %,
+else D (`MetaTiers.Of(winRate, games)`); inside a tier the higher bound comes first. The table sorts like the site's
+list: a tie keeps the API's order (`MetaArchetype.SourceOrder`). A share the API gives as 0.0 % reads "<0,1 %". The
+overlay's archetype tier uses the same function. Pinned by `SiteTierParityTests` on `Fixtures/Meta/site-meta-tiers.json`.
+
 ### Mulligan rank (plan 2.4)
 
 The mulligan has its own rank filter on the meta page: All / Diamond / Legend / Top Legend, **Legend by default**

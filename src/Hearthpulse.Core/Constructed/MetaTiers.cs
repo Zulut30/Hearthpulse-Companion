@@ -1,8 +1,9 @@
 namespace Hearthpulse.Core.Constructed;
 
 /// <summary>
-/// Constructed tiers by win rate, on hearthpulse.net's scale: S from 53 %, A from 51 %, B from 49 %, C from 47 %, D
-/// below. The site and the app put an archetype in the same tier.
+/// Constructed tiers on hearthpulse.net's scale: S from 53 %, A from 51 %, B from 49 %, C from 47 %, D below. An
+/// archetype's tier is read from <see cref="Bound"/>, the lower end of its Wilson interval, as the site's meta page does
+/// ("Тиры" view, 2026-12-04), so the site and the app put an archetype in the same tier.
 /// </summary>
 public static class MetaTiers
 {
@@ -11,6 +12,41 @@ public static class MetaTiers
 
     /// <summary>The lowest win rate of each tier but the last (D has no lower bound).</summary>
     private static readonly double[] Floors = [0.53, 0.51, 0.49, 0.47];
+
+    /// <summary>The same floors in percent, compared as the site compares them (no 0.53 * 100 rounding).</summary>
+    private static readonly int[] FloorPercents = [53, 51, 49, 47];
+
+    /// <summary>The z of the site's tier bound (its code uses 1.2816, whatever its help text calls the interval).</summary>
+    private const double BoundZ = 1.2816;
+
+    /// <summary>
+    /// The site's tier bound of an archetype: the lower end of the Wilson interval of <paramref name="winRate"/> (a
+    /// share) over <paramref name="games"/> games, z = 1.2816, as a share. Null without games.
+    /// </summary>
+    public static double? Bound(double winRate, int games) => games > 0 ? Wilson(winRate, games, BoundZ).Low : null;
+
+    /// <summary>
+    /// The tier of an archetype as the site's meta page gives it: by <see cref="Bound"/>, so few games rank a tier lower.
+    /// Null without games (the site leaves such an archetype out of its tiers).
+    /// </summary>
+    public static string? Of(double winRate, int games)
+    {
+        if (Bound(winRate, games) is not { } bound)
+        {
+            return null;
+        }
+
+        var percent = 100 * bound;
+        for (var i = 0; i < FloorPercents.Length; i++)
+        {
+            if (percent >= FloorPercents[i])
+            {
+                return Letters[i];
+            }
+        }
+
+        return Letters[^1];
+    }
 
     public static string Of(double winRate)
     {
@@ -64,7 +100,11 @@ public static class MetaTiers
             return null;
         }
 
-        const double z = 1.96;
+        return Wilson(winRate, games, 1.96);
+    }
+
+    private static (double Low, double High) Wilson(double winRate, int games, double z)
+    {
         var p = Math.Clamp(winRate, 0, 1);
         var n = (double)games;
         var denominator = 1 + z * z / n;

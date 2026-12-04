@@ -90,7 +90,22 @@ public sealed record BgSiteComp(
     double? AveragePlacement,
     int? Games,
     string? Difficulty,
-    string? Tip);
+    string? Tip)
+{
+    /// <summary>
+    /// The title as hearthpulse.net writes it on its tier list: the service's "Нежить - Переполнение" is "Нежить:
+    /// Переполнение" (the first " - " parts the tribe from the plan). <see cref="NameRu"/> stays as sent: the advisor
+    /// reads the tribe from it.
+    /// </summary>
+    public string SiteName
+    {
+        get
+        {
+            var dash = NameRu.IndexOf(" - ", StringComparison.Ordinal);
+            return dash > 0 ? string.Concat(NameRu.AsSpan(0, dash), ": ", NameRu.AsSpan(dash + 3)) : NameRu;
+        }
+    }
+}
 
 /// <summary>
 /// The MMR slices the service has for one list, widest first, and the one it gives when no slice is asked for.

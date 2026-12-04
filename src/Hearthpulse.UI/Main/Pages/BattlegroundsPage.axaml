@@ -147,8 +147,16 @@
                         </ItemsControl>
                         <TextBlock Name="BgOwnNote" Text="{Binding BgOwn.Note}" Classes="caption" TextWrapping="Wrap" Margin="0,12,0,0" />
                     </StackPanel>
-                    <ContentControl Name="BgOwnEmpty" Classes="emptyState" Tag="{Binding BgOwn.EmptyGlyph}" Content="{Binding BgOwn.EmptyText}"
-                                    IsVisible="{Binding !BgOwn.HasRows}" />
+                    <!-- Without rows the block is its title and one caption line, not a full empty state: it must not
+                         push the tier list down while the pool has nothing to publish -->
+                    <ContentControl Name="BgOwnEmpty" Content="{Binding BgOwn.EmptyText}" Focusable="False"
+                                    IsVisible="{Binding !BgOwn.HasRows}">
+                        <ContentControl.ContentTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" Classes="caption" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ContentControl.ContentTemplate>
+                    </ContentControl>
                 </StackPanel>
             </Border>
 

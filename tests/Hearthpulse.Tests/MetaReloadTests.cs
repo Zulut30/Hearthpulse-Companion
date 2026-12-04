@@ -91,7 +91,7 @@ public sealed class MetaReloadTests : IDisposable
     [Fact]
     public void A_page_with_nothing_of_its_format_waits_with_its_loading_state()
     {
-        var vm = new MainViewModel(_history, new AppSettings(), TestDataFolder.App);
+        var vm = new MainViewModel(_history, new AppSettings { MetaRank = "all", MetaPeriod = "past_week" }, TestDataFolder.App);
         vm.ShowConstructedFormat("FT_STANDARD");
         vm.SetConstructedMeta(null);
 
@@ -145,7 +145,7 @@ public sealed class MetaReloadTests : IDisposable
     [Fact]
     public void A_first_early_tier_list_waits_for_its_matrix_and_says_what_is_missing_once_the_load_ends_without_it()
     {
-        var vm = new MainViewModel(_history, new AppSettings(), TestDataFolder.App);
+        var vm = new MainViewModel(_history, new AppSettings { MetaRank = "all", MetaPeriod = "past_week" }, TestDataFolder.App);
         vm.ShowConstructedFormat("FT_STANDARD");
 
         vm.SetConstructedMeta(Meta("all", early: true));
@@ -229,7 +229,7 @@ public sealed class MetaReloadTests : IDisposable
 
     private MainViewModel Shown(ConstructedMeta meta)
     {
-        var vm = new MainViewModel(_history, new AppSettings(), TestDataFolder.App);
+        var vm = new MainViewModel(_history, new AppSettings { MetaRank = "all", MetaPeriod = "past_week" }, TestDataFolder.App);
         vm.ShowConstructedFormat("FT_STANDARD");
         vm.SetConstructedMeta(meta);
         return vm;

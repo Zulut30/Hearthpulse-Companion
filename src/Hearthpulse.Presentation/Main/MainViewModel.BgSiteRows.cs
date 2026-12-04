@@ -36,16 +36,18 @@ public sealed partial class MainViewModel
             var personal = slice.ShownDuos ? _bgPersonalDuos : _bgPersonalSolo;
             var places = list.Entries.Where(e => e.AveragePlacement is not null).Select(e => e.AveragePlacement!.Value).ToList();
             var (best, worst) = places.Count > 0 ? (places.Min(), places.Max()) : (0d, 0d);
-            var rows = list.Entries.Select((e, i) => (Entry: e, Row: new MetaHeroRow(
+            // The site's order inside each tier (BgSiteOrder.Heroes), numbered in it.
+            var rows = BgSiteOrder.Heroes(list).Select((e, i) => (Entry: e, Row: new MetaHeroRow(
                     i + 1,
                     e.CardId,
                     BgName(e),
                     e.Tier,
                     Number(e.AveragePlacement, "0.00"),
                     e.AveragePlacement is { } place ? PlacementWidth(place, best, worst) : 0,
-                    Number(e.Top4Rate, "P0"),
-                    Number(e.FirstRate, "P0"),
-                    Number(e.PickRate, "P0"),
+                    // One decimal, as the site writes "топ-4 71,4% · выбор 49,0%".
+                    Number(e.Top4Rate, "P1"),
+                    Number(e.FirstRate, "P1"),
+                    Number(e.PickRate, "P1"),
                     personal.GetValueOrDefault(e.CardId, string.Empty))))
                 .ToList();
             flat = Flat(list, rows, "Main.Bg.TierHeroes", SortHeroes);
@@ -61,8 +63,8 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// One tier's heroes in the chosen order. Without a sort column: the service's order. Heroes without the sorted
-    /// number go last, in the service's order.
+    /// One tier's heroes in the chosen order. Without a sort column: the site's order, as the rows come
+    /// (<see cref="BgSiteOrder.Heroes"/>). Heroes without the sorted number go last, in the site's order.
     /// </summary>
     private IEnumerable<(BgSiteTierEntry Entry, MetaHeroRow Row)> SortHeroes(IReadOnlyList<(BgSiteTierEntry Entry, MetaHeroRow Row)> rows)
     {
@@ -100,7 +102,8 @@ public sealed partial class MainViewModel
         {
             var places = list.Entries.Where(e => e.AveragePlacement is not null).Select(e => e.AveragePlacement!.Value).ToList();
             var (best, worst) = places.Count > 0 ? (places.Min(), places.Max()) : (0d, 0d);
-            var rows = list.Entries.Select((e, i) => (Entry: e, Row: new MetaTrinketRow(
+            // The site's order inside each tier (BgSiteOrder.Trinkets), numbered in it.
+            var rows = BgSiteOrder.Trinkets(list, BgName, StringComparer.CurrentCulture).Select((e, i) => (Entry: e, Row: new MetaTrinketRow(
                     i + 1,
                     e.CardId,
                     BgName(e),
@@ -119,7 +122,7 @@ public sealed partial class MainViewModel
                     // The service's lower bound of games (GamesNote) is not a sample size: it is shown nowhere.
                     Number(e.PickRate, "P1"))))
                 .ToList();
-            flat = Flat(list, rows, "Main.Bg.TierTrinkets", SameTrinketTogether);
+            flat = Flat(list, rows, "Main.Bg.TierTrinkets");
         }
 
         TrinketTierRows.Sync(flat);
@@ -127,14 +130,6 @@ public sealed partial class MainViewModel
             ? Rows(BgSource(DataSection.BgTrinkets, shown.FetchedAt, slice.Loading, null, SliceText(shown.Mmr), RangeText(shown.TimeRange)))
             : Empty(SliceEmptyText(slice));
     }
-
-    /// <summary>
-    /// The service lists a trinket that depends on a tribe once per tribe, under one card id and so under one name
-    /// and picture: inside a tier those rows stand together, at the place of the first of them and in the service's
-    /// order, instead of being scattered as look-alikes through the tier.
-    /// </summary>
-    private static IEnumerable<(BgSiteTierEntry Entry, MetaTrinketRow Row)> SameTrinketTogether(IReadOnlyList<(BgSiteTierEntry Entry, MetaTrinketRow Row)> rows) =>
-        rows.GroupBy(r => r.Entry.CardId, StringComparer.Ordinal).SelectMany(g => g);
 
     /// <summary>
     /// The tribe of a trinket's row in the interface's language: the service says "Mech", "Quilboar"; the app's tribe
@@ -269,7 +264,7 @@ public sealed partial class MainViewModel
     {
         var core = comp.CoreCardIds.Select(id => _cards.Get(id)?.Name).Where(n => !string.IsNullOrEmpty(n)).ToList();
         return new MetaCompRow(
-            First(comp.NameRu, comp.NameEn),
+            First(comp.SiteName, comp.NameEn),
             comp.Difficulty switch
             {
                 "easy" => Loc.T("Main.Bg.CompDifficulty.Easy"),

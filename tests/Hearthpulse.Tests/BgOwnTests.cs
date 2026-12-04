@@ -287,6 +287,8 @@ public sealed partial class BgOwnTests
             Assert.True(empty.IsEffectivelyVisible);
             Assert.Equal(Loc.T("Main.BgOwn.NotPublished"), empty.Content);
             Assert.False(list.IsEffectivelyVisible);
+            // A caption line under the title, not a full empty state: it must not push the tier list down.
+            Assert.InRange(empty.Bounds.Height, 1, 48);
 
             // No pool: no block.
             model.SetBgOwn(OwnBgHeroesResult.Of(OwnBgHeroesState.NotConfigured));

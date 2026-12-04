@@ -169,7 +169,8 @@
   "Main.Table.PickRateTip": "How often players pick this hero when offered",
   "Main.Table.Games": "Games",
   "Main.Table.You": "You",
-  "Main.Table.YouTip": "Your games with this hero · your average placement",
+  "Main.Table.YouTip": "Your average placement with this hero · your games with it",
+  "Main.Bg.PersonalCell": "{1:0.00} · {0:N0} game|{1:0.00} · {0:N0} games",
   "Main.Table.Trinket": "Trinket",
   "Main.Table.TrinketPlacementTip": "Average final position of players who picked it. Lower is better.",
   "Main.Table.TrinketPickTip": "How often players pick it when offered",
@@ -340,5 +341,5 @@
   "Main.BgOwn.NotPublished": "No own data yet: the statistics appear once at least five installations have sent games",
   "Main.BgOwn.Rebuilding": "The numbers are being recalculated: the earlier ones were withdrawn, new ones will appear after the next build.",
   "Main.BgOwn.Offline": "Could not get the Hearthpulse statistics. Check your connection: the request repeats with the next data refresh.",
-  "Main.BgOwn.NoRows": "Games are arriving, but every hero has been offered to fewer than five installations so far"
+  "Main.BgOwn.NoRows": "Not enough games yet: a hero's numbers appear once it has been offered to at least five installations"
 }

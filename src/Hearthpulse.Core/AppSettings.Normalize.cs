@@ -11,9 +11,9 @@ public sealed partial class AppSettings
         Language = DefaultIfBlank(Language, Localization.Loc.Auto);
         SettingsTab = DefaultIfBlank(SettingsTab, "General");
         MetaFormat = DefaultIfBlank(MetaFormat, "standard");
-        MetaRank = DefaultIfBlank(MetaRank, "all");
+        MetaRank = DefaultIfBlank(MetaRank, DefaultMetaRank);
         MulliganRank = DefaultIfBlank(MulliganRank, "legend");
-        MetaPeriod = DefaultIfBlank(MetaPeriod, "past_week");
+        MetaPeriod = DefaultIfBlank(MetaPeriod, DefaultMetaPeriod);
         Theme = DefaultIfBlank(Theme, "Tavern");
         if (!StreamBackgrounds.All.Contains(StreamWindowBackground, StringComparer.Ordinal)) StreamWindowBackground = StreamBackgrounds.Theme;
         CounterModes ??= new(StringComparer.Ordinal);
@@ -146,6 +146,19 @@ public sealed partial class AppSettings
         }
 
         OverlayDefaultsVersion = Math.Max(OverlayDefaultsVersion, CurrentOverlayDefaults);
+
+        // A settings file stores the filters it was given, so the new defaults reach only a file still on the old pair
+        // (all ranks, seven days); a slice the player picked stays.
+        if (MetaDefaultsVersion < 1)
+        {
+            if (MetaRank == "all" && MetaPeriod == "past_week")
+            {
+                MetaRank = DefaultMetaRank;
+                MetaPeriod = DefaultMetaPeriod;
+            }
+
+            MetaDefaultsVersion = 1;
+        }
 
         if (OverlayDensityVersion < OverlayDensity.Version)
         {

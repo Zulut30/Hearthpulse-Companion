@@ -28,29 +28,31 @@ public sealed class BgSiteTabsTests
 
     public BgSiteTabsTests() => LocBindingTests.Headless.Run(() => Loc.Instance.SetLanguage(Loc.English));
 
-    // ---- AC24: the service's tiers and order ----------------------------------------------------
+    // ---- AC24: the service's tiers, the site's order ---------------------------------------------
 
     [Fact]
-    public void Heroes_and_trinkets_are_the_services_entries_in_its_tiers_and_order() => LocBindingTests.Headless.Run(() =>
+    public void Heroes_and_trinkets_are_the_services_entries_in_its_tiers_in_the_sites_order() => LocBindingTests.Headless.Run(() =>
     {
         var stats = Fixtures();
         var vm = Model();
         vm.SetBgSiteStats(stats);
 
-        AssertFlat(stats.Heroes!, stats.Heroes!.Entries, vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
-        // Trinkets: the same, except that the rows of one trinket (the service lists a tribe trinket once per tribe)
-        // stand together inside their tier, at the place of the first of them.
-        var together = stats.Trinkets!.Entries.GroupBy(e => e.Tier).SelectMany(tier => tier.GroupBy(e => e.CardId).SelectMany(rows => rows)).ToList();
-        Assert.NotEqual(stats.Trinkets.Entries.Select(e => e.CardId), together.Select(e => e.CardId));
-        AssertFlat(stats.Trinkets, together, vm.TrinketTierRows, r => ((MetaTrinketRow)r).CardId, r => ((MetaTrinketRow)r).Tier, "Main.Bg.TierTrinkets");
+        // Heroes: inside a tier by average place, then dbfId, as hearthpulse.net's /heroes/ page (BgSiteOrder).
+        var heroes = BgSiteOrder.Heroes(stats.Heroes!);
+        Assert.NotEqual(stats.Heroes!.Entries.Select(e => e.CardId), heroes.Select(e => e.CardId));
+        AssertFlat(stats.Heroes, heroes, vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
+
+        // Trinkets: by average place, then pick rate, then name, as the site's trinket tier list.
+        var trinkets = SiteTrinkets(vm, stats.Trinkets!);
+        AssertFlat(stats.Trinkets!, trinkets, vm.TrinketTierRows, r => ((MetaTrinketRow)r).CardId, r => ((MetaTrinketRow)r).Tier, "Main.Bg.TierTrinkets");
 
         // The fixture's heroes have no S tier: the service's own empty tier gets no head, the list opens on tier A.
         Assert.Contains("S", stats.Heroes.AvailableTiers);
         Assert.Equal("A", Assert.IsType<TierHeadRow>(vm.HeroTierRows[0]).Tier);
 
-        // The rank is the entry's place in the service's list, through the tiers.
+        // The rank is the row's place in the shown order, through the tiers.
         Assert.Equal(Enumerable.Range(1, stats.Heroes.Entries.Count), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.Rank));
-        Assert.Equal(Enumerable.Range(1, stats.Trinkets.Entries.Count), vm.TrinketTierRows.OfType<MetaTrinketRow>().Select(r => r.Rank).Order());
+        Assert.Equal(Enumerable.Range(1, stats.Trinkets!.Entries.Count), vm.TrinketTierRows.OfType<MetaTrinketRow>().Select(r => r.Rank));
     });
 
     [Fact]
@@ -287,18 +289,18 @@ public sealed class BgSiteTabsTests
         // Solo: the solo list, "Top 4", the player's solo games.
         Assert.True(vm.ShowBgMode);
         Assert.Equal((Loc.T("Main.Table.Top4"), Loc.T("Main.Table.Top4Tip")), (vm.HeroTopLabel, vm.HeroTopTip));
-        Assert.Equal($"2 · {3.5.ToString("0.00", CultureInfo.CurrentCulture)}", vm.HeroTierRows.OfType<MetaHeroRow>().Single(r => r.CardId == solo).Personal);
+        Assert.Equal($"{3.5.ToString("0.00", CultureInfo.CurrentCulture)} · 2 games", vm.HeroTierRows.OfType<MetaHeroRow>().Single(r => r.CardId == solo).Personal);
         Assert.Contains($" · {Loc.T("Main.Bg.Solo")} · ", vm.HeroTab.Source, StringComparison.Ordinal);
 
         vm.SetBgMode.Execute("Duos");
         Settle(vm);
-        AssertFlat(stats.HeroesDuos, stats.HeroesDuos.Entries, vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
+        AssertFlat(stats.HeroesDuos, BgSiteOrder.Heroes(stats.HeroesDuos), vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
         Assert.Equal((Loc.T("Main.Table.Top2"), Loc.T("Main.Table.Top2Tip")), (vm.HeroTopLabel, vm.HeroTopTip));
-        Assert.Equal($"1 · {1.0.ToString("0.00", CultureInfo.CurrentCulture)}", vm.HeroTierRows.OfType<MetaHeroRow>().Single(r => r.CardId == duos).Personal);
+        Assert.Equal($"{1.0.ToString("0.00", CultureInfo.CurrentCulture)} · 1 game", vm.HeroTierRows.OfType<MetaHeroRow>().Single(r => r.CardId == duos).Personal);
         Assert.Contains($" · {Loc.T("Main.Mode.Duos")} · ", vm.HeroTab.Source, StringComparison.Ordinal);
         // The top share of a Duos list is the top half of four places, as the service sends it.
-        var first = stats.HeroesDuos.Entries[0];
-        Assert.Equal(first.Top4Rate!.Value.ToString("P0", CultureInfo.CurrentCulture), vm.HeroTierRows.OfType<MetaHeroRow>().First().Top);
+        var first = BgSiteOrder.Heroes(stats.HeroesDuos)[0];
+        Assert.Equal(first.Top4Rate!.Value.ToString("P1", CultureInfo.CurrentCulture), vm.HeroTierRows.OfType<MetaHeroRow>().First().Top);
 
         // The switch is for My stats and Heroes only.
         foreach (var (tab, shown) in new[] { ("Mine", true), ("Heroes", true), ("Comps", false), ("Trinkets", false), ("Cards", false) })
@@ -328,10 +330,10 @@ public sealed class BgSiteTabsTests
 
         // Duos is chosen on My stats; Heroes has no switch and shows solo: list, head, line and the "You" column.
         Assert.False(vm.ShowBgMode);
-        AssertFlat(stats.Heroes, stats.Heroes.Entries, vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
+        AssertFlat(stats.Heroes, BgSiteOrder.Heroes(stats.Heroes), vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
         Assert.Equal(Loc.T("Main.Table.Top4"), vm.HeroTopLabel);
         Assert.Contains($" · {Loc.T("Main.Bg.Solo")} · ", vm.HeroTab.Source, StringComparison.Ordinal);
-        Assert.Equal($"1 · {3.0.ToString("0.00", CultureInfo.CurrentCulture)}", vm.HeroTierRows.OfType<MetaHeroRow>().Single(r => r.CardId == hero).Personal);
+        Assert.Equal($"{3.0.ToString("0.00", CultureInfo.CurrentCulture)} · 1 game", vm.HeroTierRows.OfType<MetaHeroRow>().Single(r => r.CardId == hero).Personal);
         // Solo's four slices, not the two of Duos.
         Assert.Equal([50, 20, 5, 1], vm.BracketOptions.Select(o => o.Value));
     });
@@ -537,7 +539,7 @@ public sealed class BgSiteTabsTests
         // The slice came: its rows, in the same collection, and the line is the slice's own.
         site.Answer(top20);
         Assert.Same(list, vm.HeroTierRows);
-        AssertFlat(top20, top20.Entries, vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
+        AssertFlat(top20, BgSiteOrder.Heroes(top20), vm.HeroTierRows, r => ((MetaHeroRow)r).CardId, r => ((MetaHeroRow)r).Tier, "Main.Bg.TierHeroes");
         Assert.Contains(Loc.F("Main.Bg.SliceMmr", 0.2), vm.HeroTab.Source, StringComparison.Ordinal);
         Assert.DoesNotContain("…", vm.HeroTab.Source, StringComparison.Ordinal);
 
@@ -596,7 +598,7 @@ public sealed class BgSiteTabsTests
         // The late answer first, then the one that was dropped: only the last choice is on screen.
         site.Answer(top1, request: 1);
         site.Answer(top20, request: 0);
-        Assert.Equal(top1.Entries.Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
+        Assert.Equal(BgSiteOrder.Heroes(top1).Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
         Assert.Contains(Loc.F("Main.Bg.SliceMmr", 0.01), vm.HeroTab.Source, StringComparison.Ordinal);
     });
 
@@ -617,14 +619,14 @@ public sealed class BgSiteTabsTests
         Settle(vm);
         Assert.Equal([50, 20], vm.BracketOptions.Select(o => o.Value));
         Assert.Equal([true, false], vm.BracketOptions.Select(o => o.IsSelected));
-        Assert.Equal(stats.HeroesDuos!.Entries.Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
+        Assert.Equal(BgSiteOrder.Heroes(stats.HeroesDuos!).Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
         Assert.Single(site.Asked);
 
         // Back in solo it stays 50 %.
         vm.SetBgMode.Execute("Battlegrounds");
         Settle(vm);
         Assert.Equal([true, false, false, false], vm.BracketOptions.Select(o => o.IsSelected));
-        Assert.Equal(stats.Heroes!.Entries.Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
+        Assert.Equal(BgSiteOrder.Heroes(stats.Heroes!).Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
         Assert.Single(site.Asked);
 
         // Top 20 % is kept by Duos: its own slice is asked for.
@@ -660,7 +662,7 @@ public sealed class BgSiteTabsTests
         vm.SetBracket.Execute(50);
         Assert.Equal(["trinkets TOP_50_PERCENT"], site.Asked);
         site.Answer(top50);
-        AssertFlat(top50, top50.Entries, vm.TrinketTierRows, r => ((MetaTrinketRow)r).CardId, r => ((MetaTrinketRow)r).Tier, "Main.Bg.TierTrinkets");
+        AssertFlat(top50, SiteTrinkets(vm, top50), vm.TrinketTierRows, r => ((MetaTrinketRow)r).CardId, r => ((MetaTrinketRow)r).Tier, "Main.Bg.TierTrinkets");
         var rows = vm.TrinketTierRows.ToList();
         var line = vm.TrinketTab.Source;
 
@@ -704,7 +706,7 @@ public sealed class BgSiteTabsTests
         Assert.Equal([false, true, false, false], vm.BracketOptions.Select(o => o.IsSelected));
         site.Answer(top20);
         Assert.True(vm.HeroTab.HasRows);
-        Assert.Equal(top20.Entries.Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
+        Assert.Equal(BgSiteOrder.Heroes(top20).Select(e => e.CardId), vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.CardId));
 
         // A slice that has no data stays "no data" through a refresh: no flicker of "loading" every six hours.
         vm.SetBracket.Execute(5);
@@ -775,28 +777,31 @@ public sealed class BgSiteTabsTests
             minions: List(BgSiteList.Minions, [Entry("M1", "A", tavern: 1, pick: 0.1), Entry("M2", "A", tavern: 2, pick: 0.1), Entry("M3", "B", tavern: 2, pick: 0.1)])));
         var (heroes, cards) = (vm.HeroTierRows, vm.CardTierRows);
         string[] Order() => vm.HeroTierRows.Select(r => r is TierHeadRow h ? h.Tier : ((MetaHeroRow)r).CardId).ToArray();
-        string[] service = ["A", "H1", "H2", "H3", "H4", "B", "H5"];
+        string[] site = ["A", "H2", "H4", "H1", "H3", "B", "H5"];
+        string[] byName = ["A", "H1", "H2", "H3", "H4", "B", "H5"];
 
-        // The service's order, and no arrow, until a head is clicked.
-        Assert.Equal(service, Order());
+        // The site's order (place low to high, a hero without one last), numbered in it, and no arrow, until a head
+        // is clicked.
+        Assert.Equal(site, Order());
+        Assert.Equal([1, 2, 3, 4, 5], vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.Rank));
         Assert.Equal(new HeroSortArrows(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty), vm.HeroArrows);
 
-        // First click: the natural way (place low to high); heroes without the number go last; ranks stay the service's.
+        // First click: the natural way (place low to high); heroes without the number go last; ranks stay the site's.
         var b = vm.HeroTierRows[5];
         vm.SetHeroSort.Execute("Placement");
         Assert.Same(heroes, vm.HeroTierRows);
         Assert.Equal(["A", "H2", "H4", "H1", "H3", "B", "H5"], Order());
         Assert.Equal("▲", vm.HeroArrows.Placement);
-        Assert.Equal([2, 4, 1, 3, 5], vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.Rank));
+        Assert.Equal([1, 2, 3, 4, 5], vm.HeroTierRows.OfType<MetaHeroRow>().Select(r => r.Rank));
         // A row that stands where it stood is the same object: its container is kept.
         Assert.Same(b, vm.HeroTierRows[5]);
 
-        // Second click: turned round, the hero without the number still last. Third: the service's order again.
+        // Second click: turned round, the hero without the number still last. Third: the site's order again.
         vm.SetHeroSort.Execute("Placement");
         Assert.Equal(["A", "H1", "H4", "H2", "H3", "B", "H5"], Order());
         Assert.Equal("▼", vm.HeroArrows.Placement);
         vm.SetHeroSort.Execute("Placement");
-        Assert.Equal(service, Order());
+        Assert.Equal(site, Order());
         Assert.Equal(string.Empty, vm.HeroArrows.Placement);
 
         // The rates start high to low.
@@ -808,7 +813,7 @@ public sealed class BgSiteTabsTests
         vm.SetHeroSort.Execute("First");
         Assert.Equal(["A", "H2", "H4", "H1", "H3", "B", "H5"], Order());
         vm.SetHeroSort.Execute("Name");
-        Assert.Equal(service, Order());
+        Assert.Equal(byName, Order());
         Assert.Equal("▲", vm.HeroArrows.Name);
         vm.SetHeroSort.Execute("Games");
         Assert.Equal("▲", vm.HeroArrows.Name);
@@ -830,7 +835,7 @@ public sealed class BgSiteTabsTests
     });
 
     [Fact]
-    public void Rows_of_one_trinket_for_different_tribes_stand_together_and_name_their_tribe() => LocBindingTests.Headless.Run(() =>
+    public void Rows_of_one_trinket_for_different_tribes_run_by_place_and_name_their_tribe() => LocBindingTests.Headless.Run(() =>
     {
         BgSiteTierEntry Compass(string tier, double place, string? race) => new("COMPASS", 1, tier, "Компас", "Compass", 0, place, 0.2, null, null, 5, "LARGE", 2, race);
         BgSiteTierEntry Other(string id, string tier, double place) => new(id, 2, tier, id, id, 0, place, 0.1, null, null, 5, "SMALL", 1);
@@ -841,12 +846,12 @@ public sealed class BgSiteTabsTests
             Compass("A", 3.2, "Naga-ish"), Other("T4", "A", 3.3), Compass("A", 3.5, null),
         ], tiers: ["S", "A"])));
 
-        // Inside a tier the rows of one trinket follow the first of them, in the service's order; the others keep
-        // theirs. The tiers are the service's: a trinket's rows in another tier stay there.
+        // Inside a tier every row runs by its place, as on the site: the rows of one trinket are not pulled together.
+        // The tiers are the service's: a trinket's rows in another tier stay there.
         var rows = vm.TrinketTierRows.ToList();
-        Assert.Equal(["S", "T1", "COMPASS", "COMPASS", "T2", "T3", "A", "COMPASS", "COMPASS", "T4"], rows.Select(r => r is TierHeadRow h ? h.Tier : ((MetaTrinketRow)r).CardId));
+        Assert.Equal(["S", "T1", "COMPASS", "T2", "COMPASS", "T3", "A", "COMPASS", "T4", "COMPASS"], rows.Select(r => r is TierHeadRow h ? h.Tier : ((MetaTrinketRow)r).CardId));
         var compass = rows.OfType<MetaTrinketRow>().Where(r => r.CardId == "COMPASS").ToList();
-        // The rank is still the row's place in the service's list.
+        // The rank is the row's place in the shown order.
         Assert.Equal([2, 4, 6, 8], compass.Select(r => r.Rank));
         Assert.Equal(new[] { 2.8, 2.9, 3.2, 3.5 }.Select(p => p.ToString("0.00", CultureInfo.CurrentCulture)), compass.Select(r => r.Placement));
 
@@ -869,11 +874,14 @@ public sealed class BgSiteTabsTests
             Loc.Instance.SetLanguage(Loc.English);
         }
 
-        // The service's own answer (fixture): the two rows of its tribe trinket, far apart in tier D, stand together.
+        // The service's own answer (fixture): the two rows of its tribe trinket in tier D name their tribes, and the
+        // tier runs by place.
         vm.SetBgSiteStats(Fixtures());
         var d = vm.TrinketTierRows.OfType<MetaTrinketRow>().Where(r => r.Tier == "D").ToList();
-        Assert.Equal(["BG30_MagicItem_426t", "BG30_MagicItem_426t"], d.Take(2).Select(r => r.CardId));
-        Assert.Equal([Races.Display("QUILBOAR", "enUS"), Races.Display("MECHANICAL", "enUS")], d.Take(2).Select(r => r.Detail.Split(" · ")[0]));
+        Assert.Equal(
+            [Races.Display("MECHANICAL", "enUS"), Races.Display("QUILBOAR", "enUS")],
+            d.Where(r => r.CardId == "BG30_MagicItem_426t").Select(r => r.Detail.Split(" · ")[0]).Order());
+        Assert.Equal(d.Select(r => r.Placement), d.Select(r => r.Placement).OrderBy(p => double.Parse(p, CultureInfo.CurrentCulture)));
         Assert.Equal(4, d.Count);
     });
 
@@ -907,6 +915,13 @@ public sealed class BgSiteTabsTests
     /// The flat list of a tab against the service's list: for each tier of the list in its order a head and then the
     /// tier's entries as sent; a tier without entries gets no head.
     /// </summary>
+    /// <summary>The site's trinket order of <paramref name="list"/>, by the names the view model shows.</summary>
+    private static List<BgSiteTierEntry> SiteTrinkets(MainViewModel vm, BgSiteTierList list)
+    {
+        var names = vm.TrinketTierRows.OfType<MetaTrinketRow>().GroupBy(r => r.CardId).ToDictionary(g => g.Key, g => g.First().Name);
+        return BgSiteOrder.Trinkets(list, e => names[e.CardId], StringComparer.CurrentCulture).ToList();
+    }
+
     private static void AssertFlat(BgSiteTierList list, IReadOnlyList<BgSiteTierEntry> shown, IReadOnlyList<object> rows, Func<object, string> id, Func<object, string> tier, string countKey)
     {
         var expected = new List<string>();

@@ -657,10 +657,10 @@ public sealed class ViewModelContractTests
     public void Overlay_tiers_follow_the_site_scales_in_both_hosts()
     {
         Loc.Instance.SetLanguage(Loc.English);
-        // Meta tiers by the lower bound of the 90% Wilson interval: a high win rate over few games ranks lower.
+        // Meta tiers by the site's bound (Wilson, z = 1.2816): a high win rate over few games ranks lower.
         foreach (var meta in new Func<double, int, string?>[] { Hearthpulse.App.Overlay.OverlayTiers.Meta, Hearthpulse.UI.Overlay.OverlayTiers.Meta })
         {
-            Assert.Equal(new string?[] { "S", "A", "D", "D", null }, new[] { meta(0.611, 320540), meta(0.55, 900), meta(0.5, 400), meta(0.6, 30), meta(0.6, 0) }.ToList());
+            Assert.Equal(new string?[] { "S", "A", "D", "C", null }, new[] { meta(0.611, 320540), meta(0.55, 900), meta(0.5, 400), meta(0.6, 30), meta(0.6, 0) }.ToList());
         }
 
         var odds = new Core.Constructed.OpponentArchetypeView(

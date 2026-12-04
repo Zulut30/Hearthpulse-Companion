@@ -14,5 +14,6 @@ sign-in), then cut down. Field notes: `docs/bg-site-stats.md`.
 | `heroes-solo-top20.json` | `/api/bg/heroes?mode=solo&mmr=TOP_20_PERCENT` (same probe round) | The same cut. |
 | `heroes-solo-top1.json` | `/api/bg/heroes?mode=solo&mmr=TOP_1_PERCENT` (probe, 2026-11-09 23:58 UTC) | The same cut, plus 2 of the heroes the slice has no tier for. |
 | `trinkets-top50.json` | `/api/bg/tier-lists?list=trinkets&mmr=TOP_50_PERCENT&timeRange=LAST_7_DAYS` (same probe round) | 2 trinkets per tier; `tierCounts` and `count` recomputed. |
+| `site-heroes-order.json` | `/api/bg/tier-lists` `lists.heroes` and the page hearthpulse.net/heroes/ (2026-12-04 17:01 UTC) | Not an answer of the service: each hero's dbfId, tier, average place and pick rate in the service's order, and the dbfIds in the order the site's page shows them (`SiteTierParityTests`). |
 
 Everything else is as the service sent it. No row of Firestone data is in these files.

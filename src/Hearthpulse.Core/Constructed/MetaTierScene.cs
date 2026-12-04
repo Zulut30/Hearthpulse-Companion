@@ -39,6 +39,6 @@ public static class MetaTierScene
         var lists = Enumerable.Range(0, 5)
             .Select(i => new MetaDeck("AAECAf0GAA==", 1, "Zoolock", "WARLOCK", 4000 - (i * 700), 2300 - (i * 420), 0.58 - (i * 0.01), seen))
             .ToList();
-        return new ConstructedMeta("standard", "legend", "past_week", new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Utc), 65000, archetypes, lists);
+        return new ConstructedMeta("standard", "legend", AppSettings.DefaultMetaPeriod, new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Utc), 65000, archetypes, lists);
     }
 }

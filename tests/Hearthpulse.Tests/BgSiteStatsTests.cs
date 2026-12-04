@@ -171,6 +171,7 @@ public sealed class BgSiteStatsTests : IDisposable
         Assert.Equal(["hsreplay-76", "hsreplay-95", "hsreplay-3"], comps.Select(c => c.Id));
         var comp = comps[0];
         Assert.Equal("Свинобразы - APM-усиление таверны", comp.NameRu);
+        Assert.Equal("Свинобразы: APM-усиление таверны", comp.SiteName);
         Assert.Equal(string.Empty, comp.NameEn);
         Assert.Equal("S", comp.Tier);
         Assert.Equal(["BG28_633", "BG35_883", "BG_LOE_077"], comp.CoreCardIds);

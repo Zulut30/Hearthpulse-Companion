@@ -181,13 +181,13 @@ public sealed partial class MainViewModel
         Raise(nameof(ShowBgOwn));
     }
 
-    /// <summary>The player's own games by hero ("12 · 3.90") for the "You" column, per mode.</summary>
+    /// <summary>The player's own games by hero ("3.90 · 12 games") for the "You" column, per mode.</summary>
     private void SetBgPersonal(string mode, IReadOnlyList<HeroAggregate> heroes, IReadOnlyList<HeroAggregate>? solo)
     {
         static IReadOnlyDictionary<string, string> Texts(IReadOnlyList<HeroAggregate> list) =>
             list.GroupBy(h => h.HeroCardId, StringComparer.Ordinal).ToDictionary(
                 g => g.Key,
-                g => $"{g.First().Games.ToString(CultureInfo.CurrentCulture)} · {g.First().AveragePlace.ToString("0.00", CultureInfo.CurrentCulture)}",
+                g => Loc.P("Main.Bg.PersonalCell", g.First().Games, g.First().AveragePlace),
                 StringComparer.Ordinal);
 
         if (mode == "Duos")
