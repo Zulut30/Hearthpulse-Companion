@@ -150,7 +150,7 @@
                 <StackPanel Margin="0,0,32,8" MaxWidth="240" ToolTip="{Binding Detail}">
                     <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="Value" Text="{Binding Value}" Style="{StaticResource Stat}" FontSize="{StaticResource FontSizeHeadline}" Margin="0,2,0,0" />
-                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                 </StackPanel>
                 <DataTemplate.Triggers>
                     <DataTrigger Binding="{Binding Sign}" Value="1">
@@ -226,7 +226,8 @@
             <Border Width="56" Height="56" Style="{StaticResource StatsPortrait}" VerticalAlignment="Top" BorderBrush="{StaticResource GoldTrim}" BorderThickness="2"
                     i:CardArt.Portrait="{Binding HeroCardId}" />
             <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                <DockPanel>
+                <!-- Left-aligned, so the pencil follows the name; a long name is cut before it -->
+                <DockPanel HorizontalAlignment="Left">
                     <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xF03EB;" VerticalAlignment="Center" Margin="8,0,0,0" Click="OnRename"
                             ToolTip="{i:Loc Deck.Versions.Rename}" AutomationProperties.Name="{i:Loc Deck.Versions.Rename}" />
                     <TextBlock Text="{Binding Name}" Style="{StaticResource Display}" FontSize="{StaticResource FontSizeDisplay}" TextTrimming="CharacterEllipsis"
