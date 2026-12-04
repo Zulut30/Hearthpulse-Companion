@@ -319,12 +319,16 @@ public sealed partial class LocBindingTests
         Assert.Equal(model.LiveTitle, Avalonia.Automation.AutomationProperties.GetName(status));
         Assert.Equal(model.LiveDetail, Avalonia.Automation.AutomationProperties.GetHelpText(status));
 
+        var streamer = view.FindControl<Avalonia.Controls.Primitives.ToggleButton>("StreamerModeButton")!;
+        Assert.Equal((2, 0), (Grid.GetColumn(streamer), Grid.GetRow(streamer)));
+
         view.Classes.Add("compact");
         Dispatcher.UIThread.RunJobs();
         Assert.All(["StatusDot", "OverlaySwitch", "PanelsMenuButton", "StreamerModeButton"], n => Assert.True(view.FindControl<Control>(n)!.IsVisible, n));
         Assert.All(["QuickPanels", "ArrangeButton"], n => Assert.False(view.FindControl<Control>(n)!.IsVisible, n));
         Assert.False(((Control)view.FindControl<TextBlock>("LiveDetailLine")!.Parent!).IsVisible);
-        Assert.Equal(Avalonia.Layout.Orientation.Vertical, ((WrapPanel)view.FindControl<Button>("PanelsMenuButton")!.Parent!).Orientation);
+        // Streamer mode stands under the panels menu, not beside it.
+        Assert.Equal((0, 1), (Grid.GetColumn(streamer), Grid.GetRow(streamer)));
     }));
 
     /// <summary>The turn timer's detail ("of 1:15", "last turn") reads Muted; a burning rope still turns it red.</summary>

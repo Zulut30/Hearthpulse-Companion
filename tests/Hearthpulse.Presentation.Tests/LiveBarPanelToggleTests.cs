@@ -70,12 +70,20 @@ public sealed class LiveBarPanelToggleTests
         var model = new WpfMain(History(), new AppSettings { ShowTurnTimer = true }, TestApp.Data);
         Assert.All(model.PanelToggles, t => Assert.DoesNotContain("Main.Live.", t.Name, StringComparison.Ordinal));
         Assert.Equal(model.PanelToggles.Count, model.PanelToggles.Select(t => t.Name).Distinct().Count());
-        Assert.All(new[] { "Main.Live.Panels", "Main.Live.PanelsTip" }, k => Assert.NotEqual(k, Loc.T(k)));
+        Assert.All(new[] { "Main.Live.Panels", "Main.Live.PanelsTip", "Main.Live.AllPanels" }, k => Assert.NotEqual(k, Loc.T(k)));
 
         var timer = model.PanelToggles.Single(t => t.Id == nameof(AppSettings.ShowTurnTimer));
         Assert.Equal("Turn timer: shown, click to hide", timer.Tip);
         timer.IsOn = false;
         Assert.Equal("Turn timer: hidden, click to show", timer.Tip);
+
+        // The overlay off: no panel shows, so the tip says an on panel waits for it.
+        model.Settings.OverlayEnabled = false;
+        timer.Refresh();
+        Assert.False(timer.OverlayOn);
+        Assert.Equal("Turn timer: off. Click to turn on", timer.Tip);
+        timer.IsOn = true;
+        Assert.Equal("Turn timer: on, shows with the overlay. Click to turn off", timer.Tip);
     }
 
     [Fact]
@@ -133,6 +141,15 @@ public sealed class LiveBarPanelToggleTests
         Assert.All(buttons, b => Assert.True(b.IsChecked));
         Assert.All(buttons, b => Assert.True(b.ActualWidth > 0));
 
+        // One row of tiles, no orphan; the card's actions on a row of their own under it.
+        var tops = buttons.Select(b => Math.Round(b.TranslatePoint(default, root).Y)).Distinct().ToList();
+        Assert.Single(tops);
+        var actions = new[] { "PanelsMenuButton", "ArrangeButton", "StreamerModeButton" }.Select(n => (FrameworkElement)window.FindName(n)).ToList();
+        Assert.Single(actions.Select(a => Math.Round(a.TranslatePoint(new Point(0, a.ActualHeight / 2), root).Y)).Distinct());
+        Assert.All(actions, a => Assert.True(a.TranslatePoint(default, root).Y >= tops[0] + buttons[0].ActualHeight, a.Name));
+        var deckButton = buttons.Single(b => ((WpfToggle)b.DataContext).Id == nameof(AppSettings.ShowDeckTracker));
+        Assert.Same(deckButton.FindResource("Accent"), deckButton.Foreground);
+
         var timerButton = buttons.Single(b => ((WpfToggle)b.DataContext).Id == nameof(AppSettings.ShowTurnTimer));
         var pageSwitch = Descendants<CheckBox>(root).Single(c => Equals(c.Content, Loc.T("Widgets.Turn.Setting")));
         Assert.True(pageSwitch.IsChecked);
@@ -147,6 +164,17 @@ public sealed class LiveBarPanelToggleTests
         model.Settings.ShowTurnTimer = true;
         model.RefreshPanelToggles();
         Assert.True(timerButton.IsChecked);
+
+        // The overlay switched off: an on tile loses the accent and its tip says it waits for the overlay; it still switches.
+        var overlaySwitch = (CheckBox)window.FindName("OverlaySwitch");
+        overlaySwitch.IsChecked = false;
+        overlaySwitch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Same(deckButton.FindResource("Muted"), deckButton.Foreground);
+        Assert.True(deckButton.IsEnabled);
+        Assert.Equal(Loc.F("Main.Live.PanelOnOverlayOff", Loc.T("Main.Live.Panel.TurnTimer")), timerButton.ToolTip);
+        overlaySwitch.IsChecked = true;
+        overlaySwitch.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Assert.Same(deckButton.FindResource("Accent"), deckButton.Foreground);
         window.Close();
     }
 

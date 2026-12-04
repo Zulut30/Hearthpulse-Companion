@@ -60,6 +60,15 @@ public sealed partial class LocBindingTests
             Assert.NotEmpty(seen);
             Assert.All(seen, Assert.True);
             Assert.Equal(2, saves);
+
+            // The bar's overlay switch off: the toggles re-read it, so an on tile drops the accent (class overlayOff).
+            var overlaySwitch = view.FindControl<CheckBox>("OverlaySwitch")!;
+            overlaySwitch.IsChecked = false;
+            overlaySwitch.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(settings.OverlayEnabled);
+            Assert.False(timer.OverlayOn);
+            Assert.Equal(Loc.F("Main.Live.PanelOnOverlayOff", timer.Name), timer.Tip);
         }
         finally
         {

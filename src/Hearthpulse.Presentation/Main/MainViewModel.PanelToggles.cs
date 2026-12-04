@@ -65,13 +65,25 @@ public sealed class PanelToggle : Observable
         }
     }
 
-    /// <summary>"Turn timer — shown, click to hide".</summary>
-    public string Tip => Loc.F(IsOn ? "Main.Live.PanelShown" : "Main.Live.PanelHidden", Name);
+    /// <summary>
+    /// The overlay's own switch: while it is off no panel shows, so the bar draws an on panel without the accent and the
+    /// tip says it waits for the overlay. The button still works, to set the panels up ahead.
+    /// </summary>
+    public bool OverlayOn => _settings.OverlayEnabled;
+
+    /// <summary>"Turn timer — shown, click to hide"; with the overlay off, "on, shows with the overlay".</summary>
+    public string Tip => (IsOn, OverlayOn) switch
+    {
+        (true, true) => Loc.F("Main.Live.PanelShown", Name),
+        (false, true) => Loc.F("Main.Live.PanelHidden", Name),
+        (true, false) => Loc.F("Main.Live.PanelOnOverlayOff", Name),
+        (false, false) => Loc.F("Main.Live.PanelOffOverlayOff", Name),
+    };
 
     /// <summary>Flips <see cref="IsOn"/> (the menu items, which only show the state).</summary>
     public RelayCommand Toggle => _toggle ??= new RelayCommand(_ => IsOn = !IsOn);
 
-    /// <summary>Re-reads the setting (changed on the settings page) and the texts (language change).</summary>
+    /// <summary>Re-reads the settings (changed on the settings page or the overlay switch) and the texts (language change).</summary>
     public void Refresh() => Raise(string.Empty);
 }
 

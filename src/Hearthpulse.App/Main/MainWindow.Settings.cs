@@ -34,6 +34,8 @@ public partial class MainWindow
     public void SyncOverlaySwitch()
     {
         OverlaySwitch.IsChecked = _viewModel.Settings.OverlayEnabled;
+        // The panel tiles draw an on panel without the accent while the overlay is off.
+        _viewModel.RefreshPanelToggles();
         if (_settingsView?.BuiltOverlay is not { } overlay)
         {
             // The Overlay tab is not built yet: its switches read the settings when it is.
