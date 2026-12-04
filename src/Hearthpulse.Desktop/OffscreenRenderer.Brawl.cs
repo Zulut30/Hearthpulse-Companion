@@ -190,6 +190,8 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
+        if (RenderOnly("timewarp")) await RenderTimewarpAsync(host, folder);
+
         if (RenderOnly("bghub"))
         {
             // The Battlegrounds hub's tabs (OffscreenRenderer.BgHub.cs).

@@ -60,4 +60,30 @@ public static class BgPoolScenes
         var offer = pool.Where(c => c.Tier == 3).Skip(1).Take(3).Select((c, slot) => c with { Slot = slot }).ToList();
         return new BgTimewarpView(new BgTableTribe("ELEMENTAL", 4, 6), offer, pool) { State = state };
     }
+
+    /// <summary>
+    /// The moments of the "Timewarped cards" tab's render frames (<c>overlay-timewarp-*</c>), by name: the tavern open, an
+    /// Elemental board without an offer (also with "Few games" open), a long tier 3, an empty board, offline, and no tiers
+    /// for the mode on a mixed board.
+    /// </summary>
+    public static IReadOnlyList<(string Name, BgTimewarpView View, bool OpenFew)> TimewarpTab(CardDb cards)
+    {
+        var board = Timewarp(cards, OwnStatsState.Ok) with { Offer = [] };
+        return
+        [
+            ("offer", Timewarp(cards, OwnStatsState.Ok), false),
+            ("board", board, false),
+            ("few", board, true),
+            ("long", Timewarp(cards, OwnStatsState.Ok, tier3: 44) with { Offer = [] }, false),
+            ("empty", board with { Table = null }, false),
+            ("offline", Timewarp(cards, OwnStatsState.Offline), false),
+            ("nodata", Timewarp(cards, OwnStatsState.Unsupported, tier3: 44) with { Offer = [], Table = new BgTableTribe("BEAST", 2, 6) }, false),
+        ];
+    }
+
+    /// <summary>A Battlegrounds game between fights (<see cref="Bar"/>) whose tavern has the given Timewarped cards.</summary>
+    public static LiveSnapshot TimewarpMoment(BgTimewarpView timewarp) => LiveSnapshot.Empty with
+    {
+        Scene = "GAMEPLAY", HearthstoneRunning = true, InGame = true, GameType = "GT_BATTLEGROUNDS", Battlegrounds = Bar() with { Timewarp = timewarp },
+    };
 }

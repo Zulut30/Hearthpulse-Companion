@@ -43,6 +43,7 @@ public partial class App
         if (RenderOnly("lobbypopup")) await RenderLobbyPopupAsync(folder);
         if (RenderOnly("bgbar")) await RenderBgBarAsync(folder);
         if (RenderOnly("bghub")) await RenderBgHubAsync(folder);
+        if (RenderOnly("timewarp")) await RenderTimewarpAsync(folder);
         if (RenderOnly("collection")) await RenderCollectionAsync(folder);
         if (RenderOnly("collectionpage")) await RenderCollectionPageAsync(folder);
         if (RenderOnly("sourcecapture"))
