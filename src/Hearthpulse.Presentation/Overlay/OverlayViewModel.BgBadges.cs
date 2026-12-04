@@ -16,8 +16,10 @@ namespace Hearthpulse.UI.Overlay;
 
 /// <summary>
 /// Badges beside the Battlegrounds leaderboard tiles (design section 3): every player's tavern tier on a shield, the
-/// player's own tile too, and, once a board was seen and a tribe has two minions on it, that tribe's medallion - faded
-/// when the board was seen <see cref="StaleBoardTurns"/> turns ago or earlier. They come from <see cref="LobbyRows"/>, so
+/// player's own tile too, and, once a board was seen, the medallion of its main tribe (<see cref="MainTribe"/>, one
+/// minion of a tribe is enough) - faded when the board was seen <see cref="StaleBoardTurns"/> turns ago or earlier. An
+/// opponent's board is seen only in the player's own fight with them: Power.log gives no other board, so an opponent
+/// not fought yet has the shield alone (task TASK-2026-12-04 P5). They come from <see cref="LobbyRows"/>, so
 /// they say exactly what the lobby panels say; the view places them with <see cref="ArrangeLeaderboard"/> on the
 /// calibrated tiles. The players who are out have none. While the mouse is on any tile the badges hide: the game draws
 /// its own popup right of the leaderboard, where they sit.
@@ -110,7 +112,8 @@ public sealed partial class OverlayViewModel
                     continue;
                 }
 
-                var (key, tribe) = row is { Tribe: { } t, TribeCount: >= 2 }
+                // Any tribe the board showed: a two-minion floor left most opponents fought in the first turns blank (P5).
+                var (key, tribe) = row is { Tribe: { } t, TribeCount: > 0 }
                     ? (t.Key, Loc.F("Overlay.LeaderboardBadge.TribeCount", t.Plural, row.TribeCount, row.BoardCount))
                     : (string.Empty, string.Empty);
                 badges.Add(new BgBadge(row.Place, left, top, height, row.Tier, key, tribe, key.Length > 0 && SeenLongAgo(row)));

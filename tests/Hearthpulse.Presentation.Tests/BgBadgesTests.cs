@@ -78,11 +78,12 @@ public sealed class BgBadgesTests
             Assert.Equal((int)rows[(int)badge.Place].Tier, (int)badge.Tier);
         }
 
-        // Three murlocs and the amalgam of six: the murloc medallion, its words for UI Automation; one minion of a tribe (the
-        // player's beast too), no fight yet or amalgams only: the shield alone.
-        Assert.Equal(["MURLOC", "", "", "", ""], badges.Select(b => (string)b.TribeKey));
-        Assert.Equal(["Murlocs: 4 of 6", "", "", "", ""], badges.Select(b => (string)b.Tribe));
-        Assert.Equal([true, false, false, false, false], badges.Select(b => (bool)b.HasTribe));
+        // Three murlocs and the amalgam of six: the murloc medallion, its words for UI Automation. One minion of a tribe is
+        // enough (the player's beast; P5: a turn-one board has one minion), and a tie goes to the lobby's first tribe. No
+        // fight yet, or amalgams and neutrals only: the shield alone.
+        Assert.Equal(["MURLOC", "BEAST", "DRAGON", "", ""], badges.Select(b => (string)b.TribeKey));
+        Assert.Equal(["Murlocs: 4 of 6", "Beasts: 1 of 1", "Dragons: 1 of 3", "", ""], badges.Select(b => (string)b.Tribe));
+        Assert.Equal([true, true, true, false, false], badges.Select(b => (bool)b.HasTribe));
         Assert.All(badges, b => Assert.False((bool)b.Stale));
 
         // The hover popup names the same tribe the same way.
@@ -189,9 +190,10 @@ public sealed class BgBadgesTests
             Assert.Equal((false, "BEAST", "Beasts: 2 of 3"), ((bool)Badge(model, 2).Stale, (string)Badge(model, 2).TribeKey, (string)Badge(model, 2).Tribe));
         }
 
-        // No tribe, nothing to fade.
-        model.Update(Live(Lobby([Tie], turn: 12)), Cards, settings, null);
-        Assert.False((bool)Badge(model, 3).Stale);
+        // One dragon seen on turn 5 fades as well; no tribe, nothing to fade.
+        model.Update(Live(Lobby([Tie, Amalgams], turn: 12)), Cards, settings, null);
+        Assert.Equal((true, "DRAGON"), ((bool)Badge(model, 3).Stale, (string)Badge(model, 3).TribeKey));
+        Assert.Equal((false, string.Empty), ((bool)Badge(model, 5).Stale, (string)Badge(model, 5).TribeKey));
     }
 
     [Theory]
@@ -453,15 +455,17 @@ public sealed class BgBadgesTests
                 Assert.InRange(Middle(shield, layer), centre - 2, centre + 2);
                 Assert.Equal(Loc.F("Overlay.BgIcon.Tier", badge.Tier), System.Windows.Automation.AutomationProperties.GetName(shield));
 
+                // Alice's murlocs (faded) and the player's one beast (one minion of a tribe is enough, P5); Cid never fought.
                 var medallion = Descendants<Hearthpulse.App.Overlay.TribeMedallion>(item).Single();
                 Assert.Equal(badge.HasTribe, Visible(medallion, item));
+                Assert.Equal(badge.Place != 4, badge.HasTribe);
                 if (badge.HasTribe)
                 {
-                    Assert.Equal(("MURLOC", 28.0, 28.0), (medallion.Tribe, medallion.ActualWidth, medallion.ActualHeight));
+                    Assert.Equal((badge.Place == 1 ? "MURLOC" : "BEAST", 28.0, 28.0), (medallion.Tribe, medallion.ActualWidth, medallion.ActualHeight));
                     Assert.InRange(Middle(medallion, layer), centre - 2, centre + 2);
                     Assert.Equal(4, medallion.TranslatePoint(default, shield).X - shield.ActualWidth, 6);
-                    Assert.Equal("Murlocs: 4 of 6", System.Windows.Automation.AutomationProperties.GetName(medallion));
-                    Assert.Equal(0.6, medallion.Opacity);
+                    Assert.Equal(badge.Place == 1 ? "Murlocs: 4 of 6" : "Beasts: 1 of 1", System.Windows.Automation.AutomationProperties.GetName(medallion));
+                    Assert.Equal(badge.Place == 1 ? 0.6 : 1.0, medallion.Opacity);
                 }
 
                 // On the screen only the tier's number, drawn on the shield: no "Tavern", no tribe or count in words.
