@@ -18,9 +18,9 @@
             <Setter Property="BorderBrush" Value="{StaticResource OverlayBorder}" />
             <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
-            <Setter Property="Padding" Value="10,6" />
-            <!-- 148 wide: "Нет данных" with a mark and "+10,4" fits; four plates still fit the row at overlay scale 1.6 -->
-            <Setter Property="Width" Value="148" />
+            <Setter Property="Padding" Value="8,6" />
+            <!-- 156 wide: "Оставить" with a mark and "+10,4" fits in both UIs; four plates still fit the row at overlay scale 1.6 -->
+            <Setter Property="Width" Value="156" />
         </Style>
         <Style Selector="Border.barHover">
             <Setter Property="Background" Value="{StaticResource Hover}" />
@@ -107,7 +107,7 @@
                                         <TextBlock Text="&#xF006A;" Classes="icon call toss" Classes.soft="{Binding Soft}" IsVisible="{Binding MulliganCall}" />
                                         <TextBlock Text="&#xF0625;" Classes="icon call" IsVisible="{Binding NoCall}" />
                                     </Panel>
-                                    <TextBlock Grid.Column="1" Text="{Binding Call}" Classes="call callText" Classes.keep="{Binding KeepCall}" Classes.toss="{Binding MulliganCall}" Classes.soft="{Binding Soft}" Margin="6,0,0,0" />
+                                    <TextBlock Grid.Column="1" Text="{Binding Call}" Classes="call callText" Classes.keep="{Binding KeepCall}" Classes.toss="{Binding MulliganCall}" Classes.soft="{Binding Soft}" Margin="4,0,0,0" />
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="&#xF0339;" Classes="icon mark" IsVisible="{Binding Synergy}" />
                                         <TextBlock Text="&#xF0150;" Classes="icon mark" IsVisible="{Binding LateKept}" />
