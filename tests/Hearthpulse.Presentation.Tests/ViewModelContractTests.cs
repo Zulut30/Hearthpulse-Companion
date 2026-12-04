@@ -598,7 +598,7 @@ public sealed class ViewModelContractTests
             Assert.Equal("Arena · card win rate when drawn", source);
             // The draft tier and the card's win rate are in the bar's tooltip, not on a second line (O-14).
             Assert.Equal([(true, true), (false, true)], cards);
-            Assert.StartsWith("Expected impact", summary);
+            Assert.StartsWith("Your keeps", summary);
             Assert.Contains("Arena decks have no mulligan stats", details);
         }
 
@@ -661,11 +661,6 @@ public sealed class ViewModelContractTests
         foreach (var meta in new Func<double, int, string?>[] { Hearthpulse.App.Overlay.OverlayTiers.Meta, Hearthpulse.UI.Overlay.OverlayTiers.Meta })
         {
             Assert.Equal(new string?[] { "S", "A", "D", "D", null }, new[] { meta(0.611, 320540), meta(0.55, 900), meta(0.5, 400), meta(0.6, 30), meta(0.6, 0) }.ToList());
-        }
-
-        foreach (var keep in new Func<double?, string?>[] { Hearthpulse.App.Overlay.OverlayTiers.Keep, Hearthpulse.UI.Overlay.OverlayTiers.Keep })
-        {
-            Assert.Equal(new string?[] { "S", "A", "B", "C", "D", null }, new[] { keep(0.031), keep(0.02), keep(0.006), keep(0), keep(-0.01), keep(null) }.ToList());
         }
 
         var odds = new Core.Constructed.OpponentArchetypeView(

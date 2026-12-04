@@ -11,11 +11,11 @@
     </UserControl.Resources>
 
     <Border Style="{StaticResource OverlayCardSolid}"
-            HorizontalAlignment="Center" Padding="12,3,12,4" ToolTip="{Binding MulliganDetails}" o:OverlayHit.Interactive="True"
+            HorizontalAlignment="Center" BorderThickness="1.5" Padding="12,6" ToolTip="{Binding MulliganDetails}" o:OverlayHit.Interactive="True"
             ToolTipService.InitialShowDelay="200">
         <StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                <TextBlock Text="{Binding MulliganSummary}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center">
+                <TextBlock Text="{Binding MulliganSummary}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock" BasedOn="{StaticResource Base}">
                             <Style.Triggers>
@@ -29,7 +29,7 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <TextBlock Text="&#xF02FD;" Style="{StaticResource Icon}" FontSize="12" Foreground="{StaticResource Info}" VerticalAlignment="Center" Margin="4,0,0,0"
+                <TextBlock Text="&#xF02FD;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0"
                            Visibility="{Binding MulliganHasWarnings, Converter={StaticResource Vis}}" />
             </StackPanel>
         </StackPanel>

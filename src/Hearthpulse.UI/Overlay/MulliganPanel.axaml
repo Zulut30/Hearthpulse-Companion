@@ -2,15 +2,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="using:Hearthpulse.UI.Overlay"
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
-             xmlns:c="using:Hearthpulse.UI.Controls"
              x:Class="Hearthpulse.UI.Overlay.MulliganPanel"
              x:DataType="o:OverlayViewModel">
-    <!-- Mulligan bars: a bar over each offered card in the HSReplay style (Keep / Replace, a gauge from replace to keep
-         with the edge in points; click = keep or replace), lined up with the mulligan screen's cards; the rates are in the
-         tooltips. DataContext: OverlayViewModel. Tokens only (hearthpulse-design). -->
+    <!-- Mulligan plates: one plate over each offered card, lined up with the mulligan screen's cards - the call (Keep /
+         Replace) with its icon and colour, and what keeping is worth against replacing in points; a small mark only for a
+         synergy or a late card the player keeps; click = keep or replace. The rest is in the short tooltip.
+         DataContext: OverlayViewModel. Tokens only (hearthpulse-design). -->
     <UserControl.Resources>
         <i:Truthy x:Key="Truthy" />
-        <i:KeyBrush x:Key="KeyBrush" />
     </UserControl.Resources>
 
     <UserControl.Styles>
@@ -18,13 +17,14 @@
             <Setter Property="Background" Value="{DynamicResource OverlayPanelSolid}" />
             <Setter Property="BorderBrush" Value="{StaticResource OverlayBorder}" />
             <Setter Property="BorderThickness" Value="1.5" />
-            <Setter Property="CornerRadius" Value="10" />
-            <Setter Property="Padding" Value="10,6,10,7" />
-            <!-- 156 wide: the edge number keeps a gap after the gauge at "+10,4"; four bars still fit the row at overlay scale 1.6 -->
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+            <Setter Property="Padding" Value="8,6" />
+            <!-- 156 wide: "Оставить" with a mark and "+10,4" fits in both UIs; four plates still fit the row at overlay scale 1.6 -->
             <Setter Property="Width" Value="156" />
         </Style>
         <Style Selector="Border.barHover">
             <Setter Property="Background" Value="{StaticResource Hover}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <Style Selector="Button.barButton:pointerover Border.barHover">
@@ -36,10 +36,19 @@
         <Style Selector="Border.bar.toss">
             <Setter Property="BorderBrush" Value="{StaticResource Negative}" />
         </Style>
-        <Style Selector="TextBlock.callIcon">
+        <Style Selector="TextBlock.call">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeLead}" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="TextBlock.callText">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style Selector="TextBlock.call.keep">
             <Setter Property="Foreground" Value="{StaticResource Positive}" />
         </Style>
-        <Style Selector="TextBlock.callIcon.toss">
+        <Style Selector="TextBlock.call.toss">
             <Setter Property="Foreground" Value="{StaticResource Negative}" />
         </Style>
         <!-- Advice from the cards' general results (Arena): "keep" in the accent colour, "replace" muted -->
@@ -55,79 +64,29 @@
         <Style Selector="TextBlock.call.toss.soft">
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
         </Style>
-        <Style Selector="TextBlock.callIcon.soft">
-            <Setter Property="Foreground" Value="{StaticResource Accent}" />
-        </Style>
-        <Style Selector="TextBlock.callIcon.toss.soft">
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-        </Style>
-        <Style Selector="TextBlock.edge.good.soft">
-            <Setter Property="Foreground" Value="{StaticResource Accent}" />
-        </Style>
-        <Style Selector="TextBlock.edge.bad.soft">
-            <Setter Property="Foreground" Value="{StaticResource Muted}" />
-        </Style>
-        <Style Selector="Border.fill.good.soft">
-            <Setter Property="Background" Value="{StaticResource Accent}" />
-        </Style>
-        <Style Selector="Border.fill.bad.soft">
-            <Setter Property="Background" Value="{StaticResource Muted}" />
-        </Style>
-        <!-- The player replaces it (a click on the bar): dimmed until they keep it again -->
+        <!-- The player replaces it (a click on the plate): dimmed until they keep it again -->
         <Style Selector="Border.bar.replaced">
             <Setter Property="Opacity" Value="0.55" />
         </Style>
         <Style Selector="Button.barButton:pointerover Border.bar">
             <Setter Property="Opacity" Value="1" />
         </Style>
-        <Style Selector="TextBlock.call">
-            <Setter Property="FontSize" Value="14" />
+        <Style Selector="TextBlock.edge">
+            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
-        <Style Selector="TextBlock.call.keep">
-            <Setter Property="Foreground" Value="{StaticResource Positive}" />
-        </Style>
-        <Style Selector="TextBlock.call.toss">
-            <Setter Property="Foreground" Value="{StaticResource Negative}" />
-        </Style>
-        <!-- Bad to good: Negative, Accent for a close call, Positive -->
-        <Style Selector="TextBlock.edge">
-            <Setter Property="FontFamily" Value="{DynamicResource DisplayFont}" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="FontWeight" Value="Bold" />
-            <Setter Property="Foreground" Value="{StaticResource Text}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-        </Style>
-        <Style Selector="TextBlock.edge.good">
-            <Setter Property="Foreground" Value="{StaticResource Positive}" />
-        </Style>
-        <Style Selector="TextBlock.edge.bad">
-            <Setter Property="Foreground" Value="{StaticResource Negative}" />
-        </Style>
-        <Style Selector="TextBlock.edge.close">
-            <Setter Property="Foreground" Value="{StaticResource Accent}" />
-        </Style>
-        <Style Selector="Border.fill">
-            <Setter Property="Background" Value="{StaticResource Accent}" />
-        </Style>
-        <Style Selector="Border.fill.good">
-            <Setter Property="Background" Value="{StaticResource Positive}" />
-        </Style>
-        <Style Selector="Border.fill.bad">
-            <Setter Property="Background" Value="{StaticResource Negative}" />
-        </Style>
-        <Style Selector="TextBlock.flag">
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{StaticResource Info}" />
+        <Style Selector="TextBlock.mark">
+            <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Margin" Value="4,0,0,0" />
         </Style>
     </UserControl.Styles>
 
-    <!-- One slot per offered card across the width of the mulligan card row, so each bar sits over its card (the summary
+    <!-- One slot per offered card across the width of the mulligan card row, so each plate sits over its card (the summary
          line is MulliganSummary, under the cards). The panel hangs from the top edge of the cards (OverlayView), so it grows upwards. -->
     <StackPanel Width="{Binding MulliganRowWidth}">
         <ItemsControl ItemsSource="{Binding MulliganCards}">
@@ -142,45 +101,22 @@
                             Command="{Binding $parent[o:MulliganPanel].((o:OverlayViewModel)DataContext).ToggleMulliganCard}" CommandParameter="{Binding EntityId}">
                         <Panel>
                             <Border Classes="bar" Classes.keep="{Binding KeepCall}" Classes.toss="{Binding MulliganCall}" Classes.soft="{Binding Soft}" Classes.replaced="{Binding !Kept}">
-                                <StackPanel>
-                                    <!-- Call and flags -->
-                                    <Grid ColumnDefinitions="Auto,*,Auto">
-                                        <!-- The keep tier (S to D) leads when there are numbers; without them, the call's icon -->
-                                        <Panel Width="22" Height="22" VerticalAlignment="Center" IsVisible="{Binding HasTier}">
-                                            <c:Scallop Fill="{Binding Tier, Converter={StaticResource KeyBrush}}" Lobes="9" Depth="0.1" />
-                                            <TextBlock Text="{Binding Tier}" FontFamily="{DynamicResource DisplayFont}" FontSize="13" FontWeight="Bold" Foreground="{StaticResource Ink}"
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        </Panel>
-                                        <Panel VerticalAlignment="Center" IsVisible="{Binding !HasTier}">
-                                            <TextBlock Text="&#xF05E0;" Classes="icon callIcon" Classes.soft="{Binding Soft}" FontSize="15" IsVisible="{Binding KeepCall}" />
-                                            <TextBlock Text="&#xF006A;" Classes="icon callIcon toss" Classes.soft="{Binding Soft}" FontSize="15" IsVisible="{Binding MulliganCall}" />
-                                            <TextBlock Text="&#xF0625;" Classes="icon" FontSize="15" Foreground="{StaticResource Muted}" IsVisible="{Binding NoCall}" />
-                                        </Panel>
-                                        <TextBlock Grid.Column="1" Text="{Binding Call}" Classes="call" Classes.keep="{Binding KeepCall}" Classes.toss="{Binding MulliganCall}" Classes.soft="{Binding Soft}" Margin="5,0,0,0" />
-                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <TextBlock Text="&#xF0339;" Classes="icon flag" IsVisible="{Binding Synergy}" />
-                                            <TextBlock Text="×2" FontSize="11" FontWeight="Bold" Foreground="{StaticResource Info}" VerticalAlignment="Center" Margin="4,0,0,0"
-                                                       IsVisible="{Binding Duplicate}" />
-                                            <TextBlock Text="&#xF0150;" Classes="icon flag" IsVisible="{Binding Late}" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <!-- Gauge (replace on the left, keep on the right, the fill grows from the middle) and the edge -->
-                                    <Grid ColumnDefinitions="Auto,*" Margin="0,4,0,0" Height="20">
-                                        <Panel Width="78" Height="8" VerticalAlignment="Center">
-                                            <Border Background="{DynamicResource OverlayBadgeShade}" BorderBrush="{StaticResource OverlayBorder}" BorderThickness="1" CornerRadius="4" />
-                                            <Grid ColumnDefinitions="*,*" Margin="1">
-                                                <Border Classes="fill" Classes.bad="{Binding Bad}" Classes.soft="{Binding Soft}" HorizontalAlignment="Right" Width="{Binding FillLeft}" CornerRadius="3,0,0,3" />
-                                                <Border Grid.Column="1" Classes="fill" Classes.good="{Binding Good}" Classes.soft="{Binding Soft}" HorizontalAlignment="Left" Width="{Binding FillRight}" CornerRadius="0,3,3,0" />
-                                            </Grid>
-                                            <Rectangle Width="2" Height="12" Margin="0,-2" HorizontalAlignment="Center" Fill="{StaticResource Muted}" />
-                                        </Panel>
-                                        <TextBlock Grid.Column="1" Text="{Binding Number}" Classes="edge" Classes.good="{Binding Good}" Classes.bad="{Binding Bad}" Classes.close="{Binding Close}" Classes.soft="{Binding Soft}"
-                                                   HorizontalAlignment="Right" Margin="8,0,0,0" IsVisible="{Binding Number, Converter={StaticResource Truthy}}" />
-                                    </Grid>
-                                </StackPanel>
+                                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                                    <Panel VerticalAlignment="Center">
+                                        <TextBlock Text="&#xF05E0;" Classes="icon call keep" Classes.soft="{Binding Soft}" IsVisible="{Binding KeepCall}" />
+                                        <TextBlock Text="&#xF006A;" Classes="icon call toss" Classes.soft="{Binding Soft}" IsVisible="{Binding MulliganCall}" />
+                                        <TextBlock Text="&#xF0625;" Classes="icon call" IsVisible="{Binding NoCall}" />
+                                    </Panel>
+                                    <TextBlock Grid.Column="1" Text="{Binding Call}" Classes="call callText" Classes.keep="{Binding KeepCall}" Classes.toss="{Binding MulliganCall}" Classes.soft="{Binding Soft}" Margin="4,0,0,0" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xF0339;" Classes="icon mark" IsVisible="{Binding Synergy}" />
+                                        <TextBlock Text="&#xF0150;" Classes="icon mark" IsVisible="{Binding LateKept}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="3" Text="{Binding Number}" Classes="edge" Margin="8,0,0,0" IsVisible="{Binding Number, Converter={StaticResource Truthy}}" />
+                                </Grid>
                             </Border>
-                            <!-- Hover wash over the solid plate, so the card art never shows through the numbers -->
-                            <Border Classes="barHover" CornerRadius="10" IsHitTestVisible="False" />
+                            <!-- Hover wash over the solid plate, so the card art never shows through the text -->
+                            <Border Classes="barHover" IsHitTestVisible="False" />
                         </Panel>
                     </Button>
                 </DataTemplate>

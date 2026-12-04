@@ -21,12 +21,12 @@
     </UserControl.Styles>
 
     <Border Classes="overlayCard solid"
-            HorizontalAlignment="Center" Padding="12,3,12,4" ToolTip.Tip="{Binding MulliganDetails}" o:OverlayHit.Interactive="True">
+            HorizontalAlignment="Center" BorderThickness="1.5" Padding="12,6" ToolTip.Tip="{Binding MulliganDetails}" o:OverlayHit.Interactive="True">
         <StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <TextBlock Text="{Binding MulliganSummary}" Classes="summary" Classes.good="{Binding MulliganImpactGood}" Classes.bad="{Binding MulliganImpactBad}"
-                           FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock Text="&#xF02FD;" Classes="icon" FontSize="12" Foreground="{StaticResource Info}" VerticalAlignment="Center" Margin="4,0,0,0"
+                           FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <TextBlock Text="&#xF02FD;" Classes="icon" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0,0,0"
                            IsVisible="{Binding MulliganHasWarnings}" />
             </StackPanel>
         </StackPanel>
