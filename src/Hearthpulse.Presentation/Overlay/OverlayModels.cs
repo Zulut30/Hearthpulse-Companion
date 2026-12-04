@@ -93,9 +93,9 @@ public sealed record BrowserCard(string CardId, string Name) : IImmutableView
 }
 
 /// <summary>
-/// One minion of an opponent's last seen board in the leaderboard popup, drawn as a token (design 1.4): a portrait with its
-/// attack and health, the gold rim when golden, its tavern tier (the card's, 0 when unknown) and each keyword it had when
-/// the board was seen as that keyword's own effect. No card text.
+/// One minion of an opponent's last seen board in the leaderboard popup, drawn as the game draws it on the board
+/// (<see cref="TokenGeometry"/>): the portrait in its frame, gold when golden, its attack and health, its tavern tier (the
+/// card's, 0 when unknown) and each keyword it had when the board was seen as that keyword's own effect. No card text.
 /// </summary>
 public sealed record LobbyMinion(string CardId, string Name, int Attack, int Health, bool Golden, int Tier) : IImmutableView
 {
@@ -110,7 +110,7 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 
     public bool HasTier => Tier > 0;
 
-    /// <summary>Attack on the token's badge, short past 9999 (<see cref="StatNumber.Short"/>); the whole number is in <see cref="Spoken"/>.</summary>
+    /// <summary>Attack on the token's gem, short past 9999 (<see cref="StatNumber.Short"/>); the whole number is in <see cref="Spoken"/>.</summary>
     public string AttackText => StatNumber.Short(Attack);
 
     public string HealthText => StatNumber.Short(Health);
@@ -132,14 +132,6 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
     public bool Venomous => !Poisonous && Has("VENOMOUS");
 
     public bool Stealth => Has("STEALTH");
-
-    /// <summary>
-    /// The keyword marks under the token, one per effect drawn, in <see cref="BgIconSet.Keywords"/> order: Windfury gives way
-    /// to Mega-Windfury and Venomous to Poisonous, as the effects do, so six at most.
-    /// </summary>
-    public IReadOnlyList<string> Marks => BgIconSet.Keywords
-        .Where(k => Has(k) && !(k == "WINDFURY" && MegaWindfury) && !(k == "VENOMOUS" && Poisonous))
-        .ToList();
 
     /// <summary>The token in words for UI Automation: "Golden Murloc, 4/4, Taunt, Divine Shield".</summary>
     public string Spoken => string.Join(", ", new[]

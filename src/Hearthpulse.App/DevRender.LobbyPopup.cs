@@ -10,8 +10,8 @@ namespace Hearthpulse.App;
 /// Render group <c>lobbypopup</c> (TASK-2026-12-03 P5): the opponent popup over the made-up lobby of
 /// <see cref="LeaderboardSnapshot"/> at overlay scale 0.7, 1.0 and 1.6, each frame with a crop of the popup at the frame's
 /// own pixels: <c>overlay-popup-full</c> (seven tokens with every effect), <c>-six</c>, <c>-two</c>, <c>-out</c> (a player
-/// out, seventh, with the board seen before) and <c>-huge</c> (stats to int.MaxValue), suffixed <c>-70</c>, <c>-100</c>,
-/// <c>-160</c>. Same scenes as OffscreenRenderer.LobbyPopup.cs.
+/// out, seventh, with the board seen before), <c>-huge</c> (stats to int.MaxValue) and <c>-tiers</c> (tiers 1 to 7, golden
+/// ones), suffixed <c>-70</c>, <c>-100</c>, <c>-160</c>. Same scenes as OffscreenRenderer.LobbyPopup.cs.
 /// </summary>
 public partial class App
 {
@@ -69,6 +69,15 @@ public partial class App
         yield return ("two", 5, With(5, o => o with { LastBoard = six.Take(2).ToList() }));
         yield return ("out", 7, With(7, o => o with { LastBoard = six.Skip(1).ToList(), LastBoardTurn = 6, LastResult = "Loss", LastDamage = 8 }));
         yield return ("huge", 5, LeaderboardSnapshot(_cards, duos: false, PopupBoard.Huge));
+
+        // Every tier shield, golden frames beside plain ones, Windfury, Mega-Windfury, Venomous and Stealth.
+        IReadOnlyList<BgMinion> tiers =
+        [
+            M("BG20_104", 1, 1, 1, "WINDFURY"), M("BG28_583", 3, 4, 2, "VENOMOUS") with { Golden = true }, M("BG21_004", 6, 8, 3, "TAUNT"),
+            M("BG25_009", 9, 3, 4, "MEGA_WINDFURY") with { Golden = true }, M("BG26_175", 12, 12, 5, "STEALTH"), M("BG22_403", 20, 31, 6, "DIVINE_SHIELD"),
+            M("BG25_034", 44, 52, 7, "REBORN") with { Golden = true },
+        ];
+        yield return ("tiers", 5, With(5, o => o with { LastBoard = tiers }));
     }
 
     /// <summary>The popup cut from the saved frame at the frame's own pixels (what the player sees at that overlay scale), with a margin.</summary>

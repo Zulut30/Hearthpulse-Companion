@@ -80,11 +80,11 @@ public sealed class BgLobbyPanelTests
         Assert.True((bool)rows[4].Dead);
         Assert.Equal(("DRAGON", 2), ((string)rows[4].Tribe.Key, (int)rows[4].TribeCount));
 
-        // The leaderboard popup counts the same way; one minion of a tribe does not stand out there.
+        // The leaderboard popup counts the same way, from one minion of a tribe on, as the leaderboard badge does.
         model.HoverLeaderboard(1);
         Assert.Equal("Murlocs: 4 of 6", (string)model.Lobby.Tribe);
         model.HoverLeaderboard(3);
-        Assert.Equal(string.Empty, (string)model.Lobby.Tribe);
+        Assert.Equal("Dragons: 1 of 3", (string)model.Lobby.Tribe);
 
         // A language switch renames the tribes on the next snapshot.
         Loc.Instance.SetLanguage(Loc.Russian);

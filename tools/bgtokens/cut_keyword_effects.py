@@ -1,20 +1,33 @@
-"""Cuts the Battlegrounds minion-token keyword effects out of hearthstone.wiki.gg files into Assets/BgKeywords of both UIs.
+"""Cuts the Battlegrounds minion token's game art out of hearthstone.wiki.gg files into Assets/BgKeywords of both UIs.
 
-The effects are Blizzard artwork taken from the wiki: the owner's decision of 2026-12-03 against legal finding
-LEGAL-2026-12-02 2a. Sources, authors and dates: THIRD-PARTY-NOTICES.txt ("Battlegrounds keyword effects").
+The pictures are Blizzard artwork taken from the wiki: the owner's decision of 2026-12-03 against legal finding
+LEGAL-2026-12-02 2a, extended to the token's frame, gems and tier shield by TASK-2026-12-04-bg-overlay-hsreplay-layout
+("Decisions"). Sources, authors and dates: THIRD-PARTY-NOTICES.txt ("Battlegrounds minion tokens").
 
-Every effect but the poison vial fills the token's 88 x 100 effect box (the portrait a 64 x 78 oval round (44, 46)) at
-3 pixels a unit, so the views stack them all on one box and tokens with and without effects keep one geometry. Each is
-drawn at full strength, as the game shows it, so it reads at overlay scale 0.7:
-- taunt: the stone shield of Taunt_ss.jpg, keyed off the parchment, the stat gems painted out, stretched to the box's
-  width and height so it stands out round the portrait on every side, with a dark edge that holds on any background;
-- divine shield: DivineShield_Bubble2.png, its rim 5 units outside the portrait, the gold fill over the art at 60 %
-  and the rim brightened, the glow fading out before the box's edge;
-- reborn: the cyan spectral oval of Reborn.png (the pixels' cyan excess as alpha), 4 units outside the portrait, the
-  parts the stat gems hide filled from the mirrored upper half, the cracks over the art at 85 %;
+The token is a minion on the board as the game draws it, in an 88 x 120 unit cell: the oval frame round (44, 62), its
+outer edge 33 x 44.3 units (semi-axes) and the portrait inside it 28.6 x 38.8, the tier shield above it, the attack gem
+bottom left, the health drop bottom right, the poison vial bottom centre. Every picture that fills the cell (the frames
+and the keyword effects) is drawn at 3 pixels a unit, so the views stack them on one box; the small ones (gems, tier
+shields) are cut to their own outline at 4 pixels a unit and placed by TokenGeometry.cs, which takes the numbers this
+script prints.
+
+- frame.png: the in-play frame of Dormant_ss.png (a dormant minion: a frame without gems), keyed off the board, the
+  trigger mark at its bottom painted out from the ring on either side; frame-golden.png the same metal turned gold, as
+  the game's golden minion wears it.
+- attack.png, health.png: the attack gem with its sword and the health drop (Attack_icon_large.png,
+  Health_icon_large.png), their own pixels; the gem 18 units across (the game's is 15.5 at this frame: a little larger,
+  so the number reads at overlay scale 0.7).
+- tier-1.png .. tier-7.png: the tavern tier shield with its stars from Battlegrounds card renders of each tier, 27 units
+  high, on one canvas (tier 7's last star hangs below the shield).
+- taunt: the stone shield of Taunt_ss.jpg, keyed off the parchment, the stat gems painted out, its art oval laid on the
+  token's portrait so the shield stands round the frame as in the game;
+- divine shield: DivineShield_Bubble2.png, its rim 5 units outside the frame, the gold fill over the art at 60 % and the
+  rim brightened, the glow fading out before the box's edge;
+- reborn: the cyan spectral oval of Reborn.png (the pixels' cyan excess as alpha), 4 units outside the frame, the parts
+  the stat gems hide filled from the mirrored upper half, the cracks over the art at 85 %;
 - stealth: the mist inside the frame of Stealth_ss.jpg, the "Zz" and the stat gems painted out, darkened into smoke
-  over the portrait, a little of it drifting past the rim.
-The poison vial (Poison.png, for Poisonous and Venomous) keeps its own pixels, trimmed to 32 x 43.
+  over the portrait.
+The poison vial (Poison.png, for Poisonous and Venomous) keeps its own pixels, trimmed.
 
 Run (needs Pillow and numpy):
     python -I tools/bgtokens/cut_keyword_effects.py <folder with the downloaded wiki files> [<output folder>]
@@ -29,19 +42,35 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[2]
 OUT = [ROOT / "src/Hearthpulse.App/Assets/BgKeywords", ROOT / "src/Hearthpulse.UI/Assets/BgKeywords"]
 
-K = 3  # pixels per unit
-BOX = (88, 100)
-CENTRE = (44, 46)  # the portrait's centre in the box
-PORTRAIT = (32, 39)  # the portrait's semi-axes
+K = 3  # pixels per unit of the cell-sized pictures
+KS = 4  # pixels per unit of the small ones
+BOX = (88, 120)
+CENTRE = (44, 62)  # the frame's centre in the box
+MINION = (33, 44.3)  # the frame's outer semi-axes
+PORTRAIT = (28.6, 38.8)  # the portrait's semi-axes, inside the frame
 SS = 2  # supersampling
+
+# Dormant_ss.png: the frame's centre, outer and inner semi-axes in its pixels.
+DORMANT = (72.2, 89.5, 60.0, 80.5, 52.0, 70.5)
+
+GEM = 18  # the attack gem's outer diameter, units
+ATTACK_AT = (23.0, 89.6)  # the attack gem's centre (the number's), units
+HEALTH_AT = (66.4, 89.2)  # the middle of the health drop's round part (the number's)
+TIER_HEIGHT = 27  # the tier shield's height, units; its top at 0, centred
+VIAL_WIDTH = 12.5  # the poison vial, its top at the frame's lower edge less a quarter of its height
+
+SHIELD_CARDS = {1: "BG20_100", 2: "BG21_015", 3: "BG23_004", 4: "BG24_018", 5: "BG21_004", 6: "BG22_403", 7: "BG25_034"}
 
 
 def rgba(folder, name):
     return np.asarray(Image.open(folder / name).convert("RGBA")).astype(np.float64) / 255
 
 
-def save(name, pixels):
-    image = Image.fromarray(np.clip(np.rint(pixels * 255), 0, 255).astype(np.uint8), "RGBA")
+def to_image(pixels):
+    return Image.fromarray(np.clip(np.rint(pixels * 255), 0, 255).astype(np.uint8), "RGBA")
+
+
+def save(name, image):
     for folder in OUT:
         folder.mkdir(parents=True, exist_ok=True)
         image.save(folder / name, optimize=True)
@@ -75,15 +104,15 @@ def unpremultiply(p):
 
 
 def grid():
-    """The box's supersampled pixel centres in units, and their place relative to the portrait (1 on its rim)."""
+    """The box's supersampled pixel centres in units, and their place relative to the frame (1 on its outer edge)."""
     w, h = BOX[0] * K * SS, BOX[1] * K * SS
     ys, xs = np.mgrid[0:h, 0:w].astype(np.float64)
     x, y = (xs + 0.5) / (K * SS), (ys + 0.5) / (K * SS)
-    return x, y, (x - CENTRE[0]) / PORTRAIT[0], (y - CENTRE[1]) / PORTRAIT[1]
+    return x, y, (x - CENTRE[0]) / MINION[0], (y - CENTRE[1]) / MINION[1]
 
 
 def onto_box(src, source_ellipse, target_axes):
-    """Maps premultiplied src so its ellipse (cx, cy, a, b) lands on an ellipse of target_axes round the portrait's centre."""
+    """Maps premultiplied src so its ellipse (cx, cy, a, b) lands on an ellipse of target_axes round the frame's centre."""
     scx, scy, sa, sb = source_ellipse
     ta, tb = target_axes
     x, y, _, _ = grid()
@@ -94,6 +123,10 @@ def onto_box(src, source_ellipse, target_axes):
 def shrink(p):
     h, w = p.shape[0] // SS, p.shape[1] // SS
     return p.reshape(h, SS, w, SS, 4).mean(axis=(1, 3))
+
+
+def box_image(p):
+    return to_image(unpremultiply(shrink(p)))
 
 
 def edge_fade(p, units=2):
@@ -128,6 +161,160 @@ def outline(p, width, colour=(0.06, 0.05, 0.05), strength=0.9):
     return p + under * (1 - p[..., 3:4])
 
 
+def fill_sector(out, u, v, start, end, blend=6):
+    """Replaces the pixels between angles start and end (degrees, 90 is straight down) with the ring on either side of
+    them at the same distance from the centre, blended across, so a mark over the ring leaves no gap."""
+    angle = np.degrees(np.arctan2(v, u))
+    r = np.sqrt(u * u + v * v)
+    t = np.clip((angle - start) / (end - start), 0, 1)
+
+    def at(deg):
+        rad = np.radians(deg)
+        return sample(out, (CENTRE[0] + np.cos(rad) * r * MINION[0]) * K * SS - 0.5, (CENTRE[1] + np.sin(rad) * r * MINION[1]) * K * SS - 0.5)
+
+    across = at(start) * (1 - t[..., None]) + at(end) * t[..., None]
+    weight = np.clip(np.minimum(angle - start, end - angle) / blend + 0.5, 0, 1)
+    return out * (1 - weight[..., None]) + across * weight[..., None]
+
+
+def frame(folder):
+    src = rgba(folder, "Dormant_ss.png")
+    rgb = src[..., :3] * 255
+    warm = rgb[..., 0] - rgb[..., 2]
+    h, w = warm.shape
+    cx, cy, ao, bo, ai, bi = DORMANT
+    ys, xs = np.mgrid[0:h, 0:w].astype(np.float64)
+    r_out = np.sqrt(((xs - cx) / ao) ** 2 + ((ys - cy) / bo) ** 2)
+    r_in = np.sqrt(((xs - cx) / ai) ** 2 + ((ys - cy) / bi) ** 2)
+    # The board round the frame is warm tan, the frame grey: alpha falls as a pixel turns warm, its colour unmixed from
+    # the board's. The portrait inside is cut on the inner ellipse, a pixel's width soft.
+    board = np.median(rgb[(warm > 50) & (r_out > 1.15)], axis=0)
+    keyed = np.clip((52 - warm) / 30, 0, 1)
+    inside = np.clip((r_in - 1) * ai + 0.5, 0, 1)
+    alpha = keyed * inside * (r_out < 1.14)
+    colour = np.where(keyed[..., None] > 0.05, (rgb - (1 - keyed[..., None]) * board) / np.maximum(keyed[..., None], 0.05), 0)
+    pixels = premultiply(np.dstack([np.clip(colour, 0, 255) / 255, alpha]))
+    out, u, v = onto_box(pixels, (cx, cy, ao, bo), MINION)
+    # The trigger mark over the bottom of the ring, and the disc it sits on, go: the ring on either side closes over them.
+    out = fill_sector(out, u, v, 64, 116)
+    golden = gild(out)
+    save("frame.png", box_image(out))
+    save("frame-golden.png", box_image(golden))
+
+
+def gild(premultiplied):
+    """The frame's grey metal as gold: its light kept, its colour taken from a ramp of dark bronze to pale gold."""
+    p = unpremultiply(premultiplied)
+    light = p[..., :3].mean(axis=2)
+    light = np.clip((light - 0.18) / 0.62, 0, 1)
+    stops = np.array([[0.0, 0.16, 0.10, 0.03], [0.45, 0.62, 0.44, 0.12], [0.75, 0.93, 0.76, 0.30], [1.0, 1.0, 0.95, 0.70]])
+    gold = np.dstack([np.interp(light, stops[:, 0], stops[:, i]) for i in (1, 2, 3)])
+    return premultiply(np.dstack([gold, p[..., 3]]))
+
+
+def small(name, image, scale):
+    """Trims image to its outline, scales it by scale (units a source pixel) at KS pixels a unit; returns its size in units."""
+    image = image.crop(image.getbbox())
+    size = (round(image.width * scale * KS), round(image.height * scale * KS))
+    save(name, image.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"))
+    return image.width * scale, image.height * scale
+
+
+def gems(folder):
+    attack = Image.open(folder / "Attack_icon_large.png").convert("RGBA")
+    a = np.asarray(attack).astype(np.float64)
+    gold = (a[..., 0] > 150) & (a[..., 1] > 100) & (a[..., 2] < 90) & (a[..., 3] > 128)
+    ys, xs = np.nonzero(gold)
+    # The gold fill and the stone rim round it: the rim is an eighth of the fill's diameter on each side.
+    fill = xs.max() - xs.min() + 1
+    centre = ((xs.min() + xs.max() + 1) / 2, (ys.min() + ys.max() + 1) / 2)
+    scale = GEM / (fill * 1.25)
+    left, top = attack.getbbox()[:2]
+    width, height = small("attack.png", attack, scale)
+    print(f"Attack: X {ATTACK_AT[0] - (centre[0] - left) * scale:.2f}, Y {ATTACK_AT[1] - (centre[1] - top) * scale:.2f}, W {width:.2f}, H {height:.2f}")
+
+    health = Image.open(folder / "Health_icon_large.png").convert("RGBA")
+    a = np.asarray(health).astype(np.float64)
+    red = (a[..., 0] > 120) & (a[..., 1] < 80) & (a[..., 2] < 80) & (a[..., 3] > 128)
+    ys, xs = np.nonzero(red)
+    fill = xs.max() - xs.min() + 1
+    # The number sits in the drop's round part: a circle of the fill's width resting on its bottom.
+    centre = ((xs.min() + xs.max() + 1) / 2, ys.max() + 1 - fill / 2)
+    scale = GEM / (fill * 1.25)
+    left, top = health.getbbox()[:2]
+    width, height = small("health.png", health, scale)
+    print(f"Health: X {HEALTH_AT[0] - (centre[0] - left) * scale:.2f}, Y {HEALTH_AT[1] - (centre[1] - top) * scale:.2f}, W {width:.2f}, H {height:.2f}")
+
+
+def shield_mask(cards):
+    """The tier shield's outline on the card renders' grid (as tools/bgicons/cut_bg_icons.py finds it): where five renders
+    of tiers 1-5 agree, its left half mirrored, the plate between the rim filled."""
+    x0, y0 = 135, 123
+    stack = np.stack([c[y0:y0 + 407, x0:x0 + 367] for c in cards])
+    diff = np.max([np.abs(stack[a, ..., :3] - stack[b, ..., :3]).max(axis=2) for a in range(5) for b in range(a + 1, 5)], axis=0)
+    agree = (diff < 18) & (stack[..., 3].min(axis=0) > 200)
+    h, w = agree.shape
+    axis = 176.5
+    half = int(axis) + 1
+    left = agree[:, :half].copy()
+    ys, xs = np.mgrid[0:h, 0:w]
+    ys, xs = ys[:, :half], xs[:, :half]
+    left &= ~((ys >= 300) & (xs < 84 + (ys - 328) * (79 / 42)))
+    left &= ys < 377
+    marks = Image.fromarray(np.pad(~left, ((1, 1), (1, 0)), constant_values=True).astype(np.uint8) * 255, "L").copy()
+    ImageDraw.floodfill(marks, (0, 0), 128)
+    left = (np.asarray(marks) != 128)[1:-1, 1:]
+    mask = np.zeros((h, w), bool)
+    mask[:, :half] = left
+    for x in range(half, w):
+        source = int(round(2 * axis - x))
+        if 0 <= source < half:
+            mask[:, x] = left[:, source]
+    return mask, (x0, y0)
+
+
+def tiers(folder):
+    cards = {}
+    for tier, card in SHIELD_CARDS.items():
+        image = Image.open(folder / f"{card}_Battlegrounds.png").convert("RGBA")
+        if image.size != (1359, 1767):
+            # The smaller renders lie on the same grid.
+            image = image.resize((1359, 1767), Image.LANCZOS)
+        cards[tier] = np.asarray(image).astype(np.float64)
+    mask, (x0, y0) = shield_mask([cards[t] for t in range(1, 6)])
+    h, w = mask.shape
+    ys, xs = np.nonzero(mask)
+    shield_top, shield_bottom = ys.min(), ys.max() + 1
+    shield_height = shield_bottom - shield_top
+    rows, cols = np.mgrid[0:h, 0:w]
+    # Tier 7's last star hangs below the shield's point: there its gold and dark rim join the outline, nowhere else (the
+    # card's own art round the shield has gold too).
+    hanging = (np.abs(cols - 176.5) < 48) & (rows > shield_bottom - 60)
+    crops = {}
+    for tier, card in cards.items():
+        crop = card[y0:y0 + h, x0:x0 + w]
+        alpha = mask.astype(np.float64)
+        if tier == 7:
+            yellow = (crop[..., 0] > 170) & (crop[..., 1] > 140) & (crop[..., 2] < 110) & hanging
+            rim = np.asarray(Image.fromarray(yellow.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(13))) > 0
+            alpha = np.maximum(alpha, rim & ~mask & hanging)
+            alpha = np.asarray(Image.fromarray((alpha * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(np.float64) / 255
+            alpha = np.where(mask, 1.0, alpha)
+        crops[tier] = np.dstack([crop[..., :3], alpha * 255])
+    union = np.zeros((h, w), bool)
+    for crop in crops.values():
+        union |= crop[..., 3] > 8
+    uy, ux = np.nonzero(union)
+    left, top, right, bottom = ux.min(), uy.min(), ux.max() + 1, uy.max() + 1
+    scale = TIER_HEIGHT / shield_height
+    size = (round((right - left) * scale * KS), round((bottom - top) * scale * KS))
+    for tier, crop in crops.items():
+        image = Image.fromarray(np.clip(np.rint(crop[top:bottom, left:right]), 0, 255).astype(np.uint8), "RGBA")
+        save(f"tier-{tier}.png", image.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA"))
+    width = (right - left) * scale
+    print(f"Tier: X {CENTRE[0] - width / 2:.2f}, Y {(top - shield_top) * scale:.2f}, W {width:.2f}, H {(bottom - top) * scale:.2f}")
+
+
 def taunt(folder):
     src = rgba(folder, "Taunt_ss.jpg")
     rgb = src[..., :3] * 255
@@ -147,37 +334,30 @@ def taunt(folder):
     colour = np.where(alpha[..., None] > 0.05, (rgb - (1 - alpha[..., None]) * paper) / np.maximum(alpha[..., None], 0.05), 0)
     colour = np.clip(colour, 0, 255)
     # The attack and health gems sit on the frame: painted out, the token draws its own.
-    gems = disc(alpha.shape, (29, 127), 15) | disc(alpha.shape, (101, 126), 15)
-    colour = inpaint(colour, gems & (alpha > 0))
-    # The art inside the minion frame goes: the token's portrait takes its place.
+    gems_ = disc(alpha.shape, (29, 127), 15) | disc(alpha.shape, (101, 126), 15)
+    colour = inpaint(colour, gems_ & (alpha > 0))
+    # The art and the oval frame round it go: the token's portrait and frame take their place.
     ys, xs = np.mgrid[0:h, 0:w]
     art = ((xs - 67) / 47) ** 2 + ((ys - 83.5) / 62) ** 2 < 1
     alpha = np.where(art, 0, alpha)
-    # Stone a little lighter and harder, so it reads as grey stone over a dark plate.
     colour = np.clip((colour - 110) * 1.25 + 135, 0, 255)
     pixels = premultiply(np.dstack([colour / 255, alpha]))
-    # The shield's outline onto the box less a unit a side: its frame lands just outside the portrait, and the shield
-    # stands out round it - wide at the shoulders, the point below the stats.
-    ys_, xs_ = np.nonzero(alpha > 0.5)
-    left, right, top, bottom = xs_.min(), xs_.max() + 1, ys_.min(), ys_.max() + 1
-    x, y, _, _ = grid()
-    tx0, tx1, ty0, ty1 = 1.5, BOX[0] - 1.5, 1.0, BOX[1] - 1.0
-    out = sample(pixels, left + (x - tx0) / (tx1 - tx0) * (right - left) - 0.5, top + (y - ty0) / (ty1 - ty0) * (bottom - top) - 0.5)
+    # The art oval on the token's portrait: the shield stands round the frame as the game draws it.
+    out, _, _ = onto_box(pixels, (67, 83.5, 47, 62), PORTRAIT)
     out = outline(out, 3)
-    save("taunt.png", unpremultiply(shrink(out)))
+    save("taunt.png", box_image(edge_fade(out, 1)))
 
 
 def divine_shield(folder):
     src = premultiply(rgba(folder, "DivineShield_Bubble2.png"))
-    out, u, v = onto_box(src, (258, 240, 150, 204), (37, 44))
+    out, u, v = onto_box(src, (258, 240, 150, 204), (MINION[0] + 5, MINION[1] + 5))
     r = np.sqrt(u * u + v * v)
     # The fill over the art at 60 % (the art still shows through, tinted gold); the rim and the glow past it full and lit.
     fill = np.clip((r - 0.78) / 0.14, 0, 1)
     out *= (0.6 + 0.4 * fill)[..., None]
     lit = np.exp(-((r - 0.99) / 0.05) ** 2)
     out[..., :3] = out[..., :3] + (out[..., 3:4] - out[..., :3]) * (0.55 * lit)[..., None]
-    out = edge_fade(out)
-    save("divine-shield.png", unpremultiply(shrink(out)))
+    save("divine-shield.png", box_image(edge_fade(out)))
 
 
 def reborn(folder):
@@ -188,8 +368,8 @@ def reborn(folder):
     pixels = np.dstack([rgb, alpha])
     pixels[:, 156:] = 0  # only the left minion
     pixels = premultiply(pixels)
-    # The oval's outer edge 4 units outside the portrait, as the spectral glow sits round the minion in the game.
-    ellipse, target = (88, 109, 61.5, 82.5), (36, 43)
+    # The oval's outer edge 4 units outside the frame, as the spectral glow sits round the minion in the game.
+    ellipse, target = (88, 109, 61.5, 82.5), (MINION[0] + 4, MINION[1] + 4)
     out, u, v = onto_box(pixels, ellipse, target)
     # The stat gems sit on the lower ring left and right: those sectors take the mirrored upper half instead, blended
     # in over 10 degrees at each side.
@@ -200,8 +380,7 @@ def reborn(folder):
     r = np.sqrt(u * u + v * v)
     # The cracks over the art at 85 %; the rim full; nothing past the glow.
     out *= (np.clip((1.12 - r) / 0.1, 0, 1) * (0.85 + 0.15 * np.clip((r - 0.7) / 0.15, 0, 1)))[..., None]
-    out = edge_fade(out)
-    save("reborn.png", unpremultiply(shrink(out)))
+    save("reborn.png", box_image(edge_fade(out)))
 
 
 def stealth(folder):
@@ -215,19 +394,19 @@ def stealth(folder):
     grey = mist.mean(axis=2, keepdims=True)
     smoke = np.clip((grey - grey.mean()) * 2.2 + 70, 0, 255) * np.array([0.92, 0.88, 1.08])
     pixels = premultiply(np.dstack([np.clip(smoke, 0, 255) / 255, np.ones(green.shape)]))
-    out, u, v = onto_box(pixels, (82.5, 102, 49.5, 70), (33, 40))
+    out, u, v = onto_box(pixels, (82.5, 102, 49.5, 70), (PORTRAIT[0] + 1, PORTRAIT[1] + 1))
     r = np.sqrt(u * u + v * v)
-    # Over the portrait at 85 %, as the game hides a stealthed minion; a soft edge drifts a unit past the rim.
+    # Over the portrait at 85 %, as the game hides a stealthed minion, up to the frame.
     out *= (np.clip((1.0 - r) / 0.06, 0, 1) * 0.85)[..., None]
-    save("stealth.png", unpremultiply(shrink(out)))
+    save("stealth.png", box_image(out))
 
 
 def poison(folder):
     src = Image.open(folder / "Poison.png").convert("RGBA")
     src = src.crop(src.getbbox())
-    for out in OUT:
-        out.mkdir(parents=True, exist_ok=True)
-        src.save(out / "poison.png", optimize=True)
+    save("poison.png", src)
+    height = VIAL_WIDTH * src.height / src.width
+    print(f"Vial: X {CENTRE[0] - VIAL_WIDTH / 2:.2f}, Y {CENTRE[1] + MINION[1] - height / 4:.2f}, W {VIAL_WIDTH:.2f}, H {height:.2f}")
 
 
 def main():
@@ -235,6 +414,9 @@ def main():
     folder = Path(sys.argv[1])
     if len(sys.argv) > 2:
         OUT = [Path(sys.argv[2])]
+    frame(folder)
+    gems(folder)
+    tiers(folder)
     taunt(folder)
     divine_shield(folder)
     reborn(folder)
