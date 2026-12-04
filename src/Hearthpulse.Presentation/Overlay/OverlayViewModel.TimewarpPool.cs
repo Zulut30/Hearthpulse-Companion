@@ -15,13 +15,13 @@ namespace Hearthpulse.UI.Overlay;
 #endif
 
 /// <summary>
-/// The Timewarped cards of this game's pool ("bg-timewarp-pool", at the left edge): one tavern tier at a time (3 or 5;
-/// the tier of the Timewarped tavern's last offer), in foldable sections. With the Hearthpulse pool's numbers: the cards
-/// for the player's board (its tribe or every tribe) first, then the rest, each by mean place with its tier letter; the
-/// letters too wide to rank by and the cards with too few games under "Not enough data". Without them: the cards for the
-/// board, then one section per tribe by name, the board's leading tribe first, under one line that says why. Only the
-/// first section is open until the player opens another. Shown in a game whose tavern has Timewarped cards; folded to a
-/// tab by default where the open list would lie on the leaderboard.
+/// The Timewarped cards of this game's pool, the content of the "Timewarped cards" tab: one tavern tier at a time (3 or
+/// 5; the tier of the Timewarped tavern's last offer), in plain sections. While the tavern is open its offer comes first
+/// ("In the tavern now"), then the tier's other cards. With the Hearthpulse pool's numbers: the cards for the player's
+/// board (its tribe or every tribe), then the rest, each by mean place with its tier letter; the letters too wide to
+/// rank by and the cards with too few games last, under "Few games", folded until the player opens it. Without them:
+/// the cards for the board, then one section per tribe by name, the board's leading tribe first, under one line that
+/// says why there are no tiers. Shown in a game whose tavern has Timewarped cards.
 /// </summary>
 public sealed partial class OverlayViewModel
 {
@@ -38,7 +38,6 @@ public sealed partial class OverlayViewModel
     private string _timewarpBoardTribe = string.Empty;
     private string _timewarpState = string.Empty;
     private string _timewarpSource = string.Empty;
-    private string _timewarpHint = string.Empty;
     private SyncList<TierButton> _timewarpTiers = new();
     private IReadOnlyList<TimewarpGroup> _timewarpGroups = [];
     private readonly Dictionary<string, bool> _timewarpOpen = new(StringComparer.Ordinal);
@@ -80,7 +79,7 @@ public sealed partial class OverlayViewModel
     /// <summary>The chevron's tip and name in the current language (set again by the first update after a language change).</summary>
     public string TimewarpToggleTip { get => _timewarpToggleTip; private set => Set(ref _timewarpToggleTip, value); }
 
-    /// <summary>"Your board: Elementals", "Your board: mixed" or "Empty board — tiers for all boards".</summary>
+    /// <summary>What the letters are for: "Tiers for your board: Elementals", "… a mixed board" or "Empty board: tiers for all boards".</summary>
     public string TimewarpBoard { get => _timewarpBoard; private set => Set(ref _timewarpBoard, value); }
 
     /// <summary>The board's tribe key for its glyph (MIXED for a mixed board); empty for an empty board.</summary>
@@ -95,9 +94,6 @@ public sealed partial class OverlayViewModel
     /// <summary>The tiers that have Timewarped cards (3 and 5), the one on show selected.</summary>
     public IReadOnlyList<TierButton> TimewarpTiers => _timewarpTiers;
 
-    /// <summary>How the list is ordered while the pool's numbers are not in ("by tribe, your board's first"); empty with them.</summary>
-    public string TimewarpHint { get => _timewarpHint; private set => Set(ref _timewarpHint, value); }
-
     /// <summary>The sections of the tier on show (see the class summary).</summary>
     public IReadOnlyList<TimewarpGroup> TimewarpGroups { get => _timewarpGroups; private set => Set(ref _timewarpGroups, value); }
 
@@ -109,10 +105,10 @@ public sealed partial class OverlayViewModel
         RebuildTimewarp();
     });
 
-    /// <summary>Opens or folds a section (its key as parameter); the choice holds for the rest of the game.</summary>
+    /// <summary>Opens or folds a foldable section ("Few games", its key as parameter); the choice holds for the rest of the game.</summary>
     public RelayCommand ToggleTimewarpGroup => _toggleTimewarpGroup ??= new RelayCommand(p =>
     {
-        if (p is string key && TimewarpGroups.FirstOrDefault(g => g.Key == key) is { } group)
+        if (p is string key && TimewarpGroups.FirstOrDefault(g => g.Key == key) is { Foldable: true } group)
         {
             _timewarpOpen[key] = !group.Expanded;
             _timewarpPool = null;
@@ -167,7 +163,7 @@ public sealed partial class OverlayViewModel
         ShowTimewarpPool = settings.ShowTimewarpPool && timewarp is { Pool.Count: > 0 };
         if (view is null)
         {
-            // A new game starts at the default tier, with only the first section open.
+            // A new game starts at the default tier, with "Few games" folded.
             _timewarpTier = 0;
             _timewarpOffer = string.Empty;
             _timewarpOpen.Clear();
@@ -228,49 +224,56 @@ public sealed partial class OverlayViewModel
         var graded = timewarp.State == OwnStatsState.Ok;
         TimewarpState = TimewarpStateText(timewarp.State);
         TimewarpSource = graded ? Loc.T("Overlay.Source.Pool") : string.Empty;
-        TimewarpHint = graded ? string.Empty : Loc.T("Overlay.Timewarp.ByTribeHint");
 
-        var inShop = timewarp.Offer.Select(c => c.CardId).ToHashSet(StringComparer.Ordinal);
-        var cards = timewarp.Pool.Where(c => c.Tier == _timewarpTier).ToList();
+        // The offer's cards of the pool (not a hero power it may hold) have a section of their own and leave the tier's
+        // sections: one place per card.
+        var pooled = timewarp.Pool.Select(c => c.CardId).ToHashSet(StringComparer.Ordinal);
+        var shopCards = timewarp.Offer.Where(c => pooled.Contains(c.CardId)).ToList();
+        var inShop = shopCards.Select(c => c.CardId).ToHashSet(StringComparer.Ordinal);
+        var cards = timewarp.Pool.Where(c => c.Tier == _timewarpTier && !inShop.Contains(c.CardId)).ToList();
         var byName = StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true);
         // A board of one tribe takes that tribe's cards and the cards of every tribe; a mixed board still leads the
         // tribes' sections with its most common tribe.
         var fitTribe = table is { Key: not BgIconSet.Mixed } ? table.Key : string.Empty;
         var leadTribe = table is { Count: > 0 } ? table.Tribe : string.Empty;
         var groups = new List<TimewarpGroup>();
+        var few = Loc.T("Overlay.Timewarp.FewDataGroup");
+        Add("offer", Loc.T("Overlay.Timewarp.InShop"), string.Empty, graded
+            ? shopCards.OrderBy(c => c.Letter is { Length: > 0 } ? c.Placement ?? double.MaxValue : double.MaxValue).ThenBy(c => c.Slot)
+            : shopCards.OrderBy(c => c.Slot));
         if (graded)
         {
-            // By place, so the medals' colours split each section; a letter too wide to rank by goes under "Not enough
-            // data", dimmed and by place, before the cards without one.
+            // By place, so the medals' colours split each section; a letter too wide to rank by goes under "Few games",
+            // dimmed and by place, before the cards without one.
             var lettered = cards.Where(c => c.Letter is { Length: > 0 }).OrderBy(c => c.Placement ?? double.MaxValue).ThenBy(c => c.Name, byName).ToList();
             var ranked = lettered.Where(c => c.Rankable).ToList();
-            Add("fit", Loc.T("Overlay.Timewarp.Group.Fit"), fitTribe, ranked.Where(Fits), showTribe: true);
-            Add("rest", Loc.T(groups.Count > 0 ? "Overlay.Timewarp.Group.Rest" : "Overlay.Timewarp.Group.All"), string.Empty, ranked.Where(c => !Fits(c)), showTribe: true);
-            Add("few", Loc.T("Overlay.Timewarp.FewDataGroup"), string.Empty,
-                lettered.Where(c => !c.Rankable).Concat(cards.Where(c => c.Letter is not { Length: > 0 }).OrderBy(c => c.Name, byName)), showTribe: true);
+            Add("fit", Loc.T("Overlay.Timewarp.Group.Fit"), fitTribe, ranked.Where(Fits));
+            Add("rest", Loc.T(groups.Count > 0 ? "Overlay.Timewarp.Group.Rest" : "Overlay.Timewarp.Group.All"), string.Empty, ranked.Where(c => !Fits(c)));
+            Add("few", few, string.Empty, lettered.Where(c => !c.Rankable).Concat(cards.Where(c => c.Letter is not { Length: > 0 }).OrderBy(c => c.Name, byName)), foldable: true);
         }
         else
         {
-            Add("fit", Loc.T("Overlay.Timewarp.Group.Fit"), fitTribe, cards.Where(Fits).OrderBy(c => c.Name, byName), showTribe: false);
+            Add("fit", Loc.T("Overlay.Timewarp.Group.Fit"), fitTribe, cards.Where(Fits).OrderBy(c => c.Name, byName));
             var byTribe = cards.Where(c => !Fits(c)).GroupBy(FirstTribe, StringComparer.Ordinal)
                 .Select(g => (Tribe: g.Key, Title: TribeTitle(g.Key), Cards: g.OrderBy(c => c.Name, byName)))
                 .OrderBy(g => g.Tribe == leadTribe ? 0 : g.Tribe is "ALL" ? 2 : g.Tribe.Length == 0 ? 3 : 1)
                 .ThenBy(g => g.Title, byName);
             foreach (var (tribe, title, tribeCards) in byTribe)
             {
-                Add("tribe:" + tribe, title, tribe, tribeCards, showTribe: false);
+                Add("tribe:" + tribe, title, tribe, tribeCards);
             }
         }
 
         TimewarpGroups = groups;
 
-        void Add(string key, string title, string tribe, IEnumerable<BgTimewarpCard> members, bool showTribe)
+        void Add(string key, string title, string tribe, IEnumerable<BgTimewarpCard> members, bool foldable = false)
         {
-            var rows = members.Select(c => Row(c, graded, showTribe)).ToList();
+            var rows = members.Select(Row).ToList();
             if (rows.Count > 0)
             {
-                var open = _timewarpOpen.TryGetValue(key, out var chosen) ? chosen : groups.Count == 0;
-                groups.Add(new TimewarpGroup(key, title, tribe, open, Loc.P("Overlay.Timewarp.GroupName", rows.Count, title), rows));
+                var open = !foldable || _timewarpOpen.GetValueOrDefault(key);
+                groups.Add(new TimewarpGroup(key, title, tribe, foldable, open, Loc.P("Overlay.Timewarp.GroupName", rows.Count, title),
+                    graded ? Loc.T("Overlay.Timewarp.PlaceHeader") : string.Empty, rows));
             }
         }
 
@@ -282,11 +285,10 @@ public sealed partial class OverlayViewModel
 
         string TribeTitle(string tribe) => tribe.Length == 0 ? Loc.T("Overlay.Browser.Neutral") : tribe == "ALL" ? Loc.T("Overlay.Browser.AllTribes") : ToTribeIcon(tribe).Plural;
 
-        TimewarpRow Row(BgTimewarpCard card, bool graded, bool showTribe)
+        TimewarpRow Row(BgTimewarpCard card)
         {
             var lettered = graded && card.Letter is { Length: > 0 };
             var place = lettered && card.Placement is { } p ? p.ToString("0.00", CultureInfo.CurrentCulture) : string.Empty;
-            var few = Loc.T("Overlay.Timewarp.FewDataGroup");
             // An empty board takes every board's numbers, which the board line already says.
             var allBoards = lettered && card.AllTribes && table is not null;
             var games = card.Games > 0 ? Loc.P("Overlay.Source.Games", card.Games) : string.Empty;
@@ -295,11 +297,6 @@ public sealed partial class OverlayViewModel
                 ? Loc.F("Overlay.Timewarp.Spread", games, h.ToString("0.00", CultureInfo.CurrentCulture))
                 : games;
             var lines = new List<string>();
-            if (inShop.Contains(card.CardId))
-            {
-                lines.Add(Loc.T("Overlay.Timewarp.InShop"));
-            }
-
             if (lettered)
             {
                 lines.Add(string.Join(" · ", new[] { card.Letter!, Loc.F("Overlay.Timewarp.Place", place), spread }.Where(s => s.Length > 0)));
@@ -327,8 +324,6 @@ public sealed partial class OverlayViewModel
                 graded,
                 lettered && !card.Rankable,
                 allBoards ? Loc.T("Overlay.Timewarp.AllBoards") : string.Empty,
-                showTribe ? FirstTribe(card) : string.Empty,
-                inShop.Contains(card.CardId),
                 string.Join('\n', lines));
         }
     }

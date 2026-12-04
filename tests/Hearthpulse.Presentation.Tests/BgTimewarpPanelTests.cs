@@ -9,12 +9,12 @@ using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The Timewarped cards ("bg-timewarp-pool", AC9, AC18; P3 of TASK-2026-12-03) in both hosts, on a made-up
-/// <see cref="BgTimewarpView"/>: the sections (the board's cards first; ranked letters by place, a wide interval and too
-/// few games under "Not enough data"; by tribe without the pool's numbers, a mixed board's main tribe first), which of
-/// them are open, the card's own names, the marks (all boards, dimmed, in the tavern now, ±h places), the board's tribe,
-/// the tier of the latest offer, the note for each state of the pool's answer, the tab folded by screen or by the
-/// player's kept choice, and no panel in a game without the Timewarped tavern.
+/// The Timewarped cards (P3 of TASK-2026-12-03, the tab's content since P2 of TASK-2026-12-04) in both hosts, on a
+/// made-up <see cref="BgTimewarpView"/>: the sections (the open offer first and only there; the board's cards; ranked
+/// letters by place, a wide interval and too few games under "Few games", the one section that folds; by tribe without
+/// the pool's numbers, a mixed board's main tribe first), "Average place" over the numbers, the card's own names, the
+/// marks (for all boards, dimmed, ±h places), what the letters are for, the tier of the latest offer, the note for each
+/// state of the pool's answer, the fold kept for the old panel, and no content in a game without the Timewarped tavern.
 /// </summary>
 public sealed class BgTimewarpPanelTests : IDisposable
 {
@@ -72,75 +72,109 @@ public sealed class BgTimewarpPanelTests : IDisposable
     public void Cards_for_the_board_lead_then_the_rest_by_place_with_their_marks(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
-        var model = Model(wpf, View(Timewarp()));
+        var model = Model(wpf, View(Timewarp(offer: false)));
 
         Assert.True((bool)model.ShowTimewarpPool);
-        Assert.Equal(("Your board: Elementals", "ELEMENTAL"), ((string)model.TimewarpBoard, (string)model.TimewarpBoardTribe));
-        Assert.Equal((string.Empty, string.Empty), ((string)model.TimewarpState, (string)model.TimewarpHint));
+        Assert.Equal(("Tiers for your board: Elementals", "ELEMENTAL"), ((string)model.TimewarpBoard, (string)model.TimewarpBoardTribe));
+        Assert.Equal(string.Empty, (string)model.TimewarpState);
         Assert.Equal("Hearthpulse stats pool", (string)model.TimewarpSource);
-        // Tiers 3 and 5; the open offer has most of its cards on 3.
         var tiers = ((IEnumerable<dynamic>)model.TimewarpTiers).ToList();
         Assert.Equal([3, 5], tiers.Select(t => (int)t.Tier));
         Assert.Equal([true, false], tiers.Select(t => (bool)t.IsSelected));
 
-        // For the Elemental board first and open; the other ranked cards and "Not enough data" folded to their headers.
+        // For the Elemental board first, then the other ranked cards, then "Few games": the only one that folds, folded.
         var groups = Groups((object)model);
         Assert.Equal(["fit", "rest", "few"], groups.Select(g => (string)g.Key));
-        Assert.Equal(["For your board", "Other cards", "Not enough data"], groups.Select(g => (string)g.Title));
-        Assert.Equal([true, false, false], groups.Select(g => (bool)g.Expanded));
+        Assert.Equal(["For your board", "Other cards", "Few games"], groups.Select(g => (string)g.Title));
+        Assert.Equal([false, false, true], groups.Select(g => (bool)g.Foldable));
+        Assert.Equal([true, true, false], groups.Select(g => (bool)g.Expanded));
         Assert.Equal(["ELEMENTAL", string.Empty, string.Empty], groups.Select(g => (string)g.Tribe));
-        Assert.Equal(["For your board: 1 card", "Other cards: 1 card", "Not enough data: 2 cards"], groups.Select(g => (string)g.Name));
+        Assert.Equal(["For your board: 1 card", "Other cards: 1 card", "Few games: 2 cards"], groups.Select(g => (string)g.Name));
+        Assert.All(groups, g => Assert.Equal("Average place", (string)g.PlaceHeader));
 
-        // The card's own name, its medal, place and first tribe.
+        // The card's own name, its medal and place. Every board's numbers, the player's tribe having none: said under the
+        // name and in the enlarged card's caption, with "N games, ±h places".
         var fit = Rows((object)model, "fit");
         Assert.Equal(["Timewarped Cyclone"], fit.Select(r => (string)r.Name));
-        Assert.Equal(("B", 4.21.ToString("0.00"), "ELEMENTAL"), ((string)fit[0].Letter, (string)fit[0].Place, (string)fit[0].Tribe));
-        // Every board's numbers, the player's tribe having none: marked. In the tavern now: the bar, and the first line of
-        // the enlarged card's caption, with "N games, ±h places".
-        Assert.Equal(("all boards", true), ((string)fit[0].Mark, (bool)fit[0].InShop));
-        Assert.StartsWith("In the tavern now\nB · average place " + 4.21.ToString("0.00") + " · 120 games, ±" + 0.2.ToString("0.00") + " places",
-            (string)fit[0].Caption, StringComparison.Ordinal);
+        Assert.Equal(("B", 4.21.ToString("0.00"), "for all boards"), ((string)fit[0].Letter, (string)fit[0].Place, (string)fit[0].Mark));
+        Assert.Equal("B · average place " + 4.21.ToString("0.00") + " · 120 games, ±" + 0.2.ToString("0.00") + " places\nNo numbers for your board's tribe yet: these are for all boards",
+            (string)fit[0].Caption);
         var rest = Rows((object)model, "rest");
-        Assert.Equal(("Timewarped Musician", "S", "PIRATE", string.Empty, false), ((string)rest[0].Name, (string)rest[0].Letter, (string)rest[0].Tribe, (string)rest[0].Mark, (bool)rest[0].InShop));
+        Assert.Equal(("Timewarped Musician", "S", string.Empty), ((string)rest[0].Name, (string)rest[0].Letter, (string)rest[0].Mark));
 
-        // Under "Not enough data": the A too wide to rank by (dimmed, its place and ±h kept), then the card without a letter.
+        // Under "Few games": the A too wide to rank by (dimmed, its place and ±h kept), then the card without a letter.
         var few = Rows((object)model, "few");
         Assert.Equal(["Timewarped Sunbather", "Timewarped Stray Cat"], few.Select(r => (string)r.Name));
         Assert.Equal(("A", 3.95.ToString("0.00"), true), ((string)few[0].Letter, (string)few[0].Place, (bool)few[0].Rough));
         Assert.Equal("A · average place " + 3.95.ToString("0.00") + " · 120 games, ±" + 0.42.ToString("0.00") + " places\nFew games: the place may still move",
             (string)few[0].Caption);
-        Assert.Equal((string.Empty, "–", "Not enough data", false), ((string)few[1].Letter, (string)few[1].Place, (string)few[1].Medal, (bool)few[1].Rough));
+        Assert.Equal((string.Empty, "–", "Few games", false), ((string)few[1].Letter, (string)few[1].Place, (string)few[1].Medal, (bool)few[1].Rough));
         Assert.All(few, r => Assert.True((bool)r.Graded));
-        Assert.Equal("Not enough data: 4 games", (string)few[1].Caption);
+        Assert.Equal("Only 4 games so far: too few for a tier", (string)few[1].Caption);
 
         // Tier 5: the card of every tribe fits any board.
         model.SelectTimewarpTier.Execute(5);
         Assert.Equal(["fit"], Groups((object)model).Select(g => (string)g.Key));
-        Assert.Equal(["ALL"], Rows((object)model, "fit").Select(r => (string)r.Tribe));
+        Assert.Equal(["Timewarped Giant"], Rows((object)model, "fit").Select(r => (string)r.Name));
+    }
+
+    /// <summary>
+    /// The Timewarped tavern open: its cards lead in a section of their own, by place with the pool's numbers (by slot
+    /// without), whatever their tier, and leave the tier's sections, so no card shows twice. A hero power it offers is
+    /// not a card of the pool and stays out.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_open_offer_comes_first_and_only_there(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var timewarp = Timewarp();
+        var model = Model(wpf, View(timewarp with { Offer = [.. timewarp.Offer, Card("BG37_HeroPowerSpell_000", "Power of the Tavern", 0, null, null, slot: 2)] }));
+
+        var groups = Groups((object)model);
+        Assert.Equal(["offer", "rest", "few"], groups.Select(g => (string)g.Key));
+        Assert.Equal(["In the tavern now", "Other cards", "Few games"], groups.Select(g => (string)g.Title));
+        Assert.Equal([true, true, false], groups.Select(g => (bool)g.Expanded));
+        Assert.Equal(["Timewarped Giant", "Timewarped Cyclone"], Rows((object)model, "offer").Select(r => (string)r.Name));
+        Assert.Equal(["S", "B"], Rows((object)model, "offer").Select(r => (string)r.Letter));
+        Assert.DoesNotContain(groups.Where(g => (string)g.Key != "offer").SelectMany(g => (IEnumerable<dynamic>)g.Rows), r => (string)r.Name == "Timewarped Cyclone");
+
+        // Tier 5 holds only the offered Giant: the offer is all there is.
+        model.SelectTimewarpTier.Execute(5);
+        Assert.Equal(["offer"], Groups((object)model).Select(g => (string)g.Key));
+
+        // Without the pool's numbers: the offer in its on-screen order, no medals, no "Average place".
+        Show(model, View(Timewarp(OwnStatsState.Offline)));
+        var offer = Groups((object)model)[0];
+        Assert.Equal(("offer", string.Empty), ((string)offer.Key, (string)offer.PlaceHeader));
+        Assert.Equal(["Timewarped Cyclone", "Timewarped Giant"], Rows((object)model, "offer").Select(r => (string)r.Name));
+        Assert.All(Rows((object)model, "offer"), r => Assert.False((bool)r.Graded));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_section_folds_and_opens_and_stays_so_until_the_next_game(bool wpf)
+    public void Only_few_games_folds_and_stays_so_until_the_next_game(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
-        var model = Model(wpf, View(Timewarp()));
-        model.ToggleTimewarpGroup.Execute("few");
+        var model = Model(wpf, View(Timewarp(offer: false)));
         model.ToggleTimewarpGroup.Execute("fit");
-        Assert.Equal([false, false, true], Groups((object)model).Select(g => (bool)g.Expanded));
-        Assert.Equal(["\U000F0142", "\U000F0142", "\U000F0140"], Groups((object)model).Select(g => (string)g.Glyph));
+        model.ToggleTimewarpGroup.Execute("few");
+        Assert.Equal([true, true, true], Groups((object)model).Select(g => (bool)g.Expanded));
+        Assert.Equal("\U000F0140", (string)Groups((object)model)[2].Glyph);
 
         // Kept across tiers and updates.
         model.SelectTimewarpTier.Execute(5);
         model.SelectTimewarpTier.Execute(3);
-        Show(model, View(Timewarp()));
-        Assert.Equal([false, false, true], Groups((object)model).Select(g => (bool)g.Expanded));
+        Show(model, View(Timewarp(offer: false)));
+        Assert.True((bool)Groups((object)model)[2].Expanded);
 
-        // A new game: the first section open again.
+        // A new game: folded again.
         model.Update(LiveSnapshot.Empty with { InGame = true }, Cards, new AppSettings(), null);
-        Show(model, View(Timewarp()));
-        Assert.Equal([true, false, false], Groups((object)model).Select(g => (bool)g.Expanded));
+        Show(model, View(Timewarp(offer: false)));
+        Assert.Equal([true, true, false], Groups((object)model).Select(g => (bool)g.Expanded));
+        Assert.Equal("\U000F0142", (string)Groups((object)model)[2].Glyph);
     }
 
     [Theory]
@@ -149,7 +183,7 @@ public sealed class BgTimewarpPanelTests : IDisposable
     public void The_list_is_rebuilt_only_when_its_inputs_change(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
-        var timewarp = Timewarp();
+        var timewarp = Timewarp(offer: false);
         var model = Model(wpf, View(timewarp));
         var groups = model.TimewarpGroups;
         Show(model, View(timewarp));
@@ -163,7 +197,7 @@ public sealed class BgTimewarpPanelTests : IDisposable
         Assert.Equal("All cards", (string)Groups((object)model)[0].Title);
         Assert.Equal(["Timewarped Musician", "Timewarped Cyclone"], Rows((object)model, "rest").Select(r => (string)r.Name));
         Assert.All(Rows((object)model, "rest"), r => Assert.Equal(string.Empty, (string)r.Mark));
-        Assert.Equal("Your board: mixed", (string)model.TimewarpBoard);
+        Assert.Equal("Tiers for a mixed board", (string)model.TimewarpBoard);
         Assert.Equal("MIXED", (string)model.TimewarpBoardTribe);
     }
 
@@ -173,8 +207,8 @@ public sealed class BgTimewarpPanelTests : IDisposable
     public void An_empty_board_takes_every_boards_numbers_and_says_so_once(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
-        var model = Model(wpf, View(Timewarp() with { Table = null }));
-        Assert.Equal(("Empty board — tiers for all boards", string.Empty), ((string)model.TimewarpBoard, (string)model.TimewarpBoardTribe));
+        var model = Model(wpf, View(Timewarp(offer: false) with { Table = null }));
+        Assert.Equal(("Empty board: tiers for all boards", string.Empty), ((string)model.TimewarpBoard, (string)model.TimewarpBoardTribe));
         Assert.Equal(["rest", "few"], Groups((object)model).Select(g => (string)g.Key));
         Assert.All(Rows((object)model, "rest"), r => Assert.Equal(string.Empty, (string)r.Mark));
     }
@@ -193,27 +227,26 @@ public sealed class BgTimewarpPanelTests : IDisposable
     public void Without_the_pools_numbers_a_note_says_why_and_the_cards_go_by_tribe(bool wpf, OwnStatsState state, string line)
     {
         Loc.Instance.SetLanguage(Loc.English);
-        var model = Model(wpf, View(Timewarp(state)));
+        var model = Model(wpf, View(Timewarp(state, offer: false)));
 
         Assert.True((bool)model.ShowTimewarpPool);
         Assert.Equal(line, (string)model.TimewarpState);
-        Assert.Equal("Cards by tribe, the ones for your board first.", (string)model.TimewarpHint);
         Assert.Equal(string.Empty, (string)model.TimewarpSource);
-        // The board's cards, then one section a tribe by name, only the first open; the rows carry no tribe glyph of their own.
+        // The board's cards, then one section a tribe by name, all open, with no "Average place" over them.
         var groups = Groups((object)model);
         Assert.Equal(["fit", "tribe:BEAST", "tribe:PIRATE", "tribe:QUILBOAR"], groups.Select(g => (string)g.Key));
-        Assert.Equal([true, false, false, false], groups.Select(g => (bool)g.Expanded));
+        Assert.All(groups, g => Assert.True((bool)g.Expanded && !(bool)g.Foldable));
+        Assert.All(groups, g => Assert.Equal(string.Empty, (string)g.PlaceHeader));
         Assert.Equal(["Timewarped Cyclone"], Rows((object)model, "fit").Select(r => (string)r.Name));
         var rows = groups.SelectMany(g => (IEnumerable<dynamic>)g.Rows).ToList();
         // No medal, no place, no dash in place of a number of its own.
         Assert.All(rows, r => Assert.False((bool)r.Graded));
         Assert.All(rows, r => Assert.Equal(string.Empty, (string)r.Place));
-        Assert.All(rows, r => Assert.Equal(string.Empty, (string)r.Tribe));
     }
 
     /// <summary>
-    /// A mixed board has no section of its own: its most common tribe leads the tribes and is open; the card of every
-    /// tribe and the cards without one come last.
+    /// A mixed board has no section of its own: its most common tribe leads the tribes; the card of every tribe and the
+    /// cards without one come last.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -221,7 +254,7 @@ public sealed class BgTimewarpPanelTests : IDisposable
     public void A_mixed_board_leads_with_its_most_common_tribe(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
-        var timewarp = Timewarp(OwnStatsState.Offline);
+        var timewarp = Timewarp(OwnStatsState.Offline, offer: false);
         var model = Model(wpf, View(timewarp with
         {
             Table = new BgTableTribe("QUILBOAR", 2, 5),
@@ -231,7 +264,7 @@ public sealed class BgTimewarpPanelTests : IDisposable
         var groups = Groups((object)model);
         Assert.Equal(["tribe:QUILBOAR", "tribe:BEAST", "tribe:ELEMENTAL", "tribe:PIRATE", "tribe:ALL", "tribe:"], groups.Select(g => (string)g.Key));
         Assert.Equal(["Quilboar", "Beasts", "Elementals", "Pirates", "All tribes", "Neutral"], groups.Select(g => (string)g.Title));
-        Assert.Equal([true, false, false, false, false, false], groups.Select(g => (bool)g.Expanded));
+        Assert.All(groups, g => Assert.True((bool)g.Expanded));
     }
 
     /// <summary>Every state but Ok has words of its own (Overlay.Timewarp.State.*, for the tavern's letters too), the same in both hosts.</summary>
@@ -275,7 +308,7 @@ public sealed class BgTimewarpPanelTests : IDisposable
         var model = Model(wpf, View(russian));
         Assert.Equal(["Хрономальный музыкант", "Хрономальная бродячая кошка"], Rows((object)model, "rest").Select(r => (string)r.Name));
         Assert.Equal(("Все карты", "Все карты: 2 карты"), ((string)Groups((object)model)[0].Title, (string)Groups((object)model)[0].Name));
-        Assert.Equal("Ваш стол: Элементали", (string)model.TimewarpBoard);
+        Assert.Equal("Тиры под ваш стол: Элементали", (string)model.TimewarpBoard);
         Assert.Equal(["Хрономальные, уровень 3"], ((IEnumerable<dynamic>)model.TimewarpTiers).Select(t => (string)t.Name));
 
         Assert.False((bool)model.TimewarpCollapsed);
