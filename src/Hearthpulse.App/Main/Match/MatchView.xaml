@@ -548,11 +548,7 @@
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <c:Ornament Text="{i:Loc Match.View.OpponentCards}" Icon="&#xF06D0;" Size="13" Margin="0,0,0,4" />
-                            <TextBlock Text="{Binding OpponentCardsNote}" Style="{StaticResource Caption}" Margin="0,0,0,8" TextWrapping="Wrap" />
-                            <Border Style="{StaticResource Pill}" HorizontalAlignment="Left" Margin="0,0,0,10" Background="{StaticResource AccentContainer}"
-                                    Visibility="{Binding ArchetypeLine, Converter={StaticResource Vis}}">
-                                <TextBlock Text="{Binding ArchetypeLine}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource OnAccentContainer}" />
-                            </Border>
+                            <TextBlock Text="{Binding OpponentCardsNote}" Style="{StaticResource Caption}" Margin="0,0,0,10" TextWrapping="Wrap" />
                             <ItemsControl ItemsSource="{Binding OpponentCards}" ItemTemplate="{StaticResource DeckRow}" />
                             <ContentControl Style="{StaticResource EmptyState}" Tag="&#xF06D0;" Content="{Binding OpponentCardsEmpty}"
                                             Visibility="{Binding OpponentCards, Converter={StaticResource Vis}, ConverterParameter=!}" />

@@ -148,6 +148,42 @@ public sealed class MatchPageTests : IDisposable
     }
 
     [Fact]
+    public void Your_deck_counts_draws_from_the_deck_only_and_says_which_cards_were_not_drawn()
+    {
+        // Torch (CATA_585) "returns to your hand" after it is played: the copy back in the hand is a new card there, not a
+        // second draw (a real game read "drawn ×3" for a deck of two Torches, only one of them ever drawn).
+        var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            [
+              {"id":"HERO_01","dbfId":7,"name":"Garrosh Hellscream","type":"HERO","cardClass":"WARRIOR","set":"CORE"},
+              {"id":"CATA_585","dbfId":123164,"name":"Torch","cost":1,"type":"SPELL","cardClass":"WARRIOR","set":"CATACLYSM","collectible":true,"rarity":"RARE"},
+              {"id":"EX1_391","dbfId":1659,"name":"Slam","cost":2,"type":"SPELL","cardClass":"WARRIOR","set":"EXPERT1","collectible":true,"rarity":"COMMON"}
+            ]
+            """)));
+        var code = DeckString.Encode(new Dictionary<string, int> { ["CATA_585"] = 2, ["EX1_391"] = 1 }, "WARRIOR", "Standard", cards);
+        Assert.NotNull(code);
+        Record(out var recorder,
+        [
+            .. Card(41, "CATA_585", "DECK", 1, "SPELL"),
+            Zone(41, "HAND", "CATA_585", player: 1),
+            Zone(41, "PLAY", "CATA_585", player: 1),
+            .. Card(42, "CATA_585", "HAND", 1, "SPELL", "tag=CREATOR value=41"),
+            Zone(41, "GRAVEYARD", "CATA_585", player: 1),
+        ]);
+        var game = Game(null) with { PlayerClass = "WARRIOR", DeckCode = code };
+        var name = _store.Save(game.Key, recorder.Text(new ReplayHeader()));
+        var replay = MatchReplay.Parse(recorder.Text(new ReplayHeader()))!;
+        Assert.Equal(new ShownCard("CATA_585", 3, 1), Assert.Single(replay.LocalDrawn));
+        Assert.Equal(2, replay.LocalHandEntries.Count(e => e.CardId == "CATA_585"));
+
+        var page = MatchPage.Load(game with { Replay = name }, _store, cards, null);
+
+        var torch = Assert.Single(page.LocalDeck, r => r.CardId == "CATA_585");
+        Assert.Equal(("×2", "drawn", true), (torch.Count, torch.Note, torch.Used));
+        var slam = Assert.Single(page.LocalDeck, r => r.CardId == "EX1_391");
+        Assert.Equal((string.Empty, "not drawn", false), (slam.Count, slam.Note, slam.Used));
+    }
+
+    [Fact]
     public void Battlegrounds_rounds_and_lobby_are_shown()
     {
         var data = new BattlegroundsReplayData
