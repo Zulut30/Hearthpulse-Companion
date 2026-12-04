@@ -137,6 +137,62 @@ public sealed class RelatedCardsTests
         Assert.Equal(["BE_013"], NamedBy(cardId, Reversed(Real.Value)));
     }
 
+    /// <summary>
+    /// The owner's screenshot (2026-12-04): Spawn of C'Thun <c>BE_014</c>, "choose one of its abilities to trigger",
+    /// showed C'Thun alone. A text that speaks of a named card's abilities ("a C'Thun ability", "two different C'Thun
+    /// abilities", "C'Thun ... one of its abilities") gets that card's spell tokens too: the four abilities, the two
+    /// identical Eyes as one row; not the minion token, not an enchantment. Token ids and types as in HearthstoneJSON
+    /// (<c>BE_013t1</c>-<c>t6</c>), names and texts written for the test. BE_771 and BE_778 with their real catalog texts.
+    /// </summary>
+    [Theory]
+    [InlineData("BE_014")] // Spawn of C'Thun: "If C'Thun started in your deck, choose one of its abilities to trigger"
+    [InlineData("BE_012")] // Dark Deacon: "choose a C'Thun ability to trigger"
+    [InlineData("BE_204")] // Gargantuan Slitherer
+    [InlineData("BE_726")] // Ritual of C'Thun
+    [InlineData("BE_771")] // Tentacle Lash: "reduce the Cost of C'Thun by (1). Choose a C'Thun ability to trigger"
+    [InlineData("BE_778")] // Watch Over: "Choose two different C'Thun abilities to trigger"
+    public void A_text_about_a_named_cards_abilities_shows_them(string cardId)
+    {
+        foreach (var catalog in new[] { CThunCatalog, Reversed(CThunCatalog) })
+        {
+            var rows = RelatedCards.Of(cardId, CThunCards(catalog), catalog)!.Rows;
+
+            Assert.Equal(["BE_013", "BE_013t1", "BE_013t2", "BE_013t3", "BE_013t4"], rows.Select(r => r.CardId).Order(StringComparer.Ordinal));
+        }
+    }
+
+    /// <summary>A text that names C'Thun without its abilities gets C'Thun alone, whatever tokens C'Thun has.</summary>
+    [Fact]
+    public void A_named_card_without_its_abilities_gives_no_tokens()
+    {
+        var catalog = With(CThunCatalog, Pool("TEST_40", "Cultist", "Battlecry: Shuffle C'Thun into your deck. Gain an ability.") with { Set = "BE" });
+
+        Assert.Equal(["BE_013"], RelatedCards.Of("TEST_40", CThunCards(catalog), catalog)!.Rows.Select(r => r.CardId));
+    }
+
+    private static readonly CardPoolCatalog CThunCatalog = With(
+        Real.Value,
+        Pool("BE_771", "Tentacle Lash", "After your hero attacks, reduce the Cost of C'Thun by (1). Choose a C'Thun ability to trigger.") with { Type = "WEAPON", Set = "BE" },
+        Pool("BE_778", "Watch Over", "Choose two different C'Thun abilities to trigger.") with { Set = "BE" });
+
+    /// <summary>Card data of the catalog's cards and C'Thun's tokens.</summary>
+    private static CardDb CThunCards(CardPoolCatalog catalog)
+    {
+        var json = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(catalog.Cards.Select(c =>
+            new { id = c.Id, dbfId = c.DbfId, name = c.Name, text = c.Text, type = c.Type, cost = c.Cost, set = c.Set, rarity = c.Rarity, collectible = true }));
+        var tokens = """
+            {"id":"BE_013t1","dbfId":900001,"name":"Ability One","text":"Deal 6 damage.","type":"SPELL","cost":0,"set":"BE"},
+            {"id":"BE_013t2","dbfId":900002,"name":"Ability Two","text":"Give minions +2/+2.","type":"SPELL","cost":2,"set":"BE"},
+            {"id":"BE_013t2e1","dbfId":900003,"name":"Ability Two buff","type":"ENCHANTMENT","set":"BE"},
+            {"id":"BE_013t3","dbfId":900004,"name":"Ability Three","text":"Lifesteal. Deal 5 damage.","type":"SPELL","cost":0,"set":"BE"},
+            {"id":"BE_013t4","dbfId":900005,"name":"Ability Four","text":"Summon two 2/2 Taunts.","type":"SPELL","cost":2,"set":"BE"},
+            {"id":"BE_013t5","dbfId":900006,"name":"Tentacle","type":"MINION","cost":2,"set":"BE"},
+            {"id":"BE_013t6","dbfId":900007,"name":"Ability Three","text":"Lifesteal. Deal 5 damage.","type":"SPELL","cost":0,"set":"BE"}
+            """;
+        var all = System.Text.Encoding.UTF8.GetString(json).TrimEnd(']') + "," + tokens + "]";
+        return CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes(all)));
+    }
+
     /// <summary>The Old Gods cards keep the old C'Thun, each set its own printing: the same card, so no guess.</summary>
     [Theory]
     [InlineData("OG_281", "OG_280")] // Beckoner of Evil: "Give your C'Thun +2/+2"

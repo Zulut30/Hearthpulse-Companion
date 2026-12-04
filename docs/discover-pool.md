@@ -377,10 +377,18 @@ own hover (P-9). The pool panel no longer shows them, and they are no reason to 
     the candidates are `EX1_562` and Onyxia the Broodmother of other sets; by the same gap a name with one older
     card and a new "Arisen X" in the text's set would show the older card (no such text in this catalog). A text
     with no cost or stats and no token says nothing to check a single candidate against. A name under six letters
-    in one word is never found (Hex, Swipe, Brawl). A card that speaks of another card's tokens shows the card, not
-    its tokens (`BE_012` shows `BE_013`; the abilities are `BE_013`'s own related cards).
+    in one word is never found (Hex, Swipe, Brawl). A card that speaks of another card's tokens in other words
+    than "abilities" shows the card, not its tokens.
     CORE reprints share a generic set: the same-set exception can still be ambiguous when both a source and a
     namesake are reprinted into CORE (no such token/name collision was found in this snapshot).
+  - *A named card's abilities are its spell tokens:* where the text speaks of the named card's abilities, right
+    after the name ("choose a C'Thun ability", "two different C'Thun abilities", "C'Thun's abilities") or later in
+    the same sentence through a pronoun ("If C'Thun started in your deck, choose one of its abilities"), the named
+    card's spell tokens show beside it (its minion tokens and enchantments do not). Owner, 2026-12-04: Spawn of
+    C'Thun `BE_014` showed C'Thun alone. In the catalog of 2026-11-15 with HearthstoneJSON tokens this applies to
+    exactly the six cards of the C'Thun package, `BE_012`, `BE_014`, `BE_204`, `BE_726`, `BE_771`, `BE_778`: C'Thun
+    and its four abilities `BE_013t1`-`t4` (`BE_013t6` is one row with `BE_013t3`). C'Thun itself ("all 4 C'Thun
+    abilities") names itself and keeps its own tokens; the Titans' "uses an ability" names no card.
   - A text that explicitly replaces the hero or Hero Power requires that target type, before same-set selection.
     Majordomo (`BRM_027`) therefore does not show the minion Ragnaros; Exarch Naielle (`GDB_846`) does not show the
     spell Tracking. If the replacement itself is absent from the collectible catalog, the named row is omitted.

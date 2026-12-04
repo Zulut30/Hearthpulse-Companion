@@ -56,6 +56,7 @@ public sealed class CardPoolTests
     [InlineData("RLK_025", "DEATHKNIGHT", 21)] // Frost Strike: if it dies, Discover a Frost Rune card
     [InlineData("CORE_RLK_116", "DEATHKNIGHT", 33)] // Discover an Unholy Rune card
     [InlineData("BE_298", "DEATHKNIGHT", 70)] // Scion of Insight: a Blood, Frost or Unholy card (multi-rune cards once)
+    [InlineData("BE_055", "WARRIOR", 42)] // Archaedas: DISCOVER only in referencedTags, a sentence after "Discover a spell"
     public void Real_standard_generators_have_the_pools_counted_by_hand(string cardId, string ownClass, int expected)
     {
         var pool = Engine().Pool(cardId, Standard(ownClass));
