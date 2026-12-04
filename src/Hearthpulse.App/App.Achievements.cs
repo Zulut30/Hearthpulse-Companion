@@ -13,7 +13,7 @@ public partial class App
     /// </summary>
     partial void ShowAchievements()
     {
-        _session.AchievementsChanged += () => _ = Dispatcher.BeginInvoke(() => _mainViewModel.SetAchievements(_session.Achievements));
-        _mainViewModel.SetAchievements(_session.Achievements);
+        _session.AchievementsChanged += () => _ = Dispatcher.BeginInvoke(() => _mainViewModel.SetAchievements(_session.Achievements, _session.AchievementsReadFailing));
+        _mainViewModel.SetAchievements(_session.Achievements, _session.AchievementsReadFailing);
     }
 }

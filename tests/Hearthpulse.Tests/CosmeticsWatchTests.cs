@@ -115,6 +115,34 @@ public sealed class CosmeticsWatchTests : IDisposable
         Assert.Equal(ticket, watch.Ticket(Noon.AddSeconds(60), inGame: false));
     }
 
+    [Fact]
+    public void Five_reads_in_a_row_that_gave_nothing_say_the_client_cannot_be_read_until_a_read()
+    {
+        var watch = new CosmeticsWatch(null);
+        var events = 0;
+        watch.Changed += () => events++;
+        watch.ClientStarted();
+        var ticket = watch.Ticket(Noon, inGame: false);
+
+        for (var i = 1; i < ClientReadWatch<CosmeticsCollection>.FailingAfter; i++)
+        {
+            watch.Apply(null, ticket, Noon);
+        }
+
+        Assert.False(watch.Failing);
+        watch.Apply(null, ticket, Noon);
+        Assert.True(watch.Failing);
+        Assert.Equal(1, events);
+
+        watch.Apply(Sample(), ticket, Noon);
+        Assert.False(watch.Failing);
+        Assert.Equal(2, events);
+
+        // A new session starts counting again.
+        watch.ClientStarted();
+        Assert.False(watch.Failing);
+    }
+
     // ----------------------------------------------------------------------------- confirmed, stale and late reads
 
     [Theory]

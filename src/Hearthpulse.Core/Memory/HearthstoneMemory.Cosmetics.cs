@@ -64,7 +64,8 @@ public sealed partial class HearthstoneMemory
         var coinsCache = FindNetCacheObject(rt, "NetCacheCoins");
         if (gameDbf is null || backsCache.IsNull || coinsCache.IsNull)
         {
-            return read.Fail<CosmeticsCollection>("the client has not loaded its card backs or coins (or their classes were renamed)");
+            return read.Fail<CosmeticsCollection>(backsCache.IsNull && coinsCache.IsNull && FindService(rt, "NetCache").IsNull ? NoNetCache
+                : "the client has not loaded its card backs or coins (or their classes were renamed)");
         }
 
         var ownedBacksField = Field(backsCache.Class, "Cosmetics.cardBacks", ["<CardBacks>k__BackingField"]);

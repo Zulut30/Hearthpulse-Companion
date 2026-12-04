@@ -37,10 +37,12 @@ public sealed partial class MainViewModel
 
     /// <summary>
     /// The newest known card backs and coins, from the host on the UI thread (it listens to
-    /// <c>GameSession.CosmeticsChanged</c>, raised on another thread). Null: none known.
+    /// <c>GameSession.CosmeticsChanged</c>, raised on another thread). Null: none known. <paramref name="readFailing"/>:
+    /// the running client gave none to several reads in a row (<c>GameSession.CosmeticsReadFailing</c>).
     /// </summary>
-    public void SetCosmetics(CosmeticsCollection? cosmetics)
+    public void SetCosmetics(CosmeticsCollection? cosmetics, bool readFailing = false)
     {
+        SetReadFailing(ref _cosmeticsReadFailing, readFailing);
         if (ReferenceEquals(_cosmetics, cosmetics))
         {
             return;

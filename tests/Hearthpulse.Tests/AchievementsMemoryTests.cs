@@ -78,7 +78,21 @@ public sealed class AchievementsMemoryTests
         using var memory = ClientImage.Attach(new ClientImage { WithAchievementManager = false }.Build());
 
         Assert.Null(memory.GetAchievements());
-        Assert.Contains("achievement manager", memory.LastAchievementsMiss, StringComparison.Ordinal);
+        Assert.Contains("achievement manager service was not found", memory.LastAchievementsMiss, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(ServiceRoot.RuntimeServices)]
+    [InlineData(ServiceRoot.DynamicServices)]
+    public void The_book_is_found_through_the_service_manager(ServiceRoot root)
+    {
+        using var memory = ClientImage.Attach(new ClientImage { Services = root }.Build());
+
+        var book = memory.GetAchievements();
+
+        Assert.NotNull(book);
+        Assert.Equal([1, 2, 3, 4, 8], book.Achievements.Keys.Order());
+        Assert.Equal(34, book.States[2].Progress);
     }
 
     [Theory]

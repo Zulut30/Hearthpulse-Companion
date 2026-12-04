@@ -206,9 +206,12 @@ public sealed partial class MainViewModel
     /// <summary>
     /// The newest known collection, from the host on the UI thread (it listens to <c>GameSession.CollectionChanged</c>,
     /// which is raised on another thread, and reads <c>GameSession.Collection</c> after dispatching). Null: none known.
+    /// <paramref name="readFailing"/>: the running client gave no collection to several reads in a row
+    /// (<c>GameSession.CollectionReadFailing</c>).
     /// </summary>
-    public void SetCollection(CardCollection? collection)
+    public void SetCollection(CardCollection? collection, bool readFailing = false)
     {
+        SetReadFailing(ref _collectionReadFailing, readFailing);
         if (ReferenceEquals(_collection, collection))
         {
             return;

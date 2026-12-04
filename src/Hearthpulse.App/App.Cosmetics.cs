@@ -12,7 +12,7 @@ public partial class App
     /// </summary>
     partial void ShowCosmetics()
     {
-        _session.CosmeticsChanged += () => _ = Dispatcher.BeginInvoke(() => _mainViewModel.SetCosmetics(_session.Cosmetics));
-        _mainViewModel.SetCosmetics(_session.Cosmetics);
+        _session.CosmeticsChanged += () => _ = Dispatcher.BeginInvoke(() => _mainViewModel.SetCosmetics(_session.Cosmetics, _session.CosmeticsReadFailing));
+        _mainViewModel.SetCosmetics(_session.Cosmetics, _session.CosmeticsReadFailing);
     }
 }

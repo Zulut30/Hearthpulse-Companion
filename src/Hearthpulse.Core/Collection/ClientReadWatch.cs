@@ -34,11 +34,15 @@ internal abstract class ClientReadWatch<T>
     /// <summary>A save that failed is tried again after this.</summary>
     internal static readonly TimeSpan SaveRetry = TimeSpan.FromMinutes(1);
 
+    /// <summary>Reads in a row that gave nothing before <see cref="Failing"/> is said: about two minutes of retries.</summary>
+    internal const int FailingAfter = 5;
+
     private readonly Lock _gate = new();
     private readonly Lock _saveGate = new();
     private T? _current;
     private T? _unsaved;
     private volatile bool _saveFailed;
+    private volatile bool _failing;
     private DateTime _saveRetryAt = DateTime.MaxValue;
     private int _started;
 
@@ -151,6 +155,14 @@ internal abstract class ClientReadWatch<T>
     /// <summary>The number of the read the next memory scan should do, 0 when none is wanted now (or a game is on).</summary>
     public int Ticket(DateTime now, bool inGame) => _wanted && !inGame && now >= _notBefore ? _ticket : 0;
 
+    /// <summary>
+    /// This session of the client gave nothing to <see cref="FailingAfter"/> reads in a row: it runs, yet cannot be read
+    /// (still loading for that long, or the app no longer fits this version of the client). The pages say so instead
+    /// of promising a read. Cleared by a read that gives something and by a new session; a change raises
+    /// <see cref="Changed"/>. Safe from any thread.
+    /// </summary>
+    public bool Failing => _failing;
+
     /// <summary>Housekeeping of a tick: a save that failed is tried again.</summary>
     public void Tick(DateTime now)
     {
@@ -187,6 +199,14 @@ internal abstract class ClientReadWatch<T>
         {
             _misses++;
             _notBefore = now + TimeSpan.FromTicks(Math.Min(RetryStep.Ticks * _misses, RetryMax.Ticks));
+            if (_misses == FailingAfter)
+            {
+                // The memory reader logs why each read gave nothing, once per reason; this says it lasted.
+                _failing = true;
+                Diag.Info($"{char.ToUpperInvariant(What[0])}{What[1..]} not read after {FailingAfter} tries in this session of the client: the pages say so");
+                Raise();
+            }
+
             return;
         }
 
@@ -196,6 +216,7 @@ internal abstract class ClientReadWatch<T>
         }
 
         _misses = 0;
+        _failing = false;
         _notBefore = now + MinInterval;
         T confirmed;
         lock (_gate)
@@ -222,6 +243,8 @@ internal abstract class ClientReadWatch<T>
         _wanted = wanted;
         _misses = 0;
         _notBefore = DateTime.MinValue;
+        var wasFailing = _failing;
+        _failing = false;
         bool changed;
         lock (_gate)
         {
@@ -232,7 +255,7 @@ internal abstract class ClientReadWatch<T>
             }
         }
 
-        if (changed)
+        if (changed || wasFailing)
         {
             Raise();
         }

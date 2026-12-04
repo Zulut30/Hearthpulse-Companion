@@ -339,14 +339,17 @@ public sealed partial class HearthstoneMemory : IDisposable
         return core.Replace("_", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
     }
 
-    /// <summary>Resolves a service registered in Hearthstone's service locator by type name.</summary>
+    /// <summary>
+    /// Resolves a service registered in Hearthstone's service locator by type name. The locators are reached from
+    /// <c>Blizzard.T5.Services.ServiceManager</c> (its runtime services, then its dynamic ones). The older way in,
+    /// <c>HearthstoneJobs.s_dependencyBuilder</c>, is a scratch list of whatever dependencies the client built last
+    /// (<c>HearthstoneJobs.BuildDependencies</c>); with client build 258741 no service was found through it any more
+    /// (docs/collection.md, "Finding the services"), so it is only the fallback.
+    /// </summary>
     public static MonoObject FindService(MonoRuntime rt, string serviceName)
     {
-        var jobs = rt.FindClass("Hearthstone.HearthstoneJobs");
-        var builders = jobs?.GetStatic("s_dependencyBuilder") ?? default;
-        foreach (var builder in builders.ListItems())
+        foreach (var services in ServiceMaps(rt))
         {
-            var services = builder["m_serviceLocator"]["m_services"];
             foreach (var entry in services.DictionaryValues())
             {
                 if (entry.String("<ServiceTypeName>k__BackingField") == serviceName)
@@ -357,6 +360,22 @@ public sealed partial class HearthstoneMemory : IDisposable
         }
 
         return default;
+    }
+
+    /// <summary>The service locators' <c>m_services</c> dictionaries, the stable root first.</summary>
+    private static IEnumerable<MonoObject> ServiceMaps(MonoRuntime rt)
+    {
+        if (rt.FindClass("Blizzard.T5.Services.ServiceManager") is { } manager)
+        {
+            yield return manager.GetStatic("s_runtimeServices")["m_services"];
+            yield return manager.GetStatic("s_dynamicServices")["m_serviceLocator"]["m_services"];
+        }
+
+        var builders = rt.FindClass("Hearthstone.HearthstoneJobs")?.GetStatic("s_dependencyBuilder") ?? default;
+        foreach (var builder in builders.ListItems())
+        {
+            yield return builder["m_serviceLocator"]["m_services"];
+        }
     }
 
     public static MonoObject FindNetCacheObject(MonoRuntime rt, string className)

@@ -138,6 +138,9 @@ internal sealed class ClientImage
 
     public bool WithAchievementManager { get; init; } = true;
 
+    /// <summary>Where the service locator is reached from.</summary>
+    public ServiceRoot Services { get; init; }
+
     public ClientDamage Damage { get; init; }
 
     /// <summary>Where the owned card backs' version and the state map's generation are, once built.</summary>
@@ -158,19 +161,13 @@ internal sealed class ClientImage
         var objects = b.ArrayClass("Object[]", 8);
         var ints = b.ArrayClass("Int32[]", 4);
         var slotsClass = b.ArrayClass("Slot[]", 12);
-        var entries = b.ArrayClass("Entry[]", 24);
         var list = b.Class("System.Collections.Generic.List`1", ("_items", 16, false, SzArray), ("_size", 24, false, I4));
-        var dictionary = b.Class("System.Collections.Generic.Dictionary`2", ("_entries", 16, false, SzArray), ("_count", 24, false, I4));
         var hashSet = b.Class("System.Collections.Generic.HashSet`1",
             ("_buckets", 0x10, false, SzArray), ("_slots", 0x18, false, SzArray), ("_comparer", 0x20, false, GenericInst),
             ("_count", 0x30, false, I4), ("_lastIndex", 0x34, false, I4), ("_freeList", 0x38, false, I4), ("_version", 0x3C, false, I4));
         var map = b.Class("Blizzard.T5.Core.Map`2",
             ("table", 0x10, false, SzArray), ("keySlots", 0x20, false, SzArray), ("valueSlots", 0x28, false, SzArray),
             ("touchedSlots", 0x38, false, I4), ("count", 0x40, false, I4), ("generation", 0x48, false, I4));
-        var jobs = b.Class("Hearthstone.HearthstoneJobs", ("s_dependencyBuilder", 8, true, Class));
-        var builder = b.Class("Hearthstone.DependencyBuilder", ("m_serviceLocator", 16, false, Class));
-        var locator = b.Class("Hearthstone.ServiceLocator", ("m_services", 16, false, Class));
-        var service = b.Class("Hearthstone.ServiceRecord", ("<ServiceTypeName>k__BackingField", 16, false, String), ("<Service>k__BackingField", 24, false, Class));
         var netCacheClass = b.Class("NetCache", ("m_netCache", 16, false, Class));
         var otherCache = b.Class("NetCacheMedalInfo", ("m_unused", 16, false, I4));
         var backsCacheClass = b.Class("NetCacheCardBacks",
@@ -431,23 +428,7 @@ internal sealed class ClientImage
             services.Add(("Hearthstone.Progression.AchievementManager", manager));
         }
 
-        var records = b.Array(entries, services.Count, 24);
-        for (var i = 0; i < services.Count; i++)
-        {
-            var record = b.Object(service);
-            b.Ptr(record + 16, b.MonoString(services[i].Name));
-            b.Ptr(record + 24, services[i].Service);
-            b.Ptr(b.Element(records, i, 24) + 16, record);
-        }
-
-        var serviceDictionary = b.Object(dictionary);
-        b.Ptr(serviceDictionary + 16, records);
-        b.Int(serviceDictionary + 24, services.Count);
-        var serviceLocator = b.Object(locator);
-        b.Ptr(serviceLocator + 16, serviceDictionary);
-        var dependencyBuilder = b.Object(builder);
-        b.Ptr(dependencyBuilder + 16, serviceLocator);
-        b.Ptr(b.Statics(jobs) + 8, List([dependencyBuilder]));
+        ServiceLocatorImage.Add(b, Services, services);
         return b.Build();
     }
 }

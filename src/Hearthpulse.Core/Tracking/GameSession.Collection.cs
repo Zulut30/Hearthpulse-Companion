@@ -34,10 +34,13 @@ public sealed partial class GameSession
     /// </summary>
     public CardCollection? Collection => _collectionWatch.Current;
 
+    /// <summary>The running client gave no collection to several reads in a row (<c>CollectionWatch.Failing</c>). Safe from any thread.</summary>
+    public bool CollectionReadFailing => _collectionWatch.Failing;
+
     /// <summary>
     /// <see cref="Collection"/> changed: loaded from the file at start-up, read from the client, or no longer
-    /// confirmed (the client was closed or started again). Read <see cref="Collection"/> for the state. Raised off the
-    /// UI thread; the host dispatches.
+    /// confirmed (the client was closed or started again), or <see cref="CollectionReadFailing"/> changed. Read
+    /// <see cref="Collection"/> for the state. Raised off the UI thread; the host dispatches.
     /// </summary>
     public event Action? CollectionChanged;
 

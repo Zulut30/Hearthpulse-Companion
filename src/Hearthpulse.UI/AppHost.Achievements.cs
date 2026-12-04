@@ -15,7 +15,7 @@ public sealed partial class AppHost
     /// </summary>
     partial void ShowAchievements()
     {
-        Session.AchievementsChanged += () => Dispatcher.UIThread.Post(() => Main.SetAchievements(Session.Achievements));
-        Main.SetAchievements(Session.Achievements);
+        Session.AchievementsChanged += () => Dispatcher.UIThread.Post(() => Main.SetAchievements(Session.Achievements, Session.AchievementsReadFailing));
+        Main.SetAchievements(Session.Achievements, Session.AchievementsReadFailing);
     }
 }

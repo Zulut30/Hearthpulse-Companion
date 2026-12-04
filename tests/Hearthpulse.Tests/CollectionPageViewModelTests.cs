@@ -184,6 +184,41 @@ public sealed class CollectionPageViewModelTests
     });
 
     [Fact]
+    public void A_running_client_that_cannot_be_read_is_said_so_instead_of_a_promised_read() => LocBindingTests.Headless.Run(() =>
+    {
+        var vm = Model();
+        vm.PageShown("Collection");
+        vm.Apply(LiveSnapshot.Empty with { HearthstoneRunning = true });
+        var date = Loc.F("Collection.When.Date", CollectionPageFixture.ReadAt.ToLocalTime());
+
+        vm.SetCollection(null, readFailing: true);
+        Assert.Equal(Loc.T("CollectionPage.Empty.ReadFailing"), vm.CollectionPageEmpty);
+        Assert.Equal(CollectionGlyphs.Unsupported, vm.CollectionPageEmptyGlyph);
+        var saved = CollectionPageFixture.Collection(confirmed: false);
+        vm.SetCollection(saved, readFailing: true);
+        Assert.Equal(Loc.F("CollectionPage.Status.SavedReadFailing", date), vm.CollectionPageStatus!.Text);
+        Assert.True(vm.CollectionPageStatus.Saved);
+
+        // The coins and backs follow their own reads.
+        vm.CollectionTabCoins = true;
+        Assert.Equal(Loc.T("CollectionPage.Empty.CosmeticsNotRead"), vm.CollectionPageEmpty);
+        vm.SetCosmetics(null, readFailing: true);
+        Assert.Equal(Loc.T("CollectionPage.Empty.CosmeticsReadFailing"), vm.CollectionPageEmpty);
+        vm.SetCosmetics(CollectionPageFixture.Cosmetics(confirmed: false), readFailing: true);
+        Assert.Equal(Loc.F("CollectionPage.Status.SavedReadFailing", date), vm.CollectionPageStatus!.Text);
+
+        // The flag alone changes the page: the same data, read again or a new session.
+        vm.CollectionTabSets = true;
+        vm.SetCollection(saved, readFailing: false);
+        Assert.Equal(Loc.F("CollectionPage.Status.SavedNotRead", date), vm.CollectionPageStatus!.Text);
+
+        // With Hearthstone closed the flag says nothing: there is nothing to read.
+        vm.SetCollection(null, readFailing: true);
+        vm.Apply(LiveSnapshot.Empty);
+        Assert.Equal(Loc.T("CollectionPage.Empty.None"), vm.CollectionPageEmpty);
+    });
+
+    [Fact]
     public void Every_state_has_its_line_and_no_made_up_zero() => LocBindingTests.Headless.Run(() =>
     {
         var vm = Model();

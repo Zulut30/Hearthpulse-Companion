@@ -81,9 +81,16 @@ public sealed partial class MainViewModel
     /// <summary>
     /// The newest known achievement book, from the host on the UI thread (it listens to
     /// <c>GameSession.AchievementsChanged</c> and reads <c>GameSession.Achievements</c> after dispatching). Null: none known.
+    /// <paramref name="readFailing"/>: the running client gave none to several reads in a row (<c>GameSession.AchievementsReadFailing</c>).
     /// </summary>
-    public void SetAchievements(AchievementBook? book)
+    public void SetAchievements(AchievementBook? book, bool readFailing = false)
     {
+        if (_achievementsReadFailing != readFailing)
+        {
+            _achievementsReadFailing = readFailing;
+            RaiseAchievementsStatus();
+        }
+
         if (ReferenceEquals(book, _achievementBook))
         {
             return;
@@ -134,6 +141,7 @@ public sealed partial class MainViewModel
             // Saved data is always named with its full date: it is "as of then".
             return new LibraryStatus(GlyphSaved,
                 Loc.F(!_achievementsReadable ? "Achievements.Status.SavedUnsupported" : AchievementsReadOff ? "Achievements.Status.SavedOff"
+                    : HearthstoneRunning && _achievementsReadFailing ? "Achievements.Status.SavedReadFailing"
                     : HearthstoneRunning ? "Achievements.Status.SavedNotRead" : "Achievements.Status.Saved",
                     Loc.F("Collection.When.Date", read)),
                 Loc.T("Achievements.Mark.Saved"), Loc.T("Achievements.Mark.SavedTip"));

@@ -28,7 +28,9 @@ internal sealed class MonoImageBuilder
 
     private readonly byte[] _module = new byte[0x2000];
     private readonly byte[] _heap = new byte[0x40_0000];
-    private readonly List<ulong> _classes = [];
+    private const string MainAssembly = "Assembly-CSharp";
+
+    private readonly List<(ulong Class, string Assembly)> _classes = [];
     private readonly Dictionary<string, ulong> _strings = new(StringComparer.Ordinal);
     private int _used;
 
@@ -41,42 +43,29 @@ internal sealed class MonoImageBuilder
         }
     }
 
-    /// <summary>The image: the mono module, the heap, and the class table of Assembly-CSharp linked in.</summary>
+    /// <summary>
+    /// The image: the mono module, the heap, and the class tables linked in: the root domain's assembly list holds
+    /// mscorlib (no image), Assembly-CSharp, then each other assembly a class was put in (<see cref="ClassIn"/>).
+    /// </summary>
     public MemoryImage Build()
     {
-        // Class table: 64 buckets, each a chain through the classes' next-in-cache pointer.
-        const int buckets = 64;
-        var table = Alloc(buckets * 8);
-        var heads = new ulong[buckets];
-        for (var i = 0; i < _classes.Count; i++)
+        var assemblies = new List<ulong> { Assembly("mscorlib", 0) };
+        foreach (var name in _classes.Select(c => c.Assembly).Prepend(MainAssembly).Distinct(StringComparer.Ordinal))
         {
-            var bucket = i % buckets;
-            Ptr(_classes[i] + ClassNextInCache, heads[bucket]);
-            heads[bucket] = _classes[i];
+            assemblies.Add(Assembly(name, ClassTable(_classes.Where(c => c.Assembly == name).Select(c => c.Class).ToList())));
         }
 
-        for (var i = 0; i < buckets; i++)
+        var next = 0UL;
+        for (var i = assemblies.Count - 1; i >= 0; i--)
         {
-            Ptr(table + (ulong)(i * 8), heads[i]);
+            var node = Alloc(16);
+            Ptr(node, assemblies[i]);
+            Ptr(node + 8, next);
+            next = node;
         }
 
-        var image = Alloc(ImageClassCache + 64);
-        Int(image + ImageClassCache + HashSize, buckets);
-        Ptr(image + ImageClassCache + HashTable, table);
-
-        // Root domain -> assembly list (another assembly first) -> Assembly-CSharp -> image.
-        var other = Alloc(128);
-        Ptr(other + AssemblyName, CString("mscorlib"));
-        var csharp = Alloc(128);
-        Ptr(csharp + AssemblyName, CString("Assembly-CSharp"));
-        Ptr(csharp + AssemblyImage, image);
-        var second = Alloc(16);
-        Ptr(second, csharp);
-        var first = Alloc(16);
-        Ptr(first, other);
-        Ptr(first + 8, second);
         var domain = Alloc(256);
-        Ptr(domain + DomainAssemblies, first);
+        Ptr(domain + DomainAssemblies, next);
         BinaryPrimitives.WriteUInt64LittleEndian(_module.AsSpan(0x1800), domain);
 
         var result = new MemoryImage();
@@ -86,8 +75,11 @@ internal sealed class MonoImageBuilder
         return result;
     }
 
-    /// <summary>A class and its fields: (name, offset, static, Mono type code).</summary>
-    public ulong Class(string fullName, params (string Name, int Offset, bool Static, byte Type)[] fields)
+    /// <summary>A class of Assembly-CSharp and its fields: (name, offset, static, Mono type code).</summary>
+    public ulong Class(string fullName, params (string Name, int Offset, bool Static, byte Type)[] fields) => ClassIn(MainAssembly, fullName, fields);
+
+    /// <summary>A class of another assembly (Blizzard.T5.ServiceLocator...) and its fields.</summary>
+    public ulong ClassIn(string assembly, string fullName, params (string Name, int Offset, bool Static, byte Type)[] fields)
     {
         var dot = fullName.LastIndexOf('.');
         var cls = Alloc(ClassStructSize);
@@ -112,7 +104,7 @@ internal sealed class MonoImageBuilder
             Int(cls + ClassFieldCount, fields.Length);
         }
 
-        _classes.Add(cls);
+        _classes.Add((cls, assembly));
         return cls;
     }
 
@@ -177,6 +169,38 @@ internal sealed class MonoImageBuilder
     public void Int(ulong address, int value) => BinaryPrimitives.WriteInt32LittleEndian(Heap(address, 4), value);
 
     public void Bool(ulong address, bool value) => Heap(address, 1)[0] = value ? (byte)1 : (byte)0;
+
+    /// <summary>An image whose class table chains <paramref name="classes"/> over 64 buckets through their next-in-cache pointer.</summary>
+    private ulong ClassTable(List<ulong> classes)
+    {
+        const int buckets = 64;
+        var table = Alloc(buckets * 8);
+        var heads = new ulong[buckets];
+        for (var i = 0; i < classes.Count; i++)
+        {
+            var bucket = i % buckets;
+            Ptr(classes[i] + ClassNextInCache, heads[bucket]);
+            heads[bucket] = classes[i];
+        }
+
+        for (var i = 0; i < buckets; i++)
+        {
+            Ptr(table + (ulong)(i * 8), heads[i]);
+        }
+
+        var image = Alloc(ImageClassCache + 64);
+        Int(image + ImageClassCache + HashSize, buckets);
+        Ptr(image + ImageClassCache + HashTable, table);
+        return image;
+    }
+
+    private ulong Assembly(string name, ulong image)
+    {
+        var assembly = Alloc(128);
+        Ptr(assembly + AssemblyName, CString(name));
+        Ptr(assembly + AssemblyImage, image);
+        return assembly;
+    }
 
     private ulong CString(string text)
     {
