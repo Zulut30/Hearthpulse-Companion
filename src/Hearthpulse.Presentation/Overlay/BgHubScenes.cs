@@ -42,7 +42,7 @@ public static class BgHubScenes
             return mmr ? opponent with { PlayerName = p.Name.Length > 0 ? p.Name : null, Mmr = p.Mmr } : opponent;
         }).ToList();
         IReadOnlyList<string> races = confirmed ? ["QUILBOAR", "MURLOC", "UNDEAD", "DEMON", "ELEMENTAL"] : ["MURLOC", "DEMON"];
-        var view = new BattlegroundsView(9, 4, 6, "TB_BaconShop_HERO_72", 24, 3, 3, false, false, false, [], races, confirmed, opponents, [], [], [], null, 0, [], []);
+        var view = new BattlegroundsView(9, 4, 6, "TB_BaconShop_HERO_72", 24, 3, 3, false, false, false, [], races, confirmed, opponents, [], [], [], null, 0, [], []) { Strategies = BgStrategiesScene.For(races, cards) };
         return LiveSnapshot.Empty with
         {
             Scene = "GAMEPLAY", HearthstoneRunning = true, InGame = true, GameType = "GT_BATTLEGROUNDS",

@@ -53,7 +53,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
     <UserControl.Styles>
-        <!-- The section title band; the hub's shared band style replaces it at merge (task 2026-12-04, package A) -->
+        <!-- The section title band, on the hub's band fill; its own style because the "Pinned" band carries the pin glyph -->
         <Style Selector="Border.strategyBand">
             <Setter Property="Background" Value="{StaticResource Surface3}" />
             <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
