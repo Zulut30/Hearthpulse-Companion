@@ -137,10 +137,9 @@ public sealed partial class OverlayViewModel
     public IReadOnlyList<LobbyGame> LobbyGames { get => _lobbyGames; private set => Set(ref _lobbyGames, value); }
 
     /// <summary>
-    /// The open panel at its default spot would lie on the leaderboard or reach the counters under it: the game draws the
-    /// leaderboard at the left edge of its centred 4:3 area, so the room left of it is (width - 4/3 height) / 2 - none on
-    /// 4:3, too little at 16:10 - and a large overlay scale (above about 1.47) leaves too little height. The surface is
-    /// in overlay units (<paramref name="surfaceHeight"/> = 1080 / overlay scale); unknown (0), the panel stays open.
+    /// The open panel would lie on the leaderboard (left of it are (width - 4/3 height) / 2 units: none on 4:3, too few on
+    /// 16:10) or reach the counters under it (an overlay scale above about 1.47). The surface is in overlay units, 1080 /
+    /// overlay scale high; unknown (0), the panel stays open.
     /// </summary>
     public static bool LobbyFoldsByDefault(double surfaceWidth, double surfaceHeight) =>
         surfaceWidth > 0 && surfaceHeight > 0

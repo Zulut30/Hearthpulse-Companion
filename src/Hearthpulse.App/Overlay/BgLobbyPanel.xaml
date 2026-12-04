@@ -3,11 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure">
-    <!-- "bg-lobby" (task 2026-12-04, after HSReplay): a narrow panel left of the game's leaderboard - its title (the fold
-         button), then leaderboard ratings (with the opponents' MMR setting only), minion types (the lobby's, then the
-         season's missing ones under the red cross), the session's MMR and the latest games, each under a title band.
-         Folded, only the title shows. The body scrolls where the overlay holds the panel to the screen (FitsHeight).
-         Same tree as the Avalonia BgLobbyPanel.axaml. -->
+    <!-- "bg-lobby" (task 2026-12-04, after HSReplay): left of the game's leaderboard, its title is the fold button over
+         four title bands; the body scrolls where the overlay holds the panel to the screen (FitsHeight). Same tree as the
+         Avalonia BgLobbyPanel.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

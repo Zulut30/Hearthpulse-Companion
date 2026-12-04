@@ -4,11 +4,9 @@
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
              xmlns:c="clr-namespace:Hearthpulse.App.Controls">
-    <!-- "bg-hub" (task 2026-12-04, after HSReplay): a strip flush with the screen's top edge, rounded at the bottom only -
-         "Turn N" and the tabs Library, Strategies and Timewarped cards (the last only while the mode has them). A tab drops
-         its panel under the strip and folds it again; one is open at a time, none by default. The open panel is at least
-         340 wide; its list scrolls where the overlay holds the panel to the screen (FitsHeight). The whole card takes the
-         mouse: the player works it. Same tree as the Avalonia BgHubPanel.axaml. -->
+    <!-- "bg-hub" (task 2026-12-04, after HSReplay): a strip flush with the screen's top edge, the turn and the tabs; a tab
+         drops its panel (at least 340 wide) under the strip and folds it again. The whole card takes the mouse. Same tree
+         as the Avalonia BgHubPanel.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -162,7 +160,7 @@
             <Border x:Name="OpenPanel" MinWidth="340" BorderBrush="{StaticResource OverlayBorder}" BorderThickness="0,1,0,0"
                     Visibility="{Binding HubOpen, Converter={StaticResource Vis}}">
                 <Grid>
-                    <!-- ===== Library: the tier shields, the tribe filter, the lobby's minions of the tier on show by tribe ===== -->
+                    <!-- Library: the tier shields, the tribe filter, the lobby's minions of the tier on show by tribe -->
                     <DockPanel Margin="12" Visibility="{Binding HubOnLibrary, Converter={StaticResource Vis}}">
                         <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Tiers}" ItemTemplate="{StaticResource HubTierTemplate}" ItemsPanel="{StaticResource OneRow}"
                                       Margin="0,0,0,8" />
@@ -197,13 +195,13 @@
                         </ScrollViewer>
                     </DockPanel>
 
-                    <!-- ===== Strategies: BgStrategiesPanel takes this slot's content ===== -->
+                    <!-- Strategies: BgStrategiesPanel takes this slot's content -->
                     <ContentControl x:Name="StrategiesHost" Margin="12,10,12,12" Visibility="{Binding HubOnStrategies, Converter={StaticResource Vis}}">
                         <o:BgStrategiesPanel />
                     </ContentControl>
 
-                    <!-- ===== Timewarped cards: BgTimewarpPanel, header-less tab content ===== -->
-                    <ContentControl x:Name="TimewarpHost" Visibility="{Binding HubOnTimewarp, Converter={StaticResource Vis}}">
+                    <!-- Timewarped cards: BgTimewarpPanel, header-less tab content -->
+                    <ContentControl x:Name="TimewarpHost" HorizontalContentAlignment="Center" Visibility="{Binding HubOnTimewarp, Converter={StaticResource Vis}}">
                         <o:BgTimewarpPanel />
                     </ContentControl>
                 </Grid>

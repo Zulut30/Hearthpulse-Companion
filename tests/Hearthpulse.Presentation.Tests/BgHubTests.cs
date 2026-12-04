@@ -52,14 +52,14 @@ public sealed class BgHubTests : IDisposable
 
         model.HubOnLibrary = true;
         Assert.True((bool)model.HubOpen);
-        Assert.Equal(OverlayTabs.Library, settings.BgHubTab);
+        Assert.Equal(AvaOverlay.HubLibrary, settings.BgHubTab);
         // The Library opens on the player's tavern tier.
         Assert.Equal(4, (int)model.SelectedTier);
 
         // Another tab takes its place.
         model.HubOnStrategies = true;
         Assert.Equal((false, true), ((bool)model.HubOnLibrary, (bool)model.HubOnStrategies));
-        Assert.Equal(OverlayTabs.Strategies, settings.BgHubTab);
+        Assert.Equal(AvaOverlay.HubStrategies, settings.BgHubTab);
 
         // The open tab again folds it; a folded tab turned off changes nothing.
         model.HubOnStrategies = false;
@@ -80,7 +80,7 @@ public sealed class BgHubTests : IDisposable
     public void The_timewarped_cards_tab_shows_and_opens_only_while_the_mode_has_them(bool wpf)
     {
         var model = Model(wpf, () => { });
-        var settings = new AppSettings { BgHubTab = OverlayTabs.Timewarp };
+        var settings = new AppSettings { BgHubTab = AvaOverlay.HubTimewarp };
         var cards = BgLobbyPanelTests.SeasonCards();
         Show(model, Scenes.Lobby(cards, mmr: false), settings);
         Assert.False((bool)model.ShowTimewarpPool);
@@ -96,7 +96,7 @@ public sealed class BgHubTests : IDisposable
         settings.ShowTimewarpPool = false;
         Show(model, Scenes.Lobby(cards, mmr: false, timewarp: timewarp), settings);
         Assert.False((bool)model.HubOnTimewarp || (bool)model.HubOpen);
-        Assert.Equal(OverlayTabs.Timewarp, settings.BgHubTab);
+        Assert.Equal(AvaOverlay.HubTimewarp, settings.BgHubTab);
     }
 
     [Theory]
@@ -124,13 +124,5 @@ public sealed class BgHubTests : IDisposable
         restarted.ShowBgHub = true;
         Show(fresh, lobby with { Battlegrounds = lobby.Battlegrounds! with { IsHeroSelection = true } }, restarted);
         Assert.False((bool)fresh.ShowBgHub);
-    }
-
-    /// <summary>The tab names <see cref="AppSettings.BgHubTab"/> stores.</summary>
-    private static class OverlayTabs
-    {
-        public const string Library = AvaOverlay.HubLibrary;
-        public const string Strategies = AvaOverlay.HubStrategies;
-        public const string Timewarp = AvaOverlay.HubTimewarp;
     }
 }

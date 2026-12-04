@@ -4,11 +4,9 @@
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
              x:Class="Hearthpulse.UI.Overlay.BgLobbyPanel"
              x:DataType="o:OverlayViewModel">
-    <!-- "bg-lobby" (task 2026-12-04, after HSReplay): a narrow panel left of the game's leaderboard - its title (the fold
-         button), then leaderboard ratings (with the opponents' MMR setting only), minion types (the lobby's, then the
-         season's missing ones under the red cross), the session's MMR and the latest games, each under a title band.
-         Folded, only the title shows. The body scrolls where the overlay holds the panel to the screen (FitsHeight).
-         Same tree as the WPF BgLobbyPanel.xaml. -->
+    <!-- "bg-lobby" (task 2026-12-04, after HSReplay): left of the game's leaderboard, its title is the fold button over
+         four title bands; the body scrolls where the overlay holds the panel to the screen (FitsHeight). Same tree as the
+         WPF BgLobbyPanel.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>

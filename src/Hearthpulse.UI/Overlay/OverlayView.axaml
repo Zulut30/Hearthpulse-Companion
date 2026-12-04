@@ -168,11 +168,9 @@
                     <o:MulliganSummary />
                 </o:MovablePanel>
 
-                <!-- ============ Battlegrounds: the tab strip (turn; Library / Strategies / Timewarped cards) flush with the screen's top
-                     edge at the right, its panels dropping under it; the lobby panel in the margin left of the leaderboard (the
-                     game draws the leaderboard at the left edge of its centred 4:3 area: 240 units of room on 16:9; GameSpot: its title
-                 above the first tile at any overlay scale, its placeholder above the Constructed opponent's). Both hold to
-                     the screen (FitsHeight): only their lists scroll. Before "lobby-popup", which draws over them ============ -->
+                <!-- ============ Battlegrounds: the tab strip flush with the top edge at the right; the lobby panel left of the
+                     leaderboard (GameSpot: its title above the first tile at any overlay scale). Both hold to the screen (FitsHeight);
+                     declared before "lobby-popup", which draws over them ============ -->
                 <o:MovablePanel Id="bg-hub" Title="{i:Loc Overlay.BgHub.Title}" FitsHeight="True" Shown="{Binding ShowBgHub}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,12,0">
                     <o:BgHubPanel />
                 </o:MovablePanel>

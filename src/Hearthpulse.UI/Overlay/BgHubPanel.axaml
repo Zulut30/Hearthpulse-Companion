@@ -5,11 +5,9 @@
              xmlns:c="using:Hearthpulse.UI.Controls"
              x:Class="Hearthpulse.UI.Overlay.BgHubPanel"
              x:DataType="o:OverlayViewModel">
-    <!-- "bg-hub" (task 2026-12-04, after HSReplay): a strip flush with the screen's top edge, rounded at the bottom only -
-         "Turn N" and the tabs Library, Strategies and Timewarped cards (the last only while the mode has them). A tab drops
-         its panel under the strip and folds it again; one is open at a time, none by default. The open panel is at least
-         340 wide; its list scrolls where the overlay holds the panel to the screen (FitsHeight). The whole card takes the
-         mouse: the player works it. Same tree as the WPF BgHubPanel.xaml. -->
+    <!-- "bg-hub" (task 2026-12-04, after HSReplay): a strip flush with the screen's top edge, the turn and the tabs; a tab
+         drops its panel (at least 340 wide) under the strip and folds it again. The whole card takes the mouse. Same tree
+         as the WPF BgHubPanel.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -153,7 +151,7 @@
             <!-- The open tab's panel, under a hairline -->
             <Border Name="OpenPanel" MinWidth="340" BorderBrush="{StaticResource OverlayBorder}" BorderThickness="0,1,0,0" IsVisible="{Binding HubOpen}">
                 <Panel>
-                    <!-- ===== Library: the tier shields, the tribe filter, the lobby's minions of the tier on show by tribe ===== -->
+                    <!-- Library: the tier shields, the tribe filter, the lobby's minions of the tier on show by tribe -->
                     <DockPanel Margin="12" IsVisible="{Binding HubOnLibrary}">
                         <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding Tiers}" ItemTemplate="{StaticResource HubTierTemplate}" ItemsPanel="{StaticResource OneRow}"
                                       Margin="0,0,0,8" />
@@ -187,13 +185,13 @@
                         </ScrollViewer>
                     </DockPanel>
 
-                    <!-- ===== Strategies: BgStrategiesPanel takes this slot's content ===== -->
+                    <!-- Strategies: BgStrategiesPanel takes this slot's content -->
                     <ContentControl Name="StrategiesHost" Margin="12,10,12,12" IsVisible="{Binding HubOnStrategies}">
                         <o:BgStrategiesPanel />
                     </ContentControl>
 
-                    <!-- ===== Timewarped cards: BgTimewarpPanel, header-less tab content ===== -->
-                    <ContentControl Name="TimewarpHost" IsVisible="{Binding HubOnTimewarp}">
+                    <!-- Timewarped cards: BgTimewarpPanel, header-less tab content -->
+                    <ContentControl Name="TimewarpHost" HorizontalContentAlignment="Center" IsVisible="{Binding HubOnTimewarp}">
                         <o:BgTimewarpPanel />
                     </ContentControl>
                 </Panel>
