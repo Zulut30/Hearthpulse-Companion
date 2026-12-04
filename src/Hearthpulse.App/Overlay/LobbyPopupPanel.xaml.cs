@@ -62,6 +62,13 @@ public partial class LobbyPopupPanel : UserControl
         }
 
         _built = true;
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Measure(new Size(double.PositiveInfinity, double.PositiveInfinity)));
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        {
+            Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            if (_model?.LobbyContent is { } content)
+            {
+                MinionToken.Prepare(this, content.Board);
+            }
+        });
     }
 }

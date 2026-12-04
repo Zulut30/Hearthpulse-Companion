@@ -57,8 +57,8 @@ public sealed class BgBadgesMarkupTests
     }
 
     /// <summary>
-    /// The popup names the main tribe with its icon and its words, and draws every keyword's effect on the tokens, the golden
-    /// star on golden ones, and under each token the marks of its keywords.
+    /// The popup names the main tribe with its icon and its words, and draws each minion as the game does: Taunt's shield on
+    /// its own flag under the portrait, the rest by MinionToken from the whole minion; no keyword marks under the tokens.
     /// </summary>
     [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/LobbyPopupPanel.xaml")]
@@ -69,21 +69,11 @@ public sealed class BgBadgesMarkupTests
         Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tribe") == "{Binding TribeKey}");
         Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tier") == "{Binding Tier}" && (string?)e.Attribute("Size") == "22");
         Assert.Contains(elements, e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Text") == "{Binding Tribe}");
-        // Each effect shows on its own keyword's flag and on no other (a swapped pair of bindings fails here).
-        foreach (var (effect, keyword) in new[]
-                 {
-                     ("TauntShield", "Taunt"), ("ShieldBubble", "DivineShield"), ("WindGusts", "Windfury"), ("MegaGusts", "MegaWindfury"),
-                     ("RebornRing", "Reborn"), ("PoisonVial", "Poisonous"), ("VenomVial", "Venomous"), ("StealthMist", "Stealth"), ("GoldenStar", "Golden"),
-                     ("Marks", "Marks"),
-                 })
-        {
-            var shown = Assert.Single(elements, e => NameOf(e) == effect).Attributes().Single(a => a.Name.LocalName is "Visibility" or "IsVisible").Value;
-            Assert.True(Regex.IsMatch(shown, @"^\{Binding " + keyword + @"(\}|,)", RegexOptions.None, TimeSpan.FromSeconds(1)), $"{effect}: {shown}");
-        }
-
-        var marks = Assert.Single(elements, e => NameOf(e) == "Marks").Descendants().ToList();
-        Assert.Contains(marks, e => e.Name.LocalName == "ItemsControl" && (string?)e.Attribute("ItemsSource") == "{Binding Marks}");
-        Assert.Contains(marks, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Keyword") == "{Binding}");
+        var taunt = Assert.Single(elements, e => NameOf(e) == "TauntShield").Attributes().Single(a => a.Name.LocalName is "Visibility" or "IsVisible").Value;
+        Assert.True(Regex.IsMatch(taunt, @"^\{Binding Taunt(\}|,)", RegexOptions.None, TimeSpan.FromSeconds(1)), taunt);
+        Assert.Contains(elements, e => e.Name.LocalName == "MinionToken" && NameOf(e) == "Art" && (string?)e.Attribute("Minion") == "{Binding}");
+        Assert.DoesNotContain(elements, e => (string?)e.Attribute("ItemsSource") == "{Binding Marks}");
+        Assert.DoesNotContain(elements, e => e.Name.LocalName == "BgIcon" && e.Attribute("Keyword") is not null);
     }
 
     /// <summary>

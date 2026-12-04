@@ -133,15 +133,31 @@ Card names, texts and art are (c) Blizzard Entertainment, Inc.
 The mana gem picture (Assets/mana-gem.png) is cut from a HearthstoneJSON card render and is (c) Blizzard
 Entertainment, Inc.
 
-Battlegrounds keyword effects (Assets/BgKeywords: taunt.png, divine-shield.png, reborn.png, stealth.png, poison.png),
-the effects on the lobby popup's minion tokens, are cut by tools/bgtokens/cut_keyword_effects.py from these files,
-(c) Blizzard Entertainment, via hearthstone.wiki.gg, downloaded 2026-12-03:
+Battlegrounds minion tokens (Assets/BgKeywords), the lobby popup's minions drawn as on the game's board: their keyword
+effects, frames, attack gem, health drop and tier shields, are cut by tools/bgtokens/cut_keyword_effects.py from these
+files, (c) Blizzard Entertainment, via hearthstone.wiki.gg. Keyword effects, downloaded 2026-12-03 (cut again
+2026-12-04 to the token's new geometry):
   taunt.png          https://hearthstone.wiki.gg/wiki/File:Taunt_ss.jpg
   divine-shield.png  https://hearthstone.wiki.gg/wiki/File:DivineShield_Bubble2.png
   reborn.png         https://hearthstone.wiki.gg/wiki/File:Reborn.png
   stealth.png        https://hearthstone.wiki.gg/wiki/File:Stealth_ss.jpg
   poison.png         https://hearthstone.wiki.gg/wiki/File:Poison.png
-Used by the owner's decision of 2026-12-03 against legal finding LEGAL-2026-12-02 2a.
+Frames, gems and tier shields, downloaded 2026-12-04:
+  frame.png, frame-golden.png (the same frame turned gold)
+                     https://hearthstone.wiki.gg/wiki/File:Dormant_ss.png
+  attack.png         https://hearthstone.wiki.gg/wiki/File:Attack_icon_large.png
+  health.png         https://hearthstone.wiki.gg/wiki/File:Health_icon_large.png
+  tier-1.png .. tier-7.png, the tier shield with its stars of these Battlegrounds card renders:
+                     https://hearthstone.wiki.gg/wiki/File:BG20_100_Battlegrounds.png (tier 1)
+                     https://hearthstone.wiki.gg/wiki/File:BG21_015_Battlegrounds.png (tier 2)
+                     https://hearthstone.wiki.gg/wiki/File:BG23_004_Battlegrounds.png (tier 3)
+                     https://hearthstone.wiki.gg/wiki/File:BG24_018_Battlegrounds.png (tier 4)
+                     https://hearthstone.wiki.gg/wiki/File:BG21_004_Battlegrounds.png (tier 5)
+                     https://hearthstone.wiki.gg/wiki/File:BG22_403_Battlegrounds.png (tier 6)
+                     https://hearthstone.wiki.gg/wiki/File:BG25_034_Battlegrounds.png (tier 7)
+Used by the owner's decision of 2026-12-03 against legal finding LEGAL-2026-12-02 2a, extended to the token's frame,
+gems and tier shields by TASK-2026-12-04-bg-overlay-hsreplay-layout. The token's numbers use Montserrat (below), not the
+game's licensed font.
 
 Battlegrounds tribe and tavern tier pictures (Assets/BgIcons), the tribe icons and tier shields of the Battlegrounds
 overlay, are cut by tools/bgicons/cut_bg_icons.py from these files, (c) Blizzard Entertainment, via hearthstone.wiki.gg,

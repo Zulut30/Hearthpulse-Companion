@@ -174,8 +174,8 @@ public sealed partial class OverlayViewModel
         // The board is known once a fight showed it (it may have been empty).
         var seen = opponent.LastBoardTurn > 0;
         var turnsAgo = bg.Turn - opponent.LastBoardTurn;
-        // The tribe most of the board shares (as on the lobby panels), once it is at least two minions.
-        (TribeIcon Tribe, int Count)? main = MainTribe(opponent.LastBoard, bg.Races) is { Count: >= 2 } found ? found : null;
+        // The tribe most of the board shares, from one minion on, as on the leaderboard badge and the lobby panels.
+        (TribeIcon Tribe, int Count)? main = MainTribe(opponent.LastBoard, bg.Races);
         var tribe = main is { } shared
             ? Loc.F("Overlay.LeaderboardBadge.TribeCount", shared.Tribe.Plural, shared.Count, opponent.LastBoard.Count)
             : string.Empty;
@@ -211,7 +211,7 @@ public sealed partial class OverlayViewModel
 
     /// <summary>
     /// A minion of the board last seen with exactly the keywords it had then (the tracker reads them when the fight shows
-    /// the board), those the popup draws an effect for.
+    /// the board), those the token draws an effect for.
     /// </summary>
     private static LobbyMinion ToLobbyMinion(BgMinion minion) => new(minion.CardId, minion.Name, minion.Attack, minion.Health, minion.Golden, minion.TechLevel)
     {
