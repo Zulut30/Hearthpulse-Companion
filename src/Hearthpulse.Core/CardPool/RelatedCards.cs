@@ -44,23 +44,26 @@ public static partial class RelatedCards
             return null;
         }
 
-        var ids = new List<string>();
         var tokens = Tokens.GetValue(cards, BuildTokens);
-        foreach (var root in new[] { cardId, cardId.StartsWith("CORE_", StringComparison.OrdinalIgnoreCase) ? cardId[5..] : null }.OfType<string>())
-        {
-            if (tokens.TryGetValue(root, out var made))
-            {
-                ids.AddRange(made);
-            }
-        }
+        var ids = TokensOf(cardId, tokens).ToList();
 
         if (catalog.Get(cardId) is { Text.Length: > 0 } english)
         {
             // A card that makes a card of its own has it as a token: Dreaded Mount's "endless Dreadsteed" is SW_087t,
             // not the Dreadsteed of another set. A named card of another set gives way to a token of its type.
             var made = ids.Select(cards.Get).OfType<Card>().Select(c => c.Type).Where(Types.Contains).ToHashSet(StringComparer.Ordinal);
-            ids.AddRange(Named(english, Names.GetValue(catalog, BuildNames))
-                .Where(id => catalog.Get(id) is { } named && (named.Set == english.Set || !made.Contains(named.Type))));
+            foreach (var (id, abilities) in Named(english, Names.GetValue(catalog, BuildNames)))
+            {
+                if (catalog.Get(id) is { } named && (named.Set == english.Set || !made.Contains(named.Type)))
+                {
+                    ids.Add(id);
+                    // "choose a C'Thun ability to trigger": the abilities are the named card's spell tokens.
+                    if (abilities)
+                    {
+                        ids.AddRange(TokensOf(id, tokens).Where(t => cards.Get(t)?.Type == "SPELL"));
+                    }
+                }
+            }
         }
 
         var rows = ids.Distinct(StringComparer.Ordinal)
@@ -75,6 +78,12 @@ public static partial class RelatedCards
             .ToList();
         return rows.Count is 0 or > MaxRows ? null : new MatchListView(cardId, source.Name, Loc.T("Related.Title"), rows.Count, rows);
     }
+
+    /// <summary>The tokens of <paramref name="cardId"/>; a <c>CORE_</c> or <c>Core_</c> reprint's are the original's.</summary>
+    private static IEnumerable<string> TokensOf(string cardId, Dictionary<string, List<string>> tokens) =>
+        new[] { cardId, cardId.StartsWith("CORE_", StringComparison.OrdinalIgnoreCase) ? cardId[5..] : null }
+            .OfType<string>()
+            .SelectMany(root => tokens.TryGetValue(root, out var made) ? made : []);
 
     /// <summary>Token ids by the id they hang off: <c>CS2_101t</c>, <c>CS2_101t2</c>, <c>EX1_506a</c>, <c>EDR_872A</c> under their card.</summary>
     private static Dictionary<string, List<string>> BuildTokens(CardDb cards)
@@ -95,13 +104,14 @@ public static partial class RelatedCards
     /// <summary>
     /// The cards <paramref name="source"/>'s text names. The longest name wins its place in the text ("Dragonbane Shot"
     /// is not Dragonbane), the card's own name included; a name counts only where the text leads into it as a card
-    /// (<see cref="LeadsIn"/>) and it means one card (<see cref="Resolve"/>).
+    /// (<see cref="LeadsIn"/>) and it means one card (<see cref="Resolve"/>). Abilities: the text speaks of that card's
+    /// abilities there (<see cref="SpeaksOfAbilities"/>).
     /// </summary>
-    private static List<string> Named(PoolCard source, NameIndex index)
+    private static List<(string Id, bool Abilities)> Named(PoolCard source, NameIndex index)
     {
         var text = Bold().Replace(source.Text, " ");
         var taken = new List<(int Start, int End)>();
-        var ids = new List<string>();
+        var ids = new List<(string Id, bool Abilities)>();
         foreach (var name in index.Names)
         {
             if (!text.Contains(name, StringComparison.Ordinal))
@@ -113,10 +123,13 @@ public static partial class RelatedCards
             if (name != source.Name)
             {
                 // Each place by itself: what the text says before the name ("a 2-Cost Sabotage") is about that place.
-                ids.AddRange(found
-                    .Where(o => !taken.Exists(t => o.Start < t.End && t.Start < o.End) && LeadsIn(text, o.Start, o.End, index.Keywords))
-                    .Select(o => Resolve(name, source, index, Qualifier.Before(text, o.Start)))
-                    .OfType<string>());
+                foreach (var o in found.Where(o => !taken.Exists(t => o.Start < t.End && t.Start < o.End) && LeadsIn(text, o.Start, o.End, index.Keywords)))
+                {
+                    if (Resolve(name, source, index, Qualifier.Before(text, o.Start)) is { } id)
+                    {
+                        ids.Add((id, SpeaksOfAbilities(text, o.End)));
+                    }
+                }
             }
 
             taken.AddRange(found);
@@ -260,6 +273,18 @@ public static partial class RelatedCards
         return opensClause && !keywords.Contains(before) && IsPlainWord(after) && char.IsLower(after[0]);
     }
 
+    /// <summary>
+    /// Whether the text speaks of the abilities of the card named just before <paramref name="end"/>: right after the
+    /// name ("a C'Thun ability", "two different C'Thun abilities", "C'Thun's abilities"), or later in the same sentence
+    /// through a pronoun ("If C'Thun started in your deck, choose one of its abilities").
+    /// </summary>
+    private static bool SpeaksOfAbilities(string text, int end)
+    {
+        var stop = text.IndexOfAny(['.', ';', '!', '?'], end);
+        var sentence = text[end..(stop < 0 ? text.Length : stop)];
+        return OwnAbilities().IsMatch(sentence) || PronounAbilities().IsMatch(sentence);
+    }
+
     /// <summary>The characters from <paramref name="at"/> to the next space.</summary>
     private static string WordAt(string text, int at)
     {
@@ -319,6 +344,12 @@ public static partial class RelatedCards
     /// <summary>The word before a name that counts the card or gives its cost or stats: "3", "2-Cost", "1/3".</summary>
     [GeneratedRegex(@"^(?:\d+|(?<cost>\d+)-Cost|(?<attack>\d+)/(?<health>\d+))$", RegexOptions.CultureInvariant)]
     private static partial Regex Count();
+
+    [GeneratedRegex(@"^(?:'s)? abilit(?:y|ies)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex OwnAbilities();
+
+    [GeneratedRegex(@"\b(?:its|his|her|their) abilit(?:y|ies)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex PronounAbilities();
 
     [GeneratedRegex(@"<b>.*?</b>", RegexOptions.CultureInvariant | RegexOptions.Singleline)]
     private static partial Regex Bold();
