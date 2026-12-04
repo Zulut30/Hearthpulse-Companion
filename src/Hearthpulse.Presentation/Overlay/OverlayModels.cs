@@ -298,6 +298,12 @@ public sealed record CounterChip(string Id, string Title, string Value, double P
 
     public string Description { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The chip names itself next to its art. A Battlegrounds chip is art and number alone unless its art is missing or
+    /// shared with another chip in the row (<see cref="WithTitles"/>); the tooltip and the accessible name always carry it.
+    /// </summary>
+    public bool ShowsTitle { get; init; } = true;
+
     /// <summary>The goal in steps, done ones first ("1/4": one lit of four); empty when the goal is drawn as a bar or there is none.</summary>
     public IReadOnlyList<bool> Segments { get; init; } = [];
 
@@ -326,7 +332,7 @@ public sealed record CounterChip(string Id, string Title, string Value, double P
         || (other is not null
             && Id == other.Id && Title == other.Title && Value == other.Value && Progress.Equals(other.Progress)
             && HasProgress == other.HasProgress && IconCardId == other.IconCardId && Tooltip == other.Tooltip
-            && Expanded == other.Expanded && Description == other.Description
+            && Expanded == other.Expanded && Description == other.Description && ShowsTitle == other.ShowsTitle
             && MoreCounted == other.MoreCounted && MoreRelated == other.MoreRelated
             && Details.SequenceEqual(other.Details) && Segments.SequenceEqual(other.Segments)
             && Parts.SequenceEqual(other.Parts) && Counted.SequenceEqual(other.Counted) && Related.SequenceEqual(other.Related));
@@ -360,6 +366,10 @@ public sealed record CounterChip(string Id, string Title, string Value, double P
             MoreRelated = More(c.RelatedCards.Count),
         };
     }
+
+    /// <summary>A row of chips where only those whose art does not tell them apart name themselves.</summary>
+    public static IReadOnlyList<CounterChip> WithTitles(IReadOnlyList<CounterChip> chips) =>
+        chips.Select(c => c with { ShowsTitle = c.IconCardId is null || chips.Count(o => o.IconCardId == c.IconCardId) > 1 }).ToList();
 
     private static string Count(int n) => "×" + n.ToString(System.Globalization.CultureInfo.InvariantCulture);
 

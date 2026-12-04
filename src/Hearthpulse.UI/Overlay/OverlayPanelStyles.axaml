@@ -257,11 +257,15 @@
     <Style Selector="Grid.counterCard.pending">
         <Setter Property="Opacity" Value="0.6" />
     </Style>
+    <!-- Hidden crosses take no clicks: the Battlegrounds one sits outside its chip, where a hidden button would catch a stray
+         click in the gap -->
     <Style Selector="Button.hideCounter">
         <Setter Property="Opacity" Value="0" />
+        <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
     <Style Selector="Border.counterChip:pointerover Button.hideCounter">
         <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
     <Style Selector="Border.bgCounterChip">
         <Setter Property="Background" Value="{StaticResource Surface2}" />
@@ -276,17 +280,19 @@
     </Style>
     <Style Selector="Border.bgCounterChip:pointerover Button.hideCounter">
         <Setter Property="Opacity" Value="1" />
+        <Setter Property="IsHitTestVisible" Value="True" />
     </Style>
-    <!-- The counters' move grip (MovablePanel.MoveHandle): its glyph is Faint at rest, Muted while the pointer is on the panel,
-         Text on the grip -->
+    <!-- The counters' move grip (MovablePanel.MoveHandle): drags at any time; its glyph shows only while the pointer is on the
+         panel (Muted), Text on the grip -->
     <Style Selector="Border.moveGrip">
         <Setter Property="Background" Value="Transparent" />
     </Style>
     <Style Selector="Border.moveGrip > TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource Faint}" />
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        <Setter Property="Opacity" Value="0" />
     </Style>
     <Style Selector="o|MovablePanel:pointerover Border.moveGrip > TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="Border.moveGrip:pointerover > TextBlock">
         <Setter Property="Foreground" Value="{StaticResource Text}" />

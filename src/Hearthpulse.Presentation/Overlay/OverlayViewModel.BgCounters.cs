@@ -81,7 +81,7 @@ public sealed partial class OverlayViewModel
         }).ToList();
 
         var open = shown.FirstOrDefault(c => c.Id == _expandedBgCounter);
-        BgCounters = shown.Select(c => CounterChip.From(c, c == open)).ToList();
+        BgCounters = CounterChip.WithTitles(shown.Select(c => CounterChip.From(c, c == open)).ToList());
         BgCounterOpen = BgCounters.FirstOrDefault(c => c.Expanded);
         BgCounterDetailTitle = open?.Title ?? string.Empty;
         BgCounterDetails = open is null ? [] : [open.Description, .. open.Details];

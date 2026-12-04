@@ -43,9 +43,9 @@ File: `src/Hearthpulse.Core/Tracking/Counters/Counters.cs`, array `Defs` of
    ```
    `CounterValue(Value, Progress, Details, Active, Counted, Parts, Goal, Zero)`:
    - `Value` - the chip text (invariant culture for numbers);
-   - `Details` - tooltip lines under the `Description`;
+   - `Details` - lines under the `Description` in the chip opened by a click (the tooltip is title + description only);
    - `Active` - the value itself makes the counter relevant (shown in Auto even without a related card);
-   - `Counted` - card ids that were counted (shown grouped in the tooltip);
+   - `Counted` - card ids that were counted (shown grouped in the opened chip);
    - `Parts` - `(CardId, Done)` checklist (e.g. C'Thun abilities); `Goal` - segments when <= 10, bar otherwise.
    - `Zero` - the value is where every game starts (0, +0/+0, a base damage, "not played"); the helpers set it, a
      `new(...)` must. Auto hides the counter until its first count in the game, then keeps it to the end, zero included;
@@ -104,8 +104,9 @@ tracker `Battlegrounds/BattlegroundsCounterTracker.cs` (local `Died`, `Summoned`
   remains in its local counters partial.
   Modes: `CounterMode { Auto, Always, Off }`, stored in `AppSettings.CounterModes` (missing = Auto).
 - Overlay: chips are built by `CounterChip.From(view, expanded)` in shared `Presentation/Overlay/OverlayModels.cs`
-  (tooltip = Description + Details; `Counted`/`Related` cut to 8 with "+N more"). Constructed chips:
-  `RebuildCounters` in shared `OverlayViewModel.Live.cs`; BG chips: shared `OverlayViewModel.BgCounters.cs`.
+  (tooltip = Title + Description; a click opens Details, Parts, `Counted`/`Related` cut to 8 with "+N more"). Constructed chips:
+  `RebuildCounters` in shared `OverlayViewModel.Live.cs`; BG chips: shared `OverlayViewModel.BgCounters.cs`, art and value
+  only, the title just where art is missing or shared (`CounterChip.WithTitles`).
 - Change these only if the counter needs a new kind of visual (then follow [hearthpulse-overlay-panel](../hearthpulse-overlay-panel/SKILL.md)
   in both UIs).
 

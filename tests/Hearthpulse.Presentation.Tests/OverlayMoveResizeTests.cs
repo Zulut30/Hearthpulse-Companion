@@ -3,6 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -92,14 +93,15 @@ public sealed class OverlayMoveResizeTests
         Assert.Equal("Drag to move the counters", grip.ToolTip);
         Assert.Equal("Move counters", AutomationProperties.GetName(grip));
         var (chip, title) = Chip();
-        // The button fills the chip to its frame (its edges click too), and the chip's tooltip says how to move the panel.
+        // The button fills the chip to its frame (its edges click too); the chip's tooltip is its name and what it counts.
         var frame = (Border)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(chip));
         Assert.Equal("Chip", frame.Name);
         Assert.Equal(new Thickness(0), frame.Padding);
         Assert.Equal(frame.ActualWidth - 2, chip.ActualWidth, 1);
         Assert.Equal(frame.ActualHeight - 2, chip.ActualHeight, 1);
         var tip = (ToolTip)frame.ToolTip;
-        Assert.Contains("To move the counters, drag the grip on the left, or hold Ctrl and drag a counter", LogicalText((DependencyObject)tip.ContentTemplate.LoadContent()));
+        var tipTexts = LogicalTreeHelper.GetChildren(tip.ContentTemplate.LoadContent()).OfType<TextBlock>();
+        Assert.Equal(["Title", "Description"], tipTexts.Select(t => BindingOperations.GetBinding(t, TextBlock.TextProperty)?.Path.Path));
         Assert.Equal(ClickMode.Release, chip.ClickMode);
         Assert.Same(model.ToggleBgCounter, chip.Command);
         Assert.Equal("bg-test", chip.CommandParameter);
@@ -429,9 +431,6 @@ public sealed class OverlayMoveResizeTests
     }
 
     /// <summary>The texts of the text blocks in a tree not yet laid out (a template's content), by its logical tree.</summary>
-    private static IEnumerable<string> LogicalText(DependencyObject root) =>
-        LogicalTreeHelper.GetChildren(root).OfType<DependencyObject>().SelectMany(child => child is TextBlock text ? [text.Text] : LogicalText(child));
-
     private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)

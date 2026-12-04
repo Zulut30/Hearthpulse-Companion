@@ -88,6 +88,18 @@ public sealed class CounterChipTests
     }
 
     [Fact]
+    public void A_battlegrounds_row_names_only_the_chips_its_art_does_not_tell_apart()
+    {
+        CounterChip Chip(string id, string? icon) => CounterChip.From(View() with { Id = id, IconCardId = icon }, expanded: false);
+
+        var row = CounterChip.WithTitles([Chip("a", "BG_A"), Chip("b", "BG_B"), Chip("c", "BG_B"), Chip("d", null)]);
+
+        Assert.Equal([false, true, true, true], row.Select(c => c.ShowsTitle));
+        Assert.True(Chip("e", "BG_E").ShowsTitle);
+        Assert.NotEqual(Chip("e", "BG_E"), Chip("e", "BG_E") with { ShowsTitle = false });
+    }
+
+    [Fact]
     public void Chips_built_twice_from_equal_views_are_equal_and_a_changed_list_is_not()
     {
         var view = View(progress: 0.5, goal: 4, details: ["Ghoul"]) with { Counted = Cards(3), RelatedCards = Cards(2) };

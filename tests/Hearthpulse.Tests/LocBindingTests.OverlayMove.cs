@@ -93,8 +93,14 @@ public sealed partial class LocBindingTests
             Settle();
             Assert.Null(model.BgCounterOpen);
             var tip = Assert.IsType<ContentControl>(ToolTip.GetTip(Frame()));
-            var tipText = tip.ContentTemplate!.Build(tip.Content)!.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
-            Assert.Contains("To move the counters, drag the grip on the left, or hold Ctrl and drag a counter", tipText);
+            var tipWindow = new Window { Content = new ContentControl { Content = Assert.Single(model.BgCounters), ContentTemplate = tip.ContentTemplate } };
+            tipWindow.Show();
+            Dispatcher.UIThread.RunJobs();
+            tipWindow.UpdateLayout();
+            var tipText = tipWindow.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text).ToList();
+            tipWindow.Close();
+            // The tip names the counter and says what it counts; no value, no cards, no moving hint (the grip has its own).
+            Assert.Equal(["Tavern spells", "Tavern spells cast"], tipText);
 
             // Armed with Ctrl: a press that does not move is the chip's click (the details open again)...
             Assert.True(view.UpdateDragArm(panel.TranslatePoint(new Point(10, 10), view)!.Value, controlDown: true));
