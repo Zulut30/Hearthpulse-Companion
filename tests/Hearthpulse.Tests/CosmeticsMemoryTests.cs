@@ -39,6 +39,20 @@ public sealed class CosmeticsMemoryTests
         Assert.False(cosmetics.Confirmed);
     }
 
+    [Theory]
+    [InlineData(ServiceRoot.RuntimeServices)]
+    [InlineData(ServiceRoot.DynamicServices)]
+    public void The_cosmetics_are_found_through_the_service_manager(ServiceRoot root)
+    {
+        using var memory = ClientImage.Attach(new ClientImage { Services = root }.Build());
+
+        var cosmetics = memory.GetCosmetics();
+
+        Assert.NotNull(cosmetics);
+        Assert.Equal([0, 7, 12, 400], cosmetics.OwnedCardBacks.Order());
+        Assert.Equal([3], cosmetics.FavoriteCoins);
+    }
+
     [Fact]
     public void Empty_sets_are_read_as_empty()
     {

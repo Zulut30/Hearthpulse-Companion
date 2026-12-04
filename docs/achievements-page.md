@@ -19,6 +19,9 @@ dispatched to the UI thread, `MainViewModel.SetAchievements`).
 - **Status line** (`LibraryStatus`, `Main/Pages/LibraryLook`): read from the game today at 14:05, or saved data of a
   date with the next step (start Hearthstone; not read yet - after a game or leaving the collection; Windows only;
   reading the client turned off - Settings → Data).
+  When the running client gave nothing to five reads in a row (`GameSession.AchievementsReadFailing`, about two
+  minutes) the line and the empty state say that it cannot be read now, that the app keeps trying, and to look for a
+  Hearthpulse update after a Hearthstone patch (`Achievements.Status.SavedReadFailing`, `Achievements.Empty.ReadFailing`).
   Saved data carries the "from saved data" mark; its bars and glyphs are dimmed (`DeckBuildView.SavedOpacity`), text is
   not. Without a book there is no line: the empty state says why (none yet, not read yet, another system, reading the
   client turned off), and while the

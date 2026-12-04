@@ -12,7 +12,7 @@ public partial class App
     /// </summary>
     private void ShowCollection()
     {
-        _session.CollectionChanged += () => _ = Dispatcher.BeginInvoke(() => _mainViewModel.SetCollection(_session.Collection));
-        _mainViewModel.SetCollection(_session.Collection);
+        _session.CollectionChanged += () => _ = Dispatcher.BeginInvoke(() => _mainViewModel.SetCollection(_session.Collection, _session.CollectionReadFailing));
+        _mainViewModel.SetCollection(_session.Collection, _session.CollectionReadFailing);
     }
 }

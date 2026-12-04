@@ -14,7 +14,7 @@ public sealed partial class AppHost
     /// </summary>
     partial void ShowCosmetics()
     {
-        Session.CosmeticsChanged += () => Dispatcher.UIThread.Post(() => Main.SetCosmetics(Session.Cosmetics));
-        Main.SetCosmetics(Session.Cosmetics);
+        Session.CosmeticsChanged += () => Dispatcher.UIThread.Post(() => Main.SetCosmetics(Session.Cosmetics, Session.CosmeticsReadFailing));
+        Main.SetCosmetics(Session.Cosmetics, Session.CosmeticsReadFailing);
     }
 }

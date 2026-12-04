@@ -14,7 +14,7 @@ public sealed partial class AppHost
     /// </summary>
     private void ShowCollection()
     {
-        Session.CollectionChanged += () => Dispatcher.UIThread.Post(() => Main.SetCollection(Session.Collection));
-        Main.SetCollection(Session.Collection);
+        Session.CollectionChanged += () => Dispatcher.UIThread.Post(() => Main.SetCollection(Session.Collection, Session.CollectionReadFailing));
+        Main.SetCollection(Session.Collection, Session.CollectionReadFailing);
     }
 }

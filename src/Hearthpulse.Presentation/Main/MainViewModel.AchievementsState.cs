@@ -17,6 +17,9 @@ namespace Hearthpulse.UI.Main;
 /// </summary>
 public sealed partial class MainViewModel
 {
+    // The running client gave no achievements to several reads in a row (GameSession.AchievementsReadFailing).
+    private bool _achievementsReadFailing;
+
     /// <summary>
     /// This system can read the client, but reading it is turned off (Settings → Data): the page says so and where to turn
     /// it back on.
@@ -29,6 +32,7 @@ public sealed partial class MainViewModel
     /// </summary>
     public string AchievementsEmpty => _achievementBook is null
         ? Loc.T(!_achievementsReadable ? "Achievements.Empty.Unsupported" : AchievementsReadOff ? "Achievements.Empty.Off"
+            : HearthstoneRunning && _achievementsReadFailing ? "Achievements.Empty.ReadFailing"
             : HearthstoneRunning ? "Achievements.Empty.NotRead" : "Achievements.Empty.None")
         : _achievementsData is not null ? string.Empty
         : Loc.T(_achievementsFailed ? "Achievements.Error" : "Achievements.Loading");
@@ -37,6 +41,7 @@ public sealed partial class MainViewModel
         : _achievementBook is not null ? GlyphWaiting
         : !_achievementsReadable ? GlyphUnsupported
         : AchievementsReadOff ? CollectionGlyphs.ReadingOff
+        : HearthstoneRunning && _achievementsReadFailing ? GlyphFailed
         : HearthstoneRunning ? GlyphWaiting : GlyphNone;
 
     /// <summary>

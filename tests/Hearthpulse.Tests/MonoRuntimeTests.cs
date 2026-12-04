@@ -32,6 +32,24 @@ public sealed class MonoRuntimeTests
     }
 
     [Fact]
+    public void The_service_locator_assembly_is_indexed_too_and_assembly_csharp_wins_a_shared_name()
+    {
+        var b = new MonoImageBuilder();
+        var ours = b.Class("Shared.Name");
+        b.ClassIn("Blizzard.T5.ServiceLocator", "Shared.Name");
+        var manager = b.ClassIn("Blizzard.T5.ServiceLocator", "Blizzard.T5.Services.ServiceManager", ("s_runtimeServices", 8, true, Class));
+        b.ClassIn("UnityEngine.CoreModule", "UnityEngine.Object");
+        using var memory = new HearthstoneMemory();
+
+        Assert.True(memory.AttachTo(ProcessMemory.FromSource(b.Build())), memory.Status);
+        var runtime = memory.Runtime!;
+        Assert.Equal(manager, runtime.FindClass("Blizzard.T5.Services.ServiceManager")!.Address);
+        Assert.Equal(ours, runtime.FindClass("Shared.Name")!.Address);
+        // Only the assemblies the reads need are indexed.
+        Assert.Null(runtime.FindClass("UnityEngine.Object"));
+    }
+
+    [Fact]
     public void The_battlegrounds_rating_is_read_from_the_net_cache_the_service_locator_holds()
     {
         var game = new Game { Solo = 6560, Duos = 7020 };

@@ -34,12 +34,16 @@ internal sealed class CollectionWatch
     /// <summary>A save that failed is tried again after this.</summary>
     internal static readonly TimeSpan SaveRetry = TimeSpan.FromMinutes(1);
 
+    /// <summary>Reads in a row that gave nothing before <see cref="Failing"/> is said: about two minutes of retries.</summary>
+    internal const int FailingAfter = 5;
+
     private readonly CollectionStore? _store;
     private readonly Lock _gate = new();
     private readonly Lock _saveGate = new();
     private CardCollection? _current;
     private CardCollection? _unsaved;
     private volatile bool _saveFailed;
+    private volatile bool _failing;
     private DateTime _saveRetryAt = DateTime.MaxValue;
     private int _started;
 
@@ -134,6 +138,14 @@ internal sealed class CollectionWatch
     /// </summary>
     public int Ticket(DateTime now, bool inGame) => _wanted && !inGame && now >= _notBefore ? _ticket : 0;
 
+    /// <summary>
+    /// This session of the client gave nothing to <see cref="FailingAfter"/> reads in a row: it runs, yet cannot be read
+    /// (still loading for that long, or the app no longer fits this version of the client). The pages say so instead
+    /// of promising a read. Cleared by a read that gives something and by a new session; a change raises
+    /// <see cref="Changed"/>. Safe from any thread.
+    /// </summary>
+    public bool Failing => _failing;
+
     /// <summary>Housekeeping of a tick: a save that failed is tried again.</summary>
     public void Tick(DateTime now)
     {
@@ -170,6 +182,14 @@ internal sealed class CollectionWatch
         {
             _misses++;
             _notBefore = now + TimeSpan.FromTicks(Math.Min(RetryStep.Ticks * _misses, RetryMax.Ticks));
+            if (_misses == FailingAfter)
+            {
+                // The memory reader logs why each read gave nothing, once per reason; this says it lasted.
+                _failing = true;
+                Diag.Info($"Collection not read after {FailingAfter} tries in this session of the client: the pages say so");
+                Raise();
+            }
+
             return;
         }
 
@@ -179,6 +199,7 @@ internal sealed class CollectionWatch
         }
 
         _misses = 0;
+        _failing = false;
         _notBefore = now + MinInterval;
         var confirmed = read with { Confirmed = true };
         lock (_gate)
@@ -204,6 +225,8 @@ internal sealed class CollectionWatch
         _wanted = wanted;
         _misses = 0;
         _notBefore = DateTime.MinValue;
+        var wasFailing = _failing;
+        _failing = false;
         bool changed;
         lock (_gate)
         {
@@ -214,7 +237,7 @@ internal sealed class CollectionWatch
             }
         }
 
-        if (changed)
+        if (changed || wasFailing)
         {
             Raise();
         }

@@ -48,6 +48,8 @@ public sealed partial class MainViewModel
     private (CardCollection? Collection, CardDb? Cards) _collectionPageOf;
     private int _collectionPageBuild;
     private bool _collectionPageFailed;
+    private bool _collectionReadFailing;
+    private bool _cosmeticsReadFailing;
 
     private LibraryStatus? _collectionPageStatus;
     private string _collectionPageEmpty = string.Empty;
@@ -242,6 +244,19 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// <summary>
+    /// The running client began or stopped giving nothing to the reads of one source: its tabs say that it cannot be
+    /// read, not that a read is coming.
+    /// </summary>
+    private void SetReadFailing(ref bool field, bool failing)
+    {
+        if (field != failing)
+        {
+            field = failing;
+            RaiseCollectionPageStatus();
+        }
+    }
+
     /// <summary>The client started or closed, or the system's ability changed: the status line and empty state name another next step.</summary>
     private void RaiseCollectionPageStatus()
     {
@@ -355,6 +370,7 @@ public sealed partial class MainViewModel
         {
             return !_collectionReadable ? (Loc.T("CollectionPage.Empty.Unsupported"), CollectionGlyphs.Unsupported)
                 : CollectionReadOff ? (Loc.T("CollectionPage.Empty.Off"), CollectionGlyphs.ReadingOff)
+                : HearthstoneRunning && _collectionReadFailing ? (Loc.T("CollectionPage.Empty.ReadFailing"), CollectionGlyphs.Unsupported)
                 : HearthstoneRunning ? (Loc.T("CollectionPage.Empty.NotRead"), CollectionGlyphs.Waiting)
                 : (Loc.T("CollectionPage.Empty.None"), CollectionGlyphs.Empty);
         }
@@ -382,6 +398,7 @@ public sealed partial class MainViewModel
         _cosmetics is { } c && (_collectionTab == "Coins" ? c.Coins.Count : c.CardBacks.Count) > 0 ? (string.Empty, string.Empty)
         : !_collectionReadable ? (Loc.T("CollectionPage.Empty.CosmeticsUnsupported"), CollectionGlyphs.Unsupported)
         : CollectionReadOff ? (Loc.T("CollectionPage.Empty.CosmeticsOff"), CollectionGlyphs.ReadingOff)
+        : HearthstoneRunning && _cosmeticsReadFailing ? (Loc.T("CollectionPage.Empty.CosmeticsReadFailing"), CollectionGlyphs.Unsupported)
         : HearthstoneRunning ? (Loc.T("CollectionPage.Empty.CosmeticsNotRead"), CollectionGlyphs.Waiting)
         : (Loc.T("CollectionPage.Empty.NoCosmetics"), CollectionGlyphs.Empty);
 
@@ -397,6 +414,7 @@ public sealed partial class MainViewModel
 
         var key = !_collectionReadable ? "CollectionPage.Status.SavedUnsupported"
             : CollectionReadOff ? "CollectionPage.Status.SavedOff"
+            : HearthstoneRunning && (cosmetics ? _cosmeticsReadFailing : _collectionReadFailing) ? "CollectionPage.Status.SavedReadFailing"
             : HearthstoneRunning ? cosmetics ? "CollectionPage.Status.CosmeticsSavedNotRead" : "CollectionPage.Status.SavedNotRead"
             : "CollectionPage.Status.Saved";
         return new LibraryStatus(CollectionGlyphs.Saved, Loc.F(key, Loc.F("Collection.When.Date", read)), Loc.T("CollectionPage.Mark.Saved"), Loc.T("CollectionPage.Mark.SavedTip"));

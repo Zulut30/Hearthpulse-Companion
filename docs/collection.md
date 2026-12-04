@@ -63,6 +63,24 @@ of any finish fills a deck slot), so the deck cost does not depend on the assump
   built image only); an account without diamond or signature cards; whether a stack stays with a count of zero
   after disenchanting; the Battlegrounds and Mercenaries collections (other classes, not read).
 
+### Finding the services (client build 258741, 2026-12-04)
+
+`NetCache` (collection, dust, card backs, coins) and `Hearthstone.Progression.AchievementManager` are services of the
+client's service locator (`Blizzard.T5.Services.ServiceLocator.m_services`, a dictionary of `ServiceInfo` records with
+`<ServiceTypeName>k__BackingField` and `<Service>k__BackingField`). Until 2026-12-04 the reads reached the locator only
+through `Hearthstone.HearthstoneJobs.s_dependencyBuilder`, a list of `ServiceDependency` objects with `m_serviceLocator`.
+That list is a scratch list of `HearthstoneJobs.BuildDependencies`: it holds whatever the client built last. With
+client build 258741 (Unity 6000.3.25; the build of 2026-11-16 was 255790) the installed app logged "Collection not
+read", "Cosmetics not read" and "Achievements not read" in every session and never read any of them.
+
+The client's assemblies on disk (`Hearthstone_Data/Managed`, type and field names read with the .NET metadata reader;
+no code was read) show a stable root in `Blizzard.T5.ServiceLocator.dll`: `Blizzard.T5.Services.ServiceManager`
+with the statics `s_runtimeServices` (`ServiceLocator`) and `s_dynamicServices` (`DynamicServiceLocator`, whose
+`m_serviceLocator` is the dynamic locator). `HearthstoneMemory.FindService` looks there first, then in the scratch
+list. `MonoRuntime` indexes the classes of that assembly besides Assembly-CSharp's (`MonoRuntime.ExtraAssemblies`;
+Assembly-CSharp wins a name both define). **Not checked on the live client**: Hearthstone was closed by the time the
+change was made; the built-image tests cover the three roots (`ServiceRoot`).
+
 ## Reading (`Core/Memory/HearthstoneMemory.Collection.cs`)
 
 `HearthstoneMemory.GetCollection(cancelled)` returns a `CardCollection` or null. Windows only, like every memory
@@ -79,8 +97,9 @@ with holes would call owned cards missing, which is worse than no answer.
 Bounds, the same for the memory read and the saved file (`CollectionLimits`): 100 000 stacks, 100 000 different cards,
 10 000 copies of one card (each finish and all together), 1 000 000 000 dust, a card id of at most 64 characters.
 
-The reason for a null goes to `hearthpulse.log` once per change of reason ("Collection not read: …"); the log never
-holds the collection itself, only the number of cards of a good read.
+The reason for a null goes to `hearthpulse.log` once per change of reason ("Collection not read: …"; a missing
+`NetCache` service is its own reason); the log never holds the collection itself, only the number of cards of a good
+read.
 
 Field names go through the same lookup as the other reads (`HearthstoneMemory.Field`): a field respelled by a game
 update (`m_stacks`, `_stacks`) is still found; a renamed class is not, and the read gives null.
@@ -224,6 +243,11 @@ hands out a numbered wish for a read (`MemoryRequest.CollectionTicket`) and take
   for up to those 3 s. It reads only the player's own collection, so nothing hidden is read in either case;
 - at most one read that gave a collection per 30 seconds; a read that gave nothing (the client is signing in) is
   tried again after 10 s, 20 s, … up to once a minute;
+- after five reads in a row that gave nothing in one session of the client (about two minutes),
+  `CollectionWatch.Failing` (`GameSession.CollectionReadFailing`) is set, logged once ("Collection not read after 5
+  tries…") and the pages say that the running client cannot be read instead of promising a read; a read that gives a
+  collection or a new session of the client clears it. The card backs, coins and achievements do the same
+  (`ClientReadWatch.Failing`);
 - scene lines replayed from the log at the app's start are not visits;
 - a result of an older wish (the player went on from the collection to open a pack) is taken, and the newer wish
   stands; a later read never gives way to an earlier one.
@@ -234,7 +258,8 @@ loaded on a pool thread; a read of the client that came first wins over it.
 
 `GameSession.CollectionChanged` carries no collection: a subscriber reads `GameSession.Collection`, the newest known
 one, and so cannot end up with an older one than the last. It is raised when the file is loaded, when the client was
-read, and when the collection stops being confirmed. A subscriber that throws is logged and does not stop tracking.
+read, when the collection stops being confirmed, and when `Failing` changes. A subscriber that throws is logged and
+does not stop tracking.
 
 ## Privacy
 

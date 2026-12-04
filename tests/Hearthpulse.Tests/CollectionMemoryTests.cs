@@ -53,6 +53,31 @@ public sealed class CollectionMemoryTests
         Assert.Equal(2, collection.Owned("TOY_100").Total);
     }
 
+    // With client build 258741 no service was found through the scratch list any more; the service manager is the way in.
+    [Theory]
+    [InlineData(ServiceRoot.DependencyBuilder)]
+    [InlineData(ServiceRoot.RuntimeServices)]
+    [InlineData(ServiceRoot.DynamicServices)]
+    public void The_collection_is_found_from_every_root_of_the_service_locator(ServiceRoot root)
+    {
+        var collection = Read(new Client { Services = root, Dust = 1350 });
+
+        Assert.NotNull(collection);
+        Assert.Equal(1350, collection.Dust);
+        Assert.Equal(new OwnedCopies(1, 1, 0), collection.Owned("TOY_100"));
+    }
+
+    [Fact]
+    public void A_client_whose_netcache_service_is_not_found_says_so()
+    {
+        Assert.Null(Read(new Client { WithNetCacheService = false }, out var miss));
+        Assert.Contains("NetCache service was not found", miss, StringComparison.Ordinal);
+
+        // A NetCache without the collection is the client still loading, not a missing service.
+        Assert.Null(Read(new Client { WithCollection = false }, out miss));
+        Assert.Contains("has not loaded its collection", miss, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void A_large_collection_fits_the_read_budget()
     {
@@ -173,13 +198,18 @@ public sealed class CollectionMemoryTests
 
     private static CardCollection? Read(Client client) => Read(client.Build());
 
-    private static CardCollection? Read(IMemorySource source)
+    private static CardCollection? Read(IMemorySource source) => Read(source, out _);
+
+    private static CardCollection? Read(Client client, out string? miss) => Read(client.Build(), out miss);
+
+    private static CardCollection? Read(IMemorySource source, out string? miss)
     {
         using var memory = new HearthstoneMemory();
         Assert.True(memory.AttachTo(ProcessMemory.FromSource(source)), memory.Status);
         var collection = memory.GetCollection();
         // A read gives a collection or a reason, never neither.
-        Assert.Equal(collection is null, memory.LastCollectionMiss is not null);
+        miss = memory.LastCollectionMiss;
+        Assert.Equal(collection is null, miss is not null);
         return collection;
     }
 
@@ -249,6 +279,10 @@ public sealed class CollectionMemoryTests
 
         public bool PlainFieldNames { get; init; }
 
+        public bool WithNetCacheService { get; init; } = true;
+
+        public ServiceRoot Services { get; init; }
+
         public Damage Damage { get; init; }
 
         /// <summary>Where the balance, the list's size and the list's array pointer are, once built.</summary>
@@ -264,14 +298,7 @@ public sealed class CollectionMemoryTests
 
             var b = new MonoImageBuilder();
             var objects = b.ArrayClass("Object[]", 8);
-            var entries = b.ArrayClass("Entry[]", 24);
             var list = b.Class("System.Collections.Generic.List`1", ("_items", 16, false, SzArray), ("_size", 24, false, I4));
-            var dictionary = b.Class("System.Collections.Generic.Dictionary`2", ("_entries", 16, false, SzArray), ("_count", 24, false, I4));
-            var jobs = b.Class("Hearthstone.HearthstoneJobs", ("s_dependencyBuilder", 8, true, Class));
-            var builder = b.Class("Hearthstone.DependencyBuilder", ("m_serviceLocator", 16, false, Class));
-            var locator = b.Class("Hearthstone.ServiceLocator", ("m_services", 16, false, Class));
-            var service = b.Class("Hearthstone.ServiceRecord",
-                ("<ServiceTypeName>k__BackingField", 16, false, String), ("<Service>k__BackingField", 24, false, Class));
             var netCacheClass = b.Class("NetCache", ("m_netCache", 16, false, Class));
             var map = b.Class("Blizzard.T5.Core.Map`2", ("valueSlots", 16, false, SzArray));
             var otherCache = b.Class("NetCacheMedalInfo", ("m_unused", 16, false, I4));
@@ -317,25 +344,7 @@ public sealed class CollectionMemoryTests
             var netCache = b.Object(netCacheClass);
             b.Ptr(netCache + 16, netCacheMap);
 
-            // The service locator's dictionary: entries of 24 bytes (hash, next, key, value), the value last.
-            var record = b.Object(service);
-            b.Ptr(record + 16, b.MonoString("NetCache"));
-            b.Ptr(record + 24, netCache);
-            var records = b.Array(entries, 1, 24);
-            b.Ptr(b.Element(records, 0, 24) + 16, record);
-            var services = b.Object(dictionary);
-            b.Ptr(services + 16, records);
-            b.Int(services + 24, 1);
-            var serviceLocator = b.Object(locator);
-            b.Ptr(serviceLocator + 16, services);
-            var dependencyBuilder = b.Object(builder);
-            b.Ptr(dependencyBuilder + 16, serviceLocator);
-            var builders = b.Array(objects, 1);
-            b.Ptr(b.Element(builders, 0), dependencyBuilder);
-            var builderList = b.Object(list);
-            b.Ptr(builderList + 16, builders);
-            b.Int(builderList + 24, 1);
-            b.Ptr(b.Statics(jobs) + 8, builderList);
+            ServiceLocatorImage.Add(b, Services, WithNetCacheService ? [("NetCache", netCache)] : []);
             return b.Build();
         }
     }

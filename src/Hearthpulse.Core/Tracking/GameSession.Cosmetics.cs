@@ -29,8 +29,12 @@ public sealed partial class GameSession
     /// </summary>
     public CosmeticsCollection? Cosmetics => _cosmeticsWatch.Current;
 
+    /// <summary>The running client gave no card backs and coins to several reads in a row (<c>ClientReadWatch.Failing</c>). Safe from any thread.</summary>
+    public bool CosmeticsReadFailing => _cosmeticsWatch.Failing;
+
     /// <summary>
-    /// <see cref="Cosmetics"/> changed: loaded from the file at start-up, read from the client, or no longer confirmed.
+    /// <see cref="Cosmetics"/> changed: loaded from the file at start-up, read from the client, or no longer confirmed;
+    /// or <see cref="CosmeticsReadFailing"/> changed.
     /// Read <see cref="Cosmetics"/> for the state. Raised off the UI thread; the host dispatches.
     /// </summary>
     public event Action? CosmeticsChanged;

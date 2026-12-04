@@ -21,6 +21,9 @@ public sealed partial class HearthstoneMemory
 
     private const string BudgetMiss = "the read ran out of its read or time budget, or failed";
 
+    // Not one of the client's service locators holds NetCache: the client is starting, or the way to them moved.
+    private const string NoNetCache = "the client's NetCache service was not found (not loaded yet, or the service locator moved)";
+
     private string? _collectionMiss;
     private string? _collectionMissLogged;
 
@@ -70,7 +73,8 @@ public sealed partial class HearthstoneMemory
         var dustCache = FindNetCacheObject(rt, "NetCacheArcaneDustBalance");
         if (cache.IsNull || dustCache.IsNull)
         {
-            return Miss("the client has not loaded its collection or dust balance (or their classes were renamed)");
+            return Miss(FindService(rt, "NetCache").IsNull ? NoNetCache
+                : "the client has not loaded its collection or dust balance (or their classes were renamed)");
         }
 
         var stacksField = Field(cache.Class, "Collection.stacks", ["<Stacks>k__BackingField"]);

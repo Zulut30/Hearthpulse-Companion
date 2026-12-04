@@ -29,8 +29,12 @@ public sealed partial class GameSession
     /// </summary>
     public AchievementBook? Achievements => _achievementsWatch.Current;
 
+    /// <summary>The running client gave no achievements to several reads in a row (<c>ClientReadWatch.Failing</c>). Safe from any thread.</summary>
+    public bool AchievementsReadFailing => _achievementsWatch.Failing;
+
     /// <summary>
-    /// <see cref="Achievements"/> changed: loaded from the file at start-up, read from the client, or no longer confirmed.
+    /// <see cref="Achievements"/> changed: loaded from the file at start-up, read from the client, or no longer confirmed;
+    /// or <see cref="AchievementsReadFailing"/> changed.
     /// Read <see cref="Achievements"/> for the state. Raised off the UI thread; the host dispatches.
     /// </summary>
     public event Action? AchievementsChanged;

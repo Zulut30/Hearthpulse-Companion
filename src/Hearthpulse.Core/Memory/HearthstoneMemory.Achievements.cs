@@ -171,9 +171,14 @@ public sealed partial class HearthstoneMemory
         var playerState = stateField is null ? default : manager[stateField];
         var mapField = Field(playerState.Class, "Achievements.playerState.map", ["m_playerState"]);
         var map = mapField is null ? default : playerState[mapField];
-        if (manager.IsNull || map.IsNull)
+        if (manager.IsNull)
         {
-            return read.Fail<List<ClientAchievementState>>("the achievement manager or its player state was not found (not loaded yet, or renamed)");
+            return read.Fail<List<ClientAchievementState>>("the client's achievement manager service was not found (not loaded yet, or the service locator moved)");
+        }
+
+        if (map.IsNull)
+        {
+            return read.Fail<List<ClientAchievementState>>("the achievement manager's player state was not found (not loaded yet, or renamed)");
         }
 
         var mapClass = map.Class;

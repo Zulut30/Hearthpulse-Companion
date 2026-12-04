@@ -4,11 +4,18 @@ namespace Hearthpulse.Core.Memory;
 
 /// <summary>
 /// Minimal read-only walker over a Mono runtime hosted in another process: resolves the root
-/// domain, the Assembly-CSharp image, classes by name, static fields and object fields.
+/// domain, the Assembly-CSharp image (and the few other images in <see cref="ExtraAssemblies"/>), classes by name,
+/// static fields and object fields.
 /// </summary>
 public sealed class MonoRuntime
 {
-    private readonly ulong _image;
+    /// <summary>
+    /// Assemblies besides Assembly-CSharp whose classes are looked up by name: the client's service manager lives in
+    /// Blizzard.T5.ServiceLocator (<see cref="HearthstoneMemory.FindService"/>). A name both define is Assembly-CSharp's.
+    /// </summary>
+    internal static readonly string[] ExtraAssemblies = ["Blizzard.T5.ServiceLocator"];
+
+    private readonly ulong[] _images;
     private readonly Dictionary<string, ulong> _byFullName = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ulong> _bySimpleName = new(StringComparer.Ordinal);
     private readonly Dictionary<ulong, MonoClass> _classes = new();
@@ -17,10 +24,10 @@ public sealed class MonoRuntime
     /// <summary>Stale objects can point anywhere; the class cache is dropped before it grows without end.</summary>
     private const int MaxCachedClasses = 50_000;
 
-    private MonoRuntime(ProcessMemory memory, ulong image)
+    private MonoRuntime(ProcessMemory memory, ulong[] images)
     {
         Memory = memory;
-        _image = image;
+        _images = images;
     }
 
     public ProcessMemory Memory { get; }
@@ -66,7 +73,9 @@ public sealed class MonoRuntime
             return null;
         }
 
-        var runtime = new MonoRuntime(memory, image);
+        // An extra assembly not loaded is no error: what needs it falls back on Assembly-CSharp's classes.
+        var extra = ExtraAssemblies.Select(name => FindAssemblyImage(memory, domain, name)).Where(address => address != 0);
+        var runtime = new MonoRuntime(memory, [image, .. extra]);
         runtime.BuildClassIndex();
         if (runtime.ClassCount < 500)
         {
@@ -127,8 +136,41 @@ public sealed class MonoRuntime
 
     private void BuildClassIndex()
     {
-        var table = Memory.ReadPtr(_image + MonoOffsets.ImageClassCache + MonoOffsets.HashTableTable);
-        var size = Memory.ReadInt32(_image + MonoOffsets.ImageClassCache + MonoOffsets.HashTableSize);
+        // Assembly-CSharp first: TryAdd keeps its class under a name another image also uses.
+        var nested = new List<(ulong Address, ulong Outer, string Name)>();
+        foreach (var image in _images)
+        {
+            IndexImage(image, nested);
+        }
+
+        var byAddress = _byFullName.ToDictionary(kv => kv.Value, kv => kv.Key);
+        // Nested types can nest several levels deep; resolve until no progress is made.
+        for (var pass = 0; pass < 4 && nested.Count > 0; pass++)
+        {
+            var remaining = new List<(ulong, ulong, string)>();
+            foreach (var (address, outer, name) in nested)
+            {
+                if (byAddress.TryGetValue(outer, out var outerName))
+                {
+                    var full = outerName + "+" + name;
+                    _byFullName.TryAdd(full, address);
+                    byAddress[address] = full;
+                }
+                else
+                {
+                    remaining.Add((address, outer, name));
+                }
+            }
+
+            nested = remaining;
+        }
+    }
+
+    /// <summary>Adds the top-level classes of one image's class cache; nested ones go to <paramref name="nested"/>.</summary>
+    private void IndexImage(ulong image, List<(ulong Address, ulong Outer, string Name)> nested)
+    {
+        var table = Memory.ReadPtr(image + MonoOffsets.ImageClassCache + MonoOffsets.HashTableTable);
+        var size = Memory.ReadInt32(image + MonoOffsets.ImageClassCache + MonoOffsets.HashTableSize);
         if (table == 0 || size is <= 0 or > 1_000_000)
         {
             return;
@@ -140,7 +182,6 @@ public sealed class MonoRuntime
             return;
         }
 
-        var nested = new List<(ulong Address, ulong Outer, string Name)>();
         for (var i = 0; i < size; i++)
         {
             var cls = BitConverter.ToUInt64(buckets, i * 8);
@@ -166,28 +207,6 @@ public sealed class MonoRuntime
 
                 cls = Memory.ReadPtr(cls + MonoOffsets.ClassDefNextClassCache);
             }
-        }
-
-        var byAddress = _byFullName.ToDictionary(kv => kv.Value, kv => kv.Key);
-        // Nested types can nest several levels deep; resolve until no progress is made.
-        for (var pass = 0; pass < 4 && nested.Count > 0; pass++)
-        {
-            var remaining = new List<(ulong, ulong, string)>();
-            foreach (var (address, outer, name) in nested)
-            {
-                if (byAddress.TryGetValue(outer, out var outerName))
-                {
-                    var full = outerName + "+" + name;
-                    _byFullName.TryAdd(full, address);
-                    byAddress[address] = full;
-                }
-                else
-                {
-                    remaining.Add((address, outer, name));
-                }
-            }
-
-            nested = remaining;
         }
     }
 

@@ -237,6 +237,44 @@ public sealed partial class CollectionStoreTests : IDisposable
         Assert.NotEqual(0, watch.Ticket(Noon + CollectionWatch.MinInterval, inGame: false));
     }
 
+    [Theory]
+    [InlineData("read")]
+    [InlineData("stopped")]
+    [InlineData("restarted")]
+    public void Five_reads_in_a_row_that_gave_nothing_say_the_client_cannot_be_read_until_a_read_or_a_new_session(string end)
+    {
+        var watch = new CollectionWatch(null);
+        var events = 0;
+        watch.Changed += () => events++;
+        watch.ClientStarted();
+        var ticket = watch.Ticket(Noon, inGame: false);
+
+        for (var i = 1; i < CollectionWatch.FailingAfter; i++)
+        {
+            watch.Apply(null, ticket, Noon);
+        }
+
+        Assert.False(watch.Failing);
+        Assert.Equal(0, events);
+        watch.Apply(null, ticket, Noon);
+        Assert.True(watch.Failing);
+        Assert.Equal(1, events);
+        // Later misses keep it without raising again; the retries go on.
+        watch.Apply(null, ticket, Noon);
+        Assert.Equal(1, events);
+        Assert.Equal(ticket, watch.Ticket(Noon + CollectionWatch.RetryMax, inGame: false));
+
+        switch (end)
+        {
+            case "read": watch.Apply(Sample(), ticket, Noon); break;
+            case "stopped": watch.ClientStopped(); break;
+            default: watch.ClientStarted(); break;
+        }
+
+        Assert.False(watch.Failing);
+        Assert.Equal(2, events);
+    }
+
     [Fact]
     public void A_read_that_gave_nothing_is_tried_again_later_and_later()
     {
@@ -288,7 +326,7 @@ public sealed partial class CollectionStoreTests : IDisposable
         Assert.Equal(Sample().ReadAt, watch.Current.ReadAt);
 
         // The client runs, but its read gives nothing (signing in, or an update renamed the class): still unconfirmed,
-        // however often it is tried. The earlier owner's numbers never become "current".
+        // however often it is tried. The earlier owner's numbers never become "current"; the only change is Failing.
         watch.ClientStarted();
         for (var i = 0; i < 5; i++)
         {
@@ -297,13 +335,15 @@ public sealed partial class CollectionStoreTests : IDisposable
 
         Assert.False(watch.Current.Confirmed);
         Assert.Equal(111, watch.Current.Dust);
-        Assert.Equal(1, events);
+        Assert.True(watch.Failing);
+        Assert.Equal(2, events);
 
         // A read of the running client is confirmed.
         watch.Apply(Sample(dust: 222, readAt: Noon.AddDays(1)), watch.Ticket(Noon.AddDays(1), inGame: false), Noon.AddDays(1));
         Assert.True(watch.Current.Confirmed);
         Assert.Equal(222, watch.Current.Dust);
-        Assert.Equal(2, events);
+        Assert.False(watch.Failing);
+        Assert.Equal(3, events);
         await watch.Saved.WaitAsync(TimeSpan.FromSeconds(30));
     }
 

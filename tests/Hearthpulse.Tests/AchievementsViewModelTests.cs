@@ -375,6 +375,29 @@ public sealed class AchievementsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void A_running_client_that_cannot_be_read_is_said_so_instead_of_a_promised_read()
+    {
+        var vm = Shown(null);
+        vm.Apply(LiveSnapshot.Empty with { HearthstoneRunning = true, Scene = "HUB" });
+
+        var waiting = vm.AchievementsEmptyGlyph;
+        vm.SetAchievements(null, readFailing: true);
+        Assert.Equal(Loc.T("Achievements.Empty.ReadFailing"), vm.AchievementsEmpty);
+        Assert.NotEqual(waiting, vm.AchievementsEmptyGlyph);
+
+        var book = Book(confirmed: false);
+        vm.SetAchievements(book, readFailing: true);
+        Assert.Equal(Loc.F("Achievements.Status.SavedReadFailing", Loc.F("Collection.When.Date", book.ReadAt.ToLocalTime())), vm.AchievementsStatusLine!.Text);
+
+        // The flag alone changes the line; with Hearthstone closed it says nothing.
+        vm.SetAchievements(book, readFailing: false);
+        Assert.Equal(Loc.F("Achievements.Status.SavedNotRead", Loc.F("Collection.When.Date", book.ReadAt.ToLocalTime())), vm.AchievementsStatusLine!.Text);
+        vm.SetAchievements(book, readFailing: true);
+        vm.Apply(LiveSnapshot.Empty with { Scene = "HUB" });
+        Assert.Equal(Loc.F("Achievements.Status.Saved", Loc.F("Collection.When.Date", book.ReadAt.ToLocalTime())), vm.AchievementsStatusLine!.Text);
+    }
+
+    [Fact]
     public void A_book_read_now_says_when_and_carries_no_mark()
     {
         var vm = Shown(Book());
