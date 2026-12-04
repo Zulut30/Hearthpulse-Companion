@@ -4,9 +4,9 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// Panels that repeat what the game already shows went off by default in 0.16.0: the turn timers, the end-of-game toast
-/// and the Battlegrounds lobby list. A settings file stores every switch, so the new defaults reach an existing install
-/// only through the one-time migration (<see cref="AppSettings.OverlayDefaultsVersion"/>); a switch the player turns back
-/// on afterwards stays on.
+/// and the Battlegrounds lobby list (version 1); a card in hand shows its pool on any hover, not only with Ctrl (version 2,
+/// 2026-12-04). A settings file stores every switch, so the new defaults reach an existing install only through the
+/// one-time migration (<see cref="AppSettings.OverlayDefaultsVersion"/>); a switch the player sets back afterwards stays.
 /// </summary>
 public sealed class OverlayDefaultsMigrationTests
 {
@@ -21,7 +21,7 @@ public sealed class OverlayDefaultsMigrationTests
         try
         {
             var loaded = AppSettings.Load(path);
-            Assert.Equal((false, false, false, 1), (loaded.ShowTurnTimer, loaded.ShowGameToasts, loaded.ShowLobbyPanel, loaded.OverlayDefaultsVersion));
+            Assert.Equal((false, false, false, 2), (loaded.ShowTurnTimer, loaded.ShowGameToasts, loaded.ShowLobbyPanel, loaded.OverlayDefaultsVersion));
         }
         finally
         {
@@ -38,11 +38,11 @@ public sealed class OverlayDefaultsMigrationTests
             """);
 
         Assert.Equal((false, false, false), (settings.ShowTurnTimer, settings.ShowGameToasts, settings.ShowLobbyPanel));
-        Assert.Equal(1, settings.OverlayDefaultsVersion);
+        Assert.Equal(2, settings.OverlayDefaultsVersion);
         // Only those three: the player's other switches stay as they were.
         Assert.True(settings.ShowDeckTracker);
         Assert.True(settings.ShowSessionPanel);
-        Assert.Contains("\"OverlayDefaultsVersion\": 1", settings.ToJson(), StringComparison.Ordinal);
+        Assert.Contains("\"OverlayDefaultsVersion\": 2", settings.ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class OverlayDefaultsMigrationTests
 
         var again = AppSettings.FromJson(migrated.ToJson());
 
-        Assert.Equal((true, true, false, 1), (again.ShowTurnTimer, again.ShowGameToasts, again.ShowLobbyPanel, again.OverlayDefaultsVersion));
+        Assert.Equal((true, true, false, 2), (again.ShowTurnTimer, again.ShowGameToasts, again.ShowLobbyPanel, again.OverlayDefaultsVersion));
     }
 
     [Fact]
@@ -63,5 +63,49 @@ public sealed class OverlayDefaultsMigrationTests
         var settings = AppSettings.FromJson("""{ "OverlayDefaultsVersion": 1, "ShowTurnTimer": true, "ShowGameToasts": true, "ShowLobbyPanel": true }""");
 
         Assert.Equal((true, true, true), (settings.ShowTurnTimer, settings.ShowGameToasts, settings.ShowLobbyPanel));
+    }
+
+    [Fact]
+    public void A_new_install_shows_a_hand_cards_pool_on_any_hover()
+    {
+        Assert.Equal(CardPoolHover.Always, new AppSettings().CardPoolHover);
+        Assert.Equal(CardPoolHover.Always, AppSettings.FromJson("{}").CardPoolHover);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void An_older_files_ctrl_becomes_always_once_and_a_later_ctrl_stays(int version)
+    {
+        var migrated = AppSettings.FromJson($$"""{ "OverlayDefaultsVersion": {{version}}, "CardPoolHover": "Ctrl", "ShowDeckTracker": true }""");
+
+        Assert.Equal((CardPoolHover.Always, 2), (migrated.CardPoolHover, migrated.OverlayDefaultsVersion));
+        Assert.True(migrated.ShowDeckTracker);
+
+        // The player picks "With Ctrl" again: the next start keeps it.
+        migrated.CardPoolHover = CardPoolHover.Ctrl;
+        var again = AppSettings.FromJson(migrated.ToJson());
+        Assert.Equal((CardPoolHover.Ctrl, 2), (again.CardPoolHover, again.OverlayDefaultsVersion));
+    }
+
+    [Fact]
+    public void Version_one_keeps_its_panels_while_ctrl_moves_to_always()
+    {
+        var settings = AppSettings.FromJson("""{ "OverlayDefaultsVersion": 1, "CardPoolHover": "Ctrl", "ShowTurnTimer": true, "ShowGameToasts": true, "ShowLobbyPanel": true }""");
+
+        Assert.Equal((true, true, true), (settings.ShowTurnTimer, settings.ShowGameToasts, settings.ShowLobbyPanel));
+        Assert.Equal(CardPoolHover.Always, settings.CardPoolHover);
+    }
+
+    [Theory]
+    [InlineData(0, "Off", CardPoolHover.Off)]
+    [InlineData(1, "Off", CardPoolHover.Off)]
+    [InlineData(1, "Always", CardPoolHover.Always)]
+    [InlineData(2, "Ctrl", CardPoolHover.Ctrl)]
+    public void Off_and_a_migrated_files_choice_stay(int version, string stored, CardPoolHover expected)
+    {
+        var settings = AppSettings.FromJson($$"""{ "OverlayDefaultsVersion": {{version}}, "CardPoolHover": "{{stored}}" }""");
+
+        Assert.Equal(expected, settings.CardPoolHover);
     }
 }

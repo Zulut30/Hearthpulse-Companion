@@ -33,7 +33,7 @@ public enum CardPoolHover
     /// <summary>Only while Ctrl is held over the card; the card under the mouse is read from the game only then.</summary>
     Ctrl,
 
-    /// <summary>On any hover over a card in hand.</summary>
+    /// <summary>On any hover over a card in hand (the default).</summary>
     Always,
 
     /// <summary>Never; the card under the mouse is not read.</summary>
@@ -127,8 +127,11 @@ public sealed partial class AppSettings
     /// </summary>
     public bool ShowCardPool { get; set; } = true;
 
-    /// <summary>When a card in hand shows its pool: with Ctrl held (the default), on any hover, or never.</summary>
-    public CardPoolHover CardPoolHover { get; set; } = CardPoolHover.Ctrl;
+    /// <summary>
+    /// When a card in hand shows its pool: on any hover (the default), with Ctrl held, or never. Files from before the
+    /// "Always" default hold "Ctrl"; <see cref="OverlayDefaultsVersion"/> moves them over once.
+    /// </summary>
+    public CardPoolHover CardPoolHover { get; set; } = CardPoolHover.Always;
 
     /// <summary>The player's own Discover shows its pool beside the options by itself.</summary>
     public bool CardPoolOnDiscover { get; set; } = true;
@@ -455,14 +458,17 @@ public sealed partial class AppSettings
     private const int CurrentLeaderboardGeometry = 2;
 
     /// <summary>
-    /// Bumped when overlay panels are turned off by default. A settings file stores every switch, so a new default never
-    /// reaches an existing install by itself: <see cref="Migrate"/> applies it once (absent from older files, so 0), and a
-    /// switch the player turns back on afterwards stays on.
+    /// Bumped when an overlay default changes. A settings file stores every switch, so a new default never reaches an
+    /// existing install by itself: <see cref="Migrate"/> applies each step once (absent from older files, so 0), and a
+    /// switch the player sets back afterwards stays as set.
     /// </summary>
     public int OverlayDefaultsVersion { get; set; }
 
-    /// <summary>1: the turn timers, the end-of-game toast and the Battlegrounds lobby list went off by default (0.16.0).</summary>
-    private const int CurrentOverlayDefaults = 1;
+    /// <summary>
+    /// 1: the turn timers, the end-of-game toast and the Battlegrounds lobby list went off by default (0.16.0).
+    /// 2: a card in hand shows its pool on any hover, not only with Ctrl (<see cref="CardPoolHover"/>).
+    /// </summary>
+    private const int CurrentOverlayDefaults = 2;
 
     /// <summary>
     /// Bumped when the overlay density presets take in new panels (<see cref="OverlayDensity.CompactPanels"/>), so a

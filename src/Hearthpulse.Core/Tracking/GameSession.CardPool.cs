@@ -30,7 +30,7 @@ public sealed partial class GameSession
     private Cards.DeckDefinition? _wikiPrefetched;
     private (CardPoolCatalog Catalog, Cards.CardDb Cards, Constructed.ConstructedMeta? Meta)? _cardPoolInputs;
     private volatile bool _cardPoolEnabled = true;
-    private volatile CardPoolHover _cardPoolHover = CardPoolHover.Ctrl;
+    private volatile CardPoolHover _cardPoolHover = CardPoolHover.Always;
     private volatile bool _cardPoolControl;
     private volatile bool _cardPoolHoverPossible;
     private Thread? _hoverThread;

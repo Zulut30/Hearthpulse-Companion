@@ -3,8 +3,8 @@
 For a card that Discovers, creates random cards or Excavates, the overlay shows the pool the cards come from in a
 compact panel (300 units wide): the card's name, the pool's size and classes, the most played pool cards as tracker rows
 (every card of a pool of 12 or fewer) and an "All cards · N" button that opens the pool browser with every card. A card
-in hand shows it at the panel's own spot, only while Ctrl is held by default; the player's own Discover shows it beside
-the options by itself. Everything is built from game data and card text; no code of other trackers was used. The idea
+in hand shows it at the panel's own spot on any hover by default (or only while Ctrl is held, if the player chooses);
+the player's own Discover shows it beside the options by itself. Everything is built from game data and card text; no code of other trackers was used. The idea
 of a pool panel with a list of options is known from HDT's Outfinder; the layout here follows the spec this project was
 given.
 
@@ -204,7 +204,7 @@ hides everything and reads nothing):
 
 | Setting | `AppSettings` | Default | A card in hand |
 |---|---|---|---|
-| "When you point at a card in hand": With Ctrl · Always · Off | `CardPoolHover` (`Ctrl`, `Always`, `Off`) | `Ctrl` | Ctrl: only while Ctrl is held over it; Always: on any hover; Off: never |
+| "When you point at a card in hand": With Ctrl · Always · Off | `CardPoolHover` (`Ctrl`, `Always`, `Off`) | `Always` (since 2026-12-04; `OverlayDefaultsVersion` 2 moves a stored `Ctrl` over once) | Ctrl: only while Ctrl is held over it; Always: on any hover; Off: never |
 | "During a Discover" | `CardPoolOnDiscover` | on | - |
 
 Both rows are disabled (the choice row dimmed) while "Card pool" is off. With "Read data from the game client" off
@@ -533,7 +533,7 @@ all is the hover mode's ("When the panel shows"): with Ctrl, only while Ctrl is 
   `CardPoolPopupTests` (both compiled view models: Ctrl, the 150 ms and 300 ms lingers, the pointer on the panel, the
   Discover popup not held, "All cards" and small pools, the header, Excavate, the browser; the WPF panel's layout and
   its one interactive button), `LocBindingTests.CardPool` (the Avalonia panel and Settings rows), `AppSettingsTests`
-  (an old file reads as Ctrl and on), `SessionSettingsTests`, `CardPoolHoverTests`, `CardPoolTests`.
+  (an old file reads as Always and on), `SessionSettingsTests`, `CardPoolHoverTests`, `CardPoolTests`.
 - **Render**: `overlay-card-pool*` in both apps (the Discover popup with and without the pick hint and at overlay scale
   0.8; a hand card's pool at the panel's own spot on 16:9, 16:10 and 4:3; a large pool; rune sections; a small pool; an
   Excavate treasure; N'Zoth's list and its row's preview; the browser).

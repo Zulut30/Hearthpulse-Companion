@@ -34,7 +34,7 @@ public sealed class CardPoolSettingsContractTests
         var group = Named<StackPanel>("TrackerPanelSwitches");
         Assert.All(new FrameworkElement[] { pool, row, discover, note }, e => Assert.Contains(group, Ancestors(e)));
         Assert.Equal(Loc.T("Settings.Tracker.CardPoolTip"), pool.ToolTip);
-        Assert.True(Named<RadioButton>("CardPoolHoverCtrlOption").IsChecked);
+        Assert.True(Named<RadioButton>("CardPoolHoverAlwaysOption").IsChecked);
         Assert.Equal((true, true, true), (row.IsEnabled, discover.IsEnabled, discover.IsChecked == true));
         Assert.Equal(Visibility.Collapsed, note.Visibility);
         // Two "Off" segments on one tab: the pool's says which row it belongs to.
@@ -43,8 +43,8 @@ public sealed class CardPoolSettingsContractTests
         Assert.StartsWith(Loc.T("Settings.Tracker.CardPoolHover.Off"), AutomationProperties.GetName(off), StringComparison.Ordinal);
         Assert.NotEqual(AutomationProperties.GetName(off), Named<RadioButton>("PickHintsOffOption").Content);
 
-        Named<RadioButton>("CardPoolHoverAlwaysOption").IsChecked = true;
-        Assert.Equal(CardPoolHover.Always, settings.CardPoolHover);
+        Named<RadioButton>("CardPoolHoverCtrlOption").IsChecked = true;
+        Assert.Equal(CardPoolHover.Ctrl, settings.CardPoolHover);
         discover.IsChecked = false;
         Assert.False(settings.CardPoolOnDiscover);
 
