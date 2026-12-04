@@ -27,7 +27,7 @@ public sealed class AppSettingsTests : IDisposable
         var settings = new AppSettings
         {
             PickHints = hints,
-            CardPoolHover = CardPoolHover.Always,
+            CardPoolHover = CardPoolHover.Ctrl,
             ShowHeroPick = true,
             Locale = "ruRU",
             Language = "ru",
@@ -71,7 +71,7 @@ public sealed class AppSettingsTests : IDisposable
             StreamWindows = { ["session"] = new() { X = -20, Y = 30, Width = 400, Height = 500 } },
             TrackedAchievements = [12, 7],
             LeaderboardGeometryVersion = 2,
-            OverlayDefaultsVersion = 2,
+            OverlayDefaultsVersion = 3,
             OverlayDensityVersion = 1,
             PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"],
             BgHubTab = "Strategies",
@@ -118,7 +118,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         var json = $$$"""
             {"PickHints":{{{hints}}},"PanelLooks":{"deck":{"Compact":true}},"PanelLooks":{},
-             "SettingsTab":"Tracker","SettingsTab":"Data","LeaderboardGeometryVersion":2,"OverlayDefaultsVersion":2,
+             "SettingsTab":"Tracker","SettingsTab":"Data","LeaderboardGeometryVersion":2,"OverlayDefaultsVersion":3,
              "OverlayDensityVersion":1,"ClientLocale":{"ignored":true},"unknown":[1,{"nested":true}]}
             """;
         var reference = JsonSerializer.Deserialize<AppSettings>(json, ReflectionJson);
@@ -176,24 +176,24 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     /// <summary>
-    /// TASK-2026-11-26 AC4: a file written before the card pool's hover modes has neither key: the pool shows with Ctrl
-    /// and on a Discover, as for a new install; the player's choice is kept, and a value from another version falls back
-    /// to Ctrl without touching the rest of the file.
+    /// TASK-2026-11-26 AC4: a file written before the card pool's hover modes has neither key: the pool shows on any hover
+    /// and on a Discover, as for a new install (the "Always" default, 2026-12-04); the player's choice is kept, and a value
+    /// from another version falls back to the default without touching the rest of the file.
     /// </summary>
     [Fact]
-    public void An_old_settings_file_shows_the_card_pool_with_ctrl_and_on_a_discover()
+    public void An_old_settings_file_shows_the_card_pool_on_hover_and_on_a_discover()
     {
         var old = AppSettings.FromJson("""{"ShowCardPool":true,"PickHints":"StatsOnly","OverlayScale":1.2}""");
-        Assert.Equal((true, CardPoolHover.Ctrl, true), (old.ShowCardPool, old.CardPoolHover, old.CardPoolOnDiscover));
-        Assert.Equal((CardPoolHover.Ctrl, true), (new AppSettings().CardPoolHover, new AppSettings().CardPoolOnDiscover));
+        Assert.Equal((true, CardPoolHover.Always, true), (old.ShowCardPool, old.CardPoolHover, old.CardPoolOnDiscover));
+        Assert.Equal((CardPoolHover.Always, true), (new AppSettings().CardPoolHover, new AppSettings().CardPoolOnDiscover));
 
         var saved = AppSettings.FromJson(new AppSettings { CardPoolHover = CardPoolHover.Off, CardPoolOnDiscover = false }.ToJson());
         Assert.Equal((CardPoolHover.Off, false), (saved.CardPoolHover, saved.CardPoolOnDiscover));
-        Assert.Equal(CardPoolHover.Ctrl, AppSettings.FromJson("""{"CardPoolHover":7}""").CardPoolHover);
+        Assert.Equal(CardPoolHover.Always, AppSettings.FromJson("""{"CardPoolHover":7,"OverlayDefaultsVersion":2}""").CardPoolHover);
 
         File.WriteAllText(FilePath, """{"CardPoolHover":"Shift","ShowCardPool":false,"OverlayScale":1.2}""");
         var salvaged = AppSettings.Load(FilePath);
-        Assert.Equal((CardPoolHover.Ctrl, false, 1.2), (salvaged.CardPoolHover, salvaged.ShowCardPool, salvaged.OverlayScale));
+        Assert.Equal((CardPoolHover.Always, false, 1.2), (salvaged.CardPoolHover, salvaged.ShowCardPool, salvaged.OverlayScale));
 
         // Settings' radio buttons: checking one sets the mode, the unchecked one's false is ignored.
         var radios = new AppSettings { CardPoolHoverAlways = true };
@@ -255,7 +255,7 @@ public sealed class AppSettingsTests : IDisposable
              "Panels":{"bgbar":{"X":0.1,"Y":0.1,"Scale":1},"bg-hub":{"X":0.8,"Y":0.2,"Scale":1},"bg-lobby":{"X":0.8,"Y":0.1,"Scale":1},
                        "bg-timewarp-pool":{"X":0,"Y":0.6,"Scale":1},"deck":{"X":0.9,"Y":0.1,"Scale":1}}}
             """);
-        Assert.Equal((string.Empty, true, 2), (old.BgHubTab, old.ShowBgLobbyPanel, old.OverlayDefaultsVersion));
+        Assert.Equal((string.Empty, true, 3), (old.BgHubTab, old.ShowBgLobbyPanel, old.OverlayDefaultsVersion));
         Assert.Equal(["deck"], old.Panels.Keys);
         // Version 1's own defaults are not applied again.
         Assert.True(old.ShowTurnTimer);

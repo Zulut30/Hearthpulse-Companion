@@ -16,7 +16,7 @@ namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
 /// TASK-2026-11-26 AC4 in both compiled view models: a card in hand shows its pool at the panel's own spot only as the
-/// hover mode says (with Ctrl held by default, always, or never) and goes a moment after nothing keeps it; the player's
+/// hover mode says (with Ctrl held - the mode most cases here drive - always, or never) and goes a moment after nothing keeps it; the player's
 /// own Discover shows its pool beside the options and it goes with the pick, or only its pick hint when the catalog
 /// cannot answer the pool; "All cards" opens the browser, but not from a popup lying over the options; the panel's
 /// content (P-1..P-14). The WPF panel is laid out in a hidden window, nothing on screen.
@@ -640,7 +640,7 @@ public sealed class CardPoolPopupTests
 
     private static IEnumerable<Model> Models(AppSettings? settings = null)
     {
-        var wpfSettings = settings ?? new AppSettings();
+        var wpfSettings = settings ?? new AppSettings { CardPoolHover = CardPoolHover.Ctrl };
         var wpf = new OverlayViewModel();
         var a = new Model
         {
@@ -670,7 +670,7 @@ public sealed class CardPoolPopupTests
         wpf.PropertyChanged += (_, e) => a.Changes.Add(e.PropertyName ?? string.Empty);
         yield return a;
 
-        var avaSettings = settings ?? new AppSettings();
+        var avaSettings = settings ?? new AppSettings { CardPoolHover = CardPoolHover.Ctrl };
         var ava = new AvaOverlay();
         var b = new Model
         {

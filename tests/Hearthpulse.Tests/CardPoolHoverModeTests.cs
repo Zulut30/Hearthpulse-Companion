@@ -12,7 +12,7 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// TASK-2026-11-26 AC4: a card in hand shows its pool as the hover mode says, and the card under the mouse is read from
-/// the game only then - with Ctrl (the default) only while Ctrl is held, always, or never; never with the pool off or
+/// the game only then - always (the default), with Ctrl only while Ctrl is held, or never; never with the pool off or
 /// outside Ranked, Casual and Friendly; the player's own Discover shows its pool beside the options unless its switch is
 /// off. A fake reader stands in for game memory.
 /// </summary>
@@ -138,10 +138,9 @@ public sealed class CardPoolHoverModeTests : IDisposable
     [Fact]
     public void Without_ctrl_the_card_under_the_mouse_is_not_read_and_no_pool_shows()
     {
-        StartGame(new AppSettings(), "GEN_A", "PLAIN");
+        StartGame(new AppSettings { CardPoolHover = CardPoolHover.Ctrl }, "GEN_A", "PLAIN");
         _underMouse = "GEN_A";
 
-        Assert.Equal(CardPoolHover.Ctrl, new AppSettings().CardPoolHover);
         Assert.False(_session.HoverReadsWanted);
         Assert.False(_session.ReadHover());
         Publish();
@@ -154,7 +153,7 @@ public sealed class CardPoolHoverModeTests : IDisposable
     [Fact]
     public void With_ctrl_held_the_hovered_cards_pool_shows_at_the_panels_own_spot_and_goes_when_ctrl_is_let_go()
     {
-        StartGame(new AppSettings(), "GEN_A", "PLAIN");
+        StartGame(new AppSettings { CardPoolHover = CardPoolHover.Ctrl }, "GEN_A", "PLAIN");
         _underMouse = "GEN_A";
 
         _session.SetCardPoolControl(true);
@@ -239,7 +238,7 @@ public sealed class CardPoolHoverModeTests : IDisposable
     [Fact]
     public void With_reading_the_client_off_ctrl_over_a_card_reads_nothing()
     {
-        StartGame(new AppSettings { ReadGameMemory = false }, "GEN_A");
+        StartGame(new AppSettings { CardPoolHover = CardPoolHover.Ctrl, ReadGameMemory = false }, "GEN_A");
         _underMouse = "GEN_A";
 
         _session.SetCardPoolControl(true);
@@ -250,7 +249,7 @@ public sealed class CardPoolHoverModeTests : IDisposable
         Assert.Null(View.CardPool);
 
         // Reading on again: Ctrl over the card reads it and its pool shows.
-        _session.ApplySettings(new AppSettings());
+        _session.ApplySettings(new AppSettings { CardPoolHover = CardPoolHover.Ctrl });
         Publish();
         Assert.True(_session.HoverReadsWanted);
         Assert.True(_session.ReadHover());
@@ -303,7 +302,7 @@ public sealed class CardPoolHoverModeTests : IDisposable
     [Fact]
     public void A_card_with_only_a_this_game_list_is_read_with_ctrl_held_and_shows_its_list()
     {
-        StartGame(new AppSettings(), "LIST", "PLAIN");
+        StartGame(new AppSettings { CardPoolHover = CardPoolHover.Ctrl }, "LIST", "PLAIN");
         _underMouse = "LIST";
 
         Assert.False(_session.ReadHover());
@@ -327,7 +326,7 @@ public sealed class CardPoolHoverModeTests : IDisposable
     public void With_the_pool_off_or_in_arena_ctrl_over_a_card_reads_nothing(string gameType, bool showCardPool)
     {
         _gameType = gameType;
-        StartGame(new AppSettings { ShowCardPool = showCardPool }, "GEN_A", "LIST");
+        StartGame(new AppSettings { CardPoolHover = CardPoolHover.Ctrl, ShowCardPool = showCardPool }, "GEN_A", "LIST");
         _underMouse = "GEN_A";
 
         _session.SetCardPoolControl(true);
@@ -343,7 +342,7 @@ public sealed class CardPoolHoverModeTests : IDisposable
     }
 
     /// <summary>
-    /// m3: Ctrl reaches the session only through each host's subscription. Without it the default "with Ctrl" mode would
+    /// m3: Ctrl reaches the session only through each host's subscription. Without it the "with Ctrl" mode would
     /// quietly never read nor show, and the view-model and session tests would stay green.
     /// </summary>
     [Theory]

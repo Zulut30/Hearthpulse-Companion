@@ -159,16 +159,16 @@ public sealed partial class LocBindingTests
             Assert.NotEqual(Avalonia.Automation.AutomationProperties.GetName(off), Named<RadioButton>(view, "PickHintsOffOption").Content as string);
             Assert.Equal(Loc.T("Settings.Tracker.CardPoolTip"), ToolTip.GetTip(pool));
             Assert.DoesNotContain("right-click", Loc.T("Settings.Tracker.CardPoolTip"), StringComparison.OrdinalIgnoreCase);
-            Assert.True(Named<RadioButton>(view, "CardPoolHoverCtrlOption").IsChecked);
+            Assert.True(Named<RadioButton>(view, "CardPoolHoverAlwaysOption").IsChecked);
             Assert.True(discover.IsChecked);
             Assert.True(row.IsEnabled);
             Assert.True(discover.IsEnabled);
             // The card under the mouse comes from game memory (Windows): elsewhere the hover row is not shown.
             Assert.Equal(Core.Memory.HearthstoneMemory.IsSupported, Named<StackPanel>(view, "CardPoolHoverBlock").IsVisible);
 
-            Named<RadioButton>(view, "CardPoolHoverAlwaysOption").IsChecked = true;
+            Named<RadioButton>(view, "CardPoolHoverCtrlOption").IsChecked = true;
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(CardPoolHover.Always, settings.CardPoolHover);
+            Assert.Equal(CardPoolHover.Ctrl, settings.CardPoolHover);
             Named<RadioButton>(view, "CardPoolHoverOffOption").IsChecked = true;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(CardPoolHover.Off, settings.CardPoolHover);

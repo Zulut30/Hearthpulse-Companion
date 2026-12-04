@@ -26,7 +26,7 @@ public sealed partial class AppSettings
         }
 
         if (!Enum.IsDefined(PickHints)) PickHints = PickHints.StatsOnly;
-        if (!Enum.IsDefined(CardPoolHover)) CardPoolHover = CardPoolHover.Ctrl;
+        if (!Enum.IsDefined(CardPoolHover)) CardPoolHover = CardPoolHover.Always;
         TwitchDelaySeconds = Math.Clamp(TwitchDelaySeconds, 0, MaxTwitchDelaySeconds);
         OverlayScale = Bounded(OverlayScale, MinScale, MaxScale, 1);
         OverlayOpacity = Bounded(OverlayOpacity, 0.3, 1, 1);
@@ -139,7 +139,13 @@ public sealed partial class AppSettings
             Panels.Remove("bg-timewarp-pool");
         }
 
-        OverlayDefaultsVersion = CurrentOverlayDefaults;
+        // Version 3: a card in hand shows its pool on any hover; files from before hold the old default "Ctrl". "Off" stays.
+        if (OverlayDefaultsVersion < 3 && CardPoolHover == CardPoolHover.Ctrl)
+        {
+            CardPoolHover = CardPoolHover.Always;
+        }
+
+        OverlayDefaultsVersion = Math.Max(OverlayDefaultsVersion, CurrentOverlayDefaults);
 
         if (OverlayDensityVersion < OverlayDensity.Version)
         {

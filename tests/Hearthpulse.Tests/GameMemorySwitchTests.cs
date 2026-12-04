@@ -381,8 +381,8 @@ public sealed class GameMemorySwitchTests
         session.OnTick();
 
         Assert.NotNull(session.Current.Constructed);
-        // A card with a pool in your hand and Ctrl held (the card pool's default hover mode): its hover is read from the
-        // game where a reader exists (Windows).
+        // A card with a pool in your hand and Ctrl held (in the default "Always" mode Ctrl is not needed): its hover is read
+        // from the game where a reader exists (Windows).
         session.SetCardPoolControl(true);
         Assert.Equal(HearthstoneMemory.IsSupported, session.HoverReadsWanted);
 
