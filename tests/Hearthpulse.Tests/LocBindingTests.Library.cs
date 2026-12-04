@@ -47,7 +47,8 @@ public sealed partial class LocBindingTests
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
 
-                var minions = row.GetVisualDescendants().OfType<StackPanel>().Where(p => p.DataContext is LibraryMinion && p.Orientation == Avalonia.Layout.Orientation.Vertical && p.IsEffectivelyVisible).ToList();
+                // A minion is its token, the template's only panel (the rest of it is borders and text).
+                var minions = row.GetVisualDescendants().OfType<Panel>().Where(p => p.DataContext is LibraryMinion && p.IsEffectivelyVisible).ToList();
                 Assert.Equal(shown, minions.Count);
                 var pill = row.GetVisualDescendants().OfType<Border>().SingleOrDefault(b => b.DataContext is LibraryBoardView && b.Classes.Contains("pill"));
                 Assert.NotNull(pill);

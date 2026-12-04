@@ -60,7 +60,7 @@ public sealed class LibraryRowXamlTests
         foreach (var (width, shown, more) in new[] { (666.0, 7, string.Empty), (886.0, 7, string.Empty), (968.0, 7, string.Empty) })
         {
             Layout(row, width);
-            var minions = Descendants(row).OfType<StackPanel>().Where(p => p.DataContext is LibraryMinion && p.Orientation == Orientation.Vertical && Shown(p, row)).ToList();
+            var minions = Descendants(row).OfType<Grid>().Where(p => p.DataContext is LibraryMinion && Shown(p, row)).ToList();
             Assert.Equal(shown, minions.Count);
             var pill = Descendants(row).OfType<Border>().Single(b => b.DataContext is LibraryBoardView && b.ToolTip is not null);
             Assert.Equal(more.Length > 0, Shown(pill, row));

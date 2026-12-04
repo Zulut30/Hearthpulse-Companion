@@ -22,28 +22,27 @@
                         ToolTip.Tip="{Binding Tooltip}" />
             </DataTemplate>
 
-            <!-- A minion of the final board: its small oval portrait (golden: accent rim, taunt: thick rim, divine shield: outer
-                 ring) over its attack and health as badges in the game's gold and red, shortened from 1000 ("1,4k") so a
-                 big Battlegrounds board is never cut. 52 wide and 1 apart (LibrarySummary.MinionRoom); the tooltip has the
-                 exact stats. -->
+            <!-- A minion of the final board as a token, as on the game's board: its oval portrait (golden: accent rim, taunt:
+                 thick rim, divine shield: outer ring) with attack and health as round badges on its lower corners, cut from
+                 the art by a rim of the card's plate; shortened from 1000 ("1,4k") so a big Battlegrounds board is never cut.
+                 52 wide and 1 apart (LibrarySummary.MinionRoom); the tooltip has the exact stats. -->
             <DataTemplate x:Key="Minion" x:DataType="mt:LibraryMinion">
-                <StackPanel Width="52" Margin="0,0,1,0" Background="Transparent" ToolTip.Tip="{Binding Tooltip}" c:CardPreview.CardId="{Binding CardId}">
-                    <Panel Width="28" Height="34" HorizontalAlignment="Center">
-                        <Border CornerRadius="14" BorderBrush="{StaticResource Info}" BorderThickness="1.5" IsVisible="{Binding DivineShield}" />
-                        <Border Classes="oval" Classes.taunt="{Binding Taunt}" Classes.golden="{Binding Golden}" Width="26" Height="32" CornerRadius="13"
-                                ClipToBounds="True" Background="{StaticResource Surface4}" i:CardArt.Portrait="{Binding CardId}" />
-                    </Panel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,-8,0,0">
-                        <Border CornerRadius="{StaticResource RadiusSmall}" Padding="2,0" MinWidth="16" Height="14" Background="{StaticResource PoolStatAttackBar}">
-                            <TextBlock Text="{Binding Attack}" FontSize="{StaticResource FontSizeMicro}" FontWeight="Bold" Foreground="{StaticResource OnAccent}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <Border CornerRadius="{StaticResource RadiusSmall}" Padding="2,0" MinWidth="16" Height="14" Margin="2,0,0,0" Background="{StaticResource PoolStatHealthBar}">
-                            <TextBlock Text="{Binding Health}" FontSize="{StaticResource FontSizeMicro}" FontWeight="Bold" Foreground="{StaticResource Text}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                    </StackPanel>
-                </StackPanel>
+                <Panel Width="52" Height="48" Margin="0,0,1,0" Background="Transparent" ToolTip.Tip="{Binding Tooltip}" c:CardPreview.CardId="{Binding CardId}">
+                    <Border Width="36" Height="44" CornerRadius="18" HorizontalAlignment="Center" VerticalAlignment="Top" BorderBrush="{StaticResource Info}"
+                            BorderThickness="1.5" IsVisible="{Binding DivineShield}" />
+                    <Border Classes="oval" Classes.taunt="{Binding Taunt}" Classes.golden="{Binding Golden}" Width="32" Height="40" Margin="0,2,0,0" CornerRadius="16"
+                            HorizontalAlignment="Center" VerticalAlignment="Top" ClipToBounds="True" Background="{StaticResource Surface4}" i:CardArt.Portrait="{Binding CardId}" />
+                    <Border MinWidth="18" Height="18" CornerRadius="9" Padding="2,0" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                            Background="{StaticResource PoolStatAttackBar}" BorderBrush="{StaticResource Row}" BorderThickness="1.5">
+                        <TextBlock Text="{Binding Attack}" FontSize="{StaticResource FontSizeMicro}" FontWeight="Bold" Foreground="{StaticResource OnAccent}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <Border MinWidth="18" Height="18" CornerRadius="9" Padding="2,0" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                            Background="{StaticResource PoolStatHealthBar}" BorderBrush="{StaticResource Row}" BorderThickness="1.5">
+                        <TextBlock Text="{Binding Health}" FontSize="{StaticResource FontSizeMicro}" FontWeight="Bold" Foreground="{StaticResource Text}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </Panel>
             </DataTemplate>
 
             <ItemsPanelTemplate x:Key="RowPanel">
