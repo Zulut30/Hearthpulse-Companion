@@ -2,7 +2,6 @@
   "Deck.Unnamed": "Deck",
   "Deck.Back": "Your decks",
   "Deck.BackTip": "Back to your decks (Esc)",
-  "Deck.ArchetypeTip": "The meta archetype the main version matches, and its community win rate",
   "Deck.ClearFilterTip": "Show every game again",
   "Deck.Filter": "Only games vs {0} ({1})",
   "Deck.VersionCount": "{0} version|{0} versions",
@@ -12,7 +11,6 @@
 
   "Deck.Tile.WinRate": "Win rate",
   "Deck.WinRate.NoGames": "No games with this deck yet",
-  "Deck.WinRate.ScaleTip": "Red up to 47%, green from 53%. The scale runs from 30% to 70%.",
   "Deck.List.Title": "Deck list",
   "Deck.List.Curve": "Mana curve",
   "Deck.List.Note": "{0} cards · average cost {1}",

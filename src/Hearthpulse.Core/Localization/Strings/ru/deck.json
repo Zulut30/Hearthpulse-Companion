@@ -2,7 +2,6 @@
   "Deck.Unnamed": "Колода",
   "Deck.Back": "Ваши колоды",
   "Deck.BackTip": "Назад к вашим колодам (Esc)",
-  "Deck.ArchetypeTip": "Архетип меты, к которому относится основная версия, и его винрейт в сообществе",
   "Deck.ClearFilterTip": "Снова показать все игры",
   "Deck.Filter": "Только матчап: {0} ({1})",
   "Deck.VersionCount": "{0} версия|{0} версии|{0} версий",
@@ -12,7 +11,6 @@
 
   "Deck.Tile.WinRate": "Винрейт",
   "Deck.WinRate.NoGames": "С этой колодой ещё нет игр",
-  "Deck.WinRate.ScaleTip": "Красный — до 47 %, зелёный — от 53 %. Шкала идёт от 30 % до 70 %.",
   "Deck.List.Title": "Список карт",
   "Deck.List.Curve": "Кривая маны",
   "Deck.List.Note": "Карт: {0} · средняя стоимость {1}",

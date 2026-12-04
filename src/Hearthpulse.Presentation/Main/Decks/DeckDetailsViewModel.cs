@@ -46,16 +46,10 @@ public sealed partial class DeckDetailsViewModel : Observable
     private string _name = string.Empty;
     private string _editName = string.Empty;
     private string _heroCardId = string.Empty;
-    private IReadOnlyList<string> _facts = [];
-    private string _lastPlayed = string.Empty;
-    private string _winRateText = "—";
-    private string _winRecord = string.Empty;
-    private int _winSign;
-    private double _winScale = -1;
+    private string _subtitle = string.Empty;
     private IReadOnlyList<ManaCurveBar> _curve = [];
     private IReadOnlyList<DeckListRow> _deckList = [];
     private string _deckListNote = string.Empty;
-    private string _archetypeLine = string.Empty;
     private string _filterText = string.Empty;
     private IReadOnlyList<StatTile> _tiles = [];
     private IReadOnlyList<StatTile> _moreTiles = [];
@@ -218,33 +212,11 @@ public sealed partial class DeckDetailsViewModel : Observable
 
     public string HeroCardId { get => _heroCardId; private set => Set(ref _heroCardId, value); }
 
-    /// <summary>The header chips: class, format and "3 versions" when there are more than one.</summary>
-    public IReadOnlyList<string> Facts { get => _facts; private set => Set(ref _facts, value); }
-
-    /// <summary>"Last played 2 h ago".</summary>
-    public string LastPlayed { get => _lastPlayed; private set => Set(ref _lastPlayed, value); }
-
-    /// <summary>The big win rate of the header (the games shown, so a matchup filter applies), "—" without games.</summary>
-    public string WinRateText { get => _winRateText; private set => Set(ref _winRateText, value); }
-
-    /// <summary>"12–8 · 20 games" under the big win rate.</summary>
-    public string WinRecord { get => _winRecord; private set => Set(ref _winRecord, value); }
-
-    /// <summary>The big win rate's colour: +1 from 53 %, -1 up to 47 %, else 0.</summary>
-    public int WinSign { get => _winSign; private set => Set(ref _winSign, value); }
-
     /// <summary>
-    /// Where the win rate sits on the header scale, 0..1 over <see cref="ScaleLow"/>..<see cref="ScaleHigh"/> (clamped);
-    /// -1 without games (no marker).
+    /// The line under the name: "Standard · 3 versions · Blood DK · Last played 2 h ago"; the class leads only when the
+    /// name does not hold it.
     /// </summary>
-    public double WinScale { get => _winScale; private set { if (Set(ref _winScale, value)) { Raise(nameof(HasWinScale)); } } }
-
-    public bool HasWinScale => _winScale >= 0;
-
-    /// <summary>The header scale runs from 30 % to 70 %: a deck rarely leaves it, and 47–53 % sits in its middle.</summary>
-    public const double ScaleLow = 0.30;
-
-    public const double ScaleHigh = 0.70;
+    public string Subtitle { get => _subtitle; private set => Set(ref _subtitle, value); }
 
     /// <summary>The main version's mana curve, 0 to 7+.</summary>
     public IReadOnlyList<ManaCurveBar> Curve { get => _curve; private set => Set(ref _curve, value); }
@@ -255,13 +227,13 @@ public sealed partial class DeckDetailsViewModel : Observable
     /// <summary>"30 cards · average cost 3.4", empty without a list.</summary>
     public string DeckListNote { get => _deckListNote; private set => Set(ref _deckListNote, value); }
 
-    /// <summary>"Blood DK · 54% in the meta", empty when the deck matches no archetype.</summary>
-    public string ArchetypeLine { get => _archetypeLine; private set => Set(ref _archetypeLine, value); }
-
     /// <summary>"Only games vs Priest (6)" while a matchup is selected, else empty.</summary>
     public string FilterText { get => _filterText; private set => Set(ref _filterText, value); }
 
-    /// <summary>Games, average game and the win rate against the meta: with the banner's win rate, the page's four numbers.</summary>
+    /// <summary>
+    /// The header's key facts in one row: win rate (the games shown, so a matchup filter applies; green from 53 %, red
+    /// up to 47 %) with the record, games, average game and the win rate against the meta archetype.
+    /// </summary>
     public IReadOnlyList<StatTile> Tiles { get => _tiles; private set => Set(ref _tiles, value); }
 
     /// <summary>Going first and on the coin, under «Подробнее» with the charts.</summary>

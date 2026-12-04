@@ -5,8 +5,7 @@
              xmlns:c="using:Hearthpulse.UI.Controls"
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
              xmlns:d="using:Hearthpulse.UI.Main.Decks"
-             xmlns:m="using:Hearthpulse.UI.Main"
-             xmlns:sys="using:System">
+             xmlns:m="using:Hearthpulse.UI.Main">
     <!-- The deck page: one deck family. DataContext is MainViewModel.DeckPage. Colours are theme tokens only. -->
     <UserControl.Resources>
         <ResourceDictionary>
@@ -89,6 +88,16 @@
                     </Grid>
                 </Button>
             </DataTemplate>
+
+            <!-- A key fact of the header row, without a frame: label, value (green or red with its sign), a short caption -->
+            <DataTemplate x:Key="DeckFact" x:DataType="m:StatTile">
+                <StackPanel Margin="0,0,32,8" MaxWidth="240" ToolTip.Tip="{Binding Detail}">
+                    <TextBlock Text="{Binding Label}" Classes="label" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Value}" Classes="stat" FontSize="{StaticResource FontSizeHeadline}" Margin="0,2,0,0"
+                               Foreground="{Binding Sign, Converter={StaticResource SignBrush}, ConverterParameter=text}" />
+                    <TextBlock Text="{Binding Detail}" Classes="caption" TextWrapping="Wrap" />
+                </StackPanel>
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -135,29 +144,6 @@
         <Style Selector="Button.diffToggle:pointerover Border.diffChip TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Text}" />
         </Style>
-        <!-- Header: the big win rate in its colour; the win card drops under the name in compact -->
-        <Style Selector="TextBlock.bigWinRate">
-            <Setter Property="FontSize" Value="40" />
-        </Style>
-        <!-- Its column comes from a style, not the tag: a local Grid.Column would beat the compact style below and keep the
-             card in the Auto column, which then takes the name's width -->
-        <Style Selector="Border.deckWin">
-            <Setter Property="Grid.Column" Value="2" />
-        </Style>
-        <Style Selector="m|MainView.compact Border.deckWin">
-            <Setter Property="Grid.Row" Value="1" />
-            <Setter Property="Grid.Column" Value="0" />
-            <Setter Property="Grid.ColumnSpan" Value="3" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Margin" Value="0,12,0,0" />
-        </Style>
-        <Style Selector="UniformGrid.deckTiles">
-            <Setter Property="Rows" Value="1" />
-        </Style>
-        <Style Selector="m|MainView.compact UniformGrid.deckTiles">
-            <Setter Property="Rows" Value="0" />
-            <Setter Property="Columns" Value="2" />
-        </Style>
         <!-- Deck list: copies in gold (legendary star in its rarity colour); curve bars in gold, empty costs dimmed -->
         <Style Selector="TextBlock.copies">
             <Setter Property="Foreground" Value="{StaticResource Accent}" />
@@ -180,72 +166,32 @@
     </UserControl.Styles>
 
     <StackPanel>
-        <!-- Header: back, portrait, name, class/format/versions, meta archetype -->
+        <!-- Header: back; portrait, name, one line of facts about the deck, then its key numbers in one row -->
         <Button Classes="ghost" Command="{Binding Back}" HorizontalAlignment="Left" Margin="0,0,0,16" Padding="12,8" ToolTip.Tip="{i:Loc Deck.BackTip}">
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="&#xF004D;" Classes="icon" FontSize="{StaticResource FontSizeTitle}" Foreground="{StaticResource OnSecondaryContainer}" Margin="0,0,4,0" />
                 <TextBlock Text="{i:Loc Deck.Back}" VerticalAlignment="Center" />
             </StackPanel>
         </Button>
-        <!-- Portrait, name with class/format/versions chips and the archetype; the big win rate on its scale -->
-        <Grid Margin="0,0,0,16" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-            <Border Width="72" Height="72" CornerRadius="36" Background="{StaticResource Surface4}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="2"
-                    ClipToBounds="True" VerticalAlignment="Center" i:CardArt.Portrait="{Binding HeroCardId}" />
-            <StackPanel Grid.Column="1" Margin="16,0,16,0" VerticalAlignment="Center">
-                <DockPanel>
+        <Grid Margin="0,0,0,8" ColumnDefinitions="Auto,*">
+            <Border Width="56" Height="56" CornerRadius="28" Background="{StaticResource Surface4}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="2"
+                    ClipToBounds="True" VerticalAlignment="Top" i:CardArt.Portrait="{Binding HeroCardId}" />
+            <StackPanel Grid.Column="1" Margin="16,0,0,0">
+                <!-- Left-aligned, so the pencil follows the name; a long name wraps before it -->
+                <DockPanel HorizontalAlignment="Left">
                     <Button DockPanel.Dock="Right" Classes="icon" Content="&#xF03EB;" Margin="8,0,0,0" VerticalAlignment="Center" Click="OnRename"
                             ToolTip.Tip="{i:Loc Deck.Versions.Rename}" AutomationProperties.Name="{i:Loc Deck.Versions.Rename}" />
                     <TextBlock Text="{Binding Name}" Classes="display" FontSize="{StaticResource FontSizeDisplay}" TextWrapping="Wrap" />
                 </DockPanel>
-                <!-- Class, format, versions; then the meta archetype -->
-                <WrapPanel Margin="0,8,0,0">
-                    <ItemsControl ItemsSource="{Binding Facts}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="sys:String">
-                                <Border Classes="pill" Background="{StaticResource Surface4}" Padding="8,2" Margin="0,0,8,8">
-                                    <TextBlock Text="{Binding}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" />
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Border Classes="pill" Background="{StaticResource AccentContainer}" Padding="8,2" Margin="0,0,8,8"
-                            IsVisible="{Binding ArchetypeLine, Converter={StaticResource Truthy}}" ToolTip.Tip="{i:Loc Deck.ArchetypeTip}">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xF0639;" Classes="icon" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Accent}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding ArchetypeLine}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource OnAccentContainer}" VerticalAlignment="Center"
-                                       TextWrapping="Wrap" />
-                        </StackPanel>
-                    </Border>
-                </WrapPanel>
-                <TextBlock Text="{Binding LastPlayed}" Classes="caption" Margin="2,0,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Subtitle}" Classes="caption" TextWrapping="Wrap" Margin="0,2,0,0" />
+                <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource DeckFact}" Margin="0,16,0,0">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
             </StackPanel>
-
-            <!-- The big win rate (the games shown) and where it sits on the scale -->
-            <Border Classes="card tile deckWin" Padding="16,12,16,16" VerticalAlignment="Center" ToolTip.Tip="{i:Loc Deck.WinRate.ScaleTip}">
-                <StackPanel Width="200">
-                    <TextBlock Text="{i:Loc Deck.Tile.WinRate}" Classes="label" />
-                    <TextBlock Text="{Binding WinRateText}" Classes="stat bigWinRate" Margin="0,2,0,0"
-                               Foreground="{Binding WinSign, Converter={StaticResource SignBrush}, ConverterParameter=text}" />
-                    <TextBlock Text="{Binding WinRecord}" Classes="caption" TextTrimming="CharacterEllipsis" />
-                    <!-- 30-47 % red, 47-53 % neutral, 53-70 % green; the dot is the deck -->
-                    <Panel Height="14" Margin="0,8,0,0">
-                        <Grid Height="6" VerticalAlignment="Center" ColumnDefinitions="17*,6*,17*">
-                            <Border Background="{StaticResource Negative}" Opacity="0.8" CornerRadius="2,0,0,2" Margin="0,0,1,0" />
-                            <Border Grid.Column="1" Background="{StaticResource Outline}" />
-                            <Border Grid.Column="2" Background="{StaticResource Positive}" Opacity="0.8" CornerRadius="0,2,2,0" Margin="1,0,0,0" />
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" IsVisible="{Binding HasWinScale}">
-                            <Border Width="{Binding WinScale, Converter={StaticResource Fraction}, ConverterParameter=200}" />
-                            <Ellipse Width="14" Height="14" Margin="-8,0,0,0" Fill="{StaticResource Text}" Stroke="{StaticResource Bg}" StrokeThickness="2.5" />
-                        </StackPanel>
-                    </Panel>
-                </StackPanel>
-            </Border>
         </Grid>
 
         <!-- Matchup filter -->
@@ -258,22 +204,13 @@
             </StackPanel>
         </Border>
 
-        <!-- Header numbers -->
-        <ItemsControl ItemsSource="{Binding Tiles}" ItemTemplate="{StaticResource StatsTile}" Margin="0,0,-12,4">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <UniformGrid Classes="deckTiles" />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-        </ItemsControl>
-
         <!-- The rest of the summary, closed until asked for: going first / on the coin, win rate over time, results by length -->
         <ToggleButton Name="DeckMore" Classes="more" />
         <StackPanel IsVisible="{Binding #DeckMore.IsChecked}" i:Motion.RevealOnShow="True">
-            <ItemsControl ItemsSource="{Binding MoreTiles}" ItemTemplate="{StaticResource StatsTile}" Margin="0,0,-12,4">
+            <ItemsControl ItemsSource="{Binding MoreTiles}" ItemTemplate="{StaticResource DeckFact}" Margin="0,0,0,8">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <UniformGrid Classes="deckTiles" />
+                        <WrapPanel />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
