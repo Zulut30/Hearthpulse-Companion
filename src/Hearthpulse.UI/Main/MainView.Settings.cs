@@ -58,6 +58,8 @@ public partial class MainView
         {
             OverlaySwitch.IsChecked = _viewModel.Settings.OverlayEnabled;
             SettingsOverlay.OverlaySetting.IsChecked = _viewModel.Settings.OverlayEnabled;
+            // The panel tiles draw an on panel without the accent while the overlay is off.
+            _viewModel.RefreshPanelToggles();
             // The overlay's own lock button changes this one too.
             SettingsOverlay.PanelLockSetting.IsChecked = _viewModel.Settings.OverlayPanelsUnlocked;
         }
@@ -90,6 +92,7 @@ public partial class MainView
 
         _viewModel.Settings.OverlayEnabled = OverlaySwitch.IsChecked == true;
         SettingsOverlay.OverlaySetting.IsChecked = _viewModel.Settings.OverlayEnabled;
+        _viewModel.RefreshPanelToggles();
         SettingsChanged?.Invoke();
     }
 

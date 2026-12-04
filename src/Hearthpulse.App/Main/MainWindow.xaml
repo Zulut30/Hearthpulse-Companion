@@ -193,18 +193,96 @@
                     </ScrollViewer>
 
                 <StackPanel Grid.Row="1" Margin="0,0,0,16">
-                    <!-- The overlay (owner's pick B, 2026-11-05): its switch, the main panels as buttons and every panel in the ⋯ menu
-                         (the same settings as Settings -> Overlay / Tracker), arrange and streamer mode; the buttons wrap to a
-                         second line -->
+                    <!-- The overlay (owner's pick B, 2026-11-05; tiles 2026-12-04): its switch, the main panels as a row of tiles
+                         (the same settings as Settings -> Overlay / Tracker), then the card's actions under a rule: every panel in a
+                         menu, arrange and streamer mode. A tile on: the accent plate; off: only a faint glyph. With the overlay off an
+                         on tile loses the accent (the panel waits for the overlay) and still switches, to set panels up ahead. -->
                     <Border x:Name="OverlayCard" Margin="12,0,12,10" Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource GrooveEdge}" BorderThickness="1"
-                            CornerRadius="{StaticResource RadiusMedium}" Padding="10,8,8,6">
+                            CornerRadius="{StaticResource RadiusMedium}" Padding="8,8,8,6">
                         <Border.Resources>
+                            <Style x:Key="PanelTile" TargetType="ToggleButton">
+                                <Setter Property="Foreground" Value="{StaticResource Faint}" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderBrush" Value="Transparent" />
+                                <Setter Property="Height" Value="30" />
+                                <Setter Property="Margin" Value="2" />
+                                <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+                                <Setter Property="FontSize" Value="16" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingChip}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Grid>
+                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" />
+                                                <Border x:Name="State" Background="{StaticResource Hover}" CornerRadius="6" Opacity="0" />
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="State" Property="Opacity" Value="1" />
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="State" Property="Background" Value="{StaticResource Pressed}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                                    </Trigger>
+                                    <Trigger Property="IsChecked" Value="True">
+                                        <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                        <Setter Property="Background" Value="{StaticResource AccentSoft}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+                                    </Trigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsOn}" Value="True" />
+                                            <Condition Binding="{Binding OverlayOn}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                                        <Setter Property="Background" Value="{StaticResource Hover}" />
+                                        <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                            <!-- The card's actions: a glyph and a short label on a plain plate, lit under the pointer -->
+                            <Style x:Key="CardAction" TargetType="Button">
+                                <Setter Property="Foreground" Value="{StaticResource Muted}" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="Height" Value="30" />
+                                <Setter Property="Padding" Value="6,0,8,0" />
+                                <Setter Property="Cursor" Value="Hand" />
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingChip}" />
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid>
+                                                <Border x:Name="State" Background="{StaticResource Hover}" CornerRadius="6" Opacity="0" />
+                                                <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" />
+                                            </Grid>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="State" Property="Opacity" Value="1" />
+                                                    <Setter Property="Foreground" Value="{StaticResource Text}" />
+                                                </Trigger>
+                                                <Trigger Property="IsPressed" Value="True">
+                                                    <Setter TargetName="State" Property="Background" Value="{StaticResource Pressed}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                            <!-- Streamer mode: a round toggle, the glyph on a filled circle while it is on -->
                             <Style x:Key="PanelToggle" TargetType="ToggleButton">
                                 <Setter Property="Foreground" Value="{StaticResource Faint}" />
                                 <Setter Property="Background" Value="Transparent" />
                                 <Setter Property="Width" Value="30" />
                                 <Setter Property="Height" Value="30" />
-                                <Setter Property="Margin" Value="1,0" />
                                 <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
                                 <Setter Property="FontSize" Value="16" />
                                 <Setter Property="Cursor" Value="Hand" />
@@ -219,6 +297,7 @@
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsChecked" Value="True">
                                                     <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                                    <Setter Property="Background" Value="{StaticResource AccentSoft}" />
                                                 </Trigger>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="Bd" Property="Background" Value="{StaticResource Hover}" />
@@ -238,23 +317,36 @@
                         </Border.Resources>
                         <StackPanel>
                             <CheckBox x:Name="OverlaySwitch" Style="{StaticResource Switch}" Content="{i:Loc Main.Live.Overlay}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold"
-                                      IsChecked="{Binding Settings.OverlayEnabled, Mode=OneTime}" Click="OnOverlaySwitch" ToolTip="{i:Loc Main.Live.OverlayTip}" />
-                            <WrapPanel Margin="-2,6,0,0">
-                                <ItemsControl x:Name="QuickPanels" ItemsSource="{Binding QuickPanelToggles}" Focusable="False" VerticalAlignment="Center">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <ToggleButton Style="{StaticResource PanelToggle}" Content="{Binding Icon}" IsChecked="{Binding IsOn}" ToolTip="{Binding Tip}"
-                                                          AutomationProperties.Name="{Binding Name}" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <Button Style="{StaticResource IconButton}" Content="&#xF01D8;" Width="28" Height="28" FontSize="15" Margin="0"
-                                        Click="OnPanelsMenu" ToolTip="{i:Loc Main.Live.PanelsTip}" AutomationProperties.Name="{i:Loc Main.Live.Panels}">
+                                      Margin="2,0,0,0" IsChecked="{Binding Settings.OverlayEnabled, Mode=OneTime}" Click="OnOverlaySwitch" ToolTip="{i:Loc Main.Live.OverlayTip}" />
+                            <!-- One row of equal tiles across the card: the quick panels (six) never leave an orphan on a second line -->
+                            <ItemsControl x:Name="QuickPanels" ItemsSource="{Binding QuickPanelToggles}" Focusable="False" Margin="0,6,0,0"
+                                          AutomationProperties.Name="{i:Loc Main.Live.Panels}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="6" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <ToggleButton Style="{StaticResource PanelTile}" Content="{Binding Icon}" IsChecked="{Binding IsOn}" ToolTip="{Binding Tip}"
+                                                      AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Tip}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Border Height="1" Background="{StaticResource GrooveEdge}" Margin="2,6,2,4" />
+                            <Grid x:Name="OverlayActions">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button x:Name="PanelsMenuButton" Style="{StaticResource CardAction}" HorizontalAlignment="Left" Click="OnPanelsMenu"
+                                        ToolTip="{i:Loc Main.Live.PanelsTip}" AutomationProperties.Name="{i:Loc Main.Live.AllPanels}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xF0279;" Style="{StaticResource Icon}" FontSize="15"
+                                                   Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                        <TextBlock Text="{i:Loc Main.Live.AllPanels}" FontSize="{StaticResource FontSizeLabel}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
                                     <Button.ContextMenu>
                                         <ContextMenu ItemsSource="{Binding PanelToggles}">
                                             <ContextMenu.ItemContainerStyle>
@@ -281,23 +373,13 @@
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                 </Button>
-                                <Button Style="{StaticResource IconButton}" Content="&#xF01BE;" Width="28" Height="28" FontSize="15" Margin="0"
+                                <Button x:Name="ArrangeButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xF01BE;" Width="30" Height="30" FontSize="16"
                                         Click="OnArrangeOverlay" ToolTip="{i:Loc Main.Live.ArrangeTip}" AutomationProperties.Name="{i:Loc Main.Live.ArrangeTipShort}" />
                                 <!-- Streamer mode: on, the glyph sits on a filled circle so the state reads at a glance. Only here, the tray and
                                      Settings: never on the overlay or in the OBS windows. -->
-                                <ToggleButton x:Name="StreamerModeButton" Content="&#xF05E9;" IsChecked="{Binding StreamerMode}" ToolTip="{Binding StreamerModeTip}"
-                                              AutomationProperties.Name="{i:Loc Stream.Mode.Switch}" AutomationProperties.HelpText="{Binding StreamerModeTip}">
-                                    <ToggleButton.Style>
-                                        <Style TargetType="ToggleButton" BasedOn="{StaticResource PanelToggle}">
-                                            <Style.Triggers>
-                                                <Trigger Property="IsChecked" Value="True">
-                                                    <Setter Property="Background" Value="{StaticResource AccentSoft}" />
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ToggleButton.Style>
-                                </ToggleButton>
-                            </WrapPanel>
+                                <ToggleButton x:Name="StreamerModeButton" Grid.Column="2" Style="{StaticResource PanelToggle}" Content="&#xF05E9;" IsChecked="{Binding StreamerMode}"
+                                              ToolTip="{Binding StreamerModeTip}" AutomationProperties.Name="{i:Loc Stream.Mode.Switch}" AutomationProperties.HelpText="{Binding StreamerModeTip}" />
+                            </Grid>
                         </StackPanel>
                     </Border>
                     <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="{i:Loc Main.Nav.Settings}" Tag="{x:Static c:GameIcons.Settings}" GroupName="Nav" AutomationProperties.AcceleratorKey="Ctrl+8" Checked="OnNavigate"
