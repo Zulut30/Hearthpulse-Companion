@@ -83,7 +83,7 @@ public sealed record WrappedBattlegrounds(int Games, int Placed, int Firsts, int
 /// </summary>
 /// <param name="Previous">The totals of <see cref="WrappedPeriod.Previous"/>, for "+N against last month".</param>
 /// <param name="FavouriteClass">The class with the most games outside Battlegrounds and Mercenaries.</param>
-/// <param name="FavouriteDeck">The deck name with the most of those games (<see cref="DeckName.Display"/>).</param>
+/// <param name="FavouriteDeck">The deck name with the most of those games (<see cref="DeckName.Display"/>); a name the client gave after the class does not count (<see cref="FavouriteDecks.IsClassDefault"/>).</param>
 /// <param name="FavouriteHero">The Battlegrounds solo base hero picked most.</param>
 /// <param name="BestWinStreak">The most wins in a row outside Battlegrounds and Mercenaries.</param>
 /// <param name="LongestGame">The longest game of at most three hours (a longer one is a client left open).</param>
@@ -137,12 +137,7 @@ public static class Wrapped
             .ThenBy(m => m.Mode, StringComparer.Ordinal)
             .ToList();
         var favouriteClass = Top(constructed.Where(g => !string.IsNullOrEmpty(g.PlayerClass) && g.PlayerClass != "NEUTRAL"), g => g.PlayerClass);
-        var favouriteDeck = constructed.Where(g => !string.IsNullOrWhiteSpace(g.DeckName))
-            .GroupBy(g => (Name: g.DeckName!.Trim(), g.PlayerClass))
-            .OrderByDescending(g => g.Count())
-            .ThenBy(g => g.Key.Name, StringComparer.Ordinal)
-            .Select(g => ((string Name, string Class, int Games)?)(g.Key.Name, g.Key.PlayerClass, g.Count()))
-            .FirstOrDefault();
+        var favouriteDeck = FavouriteDecks.Of(constructed, byArchetype: false);
         var favouriteHero = Top(bgSolo.Where(g => !string.IsNullOrEmpty(g.HeroCardId)), g => hero(g.HeroCardId));
         var longest = all.Where(g => g.Duration > TimeSpan.Zero && g.Duration <= MaxGame)
             .OrderByDescending(g => g.Duration)
@@ -173,7 +168,7 @@ public static class Wrapped
             Totals(previous),
             modes,
             favouriteClass?.Key, favouriteClass?.Count ?? 0,
-            favouriteDeck is { } d ? DeckName.Display(d.Name) : null, favouriteDeck?.Class, favouriteDeck?.Games ?? 0,
+            favouriteDeck?.Name, favouriteDeck?.PlayerClass, favouriteDeck?.Games ?? 0,
             favouriteHero?.Key, favouriteHero?.Count ?? 0,
             SessionRecap.LongestWinStreak(constructed),
             longest,

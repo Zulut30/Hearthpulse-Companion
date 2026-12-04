@@ -98,9 +98,9 @@ public sealed class WrappedTests
     [Fact]
     public void A_deck_name_is_written_as_the_interface_writes_it()
     {
-        GameRecord[] games = [Game("Ranked", At(11, 2, 10), 20, deck: "Mage2"), Game("Ranked", At(11, 2, 11), 20, deck: "Mage2")];
+        GameRecord[] games = [Game("Ranked", At(11, 2, 10), 20, deck: "Pirates2"), Game("Ranked", At(11, 2, 11), 20, deck: "Pirates2")];
 
-        Assert.Equal(DeckName.Display("Mage2"), Wrapped.Build(games, November).FavouriteDeck);
+        Assert.Equal(DeckName.Display("Pirates2"), Wrapped.Build(games, November).FavouriteDeck);
     }
 
     [Fact]

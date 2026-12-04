@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Localization;
@@ -59,12 +60,17 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
             Assert.IsType<DeckCoverView>(deckWindow.Card);
 
-            var year = new YearCard("Hearthpulse 2026 in review", "sub", [new ShareStat("Games this year", "73")], "HERO_11", "BG_HERO", "CARD", "empty");
+            var year = new YearCard("Hearthpulse 2026 in review", "sub", "2026", "Year in review", new ShareStat("Games this year", "73"), [new ShareStat("Time played", "12 h")],
+                [new YearSection("Battlegrounds", "12 games", "BG_HERO", "Hero", "Favourite hero · 4 games", string.Empty, [new ShareStat("Top 4", "50%"), new ShareStat("Highest rating", "7,100")])], "empty");
             var yearWindow = new YearReviewWindow(new ShareViewModel(ShareKind.Year, year, "Year", "file", settings, null));
             windows.Add(yearWindow);
             Show(yearWindow);
             Dispatcher.UIThread.RunJobs();
             Assert.Contains(yearWindow.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Games this year");
+            // The section's portrait name and tiles show, the tiles in one row of two (no tile left alone on a row)
+            Assert.Contains(yearWindow.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Hero");
+            Assert.Contains(yearWindow.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Highest rating");
+            Assert.Contains(yearWindow.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>(), g => g.Columns == 2 && g.Rows == 1);
 
             var stamps = new TimestampsWindow(model.Timestamps());
             windows.Add(stamps);
