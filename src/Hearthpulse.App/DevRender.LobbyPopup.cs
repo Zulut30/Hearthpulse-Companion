@@ -77,7 +77,8 @@ public partial class App
             M("BG25_009", 9, 3, 4, "MEGA_WINDFURY") with { Golden = true }, M("BG26_175", 12, 12, 5, "STEALTH"), M("BG22_403", 20, 31, 6, "DIVINE_SHIELD"),
             M("BG25_034", 44, 52, 7, "REBORN") with { Golden = true },
         ];
-        yield return ("tiers", 5, With(5, o => o with { LastBoard = tiers }));
+        // A board of another turn: the popup of the same player and turn with as many minions is kept from the scene before.
+        yield return ("tiers", 5, With(5, o => o with { LastBoard = tiers, LastBoardTurn = o.LastBoardTurn - 1 }));
     }
 
     /// <summary>The popup cut from the saved frame at the frame's own pixels (what the player sees at that overlay scale), with a margin.</summary>

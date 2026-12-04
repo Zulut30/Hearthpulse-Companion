@@ -19,6 +19,9 @@ public sealed class MinionToken : Control
     private static readonly ImmutableSolidColorBrush Outline = new(Color.FromRgb(0x05, 0x05, 0x08));
     private static readonly IPen NumberPen = new ImmutablePen(Outline, TokenGeometry.NumberOutline, lineJoin: PenLineJoin.Round);
 
+    /// <summary>The numbers drawn so far, built once: a hover redraws seven tokens on the UI thread.</summary>
+    private static readonly Dictionary<(FontFamily Family, string Text), Geometry?> Numbers = [];
+
     static MinionToken()
     {
         AffectsRender<MinionToken>(MinionProperty);
@@ -99,28 +102,52 @@ public sealed class MinionToken : Control
             context.DrawGeometry(null, new Pen(air, 3.2, lineJoin: PenLineJoin.Round), wind);
         }
 
-        context.DrawGeometry(air, new Pen(edge, 1.2, lineJoin: PenLineJoin.Round), wind);
+        // Air, not a blade: a little of the portrait shows through, the edge thin.
+        using (context.PushOpacity(0.8))
+        {
+            context.DrawGeometry(air, new Pen(edge, 0.8, lineJoin: PenLineJoin.Round), wind);
+        }
     }
 
     private void DrawNumber(DrawingContext context, string text, (double X, double Y) centre)
     {
         var family = Find<FontFamily>("DisplayFont") ?? FontFamily.Default;
-        var number = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(family, FontStyle.Normal, FontWeight.ExtraBold), TokenGeometry.NumberSize(text), Brushes.White);
-        if (number.BuildGeometry(default) is not { } glyphs || glyphs.Bounds is { Width: <= 0 })
+        if (!Numbers.TryGetValue((family, text), out var glyphs))
+        {
+            if (Numbers.Count >= 512)
+            {
+                Numbers.Clear();
+            }
+
+            glyphs = Numbers[(family, text)] = Number(family, text);
+        }
+
+        if (glyphs is null)
         {
             return;
         }
 
-        // Centred on the glyphs themselves, not the line box, as the game centres its digits in the gem.
-        var bounds = glyphs.Bounds;
-        var scale = Math.Min(1, TokenGeometry.NumberMaxWidth / bounds.Width);
-        var place = Matrix.CreateTranslation(-bounds.Center.X, -bounds.Center.Y) * Matrix.CreateScale(scale, scale) * Matrix.CreateTranslation(centre.X, centre.Y);
-        using (context.PushTransform(place))
+        using (context.PushTransform(Matrix.CreateTranslation(centre.X, centre.Y)))
         {
             // Stroke first, then fill on top, so the outline sits outside the glyph instead of eating into it.
             context.DrawGeometry(null, NumberPen, glyphs);
             context.DrawGeometry(Brushes.White, null, glyphs);
         }
+    }
+
+    /// <summary>A number's outline centred on the origin: centred on the glyphs, not the line box, as the game centres its digits.</summary>
+    private static Geometry? Number(FontFamily family, string text)
+    {
+        var number = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(family, FontStyle.Normal, FontWeight.ExtraBold), TokenGeometry.NumberSize(text), Brushes.White);
+        if (number.BuildGeometry(default) is not { Bounds.Width: > 0 } glyphs)
+        {
+            return null;
+        }
+
+        var bounds = glyphs.Bounds;
+        var scale = Math.Min(1, TokenGeometry.NumberMaxWidth / bounds.Width);
+        glyphs.Transform = new MatrixTransform(Matrix.CreateTranslation(-bounds.Center.X, -bounds.Center.Y) * Matrix.CreateScale(scale, scale));
+        return glyphs;
     }
 }

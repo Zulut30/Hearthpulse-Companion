@@ -20,6 +20,9 @@ public sealed class MinionToken : FrameworkElement
     private static readonly Brush Outline = Frozen(new SolidColorBrush(Color.FromRgb(0x05, 0x05, 0x08)));
     private static readonly Pen NumberPen = Frozen(new Pen(Outline, TokenGeometry.NumberOutline) { LineJoin = PenLineJoin.Round });
 
+    /// <summary>The numbers drawn so far, built once: a hover redraws seven tokens on the UI thread.</summary>
+    private static readonly Dictionary<(FontFamily Family, string Text), Geometry> Numbers = [];
+
     public MinionToken()
     {
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
@@ -92,33 +95,68 @@ public sealed class MinionToken : FrameworkElement
         dc.PushOpacity(0.35);
         dc.DrawGeometry(null, new Pen(air, 3.2) { LineJoin = PenLineJoin.Round }, wind);
         dc.Pop();
-        dc.DrawGeometry(air, new Pen(edge, 1.2) { LineJoin = PenLineJoin.Round }, wind);
+        // Air, not a blade: a little of the portrait shows through, the edge thin.
+        dc.PushOpacity(0.8);
+        dc.DrawGeometry(air, new Pen(edge, 0.8) { LineJoin = PenLineJoin.Round }, wind);
+        dc.Pop();
+    }
+
+    /// <summary>
+    /// Builds the numbers of <paramref name="board"/> ahead of the first hover (the panel calls it while hidden): the first
+    /// drawn number also loads the font face, a few milliseconds of the first hover otherwise.
+    /// </summary>
+    public static void Prepare(FrameworkElement owner, IEnumerable<LobbyMinion> board)
+    {
+        foreach (var minion in board)
+        {
+            NumberOf(owner, minion.AttackText);
+            NumberOf(owner, minion.HealthText);
+        }
+    }
+
+    private static Geometry NumberOf(FrameworkElement owner, string text)
+    {
+        var family = owner.TryFindResource("DisplayFont") as FontFamily ?? TextFont.Family;
+        if (!Numbers.TryGetValue((family, text), out var glyphs))
+        {
+            if (Numbers.Count >= 512)
+            {
+                Numbers.Clear();
+            }
+
+            glyphs = Numbers[(family, text)] = Number(family, text, VisualTreeHelper.GetDpi(owner).PixelsPerDip);
+        }
+
+        return glyphs;
     }
 
     private void DrawNumber(DrawingContext dc, string text, (double X, double Y) centre)
     {
-        var family = TryFindResource("DisplayFont") as FontFamily ?? TextFont.Family;
-        var number = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(family, FontStyles.Normal, FontWeights.ExtraBold, FontStretches.Normal), TokenGeometry.NumberSize(text), Brushes.White,
-            VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        var glyphs = number.BuildGeometry(default);
-        var bounds = glyphs.Bounds;
-        if (bounds.IsEmpty)
-        {
-            return;
-        }
-
-        // Centred on the glyphs themselves, not the line box, as the game centres its digits in the gem.
-        var scale = Math.Min(1, TokenGeometry.NumberMaxWidth / bounds.Width);
-        var place = new TransformGroup();
-        place.Children.Add(new TranslateTransform(-(bounds.Left + (bounds.Width / 2)), -(bounds.Top + (bounds.Height / 2))));
-        place.Children.Add(new ScaleTransform(scale, scale));
-        place.Children.Add(new TranslateTransform(centre.X, centre.Y));
-        dc.PushTransform(place);
+        var glyphs = NumberOf(this, text);
+        dc.PushTransform(new TranslateTransform(centre.X, centre.Y));
         // Stroke first, then fill on top, so the outline sits outside the glyph instead of eating into it.
         dc.DrawGeometry(null, NumberPen, glyphs);
         dc.DrawGeometry(Brushes.White, null, glyphs);
         dc.Pop();
+    }
+
+    /// <summary>A number's outline centred on the origin: centred on the glyphs, not the line box, as the game centres its digits.</summary>
+    private static Geometry Number(FontFamily family, string text, double pixelsPerDip)
+    {
+        var number = new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+            new Typeface(family, FontStyles.Normal, FontWeights.ExtraBold, FontStretches.Normal), TokenGeometry.NumberSize(text), Brushes.White, pixelsPerDip);
+        var glyphs = number.BuildGeometry(default);
+        var bounds = glyphs.Bounds;
+        if (!bounds.IsEmpty)
+        {
+            var scale = Math.Min(1, TokenGeometry.NumberMaxWidth / bounds.Width);
+            var place = new TransformGroup();
+            place.Children.Add(new TranslateTransform(-(bounds.Left + (bounds.Width / 2)), -(bounds.Top + (bounds.Height / 2))));
+            place.Children.Add(new ScaleTransform(scale, scale));
+            glyphs.Transform = place;
+        }
+
+        return Frozen(glyphs);
     }
 
     private static T Frozen<T>(T freezable)
