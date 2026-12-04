@@ -1,10 +1,8 @@
 {
-  "Overlay.BgHub.Title": "Battlegrounds",
-  "Overlay.BgHub.Tab.Tiers": "Tiers",
+  "Overlay.BgHub.Title": "Battlegrounds tabs",
+  "Overlay.BgHub.Tab.Library": "Library",
   "Overlay.BgHub.Tab.Strategies": "Strategies",
-  "Overlay.BgHub.Tab.Lobby": "Lobby",
-  "Overlay.BgHub.Collapse": "Fold the panel",
-  "Overlay.BgHub.Expand": "Open the panel",
+  "Overlay.BgHub.Tab.Timewarp": "Timewarped cards",
   "Overlay.BgHub.PickTier": "Choose a tavern tier to see this lobby's minions",
   "Overlay.BgHub.TierNow": "now",
   "Overlay.BgHub.AllTribes": "All",
@@ -24,7 +22,7 @@
   "Overlay.BgHub.Place": "Place",
   "Overlay.BgHub.Change": "MMR",
   "Overlay.BgHub.NoGames": "No games played yet",
-  "Settings.Overlay.BgHub": "Battlegrounds panel: tiers, strategies, lobby",
-  "Settings.Overlay.BgHubTip": "At the top right in a game: the turn, this lobby's minions by tavern tier, strategies, and the lobby's tribes, your MMR and latest games. Off, the bar's \"Pool\" button still opens it.",
-  "Main.Live.Panel.BgHub": "Battlegrounds panel"
+  "Settings.Overlay.BgHub": "Battlegrounds tabs at the top",
+  "Settings.Overlay.BgHubTip": "At the top edge on the right: the turn and the tabs Library (this lobby's minions by tavern tier), Strategies and Timewarped cards. A tab opens its panel; clicking it again folds it.",
+  "Main.Live.Panel.BgHub": "Battlegrounds tabs"
 }

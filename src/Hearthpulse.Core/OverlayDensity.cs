@@ -25,14 +25,13 @@ public static class OverlayDensity
     /// overlay views) but those in <see cref="OwnLookPanels"/>.
     /// </summary>
     public static readonly IReadOnlyList<string> CompactPanels =
-        ["deck", "opponent", "graveyard", "opponent-deck", "bg-timewarp-pool"];
+        ["deck", "opponent", "graveyard", "opponent-deck"];
 
     /// <summary>
-    /// Panels whose tag offers a compact look that no preset touches: the Battlegrounds bar's compact look drops the
-    /// lobby's tribes and the turn, which the bar is there to show; the combat odds' compact look is the player's own
+    /// Panels whose tag offers a compact look that no preset touches: the combat odds' compact look is the player's own
     /// choice of one row over two, not a matter of density.
     /// </summary>
-    public static readonly IReadOnlyList<string> OwnLookPanels = ["bgbar", "odds"];
+    public static readonly IReadOnlyList<string> OwnLookPanels = ["odds"];
 
     /// <summary>The panels of <see cref="CompactPanels"/> before the two Battlegrounds pools joined it (version 1).</summary>
     private static readonly string[] CompactPanelsBefore = ["deck", "opponent", "graveyard", "opponent-deck"];

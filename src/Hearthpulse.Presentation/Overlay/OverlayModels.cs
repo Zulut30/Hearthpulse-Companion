@@ -15,7 +15,7 @@ public sealed record DeckTile(string CardId, string Name, int Cost, string Count
 public sealed record PlayedTile(string CardId, string Name, int Cost, string Count, string Turn, bool Created) : IImmutableView;
 
 /// <summary>
-/// A tavern tier tab of the minion pool (the hub "bg-hub" on its Tiers tab): <see cref="IsSelected"/> is the tier on show (filled),
+/// A tavern tier tab of the minion pool (the hub "bg-hub" on its Library tab): <see cref="IsSelected"/> is the tier on show (filled),
 /// <see cref="IsCurrent"/> the player's own (a ring while another tier shows), <see cref="Locked"/> a tier this lobby
 /// does not have.
 /// </summary>
@@ -82,15 +82,8 @@ public sealed record BrowserGroup(string Title, IReadOnlyList<BrowserCard> Cards
     public bool HasTribe => Tribe.Length > 0;
 }
 
-public sealed record BrowserCard(string CardId, string Name) : IImmutableView
-{
-    /// <summary>The minion's attack and health from the card pool; false for a tavern spell, which has none.</summary>
-    public bool HasStats { get; init; }
-
-    public int Attack { get; init; }
-
-    public int Health { get; init; }
-}
+/// <summary>A minion or tavern spell of the Library: name and card id only (the card shows on hover).</summary>
+public sealed record BrowserCard(string CardId, string Name) : IImmutableView;
 
 /// <summary>
 /// One minion of an opponent's last seen board in the leaderboard popup, drawn as a token (design 1.4): a portrait with its
@@ -158,7 +151,7 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 public sealed record TribeChip(string Key, string Name, bool Selected) : IImmutableView;
 
 /// <summary>
-/// A minion tribe in words (the "bg-lobby" panel's tribes and every main tribe): <see cref="Name"/> as the game names
+/// A minion tribe in words (every main tribe and the Library's tribe names): <see cref="Name"/> as the game names
 /// one minion, <see cref="Plural"/> for a count of them ("Murlocs: 3"). No glyph: the tribe is always written out.
 /// </summary>
 public sealed record TribeIcon(string Key, string Name, string Plural) : IImmutableView;
@@ -265,9 +258,6 @@ public sealed record LobbyRow(
 
     /// <summary>How many minions that board had.</summary>
     public int BoardCount { get; init; }
-
-    /// <summary>"Murlocs: 3" for the "bg-lobby" panel; empty without <see cref="Tribe"/>.</summary>
-    public string TribeText => Tribe is null ? string.Empty : Hearthpulse.Core.Localization.Loc.F("Overlay.BgLobby.TribeCount", Tribe.Plural, TribeCount);
 
     /// <summary>Ten health or less while still in: drawn in the danger colour.</summary>
     public bool LowHealth => !Dead && Health <= 10;

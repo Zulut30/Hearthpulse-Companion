@@ -9,8 +9,8 @@ using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The minion pool, the hub's "Tiers" tab ("bg-hub"), in both hosts: a tier opens it with the lobby's minions of that tier
-/// by tribe, the tiers and the tribe filter live in its head, and the bar no longer opens a list under itself.
+/// The minion pool, the hub's "Library" tab ("bg-hub"), in both hosts: a tier opens it with the lobby's minions of that
+/// tier by tribe (names only: no attack or health), and the tiers and the tribe filter live in its head.
 /// </summary>
 public sealed class BgPoolPanelTests : IDisposable
 {
@@ -19,10 +19,13 @@ public sealed class BgPoolPanelTests : IDisposable
     private static BattlegroundsView View(IReadOnlyList<string> races, bool heroPick = false) =>
         new(heroPick ? 0 : 6, 4, 6, heroPick ? null : "TB_BaconShop_HERO_72", 30, 0, 1, false, false, heroPick, [], races, true, [], [], [], [], null, 0, [], []);
 
-    private static void Show(dynamic model, BattlegroundsView view) =>
-        model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true }, BgBarTests.SeasonCards(), new AppSettings(), null);
+    /// <summary>One settings object for the test, as the app has: the open tab is kept in it.</summary>
+    private readonly AppSettings _settings = new();
 
-    private static dynamic Model(bool wpf, BattlegroundsView view)
+    private void Show(dynamic model, BattlegroundsView view) =>
+        model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true }, BgLobbyPanelTests.SeasonCards(), _settings, null);
+
+    private dynamic Model(bool wpf, BattlegroundsView view)
     {
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
         Show(model, view);
@@ -38,7 +41,7 @@ public sealed class BgPoolPanelTests : IDisposable
         var model = Model(wpf, View(["DEMON", "BEAST", "NAGA"]));
 
         model.SelectTier.Execute(1);
-        Assert.True((bool)model.ShowBgHub && (bool)model.PoolOpen);
+        Assert.True((bool)model.ShowBgHub && (bool)model.HubOnLibrary);
         var groups = ((IEnumerable<dynamic>)model.Browser).ToList();
         // The lobby's tribes in the game's order, then the minions of every tribe, then the neutral ones; Naga has none on 1.
         Assert.Equal(["DEMON", "BEAST", "ALL", string.Empty], groups.Select(g => (string)g.Tribe));
@@ -82,35 +85,37 @@ public sealed class BgPoolPanelTests : IDisposable
         var model = Model(wpf, View(["BEAST"]));
         model.SelectTier.Execute(2);
         model.SelectTier.Execute(2);
-        Assert.False((bool)model.PoolOpen);
+        Assert.Equal(0, (int)model.SelectedTier);
 
         model.SelectTier.Execute(3);
         model.CloseBrowser.Execute(null);
-        Assert.False((bool)model.PoolOpen);
+        Assert.Equal(0, (int)model.SelectedTier);
         Assert.Empty((IEnumerable<dynamic>)model.Browser);
 
         // The next game opens at the player's tier, not the tier shown last time.
         model.SelectTier.Execute(6);
         Show(model, View([], heroPick: true));
-        Assert.False((bool)model.ShowBgHub || (bool)model.PoolOpen);
+        Assert.False((bool)model.ShowBgHub);
+        Assert.Equal(0, (int)model.SelectedTier);
         Show(model, View(["BEAST"]));
-        model.TogglePool.Execute(null);
+        Assert.True((bool)model.HubOnLibrary);
         Assert.Equal(4, (int)model.SelectedTier);
     }
 
     /// <summary>
-    /// Task 2026-12-04: the open "Tiers" tab always has one tier on show - the player's own until they pick another -
-    /// a shield pressed again keeps it, and each minion carries its attack and health (a tavern spell none).
+    /// Task 2026-12-04: the open "Library" tab always has one tier on show - the player's own until they pick another -
+    /// a shield pressed again keeps it, and a minion is its card id and name only (the owner: no attack and health).
     /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void The_tiers_tab_opens_on_the_players_tier_and_its_shields_keep_one_tier_on_show(bool wpf)
+    public void The_library_opens_on_the_players_tier_and_its_shields_keep_one_tier_on_show(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
         var model = Model(wpf, View(["DEMON", "BEAST"]));
+        Assert.Equal(0, (int)model.SelectedTier);
+        model.HubOnLibrary = true;
         Assert.Equal(4, (int)model.SelectedTier);
-        Assert.True((bool)model.PoolOpen);
         Assert.Equal(string.Empty, (string)model.HubTierHint);
         Assert.Equal([4], ((IEnumerable<dynamic>)model.Tiers).Where(t => (bool)t.IsSelected).Select(t => (int)t.Tier));
 
@@ -121,39 +126,41 @@ public sealed class BgPoolPanelTests : IDisposable
         Assert.True((bool)((IEnumerable<dynamic>)model.Tiers).ElementAt(3).IsCurrent);
 
         var demon = ((IEnumerable<dynamic>)((IEnumerable<dynamic>)model.Browser).First().Cards).First();
-        Assert.Equal(("BG_DEMON_1", true, 3, 4), ((string)demon.CardId, (bool)demon.HasStats, (int)demon.Attack, (int)demon.Health));
+        Assert.Equal(("BG_DEMON_1", "DEMON 1"), ((string)demon.CardId, (string)demon.Name));
+        Assert.Null(((object)demon).GetType().GetProperty("Attack"));
 
         // Folded, nothing is chosen for the player; opened again, the tab is on the player's tier.
-        model.ToggleHub.Execute(null);
+        model.HubOnLibrary = false;
         model.CloseBrowser.Execute(null);
         Assert.Equal(0, (int)model.SelectedTier);
-        model.ToggleHub.Execute(null);
+        model.HubOnLibrary = true;
         Assert.Equal(4, (int)model.SelectedTier);
     }
 
     /// <summary>
-    /// The pool lives in the hub's "Tiers" tab ("bg-hub", task P2a): the same 340-wide card in both UIs, its rows bound to
-    /// the pool's groups, a slot named StrategiesHost for the strategies panel, and the bar has no list of its own.
+    /// The pool lives in the hub's "Library" tab ("bg-hub", task 2026-12-04): the same strip in both UIs - a card rounded at
+    /// the bottom only, its dropped panel at least 340 wide - with its rows bound to the pool's groups (no attack or health),
+    /// and named slots StrategiesHost and TimewarpHost for the strategies and Timewarped cards panels.
     /// </summary>
     [Fact]
-    public void Both_uis_show_the_pool_in_the_hubs_tiers_tab_and_the_bar_has_no_list_of_its_own()
+    public void Both_uis_show_the_pool_in_the_hubs_library_tab_without_attack_and_health()
     {
-        foreach (var (panel, bar) in new[]
-                 {
-                     ("src/Hearthpulse.App/Overlay/BgHubPanel.xaml", "src/Hearthpulse.App/Overlay/BattlegroundsBarPanel.xaml"),
-                     ("src/Hearthpulse.UI/Overlay/BgHubPanel.axaml", "src/Hearthpulse.UI/Overlay/BattlegroundsBarPanel.axaml"),
-                 })
+        foreach (var panel in new[] { "src/Hearthpulse.App/Overlay/BgHubPanel.xaml", "src/Hearthpulse.UI/Overlay/BgHubPanel.axaml" })
         {
             var hub = Markup(panel);
-            Assert.Equal(340, Number(Named(hub, "HubCard"), "Width"));
+            Assert.Equal("0,0,8,8", (string?)Named(hub, "HubCard").Attribute("CornerRadius"));
+            Assert.Equal(340, Number(Named(hub, "OpenPanel"), "MinWidth"));
             Assert.Equal("ContentControl", Named(hub, "StrategiesHost").Name.LocalName);
-            Assert.Contains(hub.Descendants().SelectMany(e => e.Attributes()), a => a.Value == "{Binding Browser}");
-            Assert.DoesNotContain(Markup(bar).Descendants().SelectMany(e => e.Attributes()), a => a.Value.Contains("Binding Browser", StringComparison.Ordinal));
+            Assert.Equal("ContentControl", Named(hub, "TimewarpHost").Name.LocalName);
+            var bindings = hub.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value).ToList();
+            Assert.Contains("{Binding Browser}", bindings);
+            Assert.DoesNotContain(bindings, b => b.Contains("Binding Attack", StringComparison.Ordinal) || b.Contains("Binding Health", StringComparison.Ordinal));
         }
 
         static XElement Named(XElement root, string name) =>
             root.Descendants().Single(e => (string?)e.Attribute(XName.Get("Name", Xaml)) == name || (string?)e.Attribute("Name") == name);
     }
+
     private const string Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     private static double Number(XElement e, string attribute) => double.Parse((string)e.Attribute(attribute)!, CultureInfo.InvariantCulture);

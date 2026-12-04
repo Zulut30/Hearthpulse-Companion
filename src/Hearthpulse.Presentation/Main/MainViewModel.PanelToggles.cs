@@ -119,7 +119,6 @@ public sealed partial class MainViewModel
             Make(nameof(AppSettings.ShowGraveyard), "\U000F068C", "Graveyard", false, s => s.ShowGraveyard, (s, v) => s.ShowGraveyard = v),
             Make(nameof(AppSettings.ShowMulligan), "\U000F182C", "Mulligan", false, s => s.ShowMulligan, (s, v) => s.ShowMulligan = v),
             Make(nameof(AppSettings.ShowLadderSession), "\U000F0538", "LadderSession", false, s => s.ShowLadderSession, (s, v) => s.ShowLadderSession = v),
-            Make(nameof(AppSettings.ShowBattlegroundsBar), "\U000F0A1D", "BgBar", false, s => s.ShowBattlegroundsBar, (s, v) => s.ShowBattlegroundsBar = v),
             Make(nameof(AppSettings.ShowOpponentBoards), "\U000F0B58", "Boards", false, s => s.ShowOpponentBoards, (s, v) => s.ShowOpponentBoards = v),
             Make(nameof(AppSettings.ShowCombatOdds), "\U000F0787", "Odds", false, s => s.ShowCombatOdds, (s, v) => s.ShowCombatOdds = v),
             Make(nameof(AppSettings.ShowLobbyPanel), "\U000F126F", "Lobby", false, s => s.ShowLobbyPanel, (s, v) => s.ShowLobbyPanel = v),

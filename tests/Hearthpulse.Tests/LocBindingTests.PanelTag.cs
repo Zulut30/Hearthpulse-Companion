@@ -13,8 +13,8 @@ namespace Hearthpulse.Tests;
 public sealed partial class LocBindingTests
 {
     /// <summary>
-    /// The Avalonia overlay's panel tag at the screen's edges (AC8): the session panel at its default spot, 10 from the
-    /// top at the right edge, armed with Ctrl, shows its whole tag under itself, lined up with its right side and on the
+    /// The Avalonia overlay's panel tag at the screen's edges (AC8): the Battlegrounds tab strip at its default spot, flush
+    /// with the top at the right edge, armed with Ctrl, shows its whole tag under itself, lined up with its right side and on the
     /// screen, with the lock in the corner; moved to the middle, the tag is above it at its left edge again.
     /// </summary>
     [Fact]
@@ -34,7 +34,7 @@ public sealed partial class LocBindingTests
             window.Content = view;
             window.Show();
             view.Fit(1920, 1080);
-            var session = view.GetLogicalDescendants().OfType<MovablePanel>().Single(p => p.Id == "session");
+            var session = view.GetLogicalDescendants().OfType<MovablePanel>().Single(p => p.Id == "bg-hub");
             session.Shown = true;
             Settle();
             Assert.True(session.Bounds.Width > 0);

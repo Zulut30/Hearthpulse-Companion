@@ -36,17 +36,17 @@ public sealed class OverlayDensityTests
         Assert.Equal(0.6, settings.PanelLooks["opponent"].Opacity, 3);
         Assert.Equal(compact, settings.PanelLooks.ContainsKey("deck"));
         Assert.Equal(preset, OverlayDensity.Of(settings));
-        // The bar keeps its own look: its compact one drops the lobby's tribes.
-        Assert.False(settings.PanelLooks.ContainsKey("bgbar"));
+        // The odds keep their own look: one row or two is the player's choice.
+        Assert.False(settings.PanelLooks.ContainsKey("odds"));
     }
 
     /// <summary>
-    /// Settings saved on the Compact preset before the Battlegrounds pools joined it (size 0.85, four panels compact) stay
-    /// on Compact after the update, the pools compact too and the bar as it was; it happens once, so a pool the player
-    /// opens up again by hand stays so. Other settings are left alone.
+    /// Settings saved on the Compact preset (size 0.85, the four list panels compact) stay on it after an update, and other
+    /// settings are left alone; the Timewarped cards are a tab of the strip now (task 2026-12-04), with no look of their
+    /// own. A list panel the player opens up again by hand is no preset.
     /// </summary>
     [Fact]
-    public void Settings_on_the_old_compact_preset_stay_on_it_with_the_new_panels()
+    public void Settings_on_the_old_compact_preset_stay_on_it()
     {
         var old = AppSettings.FromJson("""
             {"OverlayScale":0.85,"PanelLooks":{"deck":{"Compact":true},"opponent":{"Compact":true,"Opacity":0.7},
@@ -54,18 +54,13 @@ public sealed class OverlayDensityTests
             """);
 
         Assert.Equal(OverlayDensityPreset.Compact, OverlayDensity.Of(old));
-        Assert.True(old.PanelLooks["bg-timewarp-pool"].Compact);
-        Assert.False(old.PanelLooks.ContainsKey("bgbar"));
+        Assert.False(old.PanelLooks.ContainsKey("bg-timewarp-pool"));
         Assert.Equal(0.7, old.PanelLooks["opponent"].Opacity, 3);
 
-        old.PanelLooks.Remove("bg-timewarp-pool");
+        old.PanelLooks.Remove("deck");
         var again = AppSettings.FromJson(old.ToJson());
-        Assert.False(again.PanelLooks.ContainsKey("bg-timewarp-pool"));
+        Assert.False(again.PanelLooks.ContainsKey("deck"));
         Assert.Null(OverlayDensity.Of(again));
-
-        var normal = AppSettings.FromJson("""{"OverlayScale":0.85,"PanelLooks":{"deck":{"Compact":true}}}""");
-        Assert.False(normal.PanelLooks.ContainsKey("bg-timewarp-pool"));
-        Assert.Null(OverlayDensity.Of(normal));
     }
 
     [Fact]

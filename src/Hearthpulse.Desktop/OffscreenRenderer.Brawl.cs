@@ -189,12 +189,10 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
-        if (RenderOnly("bgbar"))
+        if (RenderOnly("bglayout"))
         {
-            // The Battlegrounds bar, the minion pool and the Timewarped cards (OffscreenRenderer.BgBar.cs).
-            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
-            await RenderBgBarAsync(folder, host, host.Settings, overlay, overlayView);
-            overlay.Close();
+            // The tab strip and the lobby panel on four screen shapes (OffscreenRenderer.BgLayout.cs).
+            await RenderBgLayoutAsync(folder, host, host.Settings);
         }
 
         if (RenderOnly("timewarp")) await RenderTimewarpAsync(host, folder);

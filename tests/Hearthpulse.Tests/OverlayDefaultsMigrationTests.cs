@@ -4,9 +4,9 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// Panels that repeat what the game already shows went off by default in 0.16.0: the turn timers, the end-of-game toast
-/// and the Battlegrounds lobby list. A settings file stores every switch, so the new defaults reach an existing install
-/// only through the one-time migration (<see cref="AppSettings.OverlayDefaultsVersion"/>); a switch the player turns back
-/// on afterwards stays on.
+/// and the Battlegrounds lobby list; version 2 (task 2026-12-04) turned the lobby panel left of the leaderboard on. A
+/// settings file stores every switch, so the new defaults reach an existing install only through the one-time migration
+/// (<see cref="AppSettings.OverlayDefaultsVersion"/>); a switch the player turns back afterwards stays as set.
 /// </summary>
 public sealed class OverlayDefaultsMigrationTests
 {
@@ -21,7 +21,8 @@ public sealed class OverlayDefaultsMigrationTests
         try
         {
             var loaded = AppSettings.Load(path);
-            Assert.Equal((false, false, false, 1), (loaded.ShowTurnTimer, loaded.ShowGameToasts, loaded.ShowLobbyPanel, loaded.OverlayDefaultsVersion));
+            Assert.Equal((false, false, false, 2), (loaded.ShowTurnTimer, loaded.ShowGameToasts, loaded.ShowLobbyPanel, loaded.OverlayDefaultsVersion));
+            Assert.True(loaded.ShowBgLobbyPanel);
         }
         finally
         {
@@ -38,11 +39,12 @@ public sealed class OverlayDefaultsMigrationTests
             """);
 
         Assert.Equal((false, false, false), (settings.ShowTurnTimer, settings.ShowGameToasts, settings.ShowLobbyPanel));
-        Assert.Equal(1, settings.OverlayDefaultsVersion);
-        // Only those three: the player's other switches stay as they were.
+        Assert.Equal(2, settings.OverlayDefaultsVersion);
+        Assert.True(settings.ShowBgLobbyPanel);
+        // Only those: the player's other switches stay as they were.
         Assert.True(settings.ShowDeckTracker);
         Assert.True(settings.ShowSessionPanel);
-        Assert.Contains("\"OverlayDefaultsVersion\": 1", settings.ToJson(), StringComparison.Ordinal);
+        Assert.Contains("\"OverlayDefaultsVersion\": 2", settings.ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -54,13 +56,17 @@ public sealed class OverlayDefaultsMigrationTests
 
         var again = AppSettings.FromJson(migrated.ToJson());
 
-        Assert.Equal((true, true, false, 1), (again.ShowTurnTimer, again.ShowGameToasts, again.ShowLobbyPanel, again.OverlayDefaultsVersion));
+        Assert.Equal((true, true, false, 2), (again.ShowTurnTimer, again.ShowGameToasts, again.ShowLobbyPanel, again.OverlayDefaultsVersion));
+
+        // The lobby panel turned off after version 2 stays off.
+        again.ShowBgLobbyPanel = false;
+        Assert.False(AppSettings.FromJson(again.ToJson()).ShowBgLobbyPanel);
     }
 
     [Fact]
     public void A_file_with_the_version_keeps_its_switches()
     {
-        var settings = AppSettings.FromJson("""{ "OverlayDefaultsVersion": 1, "ShowTurnTimer": true, "ShowGameToasts": true, "ShowLobbyPanel": true }""");
+        var settings = AppSettings.FromJson("""{ "OverlayDefaultsVersion": 2, "ShowTurnTimer": true, "ShowGameToasts": true, "ShowLobbyPanel": true }""");
 
         Assert.Equal((true, true, true), (settings.ShowTurnTimer, settings.ShowGameToasts, settings.ShowLobbyPanel));
     }

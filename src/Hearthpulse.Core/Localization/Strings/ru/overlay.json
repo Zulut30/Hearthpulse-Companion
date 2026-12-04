@@ -7,7 +7,6 @@
   "Overlay.Panel.CardPoolBrowser": "Пул карт: все варианты",
   "Overlay.Panel.MulliganStrip": "Полосы муллигана",
   "Overlay.Panel.MulliganSummary": "Итог муллигана",
-  "Overlay.Panel.BgBar": "Верхняя панель Полей сражений",
   "Overlay.Panel.HeroPick": "Выбор героя",
   "Overlay.Panel.TrinketPick": "Выбор безделушки",
   "Overlay.Panel.TavernRow": "Подсказки в таверне",
@@ -80,7 +79,6 @@
   "Overlay.Bar.TurnTip": "Текущий ход",
   "Overlay.Bar.ReadingLobby": "Лобби считывается…",
   "Overlay.Bar.LobbyReadingOff": "Чтение клиента выключено",
-  "Overlay.Bar.Anomaly": "Аномалия",
   "Overlay.Phase.HeroSelection": "Выбор героя",
   "Overlay.Phase.Combat": "Бой",
   "Overlay.Phase.Recruit": "Набор",
@@ -89,7 +87,6 @@
   "Overlay.Result.Loss": "Поражение",
   "Overlay.Result.Tie": "Ничья",
 
-  "Overlay.Browser.MinionsInLobby": "существа в этом лобби",
   "Overlay.Browser.Title": "Уровень {0}",
   "Overlay.Browser.Neutral": "Нейтральные",
   "Overlay.Browser.AllTribes": "Все расы",
@@ -201,10 +198,9 @@
   "Overlay.Lobby.Next": "Следующий",
   "Overlay.Lobby.Out": "Выбыл",
 
-  "Overlay.BgLobby.Title": "Расы и таверны",
-  "Overlay.BgLobby.Tribes": "Расы",
-  "Overlay.BgLobby.Unconfirmed": "не подтверждено",
-  "Overlay.BgLobby.TribeCount": "{0}: {1}",
+  "Overlay.BgLobby.Title": "Лобби",
+  "Overlay.BgLobby.Collapse": "Свернуть лобби",
+  "Overlay.BgLobby.Expand": "Развернуть лобби",
 
   "Overlay.Toast.Place": "{0} место",
   "Overlay.Toast.Victory": "Победа",

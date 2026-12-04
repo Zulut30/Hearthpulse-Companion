@@ -1,10 +1,8 @@
 {
-  "Overlay.BgHub.Title": "Поля сражений",
-  "Overlay.BgHub.Tab.Tiers": "Тиры",
+  "Overlay.BgHub.Title": "Вкладки Полей сражений",
+  "Overlay.BgHub.Tab.Library": "Библиотека",
   "Overlay.BgHub.Tab.Strategies": "Стратегии",
-  "Overlay.BgHub.Tab.Lobby": "Лобби",
-  "Overlay.BgHub.Collapse": "Свернуть панель",
-  "Overlay.BgHub.Expand": "Развернуть панель",
+  "Overlay.BgHub.Tab.Timewarp": "Хрономальные карты",
   "Overlay.BgHub.PickTier": "Выберите уровень таверны — покажем существ этого лобби",
   "Overlay.BgHub.TierNow": "сейчас",
   "Overlay.BgHub.AllTribes": "Все",
@@ -24,7 +22,7 @@
   "Overlay.BgHub.Place": "Место",
   "Overlay.BgHub.Change": "MMR",
   "Overlay.BgHub.NoGames": "Сыгранных игр пока нет",
-  "Settings.Overlay.BgHub": "Панель Полей сражений: тиры, стратегии, лобби",
-  "Settings.Overlay.BgHubTip": "В игре справа сверху: ход, существа этого лобби по уровням таверны, стратегии, племена лобби, ваш MMR и последние игры. Когда выключено, кнопка «Пул» на панели всё равно её открывает.",
-  "Main.Live.Panel.BgHub": "Панель Полей сражений"
+  "Settings.Overlay.BgHub": "Вкладки Полей сражений сверху",
+  "Settings.Overlay.BgHubTip": "У верхнего края справа: ход и вкладки «Библиотека» (существа этого лобби по уровням таверны), «Стратегии» и «Хрономальные карты». Вкладка раскрывает свою панель, повторный щелчок её сворачивает.",
+  "Main.Live.Panel.BgHub": "Вкладки Полей сражений"
 }

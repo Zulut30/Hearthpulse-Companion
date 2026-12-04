@@ -31,7 +31,6 @@ public sealed partial class OverlayViewModel
 
     private void RebuildBrowser()
     {
-        UpdateBrowserHeading();
         if (_bg is not { } bg || SelectedTier == 0)
         {
             Browser = Array.Empty<BrowserGroup>();
@@ -60,7 +59,7 @@ public sealed partial class OverlayViewModel
                 .Where(c => race.Length == 0 ? c.Races.Count == 0 : race == "ALL" ? c.Races.Contains("ALL") : c.Races.Contains(race) && !c.Races.Contains("ALL"))
                 .Where(c => race.Length == 0 || race == "ALL" || c.Races.First(known.Contains) == race)
                 .OrderBy(c => c.Name, StringComparer.CurrentCulture)
-                .Select(c => new BrowserCard(c.Id, c.Name) { HasStats = true, Attack = c.Attack, Health = c.Health })
+                .Select(c => new BrowserCard(c.Id, c.Name))
                 .ToList();
             if (cards.Count > 0)
             {

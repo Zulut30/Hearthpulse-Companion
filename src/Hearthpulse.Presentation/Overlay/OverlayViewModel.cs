@@ -41,6 +41,7 @@ public sealed partial class OverlayViewModel : Observable
 
     public bool ShowConstructed { get => _showConstructed; private set => Set(ref _showConstructed, value); }
     public bool ShowOpponent { get => _showOpponent; private set => Set(ref _showOpponent, value); }
+    /// <summary>A Battlegrounds game past the hero pick: the overlay asks the game for the leaderboard hero under the mouse.</summary>
     public bool ShowBattlegrounds { get => _showBattlegrounds; private set => Set(ref _showBattlegrounds, value); }
     public bool ShowHeroPick { get => _showHeroPick; private set => Set(ref _showHeroPick, value); }
     public bool ShowTrinkets { get => _showTrinkets; private set => Set(ref _showTrinkets, value); }
@@ -132,9 +133,6 @@ public sealed partial class OverlayViewModel : Observable
     private string _phase = string.Empty;
     private SyncList<TierButton> _tiers = new();
     private IReadOnlyList<string> _tribes = Array.Empty<string>();
-    private string _rating = string.Empty;
-    private string _ratingDelta = string.Empty;
-    private int _ratingDeltaValue;
     private IReadOnlyList<HeroPickCard> _heroPicks = Array.Empty<HeroPickCard>();
     private IReadOnlyList<ShopBadge> _shopBadges = Array.Empty<ShopBadge>();
     private IReadOnlyList<TrinketBadge> _trinketPicks = Array.Empty<TrinketBadge>();
@@ -153,16 +151,12 @@ public sealed partial class OverlayViewModel : Observable
     private string _usageNote = string.Empty;
     private int _selectedTier;
     private IReadOnlyList<BrowserGroup> _browser = Array.Empty<BrowserGroup>();
-    private string _anomaly = string.Empty;
     private LobbyPopup? _lobby;
 
     public int Turn { get => _turn; private set => Set(ref _turn, value); }
     public string Phase { get => _phase; private set => Set(ref _phase, value); }
     public IReadOnlyList<TierButton> Tiers => _tiers;
     public IReadOnlyList<string> Tribes { get => _tribes; private set => Set(ref _tribes, value); }
-    public string Rating { get => _rating; private set => Set(ref _rating, value); }
-    public string RatingDelta { get => _ratingDelta; private set => Set(ref _ratingDelta, value); }
-    public int RatingDeltaValue { get => _ratingDeltaValue; private set => Set(ref _ratingDeltaValue, value); }
     public IReadOnlyList<HeroPickCard> HeroPicks
     {
         get => _heroPicks;
@@ -206,7 +200,6 @@ public sealed partial class OverlayViewModel : Observable
     public string DiscoverTitle { get => _discoverTitle; private set => Set(ref _discoverTitle, value); }
     public int SelectedTier { get => _selectedTier; private set => Set(ref _selectedTier, value); }
     public IReadOnlyList<BrowserGroup> Browser { get => _browser; private set => Set(ref _browser, value); }
-    public string Anomaly { get => _anomaly; private set => Set(ref _anomaly, value); }
     /// <summary>
     /// The opponent under the mouse on the leaderboard ("lobby-popup"); null when none. The odds share its spot at the
     /// top centre and hide while it shows (<see cref="ShowOdds"/>).
@@ -268,7 +261,7 @@ public sealed partial class OverlayViewModel : Observable
             RebuildTiers();
             if (SelectedTier > 0)
             {
-                OpenHub(HubTiers);
+                OpenHub(HubLibrary);
             }
 
             RefreshPool();
@@ -357,11 +350,9 @@ public sealed partial class OverlayViewModel : Observable
         var overlayBg = overlayOn ? bg : null;
         _bg = bg;
         UpdateBgCounters(overlayBg, settings);
-        UpdateBgLobby(overlayBg, settings);
         UpdateBgStrategies(overlayBg, settings);
         UpdateArena(snapshot.ArenaDraft, settings);
-        // The bar waits for the first tavern turn: at the hero pick there is no turn, no tavern and no lobby read yet.
-        ShowBattlegrounds = bg is { IsHeroSelection: false } && settings.ShowBattlegroundsBar;
+        ShowBattlegrounds = bg is { IsHeroSelection: false };
         ApplyPickSettings(settings);
         UpdatePickRows(settings);
         ShowHeroPick = overlayBg is { IsHeroSelection: true } && ShowPickPanels && overlayBg.HeroOptions.Count > 0;
@@ -377,7 +368,7 @@ public sealed partial class OverlayViewModel : Observable
         ShowLobby = bg is { IsHeroSelection: false } && settings.ShowLobbyPanel && bg.Opponents.Count > 0;
         if (bg is not null)
         {
-            UpdateBattlegrounds(bg, snapshot);
+            UpdateBattlegrounds(bg);
             UpdateLobbyAndSession(bg, snapshot);
         }
         else if (SelectedTier != 0)

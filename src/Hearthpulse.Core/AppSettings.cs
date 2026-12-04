@@ -165,10 +165,8 @@ public sealed partial class AppSettings
     /// <summary>Per counter id: "Auto" (when a card that cares is in play), "Always" or "Off". Missing means Auto.</summary>
     public Dictionary<string, string> CounterModes { get; set; } = new(StringComparer.Ordinal);
 
-    public bool ShowBattlegroundsBar { get; set; } = true;
-
     /// <summary>
-    /// The Timewarped cards of a Battlegrounds game whose tavern has them ("bg-timewarp-pool", left of the leaderboard):
+    /// The Timewarped cards of a Battlegrounds game whose tavern has them (the "Timewarped cards" tab of the hub "bg-hub"):
     /// each card's tier letter and mean place for the player's board from the Hearthpulse stats pool.
     /// </summary>
     public bool ShowTimewarpPool { get; set; } = true;
@@ -330,26 +328,29 @@ public sealed partial class AppSettings
     public bool ShowLobbyPanel { get; set; }
 
     /// <summary>
-    /// The compact Battlegrounds lobby panel: the lobby's tribes, every player's tavern tier and main tribe. Off by
-    /// default: its player lines repeat the lobby list's (<see cref="ShowLobbyPanel"/>).
+    /// The Battlegrounds lobby panel left of the game's leaderboard ("bg-lobby"): leaderboard ratings (with
+    /// <see cref="ShowBgOpponentMmr"/>), the lobby's tribes and the missing ones, the session's MMR and the latest games.
+    /// On by default (<see cref="OverlayDefaultsVersion"/> 2 turns it on once in older files, where it was another panel).
     /// </summary>
-    public bool ShowBgLobbyPanel { get; set; }
+    public bool ShowBgLobbyPanel { get; set; } = true;
 
     /// <summary>
-    /// The Battlegrounds hub at the top right ("bg-hub"): the turn and three tabs - the lobby's minions by tavern tier,
-    /// strategies, and the lobby (ratings, tribes, MMR, latest games). Off, the bar's "Pool" button still opens it for
-    /// the rest of the game.
+    /// The player folded the lobby panel to its title (true) or opened it (false), kept between runs; null until they
+    /// choose, when it folds where the screen has no room left of the leaderboard (4:3, a large overlay scale).
+    /// </summary>
+    public bool? BgLobbyCollapsed { get; set; }
+
+    /// <summary>
+    /// The Battlegrounds tab strip at the screen's top edge ("bg-hub"): the turn and the tabs Library (the lobby's minions
+    /// by tavern tier), Strategies and, while the mode has them, Timewarped cards; a tab drops its panel under the strip.
     /// </summary>
     public bool ShowBgHub { get; set; } = true;
 
-    /// <summary>The hub's tab shown last: "Tiers", "Strategies" or "Lobby" (anything else reads as "Tiers").</summary>
-    public string BgHubTab { get; set; } = "Tiers";
-
     /// <summary>
-    /// The player folded the hub to its head and tabs (true) or opened it (false), kept between runs; null until they
-    /// choose, when the hub folds where it would lie on the tavern's cards (narrow screens, a large overlay scale).
+    /// The hub's tab whose panel is open: "Library", "Strategies" or "Timewarp"; empty while every tab is folded (the
+    /// default; <see cref="OverlayDefaultsVersion"/> 2 folds them once in older files, which stored "Tiers" or "Lobby").
     /// </summary>
-    public bool? BgHubCollapsed { get; set; }
+    public string BgHubTab { get; set; } = string.Empty;
 
     /// <summary>
     /// Battlegrounds: a badge beside every opponent's leaderboard tile with their tavern tier and, after a fight with
@@ -455,14 +456,18 @@ public sealed partial class AppSettings
     private const int CurrentLeaderboardGeometry = 2;
 
     /// <summary>
-    /// Bumped when overlay panels are turned off by default. A settings file stores every switch, so a new default never
+    /// Bumped when overlay panels change their default (most often: turned off). A settings file stores every switch, so a new default never
     /// reaches an existing install by itself: <see cref="Migrate"/> applies it once (absent from older files, so 0), and a
     /// switch the player turns back on afterwards stays on.
     /// </summary>
     public int OverlayDefaultsVersion { get; set; }
 
-    /// <summary>1: the turn timers, the end-of-game toast and the Battlegrounds lobby list went off by default (0.16.0).</summary>
-    private const int CurrentOverlayDefaults = 1;
+    /// <summary>
+    /// 1: the turn timers, the end-of-game toast and the Battlegrounds lobby list went off by default (0.16.0). 2: the
+    /// Battlegrounds bar went away, the hub became the tab strip (all tabs folded) and the lobby panel moved left of the
+    /// leaderboard, on by default.
+    /// </summary>
+    private const int CurrentOverlayDefaults = 2;
 
     /// <summary>
     /// Bumped when the overlay density presets take in new panels (<see cref="OverlayDensity.CompactPanels"/>), so a

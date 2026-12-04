@@ -6,10 +6,10 @@ description: Use when adding or changing an in-game overlay panel in Hearthpulse
 # Adding or changing an overlay panel
 
 The overlay is a transparent, click-through window over the game. Every panel is a `MovablePanel` the player can
-drag, resize and reset in layout mode. Both UIs have the same panels with the same Ids. There are 31:
+drag, resize and reset in layout mode. Both UIs have the same panels with the same Ids. There are 29:
 `deck`, `opponent`, `opponent-archetype`, `ladder-session`, `turn-timer-opponent`, `turn-timer`, `opponent-hand-fan`,
 `secrets`, `graveyard`, `opponent-deck`, `counters`, `bg-counters`, `card-pool`, `card-pool-browser`, `mulligan-bars`,
-`mulligan-summary`, `bg-hub`, `bg-timewarp-pool`, `bg-lobby`, `bgbar`, `hero-row`, `trinket-row`, `tavern-row`, `odds`, `choice-row`, `lobby-popup`,
+`mulligan-summary`, `bg-hub`, `bg-lobby`, `hero-row`, `trinket-row`, `tavern-row`, `odds`, `choice-row`, `lobby-popup`,
 `arena-picks`, `arena-draft`, `session`, `lobby`, `toast`. The two surface files are authoritative; compare their
 `MovablePanel` Id sets after a change.
 Arena draft panels show in the `DRAFT` scene, outside games (`docs/arena-draft.md`).
@@ -93,7 +93,9 @@ while the cross-platform test project continues to reference Avalonia UI.
   just the XAML `HorizontalAlignment` / `VerticalAlignment` / `Margin` in those units - anchor to the edge you mean
   (`Right` + `Bottom` for things near End Turn) so wide and narrow screens work.
 - Keep game UI clear: the hero portraits, hand, End Turn button, Discover cards and the BG tavern row. Panels of
-  different modes may share a spot (Constructed `card-pool` vs BG `bgbar`), panels of the same mode may not.
+  different modes may share a spot, panels of the same mode may not. Battlegrounds: the tab strip `bg-hub` is flush
+  with the top edge at the right (its panels drop under it), the lobby panel `bg-lobby` sits left of the leaderboard
+  (`LeaderboardGeometry.Left`, a `GameSpot`, folded by default where there is no room: `LobbyFoldsByDefault`).
 - The player's moves are saved in `AppSettings.Panels` (`Dictionary<string, PanelPlacement>`: `X`, `Y` as fractions
   of the surface, `Scale` 0.6-1.6) keyed by `Id`. **Never rename an Id** - there is no migration; saved placements
   would be lost.

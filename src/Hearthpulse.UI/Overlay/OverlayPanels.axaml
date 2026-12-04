@@ -208,7 +208,7 @@
         </Border>
     </DataTemplate>
 
-    <!-- A tavern tier tab of the minion pool (the hub "bg-hub" on its Tiers tab): filled = the tier on show, a gold ring = the player's own
+    <!-- A tavern tier tab of the minion pool (the hub "bg-hub" on its Library tab): filled = the tier on show, a gold ring = the player's own
          tier while another shows, faded = a tier this lobby does not have (styles: OverlayPanelStyles.axaml) -->
     <DataTemplate x:Key="TierTemplate" x:DataType="o:TierButton">
         <Button Classes="bare tierChip" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}" Classes.locked="{Binding Locked}"
