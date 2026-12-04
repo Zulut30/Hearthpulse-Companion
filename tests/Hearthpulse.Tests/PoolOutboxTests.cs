@@ -267,8 +267,11 @@ public sealed class PoolOutboxTests : IDisposable
     [Fact]
     public void A_game_built_across_a_refusal_is_not_queued_even_when_sharing_is_back_on()
     {
+        const string failure = "Pool outbox (games): earlier queue could not be deleted";
         var settings = Settings();
         var host = Host(settings);
+        // The run's log is shared: another test's host may write the failure line, so only this test's lines count.
+        var failuresBefore = Occurrences(TestDataFolder.ReadLog(), failure);
         // The game ends; while its rows are built the player turns sharing off and on again.
         var ticket = host.Outbox.Ticket()!.Value;
         settings.PoolConsent = false;
@@ -283,7 +286,18 @@ public sealed class PoolOutboxTests : IDisposable
         var log = TestDataFolder.ReadLog();
         Assert.Contains("Pool outbox (games): a record built across a withdrawal was not queued", log, StringComparison.Ordinal);
         // A refusal before anything was queued (no queue folder yet) writes no failure line.
-        Assert.DoesNotContain("Pool outbox (games): earlier queue could not be deleted", log, StringComparison.Ordinal);
+        Assert.Equal(failuresBefore, Occurrences(log, failure));
+    }
+
+    private static int Occurrences(string text, string line)
+    {
+        var count = 0;
+        for (var at = text.IndexOf(line, StringComparison.Ordinal); at >= 0; at = text.IndexOf(line, at + line.Length, StringComparison.Ordinal))
+        {
+            count++;
+        }
+
+        return count;
     }
 
     /// <summary>

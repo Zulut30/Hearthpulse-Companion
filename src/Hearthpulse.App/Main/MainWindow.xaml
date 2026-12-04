@@ -198,14 +198,14 @@
                          menu, arrange and streamer mode. A tile on: the accent plate; off: only a faint glyph. With the overlay off an
                          on tile loses the accent (the panel waits for the overlay) and still switches, to set panels up ahead. -->
                     <Border x:Name="OverlayCard" Margin="12,0,12,10" Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource GrooveEdge}" BorderThickness="1"
-                            CornerRadius="{StaticResource RadiusMedium}" Padding="8,8,8,6">
+                            CornerRadius="{StaticResource RadiusMedium}" Padding="8,6,8,4">
                         <Border.Resources>
                             <Style x:Key="PanelTile" TargetType="ToggleButton">
                                 <Setter Property="Foreground" Value="{StaticResource Faint}" />
                                 <Setter Property="Background" Value="Transparent" />
                                 <Setter Property="BorderBrush" Value="Transparent" />
                                 <Setter Property="Height" Value="30" />
-                                <Setter Property="Margin" Value="2" />
+                                <Setter Property="Margin" Value="2,1" />
                                 <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
                                 <Setter Property="FontSize" Value="16" />
                                 <Setter Property="Cursor" Value="Hand" />
@@ -319,7 +319,7 @@
                             <CheckBox x:Name="OverlaySwitch" Style="{StaticResource Switch}" Content="{i:Loc Main.Live.Overlay}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold"
                                       Margin="2,0,0,0" IsChecked="{Binding Settings.OverlayEnabled, Mode=OneTime}" Click="OnOverlaySwitch" ToolTip="{i:Loc Main.Live.OverlayTip}" />
                             <!-- One row of equal tiles across the card: the quick panels (six) never leave an orphan on a second line -->
-                            <ItemsControl x:Name="QuickPanels" ItemsSource="{Binding QuickPanelToggles}" Focusable="False" Margin="0,6,0,0"
+                            <ItemsControl x:Name="QuickPanels" ItemsSource="{Binding QuickPanelToggles}" Focusable="False" Margin="0,4,0,0"
                                           AutomationProperties.Name="{i:Loc Main.Live.Panels}">
                                 <ItemsControl.ItemsPanel>
                                     <ItemsPanelTemplate>
@@ -333,7 +333,7 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
-                            <Border Height="1" Background="{StaticResource GrooveEdge}" Margin="2,6,2,4" />
+                            <Border Height="1" Background="{StaticResource GrooveEdge}" Margin="2,4,2,3" />
                             <Grid x:Name="OverlayActions">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />

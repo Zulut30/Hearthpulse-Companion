@@ -110,7 +110,7 @@
         </Style>
         <Style Selector="Border#OverlayCard">
             <Setter Property="Margin" Value="12,0,12,10" />
-            <Setter Property="Padding" Value="8,8,8,6" />
+            <Setter Property="Padding" Value="8,6,8,4" />
         </Style>
         <Style Selector="CheckBox.sideSwitch">
             <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
@@ -157,7 +157,7 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Height" Value="30" />
-            <Setter Property="Margin" Value="2" />
+            <Setter Property="Margin" Value="2,1" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="FontFamily" Value="{DynamicResource IconFont}" />
@@ -470,7 +470,7 @@
                         <CheckBox Name="OverlaySwitch" Classes="switch sideSwitch" Content="{i:Loc Main.Live.Overlay}" Margin="2,0,0,0"
                                   Click="OnOverlaySwitch" ToolTip.Tip="{i:Loc Main.Live.OverlayTipShort}" />
                         <!-- One row of equal tiles across the card: the quick panels (six) never leave an orphan on a second line -->
-                        <ItemsControl Name="QuickPanels" Classes="wide" ItemsSource="{Binding QuickPanelToggles}" Margin="0,6,0,0"
+                        <ItemsControl Name="QuickPanels" Classes="wide" ItemsSource="{Binding QuickPanelToggles}" Margin="0,4,0,0"
                                       AutomationProperties.Name="{i:Loc Main.Live.Panels}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -484,7 +484,7 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <Border Classes="wide" Height="1" Background="{StaticResource GrooveEdge}" Margin="2,6,2,4" />
+                        <Border Classes="wide" Height="1" Background="{StaticResource GrooveEdge}" Margin="2,4,2,3" />
                         <Grid Name="OverlayActions" ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto">
                             <Button Name="PanelsMenuButton" Classes="cardAction" HorizontalAlignment="Left"
                                     ToolTip.Tip="{i:Loc Main.Live.PanelsTip}" AutomationProperties.Name="{i:Loc Main.Live.AllPanels}">

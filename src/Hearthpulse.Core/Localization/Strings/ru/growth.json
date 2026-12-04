@@ -113,7 +113,7 @@
   "Growth.Year.FileName": "Hearthpulse — итоги {0}",
   "Growth.Year.Kicker": "Итоги года",
   "Growth.Year.GamesLead": "Игра за год|Игры за год|Игр за год",
-  "Growth.Year.MinutesValue": "{0:N0} мин",
+  "Growth.Year.MinutesValue": "{0:N0}\u00a0мин",
   "Growth.Year.Section.Decks": "Игры с колодами",
   "Growth.Year.Section.Battlegrounds": "Поля сражений",
   "Growth.Year.Section.Card": "Карта года",
