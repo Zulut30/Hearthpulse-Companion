@@ -14,7 +14,8 @@ namespace Hearthpulse.Desktop;
 /// Render group <c>bgstrategies</c> on a made-up lobby (<see cref="BgStrategiesScene"/>), each at overlay scale 0.7, 1.0
 /// and 1.6 (suffix <c>-07</c>, <c>-10</c>, <c>-16</c>): <c>overlay-strategies</c> (the strategy tier list alone, as the
 /// hub's tab holds it, comps this lobby cannot build left out), <c>-strategies-pinned</c> (an elemental strategy and an
-/// undead one this lobby cannot build pinned) and <c>overlay-shop-strategy</c> (the tavern row with the pinned strategy's
+/// undead one this lobby cannot build pinned), <c>-strategies-empty</c> / <c>-strategies-duos</c> (no list: not loaded,
+/// Duos) and <c>overlay-shop-strategy</c> (the tavern row with the pinned strategy's
 /// minions in corner brackets next to the triples' gold frames). Same frames as the WPF renderer.
 /// </summary>
 internal static partial class OffscreenRenderer
@@ -46,6 +47,12 @@ internal static partial class OffscreenRenderer
                     await SaveStrategiesAsync(host, zoom, Path.Combine(folder, name + suffix + ".png"));
                 }
 
+                foreach (var (name, duos) in new[] { ("overlay-strategies-empty", false), ("overlay-strategies-duos", true) })
+                {
+                    host.Overlay.Update(snapshot with { Battlegrounds = BgStrategiesScene.Empty(host.Cards, duos) }, host.Cards, settings, null);
+                    await SaveStrategiesAsync(host, zoom, Path.Combine(folder, name + suffix + ".png"));
+                }
+
                 settings.PinnedBgStrategies = [BgStrategiesScene.Elementals];
                 host.Overlay.Update(snapshot, host.Cards, settings, null);
                 overlayView.Fit(1920, 1080);
@@ -73,6 +80,7 @@ internal static partial class OffscreenRenderer
             Child = new Border
             {
                 Width = 340,
+                Padding = new Thickness(12),
                 CornerRadius = new CornerRadius(8),
                 BorderThickness = new Thickness(1),
                 Background = ThemeBrushes.Get("OverlayPanelSolid"),

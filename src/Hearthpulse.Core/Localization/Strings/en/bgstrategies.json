@@ -1,9 +1,10 @@
 {
   "Overlay.Strategies.Title": "Strategies",
   "Overlay.Strategies.Pinned": "Pinned",
-  "Overlay.Strategies.Count": "{0:N0} strategy|{0:N0} strategies",
+  "Overlay.Strategies.Tier": "Tier {0}",
+  "Overlay.Strategies.NotLoaded": "Strategies didn't load: check your internet connection and restart Hearthpulse",
+  "Overlay.Strategies.SoloOnly": "Strategies are for Solo games only",
   "Overlay.Strategies.NoTier": "No tier",
-  "Overlay.Strategies.Empty": "No strategies yet: the data has not loaded, or this mode has none",
   "Overlay.Strategies.NoneInLobby": "This lobby cannot build any strategy on the list",
   "Overlay.Strategies.Hidden": "{0:N0} strategy hidden: this lobby cannot build it|{0:N0} strategies hidden: this lobby cannot build them",
   "Overlay.Strategies.LobbyUnknown": "The lobby's tribes are not known yet: every strategy is shown",
