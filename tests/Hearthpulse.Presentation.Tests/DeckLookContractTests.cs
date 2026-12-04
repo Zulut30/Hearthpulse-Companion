@@ -10,7 +10,7 @@ using AvaMain = Hearthpulse.UI.Main.MainViewModel;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The deck page header (chips, big win rate on its 30–70 % scale), the main version's curve and tracker-style list,
+/// The deck page header (one subtitle line, one row of key facts), the main version's curve and tracker-style list,
 /// and "Where you finish" on the Battlegrounds stats, in both compiled versions of the shared source.
 /// </summary>
 public sealed class DeckLookContractTests
@@ -38,7 +38,7 @@ public sealed class DeckLookContractTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Deck_header_shows_the_win_rate_on_its_scale_and_the_main_list_with_its_curve(bool wpf)
+    public async Task Deck_header_shows_one_row_of_key_facts_and_the_main_list_with_its_curve(bool wpf)
     {
         var code = Code((1001, 2), (1002, 2), (1003, 1), (1004, 1));
         var games = new[] { Game(0, "Win", code), Game(1, "Win", code), Game(2, "Loss", code), Game(3, "Win", code) };
@@ -54,20 +54,22 @@ public sealed class DeckLookContractTests
         var families = DeckFamilies.Build(DeckFamilies.Versions(games), []);
         await Changed((INotifyPropertyChanged)model, "Games", () => model.Show(families.Single(), families, Array.Empty<MergeSuggestion>(), null, Cards));
 
-        // 3–1: 75 % is past the scale's 70 % end, so the dot sits at its end; green from 53 %.
-        Assert.Equal(0.75.ToString("P0", System.Globalization.CultureInfo.CurrentCulture), (string)model.WinRateText);
-        Assert.Equal(1.0, (double)model.WinScale);
-        Assert.True((bool)model.HasWinScale);
-        Assert.Equal(1, (int)model.WinSign);
-        Assert.StartsWith("3–1", (string)model.WinRecord);
-        Assert.Equal(2, ((IEnumerable<string>)model.Facts).Count());
-        Assert.DoesNotContain(((IEnumerable<object>)model.Tiles).Cast<dynamic>(), t => (string)t.Label == Loc.T("Deck.Tile.WinRate"));
-        // With the banner's win rate, four numbers at the top; going first / on the coin wait under «Подробнее»,
-        // and both tables start with their essential columns.
-        Assert.Equal(new[] { Loc.T("Deck.Tile.Games"), Loc.T("Deck.Tile.AvgGame"), Loc.T("Deck.Tile.VsMeta") },
-            ((IEnumerable<object>)model.Tiles).Cast<dynamic>().Select(t => (string)t.Label));
+        // One row of key facts leads the page: the win rate (green from 53 %) with its record, games, average game and
+        // the win rate against the meta; going first / on the coin wait under «Подробнее», and both tables start with
+        // their essential columns.
+        var tiles = ((IEnumerable<object>)model.Tiles).Cast<dynamic>().ToList();
+        Assert.Equal(new[] { Loc.T("Deck.Tile.WinRate"), Loc.T("Deck.Tile.Games"), Loc.T("Deck.Tile.AvgGame"), Loc.T("Deck.Tile.VsMeta") },
+            tiles.Select(t => (string)t.Label));
+        Assert.Equal(0.75.ToString("P0", System.Globalization.CultureInfo.CurrentCulture), (string)tiles[0].Value);
+        Assert.Equal("3–1", (string)tiles[0].Detail);
+        Assert.Equal(1, (int)tiles[0].Sign);
         Assert.Equal(new[] { Loc.T("Deck.Tile.OnPlay"), Loc.T("Deck.Tile.OnCoin") },
             ((IEnumerable<object>)model.MoreTiles).Cast<dynamic>().Select(t => (string)t.Label));
+        // The line under the name: no class (the name "Curve Mage" has none at its start, so it leads), the format,
+        // when it was last played; one line instead of chips.
+        string subtitle = model.Subtitle;
+        Assert.StartsWith(Hearthpulse.App.Overlay.OverlayViewModel.ClassName("MAGE") + " · ", subtitle);
+        Assert.Contains(Loc.F("Deck.LastPlayed", string.Empty).Trim(), subtitle);
         Assert.False((bool)model.MulliganAllColumns);
         Assert.False((bool)model.CardsAllColumns);
 

@@ -35,22 +35,25 @@ public sealed partial class DeckDetailsViewModel
         var metaFits = ArchetypeGuess.FitsFormat(meta, family.Format) ? meta : null;
         var archetype = ConstructedStats.ArchetypeOf(family.Main.DeckCode, family.PlayerClass, metaFits, cards);
 
-        var archetypeLine = archetype is null ? string.Empty : Loc.F("Main.Meta.DeckInMeta", archetype.Name, Percent(archetype.WinRate));
-        IReadOnlyList<string> facts = new[]
+        // One line under the name: the class unless the name starts with it (the portrait shows it too),
+        // the format, the versions, the meta archetype and when it was last played.
+        var className = OverlayViewModel.ClassName(family.PlayerClass);
+        var subtitle = string.Join(" · ", new[]
         {
-            OverlayViewModel.ClassName(family.PlayerClass),
+            RowText.NameHasClass(family.Name, className) ? null : className,
             format,
             family.Versions.Count > 1 ? Loc.P("Deck.VersionCount", family.Versions.Count) : null,
-        }.Where(s => !string.IsNullOrEmpty(s)).Select(s => s!).ToList();
-        var lastPlayed = Loc.F("Deck.LastPlayed", MainViewModel.When(family.LastPlayed));
+            archetype?.Name,
+            Loc.F("Deck.LastPlayed", MainViewModel.When(family.LastPlayed)),
+        }.Where(s => !string.IsNullOrEmpty(s)));
         var winRecord = summary.Record.Games == 0
             ? Loc.T("Deck.WinRate.NoGames")
-            : $"{summary.Record.Wins}–{summary.Record.Losses} · {Loc.P("Deck.Games", summary.Record.Games)}";
-        var winSign = deckRate is { } dr ? MetaTiers.WinRateSign(dr) : 0;
-        var winScale = deckRate is { } sr ? Math.Clamp((sr - ScaleLow) / (ScaleHigh - ScaleLow), 0, 1) : -1;
+            : $"{summary.Record.Wins}–{summary.Record.Losses}";
 
+        // The header's key facts in one row: win rate (in its colour), games, average game, against the meta.
         IReadOnlyList<StatTile> tiles =
         [
+            new StatTile(Loc.T("Deck.Tile.WinRate"), Percent(deckRate), winRecord, deckRate is { } dr ? MetaTiers.WinRateSign(dr) : 0),
             new StatTile(Loc.T("Deck.Tile.Games"), summary.Record.Games.ToString("N0", CultureInfo.CurrentCulture),
                 all.Count != games.Count ? Loc.F("Deck.Tile.GamesOf", all.Count) : Loc.T("Deck.Tile.WithDeck")),
             new StatTile(Loc.T("Deck.Tile.AvgGame"), summary.AverageDuration is { } avg ? Loc.F("Deck.Minutes", avg.TotalMinutes) : "—",
@@ -233,16 +236,10 @@ public sealed partial class DeckDetailsViewModel
         {
             Name = family.Name;
             HeroCardId = MainViewModel.ClassHero(family.PlayerClass);
-            Facts = facts;
-            LastPlayed = lastPlayed;
-            WinRateText = Percent(deckRate);
-            WinRecord = winRecord;
-            WinSign = winSign;
-            WinScale = winScale;
+            Subtitle = subtitle;
             Curve = curve;
             DeckList = deckList;
             DeckListNote = deckListNote;
-            ArchetypeLine = archetypeLine;
             FilterText = filterText;
             Tiles = tiles;
             MoreTiles = moreTiles;
