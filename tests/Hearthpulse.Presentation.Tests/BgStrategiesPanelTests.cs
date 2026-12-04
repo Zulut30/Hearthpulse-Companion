@@ -5,6 +5,7 @@ using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
 using WpfOverlay = Hearthpulse.App.Overlay.OverlayViewModel;
 using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
+using Scene = Hearthpulse.App.Overlay.BgStrategiesScene;
 
 namespace Hearthpulse.Presentation.Tests;
 
@@ -55,7 +56,7 @@ public sealed class BgStrategiesPanelTests
         var groups = ((IEnumerable<dynamic>)model.StrategyGroups).ToList();
         Assert.Equal(["S", "A"], groups.Select(g => (string)g.Letter));
         Assert.Equal(["elementals", "beasts"], ((IEnumerable<dynamic>)groups[0].Rows).Select(r => (string)r.Id));
-        Assert.Equal("2 strategies", (string)groups[0].Title);
+        Assert.Equal("Tier S", (string)groups[0].Title);
         Assert.Equal("2 strategies hidden: this lobby cannot build them", (string)model.StrategiesNote);
         Assert.True((bool)model.HasStrategies);
 
@@ -78,7 +79,7 @@ public sealed class BgStrategiesPanelTests
         Assert.True((bool)groups[0].Pinned);
         var pinned = ((IEnumerable<dynamic>)groups[0].Rows).ToList();
         Assert.Equal(["elementals", "undead"], pinned.Select(r => (string)r.Id));
-        Assert.True((bool)pinned[0].ShowLetter);
+        Assert.Equal("S", (string)pinned[0].Letter);
         Assert.Equal("Cannot be built in this lobby: its tribe is out", (string)pinned[1].Blocked);
         Assert.Equal("Unpin strategy “elementals”", (string)pinned[0].PinTip);
         Assert.Equal(["beasts"], ((IEnumerable<dynamic>)groups[1].Rows).Select(r => (string)r.Id));
@@ -89,6 +90,53 @@ public sealed class BgStrategiesPanelTests
         Assert.Equal(["undead", "beasts"], settings.PinnedBgStrategies);
         model.ToggleStrategyPin.Execute("undead");
         Assert.Equal(["beasts"], settings.PinnedBgStrategies);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_empty_list_says_why_in_one_line(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var settings = new AppSettings();
+        var game = Game();
+        LiveSnapshot With(bool duos, string? source) => game with { Battlegrounds = game.Battlegrounds! with { IsDuos = duos, MetaSource = source, Strategies = [] } };
+
+        // No source line: the meta has not loaded, in either mode.
+        model.Update(With(duos: false, source: null), CardDb.Empty, settings, null);
+        Assert.False((bool)model.HasStrategies);
+        Assert.Equal("Strategies didn't load: check your internet connection and restart Hearthpulse", (string)model.StrategiesNote);
+        model.Update(With(duos: true, source: null), CardDb.Empty, settings, null);
+        Assert.StartsWith("Strategies didn't load", (string)model.StrategiesNote, StringComparison.Ordinal);
+
+        // Loaded and still empty: Duos has none; in Solo the list itself did not load.
+        model.Update(With(duos: true, source: "Hearthpulse data"), CardDb.Empty, settings, null);
+        Assert.Equal("Strategies are for Solo games only", (string)model.StrategiesNote);
+        model.Update(With(duos: false, source: "Hearthpulse data"), CardDb.Empty, settings, null);
+        Assert.StartsWith("Strategies didn't load", (string)model.StrategiesNote, StringComparison.Ordinal);
+
+        // A list again: the note counts the strategies this lobby cannot build.
+        model.Update(game, CardDb.Empty, settings, null);
+        Assert.True((bool)model.HasStrategies);
+        Assert.Equal("2 strategies hidden: this lobby cannot build them", (string)model.StrategiesNote);
+    }
+
+    [Fact]
+    public void The_render_scene_takes_its_cards_from_the_loaded_pool_so_a_new_patch_keeps_its_list()
+    {
+        string[] tribes = ["UNDEAD", "ELEMENTAL", "QUILBOAR", "MURLOC", "BEAST", "MECHANICAL", "DEMON", "PIRATE", "DRAGON", "ABERRATION"];
+        var json = "[" + string.Join(',', tribes.SelectMany((tribe, t) => Enumerable.Range(0, 6).Select(i =>
+            $$"""{ "id": "BG99_{{tribe}}_{{i}}", "dbfId": {{(t * 10) + i + 1}}, "name": "{{tribe}} {{i}}", "type": "MINION", "races": ["{{tribe}}"], "techLevel": {{3 + (i % 4)}}, "isBattlegroundsPoolMinion": true }"""))) + "]";
+        var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)));
+
+        var view = Scene.Game(cards);
+        var open = view.Strategies.Where(s => s.Blocked == BgStrategyBlock.None).Select(s => s.Tribes[0]).Distinct().Order();
+        Assert.Equal(["BEAST", "DEMON", "ELEMENTAL", "MURLOC", "QUILBOAR"], open);
+        Assert.All(view.Strategies.Where(s => s.Blocked != BgStrategyBlock.None), s => Assert.Equal(BgStrategyBlock.Tribes, s.Blocked));
+        Assert.All(view.Strategies, s => Assert.Equal(4, s.CoreCardIds.Count));
+        Assert.Equal(7, view.Shop.Count);
+        Assert.Contains(view.Shop, m => view.Strategies.Single(s => s.Id == Scene.Elementals).CoreCardIds.Contains(m.CardId));
     }
 
     [Theory]

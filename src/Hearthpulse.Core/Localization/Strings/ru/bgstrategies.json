@@ -1,9 +1,10 @@
 {
   "Overlay.Strategies.Title": "Стратегии",
   "Overlay.Strategies.Pinned": "Закреплено",
-  "Overlay.Strategies.Count": "{0:N0} стратегия|{0:N0} стратегии|{0:N0} стратегий",
+  "Overlay.Strategies.Tier": "Тир {0}",
+  "Overlay.Strategies.NotLoaded": "Стратегии не загрузились: проверьте подключение к интернету и перезапустите Hearthpulse",
+  "Overlay.Strategies.SoloOnly": "Стратегии есть только для игр соло",
   "Overlay.Strategies.NoTier": "Без тира",
-  "Overlay.Strategies.Empty": "Стратегий пока нет: данные ещё не загружены или в этом режиме их нет",
   "Overlay.Strategies.NoneInLobby": "В этом лобби не собрать ни одну стратегию из списка",
   "Overlay.Strategies.Hidden": "Скрыта {0:N0} стратегия: её не собрать в этом лобби|Скрыты {0:N0} стратегии: их не собрать в этом лобби|Скрыто {0:N0} стратегий: их не собрать в этом лобби",
   "Overlay.Strategies.LobbyUnknown": "Племена лобби ещё не известны: показаны все стратегии",

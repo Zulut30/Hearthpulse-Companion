@@ -6,60 +6,60 @@
              x:Class="Hearthpulse.UI.Overlay.BgStrategiesPanel"
              x:DataType="o:OverlayViewModel"
              AutomationProperties.Name="{i:Loc Overlay.Strategies.Title}">
-    <!-- The "Strategies" tab of the Battlegrounds hub: the strategy tier list of this lobby. The pinned strategies on top
-         (a strategy this lobby cannot build stays there, dimmed, with the reason), then one group per tier letter; each
-         row: main tribe, name, pin, the core cards' portraits (the card on hover), difficulty and place. Content only:
-         the hub's tab gives the card and the header. Same tree as the WPF BgStrategiesPanel.xaml. -->
+    <!-- The "Strategies" tab of the Battlegrounds hub: sections under title bands, the pinned first (blue bar, the colour
+         of their tavern marks; an unbuildable one dimmed with the reason), then one per tier. A row: medal, name, three key
+         cards, pin; the rest is in its tooltip. The hub gives card, header and margin. Same tree as the WPF BgStrategiesPanel.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Hearthpulse.UI/Overlay/OverlayPanels.axaml" />
             </ResourceDictionary.MergedDictionaries>
             <DataTemplate x:Key="StrategyCardTemplate" x:DataType="o:StrategyCard">
-                <Border Width="24" Height="24" CornerRadius="12" ClipToBounds="True" Margin="0,0,4,0" Background="{StaticResource Surface3}"
+                <Border Width="24" Height="24" CornerRadius="12" ClipToBounds="True" Margin="4,0,0,0" Background="{StaticResource Surface3}"
                         AutomationProperties.Name="{Binding Name}" i:CardArt.Portrait="{Binding CardId}"
                         c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Caption="{Binding Caption}" c:CardPreview.Placement="Adjacent" />
             </DataTemplate>
 
             <DataTemplate x:Key="StrategyRowTemplate" x:DataType="o:StrategyRow">
-                <Grid Classes="strategyRow" Classes.blocked="{Binding IsBlocked}" ColumnDefinitions="Auto,Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
-                      Margin="0,0,0,4" Background="Transparent" ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="400" AutomationProperties.Name="{Binding Name}">
-                    <o:TierMark Grid.RowSpan="2" Width="22" Size="Small" Letter="{Binding Letter}" Margin="0,2,8,0" VerticalAlignment="Top" IsVisible="{Binding ShowLetter}" />
-                    <o:BgIcon Grid.Column="1" Tribe="{Binding Tribe}" Size="20" Margin="0,0,8,0" VerticalAlignment="Center"
-                              IsVisible="{Binding Tribe, Converter={StaticResource Truthy}}" />
+                <Grid Classes="strategyRow" Classes.blocked="{Binding IsBlocked}" ColumnDefinitions="3,Auto,*,Auto,Auto" RowDefinitions="*,Auto"
+                      MinHeight="36" Background="Transparent" ToolTip.Tip="{Binding Tip}" ToolTip.ShowDelay="400" AutomationProperties.Name="{Binding Name}">
+                    <Border Grid.RowSpan="2" Background="{StaticResource Info}" Margin="0,4" IsVisible="{Binding Pinned}" />
+                    <o:TierMark Grid.Column="1" Width="22" Size="Small" Letter="{Binding Letter}" Margin="8,0" VerticalAlignment="Center" />
                     <TextBlock Classes="strategyName" Grid.Column="2" Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                    <Button Grid.Column="3" Classes="icon" Classes.pinned="{Binding Pinned}" Content="{Binding PinGlyph}" Width="28" Height="28" Margin="4,0,0,0"
+                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" VerticalAlignment="Center" Margin="0,2" />
+                    <ItemsControl Grid.Column="3" ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StrategyCardTemplate}" ItemsPanel="{StaticResource HRow}"
+                                  Margin="4,0,0,0" VerticalAlignment="Center" />
+                    <Button Grid.Column="4" Classes="icon" Classes.pinned="{Binding Pinned}" Content="{Binding PinGlyph}" Margin="4,0,0,0" VerticalAlignment="Center"
                             Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).ToggleStrategyPin}" CommandParameter="{Binding Id}"
                             ToolTip.Tip="{Binding PinTip}" AutomationProperties.Name="{Binding PinTip}" Focusable="False" o:OverlayHit.Interactive="True" />
-                    <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,4,0,0">
-                        <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StrategyCardTemplate}" ItemsPanel="{StaticResource HRow}" />
-                        <TextBlock Text="{Binding More}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center"
-                                   IsVisible="{Binding More, Converter={StaticResource Truthy}}" />
-                    </StackPanel>
-                    <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding Line}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
-                               TextTrimming="CharacterEllipsis" Margin="0,4,0,0" IsVisible="{Binding HasLine}" />
-                    <TextBlock Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Text="{Binding Blocked}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}"
-                               TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="{Binding IsBlocked}" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Blocked}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}"
+                               TextWrapping="Wrap" Margin="0,0,0,4" IsVisible="{Binding IsBlocked}" />
                 </Grid>
             </DataTemplate>
 
-            <!-- A group: the pinned strategies under the pin, or one tier under its medal and the count -->
+            <!-- A section: its title band ("Pinned" with the pin, "Tier S"), then its rows -->
             <DataTemplate x:Key="StrategyGroupTemplate" x:DataType="o:StrategyGroup">
                 <StackPanel Margin="0,0,0,8">
-                    <DockPanel Margin="0,0,0,4">
-                        <o:TierMark DockPanel.Dock="Left" Width="22" Size="Small" Letter="{Binding Letter}" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasLetter}" />
-                        <TextBlock DockPanel.Dock="Left" Text="&#xF0403;" Classes="icon" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Info}"
-                                   Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding Pinned}" />
-                        <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    </DockPanel>
+                    <Border Classes="strategyBand">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <TextBlock Text="&#xF0403;" Classes="icon" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Info}"
+                                       Margin="0,0,4,0" VerticalAlignment="Center" IsVisible="{Binding Pinned}" />
+                            <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource Text}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
                     <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource StrategyRowTemplate}" />
-                    <Border Height="1" Background="{StaticResource OverlaySectionRule}" Margin="0,4,0,0" />
                 </StackPanel>
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
     <UserControl.Styles>
+        <!-- The section title band; the hub's shared band style replaces it at merge (task 2026-12-04, package A) -->
+        <Style Selector="Border.strategyBand">
+            <Setter Property="Background" Value="{StaticResource Surface3}" />
+            <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
+            <Setter Property="Padding" Value="{StaticResource Space4}" />
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
         <Style Selector="Grid.strategyRow:pointerover">
             <Setter Property="Background" Value="{StaticResource Hover}" />
         </Style>
@@ -69,7 +69,7 @@
         <Style Selector="Grid.strategyRow.blocked TextBlock.strategyName">
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
         </Style>
-        <Style Selector="Grid.strategyRow.blocked o|TierMark, Grid.strategyRow.blocked o|BgIcon">
+        <Style Selector="Grid.strategyRow.blocked o|TierMark">
             <Setter Property="Opacity" Value="0.55" />
         </Style>
         <Style Selector="Button.icon.pinned, Button.icon.pinned:pointerover">
@@ -77,10 +77,10 @@
         </Style>
     </UserControl.Styles>
 
-    <DockPanel Name="StrategiesRoot" MinWidth="280" Margin="8" o:OverlayHit.Interactive="True">
+    <DockPanel Name="StrategiesRoot" MinWidth="280" o:OverlayHit.Interactive="True">
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding StrategiesSource}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,4,0,0"
                    IsVisible="{Binding StrategiesSource, Converter={StaticResource Truthy}}" />
-        <TextBlock DockPanel.Dock="Bottom" Text="{Binding StrategiesNote}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding StrategiesNote}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                    IsVisible="{Binding StrategiesNote, Converter={StaticResource Truthy}}" />
         <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasStrategies}">
             <ItemsControl Name="StrategyList" ItemsSource="{Binding StrategyGroups}" ItemTemplate="{StaticResource StrategyGroupTemplate}" />
