@@ -410,9 +410,17 @@ on the UI thread after every `LoadAsync`; the hosts give the view model the slic
 (`BgSiteSlices`, a `BgSiteSliceLoader`) and pass the client `BgSiteClient.CreateHttp()`.
 
 - **One flat list a tab** (`HeroTierRows`, `TrinketTierRows`, `CardTierRows`, `CompTiers`: `SyncList<object>` of a
-  `TierHeadRow` and the tier's rows), in the service's tiers and order. The tier letter is the service's; the
-  advisor's `TierOf` is not used on the tabs, so a tab's letter and the overlay's can differ. A tier with no shown row
-  (empty in the service's own list, or emptied by the tavern tier filter) gets no head, as on the Constructed tier list.
+  `TierHeadRow` and the tier's rows), in the service's tiers. The tier letter is the service's; the advisor's `TierOf`
+  is not used on the tabs, so a tab's letter and the overlay's can differ. A tier with no shown row (empty in the
+  service's own list, or emptied by the tavern tier filter) gets no head, as on the Constructed tier list.
+- **Order inside a tier is hearthpulse.net's** (`BgSiteOrder`, read from the site's pages and code on 2026-12-04;
+  pinned by `SiteTierParityTests` on `Fixtures/BgSite/site-heroes-order.json`): heroes by average place at the two
+  decimals shown, then dbfId (the service sends them by pick rate); trinkets by average place, then pick rate high to
+  low, then name; minions and comps as the service sends them, as the site does. The `#` column numbers the rows in
+  that order. Heroes show top 4, first place and pick rate to one decimal, as the site writes them.
+- **Comp titles** read as the site writes them: the service's "Нежить - Переполнение" is "Нежить: Переполнение"
+  (`BgSiteComp.SiteName`; `NameRu` stays as sent, the advisor reads the tribe from it). The site's Comps page opens on Firestone comps, which the app does not read (section 4);
+  its HSReplay view is the same 13 comps, tiers and order as the tab.
 - **The line above a list** (`BgTabState.Source`): `Hearthpulse data`, then what the shown list itself names -
   Solo / Duos (heroes), the MMR slice, the period - then `updated <date>` of its `FetchedAt` (local time). A slice or
   period the app does not know is left out, never shown as the service's code word. Minions take the slice of
@@ -430,8 +438,8 @@ on the UI thread after every `LoadAsync`; the hosts give the view model the slic
 - **Solo / Duos** changes the heroes list only when `HeroesDuos` is there; without it the switch shows on My stats
   only and Heroes stays solo, with the player's solo games in the "You" column.
 - **Trinkets of a tribe.** A row's tribe is the first part of the line under its name ("Mech · Greater · cost 2"),
-  in the interface's language (`Races`; a name the app does not know is shown as sent). Rows of one trinket stand
-  together inside their tier, at the place of the first of them, in the service's order.
+  in the interface's language (`Races`; a name the app does not know is shown as sent). Rows of one trinket are
+  ordered like any other row (the site does not keep them together).
 - **Long names.** A name that does not fit is cut with an ellipsis; its tooltip and its accessible name are the full name.
 - **Not shown:** `Games` of a trinket (a lower bound, not a sample), the list's `Source`, anything of Firestone
   (Spells is an empty state while `Spells` is `null`).

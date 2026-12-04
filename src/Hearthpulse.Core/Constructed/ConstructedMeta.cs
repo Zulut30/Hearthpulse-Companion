@@ -31,6 +31,12 @@ public sealed record MetaArchetype(
 
     /// <summary>The HSReplay archetype the mulligan numbers belong to; several HSGuru archetypes can share one.</summary>
     public int? MulliganArchetypeId { get; init; }
+
+    /// <summary>
+    /// The archetype's place in the API's own list (0 first; int.MaxValue when unknown). hearthpulse.net breaks every
+    /// tie of its meta sorts by this order, and so does the tier list.
+    /// </summary>
+    public int SourceOrder { get; init; } = int.MaxValue;
 }
 
 public sealed record MetaDeck(string DeckString, int ArchetypeId, string Archetype, string Class, int Games, int Wins, double WinRate, DateTime LastSeen);
@@ -162,7 +168,7 @@ public sealed class ConstructedMeta
     /// <param name="names">The Russian archetype names fetched this run (none: the built-in labels).</param>
     public static Task<ConstructedMeta?> LoadAsync(Api.HearthpulseData data, Cards.CardDb cards, string? format, string? rank, string? period, string? locale,
         IProgress<ConstructedMeta>? tierList = null, CancellationToken cancellationToken = default, ArchetypeTranslations? names = null) =>
-        ApiConstructedMeta.LoadAsync(data, cards, Key(Formats, format), Key(Ranks, rank ?? "all"), Key(Periods, period ?? "past_week"), locale, names, tierList,
+        ApiConstructedMeta.LoadAsync(data, cards, Key(Formats, format), Key(Ranks, rank ?? AppSettings.DefaultMetaRank), Key(Periods, period ?? AppSettings.DefaultMetaPeriod), locale, names, tierList,
             cancellationToken);
 
     /// <summary>The <see cref="Format"/> key ("standard", "wild") of a game's FormatType; null for formats without stats.</summary>

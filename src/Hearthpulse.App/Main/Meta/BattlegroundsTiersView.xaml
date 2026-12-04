@@ -76,7 +76,7 @@
                             <ColumnDefinition Width="64" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="128" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="{Binding Rank}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
                         <Border Grid.Column="1" Width="36" Height="36" CornerRadius="18" Background="{StaticResource Surface3}" HorizontalAlignment="Left"
@@ -90,7 +90,7 @@
                         <TextBlock Grid.Column="4" Text="{Binding Top}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="5" Width="56" TextAlignment="Right" Text="{Binding FirstPlace}" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
                         <TextBlock Grid.Column="6" Width="72" TextAlignment="Right" Text="{Binding PickRate}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="7" Text="{Binding Personal}" FontSize="{StaticResource FontSizeLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="7" Text="{Binding Personal}" FontSize="{StaticResource FontSizeLabel}" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
                     </Grid>
                 </Border>
             </DataTemplate>
@@ -196,7 +196,7 @@
                                     <ColumnDefinition Width="64" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="128" />
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="#" Style="{StaticResource TableHead}" />
                                 <Button Grid.Column="2" Style="{StaticResource SortHead}" Command="{Binding SetHeroSort}" CommandParameter="Name">

@@ -55,7 +55,7 @@
                                         <TextBlock Text="{Binding HeroArrows.Pick}" Classes="sortArrow" />
                                     </StackPanel>
                                 </Button>
-                                <TextBlock Grid.Column="7" Width="100" TextAlignment="Right" Text="{i:Loc Main.Table.You}" Classes="tableHead bgNarrowOff" ToolTip.Tip="{i:Loc Main.Table.YouTip}" />
+                                <TextBlock Grid.Column="7" Width="128" TextAlignment="Right" Text="{i:Loc Main.Table.You}" Classes="tableHead bgNarrowOff" ToolTip.Tip="{i:Loc Main.Table.YouTip}" />
                             </Grid>
                             <ItemsControl Name="HeroTierList" ItemsSource="{Binding HeroTierRows}" ItemsPanel="{StaticResource PageRows}" ClipToBounds="False" />
                         </StackPanel>
@@ -258,7 +258,7 @@
                     <TextBlock Grid.Column="4" Width="64" TextAlignment="Right" Text="{Binding Top}" Classes="bgNarrowOff" FontWeight="SemiBold" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="5" Width="56" TextAlignment="Right" Text="{Binding FirstPlace}" Classes="metaWide" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
                     <TextBlock Grid.Column="6" Width="72" TextAlignment="Right" Text="{Binding PickRate}" Classes="caption metaWide" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="7" Width="100" TextAlignment="Right" Text="{Binding Personal}" Classes="bgNarrowOff" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
+                    <TextBlock Grid.Column="7" Width="128" Padding="12,0,0,0" TextAlignment="Right" Text="{Binding Personal}" TextTrimming="CharacterEllipsis" Classes="bgNarrowOff" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
                 </Grid>
             </Border>
         </DataTemplate>

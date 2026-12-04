@@ -95,7 +95,7 @@ public static class ApiConstructedMeta
 
         var built = new List<(MetaArchetype Archetype, IReadOnlyList<(HsguruDeck Deck, DeckDefinition Cards)> Lists)>();
         var skipped = new List<string>();
-        foreach (var item in slice.Items)
+        foreach (var (item, order) in slice.Items.Select((item, i) => (item, i)))
         {
             var lists = catalog.GetValueOrDefault(item.Archetype)?.Decks ?? [];
             if (ClassOf(item.Archetype, lists) is not { } heroClass)
@@ -116,7 +116,7 @@ public static class ApiConstructedMeta
                 item.Popularity,
                 0, 0, 0, 0,
                 CoreCards(decoded.Select(d => (d.Deck.Games, d.Cards)).ToList(), cards),
-                []), decoded));
+                []) { SourceOrder = order }, decoded));
         }
 
         if (skipped.Count > 0)

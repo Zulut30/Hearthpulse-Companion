@@ -201,12 +201,24 @@ public sealed partial class AppSettings
     // earlier versions, e.g. "past-7", map onto them in ConstructedMeta.Key).
     public string MetaFormat { get; set; } = "standard";
 
-    public string MetaRank { get; set; } = "all";
+    /// <summary>The meta's rank bracket; Diamond to Legend by default, as hearthpulse.net's meta page opens.</summary>
+    public string MetaRank { get; set; } = DefaultMetaRank;
 
     /// <summary>The mulligan's rank filter (meta page and overlay; Tracking.MulliganGuide.Ranks): Legend by default.</summary>
     public string MulliganRank { get; set; } = "legend";
 
-    public string MetaPeriod { get; set; } = "past_week";
+    /// <summary>The meta's period; the current patch by default, as hearthpulse.net's meta page opens.</summary>
+    public string MetaPeriod { get; set; } = DefaultMetaPeriod;
+
+    public const string DefaultMetaRank = "diamond_to_legend";
+
+    public const string DefaultMetaPeriod = "patch";
+
+    /// <summary>
+    /// 1: the meta filters open on hearthpulse.net's slice (Diamond to Legend, current patch) instead of all ranks over
+    /// seven days. Absent from older files, so 0: <see cref="Migrate"/> moves a file still on the old pair once.
+    /// </summary>
+    public int MetaDefaultsVersion { get; set; }
 
     /// <summary>
     /// Send finished games to the player's profile on hearthpulse.net ("My statistics"). On by default: games are collected

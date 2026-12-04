@@ -73,6 +73,7 @@ public sealed class AppSettingsTests : IDisposable
             LeaderboardGeometryVersion = 2,
             OverlayDefaultsVersion = 1,
             OverlayDensityVersion = 1,
+            MetaDefaultsVersion = 1,
             TimewarpCollapsed = true,
             PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"],
             BgHubTab = "Lobby",
@@ -120,7 +121,7 @@ public sealed class AppSettingsTests : IDisposable
         var json = $$$"""
             {"PickHints":{{{hints}}},"PanelLooks":{"deck":{"Compact":true}},"PanelLooks":{},
              "SettingsTab":"Tracker","SettingsTab":"Data","LeaderboardGeometryVersion":2,"OverlayDefaultsVersion":1,
-             "OverlayDensityVersion":1,"ClientLocale":{"ignored":true},"unknown":[1,{"nested":true}]}
+             "OverlayDensityVersion":1,"MetaDefaultsVersion":1,"ClientLocale":{"ignored":true},"unknown":[1,{"nested":true}]}
             """;
         var reference = JsonSerializer.Deserialize<AppSettings>(json, ReflectionJson);
         Assert.Equal(JsonSerializer.Serialize(reference, ReflectionJson), AppSettings.FromJson(json).ToJson());
@@ -154,10 +155,27 @@ public sealed class AppSettingsTests : IDisposable
 
         Assert.Empty(settings.Panels);
         Assert.Empty(settings.CounterModes);
-        Assert.Equal(("auto", "auto", "General", "standard", "all", "past_week", "Tavern"),
+        Assert.Equal(("auto", "auto", "General", "standard", "diamond_to_legend", "patch", "Tavern"),
             (settings.Locale, settings.Language, settings.SettingsTab, settings.MetaFormat, settings.MetaRank, settings.MetaPeriod, settings.Theme));
         Assert.False(settings.OverlayEnabled);
         Assert.Equal(AppSettings.DefaultLeaderboardTop, settings.LeaderboardTop);
+    }
+
+    [Fact]
+    public void Meta_filters_move_to_the_site_slice_once_and_only_from_the_old_default_pair()
+    {
+        // A file still on the old pair (all ranks, 7 days) opens on hearthpulse.net's slice.
+        var old = AppSettings.FromJson("""{"MetaRank":"all","MetaPeriod":"past_week"}""");
+        Assert.Equal(("diamond_to_legend", "patch", 1), (old.MetaRank, old.MetaPeriod, old.MetaDefaultsVersion));
+
+        // A slice the player picked stays, also when one half of it is an old default.
+        var picked = AppSettings.FromJson("""{"MetaRank":"all","MetaPeriod":"past_30_days"}""");
+        Assert.Equal(("all", "past_30_days", 1), (picked.MetaRank, picked.MetaPeriod, picked.MetaDefaultsVersion));
+
+        // After the move "all ranks, 7 days" is a choice like any other and is kept.
+        var chosen = AppSettings.FromJson("""{"MetaRank":"all","MetaPeriod":"past_week","MetaDefaultsVersion":1}""");
+        Assert.Equal(("all", "past_week"), (chosen.MetaRank, chosen.MetaPeriod));
+        Assert.Equal(("diamond_to_legend", "patch"), (new AppSettings().MetaRank, new AppSettings().MetaPeriod));
     }
 
     [Fact]

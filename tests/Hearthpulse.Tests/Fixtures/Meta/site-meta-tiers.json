@@ -1,0 +1,487 @@
+{
+ "captured": "2026-12-04T11:00:01Z",
+ "what": "hearthpulse.net /standard/meta/ (Standard, Diamond to Legend, patch 37.2, any player, 100+ games): the items in the API's order, and the 'Тиры' view the site's code (chunk 5493, module 97437) builds from them: tier by the Wilson lower bound (z 1.2816) from 53/51/49/47 %, bound high to low inside a tier.",
+ "items": [
+  {
+   "archetype": "Yogg Warrior",
+   "winrate": 58.1,
+   "popularity": 5.3,
+   "games": 14064
+  },
+  {
+   "archetype": "C'Thun DH",
+   "winrate": 57.9,
+   "popularity": 0.4,
+   "games": 1097
+  },
+  {
+   "archetype": "Unholy N'Zoth DK",
+   "winrate": 57.7,
+   "popularity": 0.1,
+   "games": 300
+  },
+  {
+   "archetype": "Lo'Gosh Warrior",
+   "winrate": 56.5,
+   "popularity": 1.5,
+   "games": 4110
+  },
+  {
+   "archetype": "Zee Shaman",
+   "winrate": 56.4,
+   "popularity": 5.7,
+   "games": 15156
+  },
+  {
+   "archetype": "Zee C'Thun Shaman",
+   "winrate": 56.2,
+   "popularity": 4,
+   "games": 10731
+  },
+  {
+   "archetype": "Void C'Thun DH",
+   "winrate": 55.7,
+   "popularity": 6.9,
+   "games": 18309
+  },
+  {
+   "archetype": "Mug Shaman",
+   "winrate": 55.4,
+   "popularity": 9.6,
+   "games": 25595
+  },
+  {
+   "archetype": "Quest DH",
+   "winrate": 55.3,
+   "popularity": 0,
+   "games": 132
+  },
+  {
+   "archetype": "Pirate Warrior",
+   "winrate": 55.1,
+   "popularity": 1.6,
+   "games": 4328
+  },
+  {
+   "archetype": "Chef Druid",
+   "winrate": 54.3,
+   "popularity": 2.7,
+   "games": 7173
+  },
+  {
+   "archetype": "N'Zoth Warrior",
+   "winrate": 54.1,
+   "popularity": 1.2,
+   "games": 3278
+  },
+  {
+   "archetype": "Quest Priest",
+   "winrate": 54.1,
+   "popularity": 8.3,
+   "games": 22057
+  },
+  {
+   "archetype": "Zoolock",
+   "winrate": 53.9,
+   "popularity": 0.3,
+   "games": 876
+  },
+  {
+   "archetype": "Pure Paladin",
+   "winrate": 53.3,
+   "popularity": 0.9,
+   "games": 2480
+  },
+  {
+   "archetype": "Egg DK",
+   "winrate": 53.2,
+   "popularity": 0,
+   "games": 124
+  },
+  {
+   "archetype": "Harold C'Thun Warlock",
+   "winrate": 53.2,
+   "popularity": 0.5,
+   "games": 1353
+  },
+  {
+   "archetype": "Holy Paladin",
+   "winrate": 53,
+   "popularity": 1.9,
+   "games": 5077
+  },
+  {
+   "archetype": "Dragon Pirate Warrior",
+   "winrate": 53,
+   "popularity": 0,
+   "games": 117
+  },
+  {
+   "archetype": "Harold Warlock",
+   "winrate": 52.9,
+   "popularity": 0.4,
+   "games": 1121
+  },
+  {
+   "archetype": "C'Thun Druid",
+   "winrate": 52.8,
+   "popularity": 2.5,
+   "games": 6624
+  },
+  {
+   "archetype": "Harold Shaman",
+   "winrate": 52.5,
+   "popularity": 0.5,
+   "games": 1407
+  },
+  {
+   "archetype": "Burn Mage",
+   "winrate": 52.3,
+   "popularity": 3.9,
+   "games": 10401
+  },
+  {
+   "archetype": "Blood DK",
+   "winrate": 52.3,
+   "popularity": 3.1,
+   "games": 8197
+  },
+  {
+   "archetype": "Dragon Warrior",
+   "winrate": 52.1,
+   "popularity": 0.1,
+   "games": 349
+  },
+  {
+   "archetype": "Merithra Druid",
+   "winrate": 51.8,
+   "popularity": 0.2,
+   "games": 514
+  },
+  {
+   "archetype": "Egg Priest",
+   "winrate": 51.5,
+   "popularity": 0.1,
+   "games": 297
+  },
+  {
+   "archetype": "Rafaamlock",
+   "winrate": 51.5,
+   "popularity": 7.9,
+   "games": 21179
+  },
+  {
+   "archetype": "Raza DH",
+   "winrate": 51.3,
+   "popularity": 0.4,
+   "games": 1061
+  },
+  {
+   "archetype": "Armor Warrior",
+   "winrate": 51.2,
+   "popularity": 0.2,
+   "games": 430
+  },
+  {
+   "archetype": "N'Zoth Mech Hunter",
+   "winrate": 51,
+   "popularity": 0.7,
+   "games": 1788
+  },
+  {
+   "archetype": "AYAYA Rogue",
+   "winrate": 51,
+   "popularity": 10.9,
+   "games": 29035
+  },
+  {
+   "archetype": "C'Thun Warlock",
+   "winrate": 50.8,
+   "popularity": 0.4,
+   "games": 1096
+  },
+  {
+   "archetype": "Void Soul DH",
+   "winrate": 50.7,
+   "popularity": 0.2,
+   "games": 568
+  },
+  {
+   "archetype": "Harold Blood DK",
+   "winrate": 50.4,
+   "popularity": 3.6,
+   "games": 9551
+  },
+  {
+   "archetype": "Vyranoth DK",
+   "winrate": 50.1,
+   "popularity": 0.6,
+   "games": 1562
+  },
+  {
+   "archetype": "Harold DK",
+   "winrate": 50,
+   "popularity": 0,
+   "games": 114
+  },
+  {
+   "archetype": "Yogg Warlock",
+   "winrate": 49.2,
+   "popularity": 0.1,
+   "games": 266
+  },
+  {
+   "archetype": "Manastorm Mage",
+   "winrate": 49,
+   "popularity": 0.2,
+   "games": 567
+  },
+  {
+   "archetype": "Attack Druid",
+   "winrate": 48.9,
+   "popularity": 0.1,
+   "games": 180
+  },
+  {
+   "archetype": "Thief Priest",
+   "winrate": 48.6,
+   "popularity": 1.9,
+   "games": 5211
+  },
+  {
+   "archetype": "Infinity Paladin",
+   "winrate": 48.6,
+   "popularity": 0.6,
+   "games": 1533
+  },
+  {
+   "archetype": "C'Thun Warrior",
+   "winrate": 48.5,
+   "popularity": 2.4,
+   "games": 6315
+  },
+  {
+   "archetype": "Azshara Druid",
+   "winrate": 48.4,
+   "popularity": 0,
+   "games": 124
+  },
+  {
+   "archetype": "Quest Mage",
+   "winrate": 48.3,
+   "popularity": 0.4,
+   "games": 1087
+  },
+  {
+   "archetype": "N'Zoth Priest",
+   "winrate": 48.3,
+   "popularity": 0.1,
+   "games": 377
+  },
+  {
+   "archetype": "Summoner Mage",
+   "winrate": 47.5,
+   "popularity": 0.3,
+   "games": 773
+  },
+  {
+   "archetype": "Demon Warlock",
+   "winrate": 47.4,
+   "popularity": 0.1,
+   "games": 192
+  },
+  {
+   "archetype": "C'Thun Priest",
+   "winrate": 46,
+   "popularity": 0.2,
+   "games": 552
+  },
+  {
+   "archetype": "Unholy DK",
+   "winrate": 45.6,
+   "popularity": 0.1,
+   "games": 228
+  },
+  {
+   "archetype": "Deathrattle Druid",
+   "winrate": 44.7,
+   "popularity": 0.7,
+   "games": 1927
+  },
+  {
+   "archetype": "Harold Rogue",
+   "winrate": 44.7,
+   "popularity": 0.4,
+   "games": 1135
+  },
+  {
+   "archetype": "Quest Warrior",
+   "winrate": 44,
+   "popularity": 1,
+   "games": 2707
+  },
+  {
+   "archetype": "Sneaky Harold Rogue",
+   "winrate": 43.8,
+   "popularity": 0.1,
+   "games": 169
+  },
+  {
+   "archetype": "Mill Rogue",
+   "winrate": 43.6,
+   "popularity": 1.8,
+   "games": 4748
+  },
+  {
+   "archetype": "Mill Paladin",
+   "winrate": 43.5,
+   "popularity": 0.1,
+   "games": 191
+  },
+  {
+   "archetype": "Leyline Mage",
+   "winrate": 43.4,
+   "popularity": 0.4,
+   "games": 946
+  },
+  {
+   "archetype": "Beast Druid",
+   "winrate": 43,
+   "popularity": 0.1,
+   "games": 172
+  },
+  {
+   "archetype": "Control Priest",
+   "winrate": 42.5,
+   "popularity": 0.3,
+   "games": 696
+  },
+  {
+   "archetype": "N'Zoth DH",
+   "winrate": 42.3,
+   "popularity": 0.1,
+   "games": 142
+  },
+  {
+   "archetype": "N'Zoth DK",
+   "winrate": 42.1,
+   "popularity": 0.1,
+   "games": 178
+  },
+  {
+   "archetype": "Harold Warrior",
+   "winrate": 39.7,
+   "popularity": 0.2,
+   "games": 582
+  },
+  {
+   "archetype": "Archmage Paladin",
+   "winrate": 38.6,
+   "popularity": 0.1,
+   "games": 241
+  },
+  {
+   "archetype": "N'Zoth Paladin",
+   "winrate": 36.5,
+   "popularity": 0,
+   "games": 104
+  },
+  {
+   "archetype": "N'Zoth Rogue",
+   "winrate": 36,
+   "popularity": 0.7,
+   "games": 1973
+  },
+  {
+   "archetype": "N'Zoth Hunter",
+   "winrate": 35,
+   "popularity": 0.1,
+   "games": 320
+  },
+  {
+   "archetype": "Imbue Paladin",
+   "winrate": 34.8,
+   "popularity": 0,
+   "games": 115
+  }
+ ],
+ "tiers": {
+  "S": [
+   "Yogg Warrior",
+   "C'Thun DH",
+   "Zee Shaman",
+   "Zee C'Thun Shaman",
+   "Lo'Gosh Warrior",
+   "Void C'Thun DH",
+   "Mug Shaman",
+   "Pirate Warrior",
+   "Unholy N'Zoth DK",
+   "Quest Priest",
+   "Chef Druid"
+  ],
+  "A": [
+   "N'Zoth Warrior",
+   "Holy Paladin",
+   "Pure Paladin",
+   "C'Thun Druid",
+   "Zoolock",
+   "Burn Mage",
+   "Blood DK",
+   "Harold C'Thun Warlock",
+   "Rafaamlock"
+  ],
+  "B": [
+   "Harold Warlock",
+   "Harold Shaman",
+   "AYAYA Rogue",
+   "Harold Blood DK",
+   "Quest DH",
+   "N'Zoth Mech Hunter",
+   "Raza DH"
+  ],
+  "C": [
+   "Merithra Druid",
+   "C'Thun Warlock",
+   "Dragon Warrior",
+   "Vyranoth DK",
+   "Armor Warrior",
+   "Void Soul DH",
+   "Egg Priest",
+   "Thief Priest",
+   "C'Thun Warrior",
+   "Egg DK",
+   "Dragon Pirate Warrior"
+  ],
+  "D": [
+   "Infinity Paladin",
+   "Quest Mage",
+   "Manastorm Mage",
+   "Yogg Warlock",
+   "Summoner Mage",
+   "N'Zoth Priest",
+   "Attack Druid",
+   "Harold DK",
+   "C'Thun Priest",
+   "Deathrattle Druid",
+   "Demon Warlock",
+   "Harold Rogue",
+   "Quest Warrior",
+   "Azshara Druid",
+   "Mill Rogue",
+   "Unholy DK",
+   "Leyline Mage",
+   "Control Priest",
+   "Sneaky Harold Rogue",
+   "Mill Paladin",
+   "Beast Druid",
+   "N'Zoth DK",
+   "Harold Warrior",
+   "N'Zoth DH",
+   "Archmage Paladin",
+   "N'Zoth Rogue",
+   "N'Zoth Hunter",
+   "N'Zoth Paladin",
+   "Imbue Paladin"
+  ]
+ }
+}

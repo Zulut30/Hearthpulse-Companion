@@ -1,0 +1,841 @@
+{
+ "captured": "2026-12-04T17:01:32Z",
+ "what": "hearthpulse.net /heroes/ (Solo, top 50 %): the service's tier list in its own order, and the order the site's page shows (dbfIds).",
+ "availableTiers": [
+  "S",
+  "A",
+  "B",
+  "C",
+  "D"
+ ],
+ "service": [
+  {
+   "dbfId": 134502,
+   "tier": "S",
+   "avgPlacement": 3.33,
+   "pickRate": "49.05%"
+  },
+  {
+   "dbfId": 132608,
+   "tier": "A",
+   "avgPlacement": 3.95,
+   "pickRate": "72.29%"
+  },
+  {
+   "dbfId": 132578,
+   "tier": "A",
+   "avgPlacement": 4.0,
+   "pickRate": "69.10%"
+  },
+  {
+   "dbfId": 57944,
+   "tier": "A",
+   "avgPlacement": 3.95,
+   "pickRate": "64.62%"
+  },
+  {
+   "dbfId": 120649,
+   "tier": "A",
+   "avgPlacement": 4.05,
+   "pickRate": "63.69%"
+  },
+  {
+   "dbfId": 103477,
+   "tier": "A",
+   "avgPlacement": 3.72,
+   "pickRate": "60.47%"
+  },
+  {
+   "dbfId": 89293,
+   "tier": "A",
+   "avgPlacement": 4.05,
+   "pickRate": "59.35%"
+  },
+  {
+   "dbfId": 59397,
+   "tier": "A",
+   "avgPlacement": 4.01,
+   "pickRate": "34.68%"
+  },
+  {
+   "dbfId": 64403,
+   "tier": "A",
+   "avgPlacement": 4.08,
+   "pickRate": "32.42%"
+  },
+  {
+   "dbfId": 57946,
+   "tier": "A",
+   "avgPlacement": 4.03,
+   "pickRate": "27.25%"
+  },
+  {
+   "dbfId": 64400,
+   "tier": "A",
+   "avgPlacement": 4.02,
+   "pickRate": "26.88%"
+  },
+  {
+   "dbfId": 73940,
+   "tier": "A",
+   "avgPlacement": 3.82,
+   "pickRate": "23.50%"
+  },
+  {
+   "dbfId": 103500,
+   "tier": "A",
+   "avgPlacement": 4.07,
+   "pickRate": "21.35%"
+  },
+  {
+   "dbfId": 58535,
+   "tier": "A",
+   "avgPlacement": 3.72,
+   "pickRate": "20.38%"
+  },
+  {
+   "dbfId": 59814,
+   "tier": "A",
+   "avgPlacement": 3.9,
+   "pickRate": "18.15%"
+  },
+  {
+   "dbfId": 59806,
+   "tier": "A",
+   "avgPlacement": 3.94,
+   "pickRate": "17.10%"
+  },
+  {
+   "dbfId": 60369,
+   "tier": "A",
+   "avgPlacement": 4.01,
+   "pickRate": "9.03%"
+  },
+  {
+   "dbfId": 136236,
+   "tier": "B",
+   "avgPlacement": 4.14,
+   "pickRate": "79.92%"
+  },
+  {
+   "dbfId": 113310,
+   "tier": "B",
+   "avgPlacement": 4.19,
+   "pickRate": "67.51%"
+  },
+  {
+   "dbfId": 129173,
+   "tier": "B",
+   "avgPlacement": 4.12,
+   "pickRate": "64.79%"
+  },
+  {
+   "dbfId": 127696,
+   "tier": "B",
+   "avgPlacement": 4.16,
+   "pickRate": "62.47%"
+  },
+  {
+   "dbfId": 81569,
+   "tier": "B",
+   "avgPlacement": 4.18,
+   "pickRate": "58.66%"
+  },
+  {
+   "dbfId": 71908,
+   "tier": "B",
+   "avgPlacement": 4.2,
+   "pickRate": "57.94%"
+  },
+  {
+   "dbfId": 136099,
+   "tier": "B",
+   "avgPlacement": 4.16,
+   "pickRate": "55.32%"
+  },
+  {
+   "dbfId": 98726,
+   "tier": "B",
+   "avgPlacement": 4.16,
+   "pickRate": "52.50%"
+  },
+  {
+   "dbfId": 60211,
+   "tier": "B",
+   "avgPlacement": 4.13,
+   "pickRate": "51.81%"
+  },
+  {
+   "dbfId": 57635,
+   "tier": "B",
+   "avgPlacement": 4.12,
+   "pickRate": "49.76%"
+  },
+  {
+   "dbfId": 58024,
+   "tier": "B",
+   "avgPlacement": 4.16,
+   "pickRate": "48.19%"
+  },
+  {
+   "dbfId": 62242,
+   "tier": "B",
+   "avgPlacement": 4.09,
+   "pickRate": "41.66%"
+  },
+  {
+   "dbfId": 60370,
+   "tier": "B",
+   "avgPlacement": 4.21,
+   "pickRate": "39.42%"
+  },
+  {
+   "dbfId": 58027,
+   "tier": "B",
+   "avgPlacement": 4.13,
+   "pickRate": "38.75%"
+  },
+  {
+   "dbfId": 58534,
+   "tier": "B",
+   "avgPlacement": 4.21,
+   "pickRate": "35.60%"
+  },
+  {
+   "dbfId": 64475,
+   "tier": "B",
+   "avgPlacement": 4.19,
+   "pickRate": "35.05%"
+  },
+  {
+   "dbfId": 80239,
+   "tier": "B",
+   "avgPlacement": 4.24,
+   "pickRate": "34.85%"
+  },
+  {
+   "dbfId": 59805,
+   "tier": "B",
+   "avgPlacement": 4.09,
+   "pickRate": "34.08%"
+  },
+  {
+   "dbfId": 67356,
+   "tier": "B",
+   "avgPlacement": 4.11,
+   "pickRate": "33.58%"
+  },
+  {
+   "dbfId": 57634,
+   "tier": "B",
+   "avgPlacement": 4.15,
+   "pickRate": "32.51%"
+  },
+  {
+   "dbfId": 122925,
+   "tier": "B",
+   "avgPlacement": 4.2,
+   "pickRate": "31.88%"
+  },
+  {
+   "dbfId": 76562,
+   "tier": "B",
+   "avgPlacement": 4.23,
+   "pickRate": "30.97%"
+  },
+  {
+   "dbfId": 64480,
+   "tier": "B",
+   "avgPlacement": 4.11,
+   "pickRate": "27.96%"
+  },
+  {
+   "dbfId": 71916,
+   "tier": "B",
+   "avgPlacement": 4.15,
+   "pickRate": "27.28%"
+  },
+  {
+   "dbfId": 57929,
+   "tier": "B",
+   "avgPlacement": 4.2,
+   "pickRate": "26.50%"
+  },
+  {
+   "dbfId": 57893,
+   "tier": "B",
+   "avgPlacement": 4.2,
+   "pickRate": "26.31%"
+  },
+  {
+   "dbfId": 58021,
+   "tier": "B",
+   "avgPlacement": 4.18,
+   "pickRate": "25.83%"
+  },
+  {
+   "dbfId": 59203,
+   "tier": "B",
+   "avgPlacement": 4.16,
+   "pickRate": "25.25%"
+  },
+  {
+   "dbfId": 77987,
+   "tier": "B",
+   "avgPlacement": 4.21,
+   "pickRate": "24.54%"
+  },
+  {
+   "dbfId": 79615,
+   "tier": "B",
+   "avgPlacement": 4.23,
+   "pickRate": "24.41%"
+  },
+  {
+   "dbfId": 66196,
+   "tier": "B",
+   "avgPlacement": 4.18,
+   "pickRate": "21.85%"
+  },
+  {
+   "dbfId": 60213,
+   "tier": "B",
+   "avgPlacement": 4.21,
+   "pickRate": "21.70%"
+  },
+  {
+   "dbfId": 61490,
+   "tier": "B",
+   "avgPlacement": 4.2,
+   "pickRate": "20.96%"
+  },
+  {
+   "dbfId": 71458,
+   "tier": "B",
+   "avgPlacement": 4.11,
+   "pickRate": "20.75%"
+  },
+  {
+   "dbfId": 62266,
+   "tier": "B",
+   "avgPlacement": 4.18,
+   "pickRate": "20.28%"
+  },
+  {
+   "dbfId": 80832,
+   "tier": "B",
+   "avgPlacement": 4.18,
+   "pickRate": "18.61%"
+  },
+  {
+   "dbfId": 71454,
+   "tier": "B",
+   "avgPlacement": 4.21,
+   "pickRate": "16.25%"
+  },
+  {
+   "dbfId": 57892,
+   "tier": "B",
+   "avgPlacement": 4.19,
+   "pickRate": "13.84%"
+  },
+  {
+   "dbfId": 57924,
+   "tier": "B",
+   "avgPlacement": 4.15,
+   "pickRate": "12.93%"
+  },
+  {
+   "dbfId": 105431,
+   "tier": "B",
+   "avgPlacement": 4.23,
+   "pickRate": "11.64%"
+  },
+  {
+   "dbfId": 92960,
+   "tier": "C",
+   "avgPlacement": 4.33,
+   "pickRate": "72.18%"
+  },
+  {
+   "dbfId": 129684,
+   "tier": "C",
+   "avgPlacement": 4.36,
+   "pickRate": "57.33%"
+  },
+  {
+   "dbfId": 105314,
+   "tier": "C",
+   "avgPlacement": 4.31,
+   "pickRate": "50.35%"
+  },
+  {
+   "dbfId": 61488,
+   "tier": "C",
+   "avgPlacement": 4.32,
+   "pickRate": "44.35%"
+  },
+  {
+   "dbfId": 59807,
+   "tier": "C",
+   "avgPlacement": 4.33,
+   "pickRate": "41.77%"
+  },
+  {
+   "dbfId": 126532,
+   "tier": "C",
+   "avgPlacement": 4.32,
+   "pickRate": "38.15%"
+  },
+  {
+   "dbfId": 80247,
+   "tier": "C",
+   "avgPlacement": 4.29,
+   "pickRate": "35.17%"
+  },
+  {
+   "dbfId": 64485,
+   "tier": "C",
+   "avgPlacement": 4.33,
+   "pickRate": "34.00%"
+  },
+  {
+   "dbfId": 101130,
+   "tier": "C",
+   "avgPlacement": 4.29,
+   "pickRate": "33.92%"
+  },
+  {
+   "dbfId": 57947,
+   "tier": "C",
+   "avgPlacement": 4.28,
+   "pickRate": "31.95%"
+  },
+  {
+   "dbfId": 66483,
+   "tier": "C",
+   "avgPlacement": 4.28,
+   "pickRate": "29.18%"
+  },
+  {
+   "dbfId": 96870,
+   "tier": "C",
+   "avgPlacement": 4.26,
+   "pickRate": "29.15%"
+  },
+  {
+   "dbfId": 97186,
+   "tier": "C",
+   "avgPlacement": 4.35,
+   "pickRate": "28.48%"
+  },
+  {
+   "dbfId": 58435,
+   "tier": "C",
+   "avgPlacement": 4.29,
+   "pickRate": "26.34%"
+  },
+  {
+   "dbfId": 126537,
+   "tier": "C",
+   "avgPlacement": 4.25,
+   "pickRate": "24.16%"
+  },
+  {
+   "dbfId": 60362,
+   "tier": "C",
+   "avgPlacement": 4.35,
+   "pickRate": "23.65%"
+  },
+  {
+   "dbfId": 61489,
+   "tier": "C",
+   "avgPlacement": 4.3,
+   "pickRate": "20.97%"
+  },
+  {
+   "dbfId": 62268,
+   "tier": "C",
+   "avgPlacement": 4.35,
+   "pickRate": "20.53%"
+  },
+  {
+   "dbfId": 60372,
+   "tier": "C",
+   "avgPlacement": 4.31,
+   "pickRate": "19.32%"
+  },
+  {
+   "dbfId": 63601,
+   "tier": "C",
+   "avgPlacement": 4.25,
+   "pickRate": "18.81%"
+  },
+  {
+   "dbfId": 105434,
+   "tier": "C",
+   "avgPlacement": 4.31,
+   "pickRate": "18.50%"
+  },
+  {
+   "dbfId": 86291,
+   "tier": "C",
+   "avgPlacement": 4.26,
+   "pickRate": "17.88%"
+  },
+  {
+   "dbfId": 118509,
+   "tier": "C",
+   "avgPlacement": 4.3,
+   "pickRate": "16.55%"
+  },
+  {
+   "dbfId": 71463,
+   "tier": "C",
+   "avgPlacement": 4.25,
+   "pickRate": "15.43%"
+  },
+  {
+   "dbfId": 61912,
+   "tier": "C",
+   "avgPlacement": 4.28,
+   "pickRate": "14.39%"
+  },
+  {
+   "dbfId": 61914,
+   "tier": "C",
+   "avgPlacement": 4.27,
+   "pickRate": "14.15%"
+  },
+  {
+   "dbfId": 59831,
+   "tier": "C",
+   "avgPlacement": 4.3,
+   "pickRate": "13.72%"
+  },
+  {
+   "dbfId": 117425,
+   "tier": "C",
+   "avgPlacement": 4.28,
+   "pickRate": "13.46%"
+  },
+  {
+   "dbfId": 60366,
+   "tier": "C",
+   "avgPlacement": 4.29,
+   "pickRate": "10.83%"
+  },
+  {
+   "dbfId": 86013,
+   "tier": "C",
+   "avgPlacement": 4.31,
+   "pickRate": "9.47%"
+  },
+  {
+   "dbfId": 120358,
+   "tier": "C",
+   "avgPlacement": 4.34,
+   "pickRate": "7.00%"
+  },
+  {
+   "dbfId": 117409,
+   "tier": "D",
+   "avgPlacement": 4.52,
+   "pickRate": "52.70%"
+  },
+  {
+   "dbfId": 60212,
+   "tier": "D",
+   "avgPlacement": 4.62,
+   "pickRate": "50.58%"
+  },
+  {
+   "dbfId": 116920,
+   "tier": "D",
+   "avgPlacement": 4.83,
+   "pickRate": "47.17%"
+  },
+  {
+   "dbfId": 60214,
+   "tier": "D",
+   "avgPlacement": 4.4,
+   "pickRate": "43.68%"
+  },
+  {
+   "dbfId": 63604,
+   "tier": "D",
+   "avgPlacement": 4.5,
+   "pickRate": "37.23%"
+  },
+  {
+   "dbfId": 60367,
+   "tier": "D",
+   "avgPlacement": 4.45,
+   "pickRate": "36.87%"
+  },
+  {
+   "dbfId": 101345,
+   "tier": "D",
+   "avgPlacement": 4.42,
+   "pickRate": "36.13%"
+  },
+  {
+   "dbfId": 57891,
+   "tier": "D",
+   "avgPlacement": 4.52,
+   "pickRate": "35.01%"
+  },
+  {
+   "dbfId": 134504,
+   "tier": "D",
+   "avgPlacement": 4.43,
+   "pickRate": "34.98%"
+  },
+  {
+   "dbfId": 67553,
+   "tier": "D",
+   "avgPlacement": 4.54,
+   "pickRate": "32.50%"
+  },
+  {
+   "dbfId": 99033,
+   "tier": "D",
+   "avgPlacement": 4.37,
+   "pickRate": "32.02%"
+  },
+  {
+   "dbfId": 75702,
+   "tier": "D",
+   "avgPlacement": 4.38,
+   "pickRate": "29.65%"
+  },
+  {
+   "dbfId": 68129,
+   "tier": "D",
+   "avgPlacement": 4.42,
+   "pickRate": "29.18%"
+  },
+  {
+   "dbfId": 77516,
+   "tier": "D",
+   "avgPlacement": 4.45,
+   "pickRate": "26.68%"
+  },
+  {
+   "dbfId": 70956,
+   "tier": "D",
+   "avgPlacement": 4.42,
+   "pickRate": "24.59%"
+  },
+  {
+   "dbfId": 84867,
+   "tier": "D",
+   "avgPlacement": 4.37,
+   "pickRate": "24.53%"
+  },
+  {
+   "dbfId": 116926,
+   "tier": "D",
+   "avgPlacement": 4.38,
+   "pickRate": "23.98%"
+  },
+  {
+   "dbfId": 61910,
+   "tier": "D",
+   "avgPlacement": 4.6,
+   "pickRate": "23.11%"
+  },
+  {
+   "dbfId": 63602,
+   "tier": "D",
+   "avgPlacement": 4.43,
+   "pickRate": "22.66%"
+  },
+  {
+   "dbfId": 63319,
+   "tier": "D",
+   "avgPlacement": 4.39,
+   "pickRate": "20.59%"
+  },
+  {
+   "dbfId": 97813,
+   "tier": "D",
+   "avgPlacement": 4.67,
+   "pickRate": "19.58%"
+  },
+  {
+   "dbfId": 58044,
+   "tier": "D",
+   "avgPlacement": 4.43,
+   "pickRate": "18.98%"
+  },
+  {
+   "dbfId": 118510,
+   "tier": "D",
+   "avgPlacement": 4.37,
+   "pickRate": "16.67%"
+  },
+  {
+   "dbfId": 74631,
+   "tier": "D",
+   "avgPlacement": 4.43,
+   "pickRate": "16.03%"
+  },
+  {
+   "dbfId": 82110,
+   "tier": "D",
+   "avgPlacement": 4.58,
+   "pickRate": "14.78%"
+  },
+  {
+   "dbfId": 79719,
+   "tier": "D",
+   "avgPlacement": 4.41,
+   "pickRate": "14.67%"
+  },
+  {
+   "dbfId": 74646,
+   "tier": "D",
+   "avgPlacement": 4.42,
+   "pickRate": "13.38%"
+  },
+  {
+   "dbfId": 76521,
+   "tier": "D",
+   "avgPlacement": 4.45,
+   "pickRate": "12.63%"
+  },
+  {
+   "dbfId": 70838,
+   "tier": "D",
+   "avgPlacement": 4.42,
+   "pickRate": "9.79%"
+  },
+  {
+   "dbfId": 57633,
+   "tier": "D",
+   "avgPlacement": 4.43,
+   "pickRate": "7.69%"
+  }
+ ],
+ "site": [
+  134502,
+  58535,
+  103477,
+  73940,
+  59814,
+  59806,
+  57944,
+  132608,
+  132578,
+  59397,
+  60369,
+  64400,
+  57946,
+  89293,
+  120649,
+  103500,
+  64403,
+  59805,
+  62242,
+  64480,
+  67356,
+  71458,
+  57635,
+  129173,
+  58027,
+  60211,
+  136236,
+  57634,
+  57924,
+  71916,
+  58024,
+  59203,
+  98726,
+  127696,
+  136099,
+  58021,
+  62266,
+  66196,
+  80832,
+  81569,
+  57892,
+  64475,
+  113310,
+  57893,
+  57929,
+  61490,
+  71908,
+  122925,
+  58534,
+  60213,
+  60370,
+  71454,
+  77987,
+  76562,
+  79615,
+  105431,
+  80239,
+  63601,
+  71463,
+  126537,
+  86291,
+  96870,
+  61914,
+  57947,
+  61912,
+  66483,
+  117425,
+  58435,
+  60366,
+  80247,
+  101130,
+  59831,
+  61489,
+  118509,
+  60372,
+  86013,
+  105314,
+  105434,
+  61488,
+  126532,
+  59807,
+  64485,
+  92960,
+  120358,
+  60362,
+  62268,
+  97186,
+  129684,
+  84867,
+  99033,
+  118510,
+  75702,
+  116926,
+  63319,
+  60214,
+  79719,
+  68129,
+  70838,
+  70956,
+  74646,
+  101345,
+  57633,
+  58044,
+  63602,
+  74631,
+  134504,
+  60367,
+  76521,
+  77516,
+  63604,
+  57891,
+  117409,
+  67553,
+  82110,
+  61910,
+  60212,
+  97813,
+  116920
+ ]
+}

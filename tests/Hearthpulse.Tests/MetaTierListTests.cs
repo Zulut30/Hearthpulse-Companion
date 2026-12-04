@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Specialized;
+using System.Globalization;
 using System.Text.Json;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Api;
@@ -105,15 +106,16 @@ public sealed class MetaTierListTests : IDisposable
     {
         var vm = Shown(Meta());
 
-        // S to D: each tier's head, then its archetypes; tier A has none, so it has no head either (d6, as on the
-        // Battlegrounds tabs).
+        // S to D: each tier's head, then its archetypes; tiers A and B have none, so they have no head either (d6, as
+        // on the Battlegrounds tabs). The tier is the site's bound: 50 % over 800 games is C, 48 % over 300 is D, and
+        // inside D the higher bound (Big Rogue, 6,000 games) comes first.
         Assert.Equal(
-            ["head S", "Zoolock", "head B", "Control Warrior", "head C", "Quest Priest", "head D", "Big Rogue"],
+            ["head S", "Zoolock", "head C", "Control Warrior", "head D", "Big Rogue", "Quest Priest"],
             vm.MetaTierRows.Select(r => r switch { TierHeadRow h => "head " + h.Tier, MetaArchetypeRow a => a.Name, _ => r.ToString() }));
         var heads = vm.MetaTierRows.OfType<TierHeadRow>().ToList();
         Assert.Equal("Tier S", heads[0].Title);
         Assert.StartsWith("from 53", heads[0].Caption, StringComparison.Ordinal);
-        Assert.StartsWith("below 47", heads[3].Caption, StringComparison.Ordinal);
+        Assert.StartsWith("below 47", heads[2].Caption, StringComparison.Ordinal);
 
         // The two views show the same row objects, so a choice marks the archetype in both.
         Assert.All(vm.MetaTierRows.OfType<MetaArchetypeRow>(), row => Assert.Contains(vm.MetaArchetypes, r => ReferenceEquals(r, row)));
@@ -126,13 +128,14 @@ public sealed class MetaTierListTests : IDisposable
     }
 
     [Fact]
-    public void An_archetype_without_a_share_shows_a_dash_and_no_popularity_bar()
+    public void An_archetype_under_the_apis_share_step_reads_under_a_tenth_and_has_no_popularity_bar()
     {
         var vm = Shown(Meta(questShare: 0));
 
-        // #21: the bar is the share against the top share; with no share there is nothing to draw beside the "—".
+        // #21: the bar is the share against the top share; a share the API rounded to 0 % draws none, and the text is
+        // the site's "<0,1%" (the archetype has games, so it was played).
         var quest = vm.MetaArchetypes.Single(r => r.Name == "Quest Priest");
-        Assert.Equal(("—", 0.0), (quest.Popularity, quest.PopularityBar));
+        Assert.Equal(("<" + 0.001.ToString("P1", CultureInfo.CurrentCulture), 0.0), (quest.Popularity, quest.PopularityBar));
         Assert.All(vm.MetaArchetypes.Where(r => r.Name != "Quest Priest"), r => Assert.True(r.PopularityBar > 0, r.Name));
     }
 

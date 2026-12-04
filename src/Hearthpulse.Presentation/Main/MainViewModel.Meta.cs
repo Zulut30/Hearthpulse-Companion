@@ -415,18 +415,21 @@ public sealed partial class MainViewModel
             "Name" => a => a.Name,
             "Popularity" => a => a.Share > 0 ? a.Share : a.Games,
             "Games" => a => a.Games,
+            // The tier comes from the bound (MetaTiers.Of), so the tier column orders by it.
+            "Tier" => a => MetaTiers.Bound(a.WinRate, a.Games) ?? 0,
             _ => a => a.WinRate,
         };
+
+        // A tie keeps the API's order whichever way the column runs, as on hearthpulse.net.
         if (_metaSort == "Name")
         {
-            return _metaSortAscending
+            return (_metaSortAscending
                 ? archetypes.OrderBy(a => a.Name, StringComparer.CurrentCulture)
-                : archetypes.OrderByDescending(a => a.Name, StringComparer.CurrentCulture);
+                : archetypes.OrderByDescending(a => a.Name, StringComparer.CurrentCulture)).ThenBy(a => a.SourceOrder);
         }
 
-        // "Tier" orders by win rate too: the tiers are win-rate bands, and within one the better archetype comes first.
         var ordered = _metaSortAscending ? archetypes.OrderBy(key) : archetypes.OrderByDescending(key);
-        return ordered.ThenByDescending(a => a.Games);
+        return ordered.ThenBy(a => a.SourceOrder);
     }
 
     private void RebuildConstructedMeta()
@@ -475,7 +478,7 @@ public sealed partial class MainViewModel
             .Select((a, i) => ArchetypeRow(a, i + 1, topShare) with { ShowsPlaySplit = split })
             .Select(r => shown.TryGetValue(r.Id, out var old) && old.Equals(r) ? old : r)
             .ToList();
-        ShowArchetypeRows(rows);
+        ShowArchetypeRows(rows, archetypes.GroupBy(a => a.Id).ToDictionary(g => g.Key, g => MetaTiers.Bound(g.First().WinRate, g.First().Games) ?? 0));
 
         // The top decks, with what the player's collection says of each (MainViewModel.Collection.cs).
         ShowMetaDecks();
@@ -514,8 +517,11 @@ public sealed partial class MainViewModel
         ShowMetaStatus(() => status);
     }
 
-    /// <summary>Puts <paramref name="rows"/> (table order) into the table list and, under their tier heads, into the tier list.</summary>
-    private void ShowArchetypeRows(IReadOnlyList<MetaArchetypeRow> rows)
+    /// <summary>
+    /// Puts <paramref name="rows"/> (table order) into the table list and, under their tier heads, into the tier list.
+    /// Inside a tier the archetypes run by their tier bound, highest first, as on hearthpulse.net's "Тиры" view.
+    /// </summary>
+    private void ShowArchetypeRows(IReadOnlyList<MetaArchetypeRow> rows, IReadOnlyDictionary<int, double>? bounds = null)
     {
         var tiers = new List<object>(rows.Count + MetaTiers.Letters.Count);
         if (PageMeta is not null)
@@ -535,7 +541,7 @@ public sealed partial class MainViewModel
                     tier,
                     Loc.F("Main.Meta.TierTitle", tier),
                     Loc.P(MetaTiers.IsLast(tier) ? "Main.Meta.TierBelow" : "Main.Meta.TierFrom", count, MetaTiers.Floor(tier).ToString("P0", CultureInfo.CurrentCulture))));
-                tiers.AddRange(rows.Where(r => r.Tier == tier));
+                tiers.AddRange(rows.Where(r => r.Tier == tier).OrderByDescending(r => bounds?.GetValueOrDefault(r.Id) ?? 0));
             }
         }
 
@@ -558,7 +564,7 @@ public sealed partial class MainViewModel
             ClassHero(a.Class),
             // The English name stays beside a translated one, as on hearthpulse.net, so a name heard on stream still finds it.
             (english.Length > 0 ? english + " · " : string.Empty) + Loc.P("Main.Meta.ArchetypeDetail", a.Games, ConstructedMeta.ClassName(a.Class)),
-            MetaTiers.Of(a.WinRate),
+            MetaTiers.Of(a.WinRate, a.Games) ?? MetaTiers.Letters[^1],
             a.WinRate.ToString("P1", CultureInfo.CurrentCulture),
             interval is { } ci
                 ? Loc.F("Main.Meta.Interval", ci.Low.ToString("P1", CultureInfo.CurrentCulture), ci.High.ToString("P1", CultureInfo.CurrentCulture))
@@ -566,7 +572,8 @@ public sealed partial class MainViewModel
             a.WinRate - 0.5,
             WinSign(a.WinRate),
             Math.Clamp((a.WinRate - 0.40) / 0.25, 0.04, 1),
-            a.Share > 0 ? a.Share.ToString("P1", CultureInfo.CurrentCulture) : "—",
+            // The API gives the share to 0.1 %: under that (0 included, the archetype has games) the site writes "<0,1%".
+            a.Share >= 0.0005 ? a.Share.ToString("P1", CultureInfo.CurrentCulture) : a.Games > 0 ? "<" + 0.001.ToString("P1", CultureInfo.CurrentCulture) : "—",
             // No share, no bar: a bar beside "—" would claim a popularity the source did not give.
             a.Share > 0 && topShare > 0 ? Math.Clamp(a.Share / topShare, 0.03, 1) : 0,
             a.Games.ToString("N0", CultureInfo.CurrentCulture),
