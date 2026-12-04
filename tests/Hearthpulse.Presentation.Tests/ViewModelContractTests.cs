@@ -448,7 +448,7 @@ public sealed class ViewModelContractTests
         model.SelectTribe.Execute("BEAST");
         Assert.Equal("BEAST", ((IEnumerable<dynamic>)model.TribeChips).Single(c => (bool)c.Selected).Key);
         Assert.Equal(4, (int)model.SelectedTier);
-        Assert.Equal("Tier 4", (string)model.BrowserTitle);
+        Assert.Equal(new[] { 4 }, ((IEnumerable<dynamic>)model.Tiers).Where(t => (bool)t.IsSelected).Select(t => (int)t.Tier));
         model.SelectTribe.Execute("BEAST");
         Assert.Equal(string.Empty, ((IEnumerable<dynamic>)model.TribeChips).Single(c => (bool)c.Selected).Key);
         model.CloseBrowser.Execute(null);

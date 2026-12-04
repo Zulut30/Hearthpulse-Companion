@@ -346,6 +346,14 @@ public sealed class TribeMedallion : Decorator
         return Shown ? new Size(Size, Size) : default;
     }
 
+    protected override Size ArrangeOverride(Size arrangeSize)
+    {
+        // The picture and the cross keep the plate's square, centred where OnRender draws the plate: a cell taller or
+        // wider than the plate (a stretched row) no longer stretches the cross or shifts the picture off the rim.
+        Child?.Arrange(new Rect((arrangeSize.Width - Size) / 2, (arrangeSize.Height - Size) / 2, Size, Size));
+        return arrangeSize;
+    }
+
     protected override void OnRender(DrawingContext drawingContext)
     {
         if (!Shown)

@@ -7,8 +7,8 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// The leaderboard badges ("bg-badges") never take the mouse, sit under the hover popup and are icons (the tier shield and
-/// the tribe medallion), the hover popup draws the tribe icon and the keyword effects, the "bg-lobby" panel keeps its
-/// words, and the badges' switch stands next to the lobby panel's in both settings pages. Read from the markup, so it
+/// the tribe medallion), the hover popup draws the tribe icon and the keyword effects, the "bg-lobby" panel draws its tribes as
+/// medallions, and the badges' switch stands next to the lobby panel's in both settings pages. Read from the markup, so it
 /// runs on every platform.
 /// </summary>
 public sealed class BgBadgesMarkupTests
@@ -86,16 +86,19 @@ public sealed class BgBadgesMarkupTests
         Assert.Contains(marks, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Keyword") == "{Binding}");
     }
 
-    /// <summary>The "bg-lobby" panel keeps the tribes in words (the task leaves it as it is).</summary>
+    /// <summary>
+    /// The "bg-lobby" panel left of the leaderboard (task 2026-12-04) draws the lobby's and the missing tribes as
+    /// medallions named in their tooltips, as HSReplay does; no player lines with tribes in words any more.
+    /// </summary>
     [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/BgLobbyPanel.xaml")]
     [InlineData("src/Hearthpulse.UI/Overlay/BgLobbyPanel.axaml")]
-    public void The_lobby_panel_writes_tribes_out_without_glyphs(string file)
+    public void The_lobby_panel_draws_tribes_as_medallions(string file)
     {
         var markup = File.ReadAllText(Path.Combine(RepoFiles.Root, file));
-        Assert.DoesNotContain("Glyph", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("BgIcon", markup, StringComparison.Ordinal);
-        Assert.DoesNotContain("TribeMedallion", markup, StringComparison.Ordinal);
+        Assert.Contains("TribeMedallion", markup, StringComparison.Ordinal);
+        Assert.Contains("{Binding LobbyMissingTribes}", markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("LobbyRows", markup, StringComparison.Ordinal);
         Assert.DoesNotContain("TribeCount}", markup, StringComparison.Ordinal);
     }
 

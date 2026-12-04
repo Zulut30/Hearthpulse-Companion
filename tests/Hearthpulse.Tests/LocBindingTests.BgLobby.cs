@@ -13,18 +13,19 @@ namespace Hearthpulse.Tests;
 public sealed partial class LocBindingTests
 {
     /// <summary>
-    /// The Avalonia "bg-lobby" panel binds the lobby's tribes and one row per player: tier, the main tribe's count,
-    /// nothing for an opponent never fought, and the dead player faded.
+    /// The Avalonia "bg-lobby" panel left of the leaderboard (task 2026-12-04): its title is the fold button named by what it
+    /// does, the four title bands with the ratings only under the MMR setting, the lobby's and the missing tribes as
+    /// medallions; folded, only the title shows.
     /// </summary>
     [Fact]
-    public void Bg_lobby_panel_binds_tribes_tiers_and_main_tribes() => Headless.Run(BgLobbyPanelBindings);
+    public void Bg_lobby_panel_binds_its_bands_tribes_and_fold() => Headless.Run(BgLobbyPanelBindings);
 
     private static void BgLobbyPanelBindings()
     {
         Loc.Instance.SetLanguage(Loc.English);
         var app = Application.Current!;
         var theme = Theme();
-        var window = new Window { Width = 300, Height = 400 };
+        var window = new Window { Width = 300, Height = 1000 };
         try
         {
             var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
@@ -33,40 +34,41 @@ public sealed partial class LocBindingTests
                   {"id":"HERO_ME","dbfId":26,"name":"Me","type":"HERO"}
                 ]
                 """)));
-            BgMinion murloc = new("BG_MURLOC", "Murloc", 2, 2, false, 1, []);
-            var fought = new BgOpponent(2, "HERO_A", "Alice", 20, 0, 4, 1, false, 0, [murloc, murloc, murloc], 6, "Win", 3, false);
-            var unseen = new BgOpponent(3, "HERO_B", "Bob", 30, 0, 2, 3, true, 0, [], 0, null, 0, false);
+            var alice = new BgOpponent(2, "HERO_A", "Alice", 20, 0, 4, 1, false, 0, [], 0, null, 0, false)
+            {
+                PlayerName = "Alice", Mmr = new BgOpponentMmr(BgMmrStatus.Found, 9100) { Floor = 8000 },
+            };
             var view = new BattlegroundsView(7, 5, 6, "HERO_ME", 20, 0, 2, false, false, false, [], ["MURLOC", "BEAST"], false,
-                [fought, unseen], [], [], [], null, 0, [], []);
+                [alice], [], [], [], null, 0, [], []);
+            var settings = new AppSettings { ShowBgOpponentMmr = true, BgLobbyCollapsed = false };
             var model = new OverlayViewModel();
-            model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, cards, new AppSettings(), null);
+            model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, cards, settings, null);
 
             var panel = new BgLobbyPanel { DataContext = model };
             window.Content = panel;
             window.Show();
             Dispatcher.UIThread.RunJobs();
 
+            List<string> Bands() => panel.GetVisualDescendants().OfType<ContentControl>()
+                .Where(c => c.Classes.Contains("sectionBand") && c.IsEffectivelyVisible).Select(c => (string)c.Content!).ToList();
+            Assert.Equal(["Leaderboard ratings", "Minion types", "MMR", "Latest games"], Bands());
+            var toggle = panel.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "LobbyToggle");
+            Assert.Equal("Fold the lobby", Avalonia.Automation.AutomationProperties.GetName(toggle));
+            // Two tribes seen in the tavern (dashed rims), none ruled out yet, and the note that says so.
+            Assert.Equal(2, panel.GetVisualDescendants().OfType<TribeMedallion>().Count(m => m.IsEffectivelyVisible));
             var texts = panel.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-            Assert.Contains("Tribes", texts);
-            Assert.Contains("not confirmed", texts);
-            Assert.Contains("Murloc", texts);
-            Assert.Contains("Beast", texts);
-            Assert.DoesNotContain(Loc.T("Overlay.Bar.ReadingLobby"), texts);
+            Assert.Contains(Loc.T("Overlay.BgHub.Guessed"), texts);
+            Assert.Contains("Alice", texts);
 
-            var rows = panel.GetVisualDescendants().OfType<Grid>().Where(g => g.Classes.Contains("bgLobbyRow")).ToList();
-            Assert.Equal(3, rows.Count);
-            // Column 3, between the hero and the tier, waits for the opponents' rating: sized to its content, empty for now.
-            Assert.True(rows[0].ColumnDefinitions[3].Width.IsAuto);
-            Assert.DoesNotContain(rows[0].Children, c => Grid.GetColumn(c) == 3);
-            string[] Visible(Grid row) => row.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text ?? string.Empty).ToArray();
-            // Alice: place, name, tier 4, three murlocs.
-            Assert.Equal(["1", "Alice", "4", "Murlocs: 3"], Visible(rows[0]));
-            // The player's own row: no board, no tribe; the name in the accent colour.
-            Assert.Equal(["2", "Me", "5"], Visible(rows[1]));
-            Assert.Equal(app.FindResource("Accent"), rows[1].GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "HeroName").Foreground);
-            // Bob, never fought and out of the game: nothing about his board, the row faded.
-            Assert.Equal(["3", "Bob", "2"], Visible(rows[2]));
-            Assert.Equal(0.35, rows[2].Opacity, 3);
+            settings.ShowBgOpponentMmr = false;
+            model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, cards, settings, null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(["Minion types", "MMR", "Latest games"], Bands());
+
+            model.ToggleLobby.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(Bands());
+            Assert.Equal("Open the lobby", Avalonia.Automation.AutomationProperties.GetName(toggle));
         }
         finally
         {

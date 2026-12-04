@@ -79,7 +79,7 @@ public sealed class UxRound2MarkupTests
         ["Main.Live.Panel.Secrets", "Settings.Overlay.Secrets", "Overlay.Panel.Secrets"],
         ["Main.Live.Panel.Graveyard", "Related.Graveyard.Setting", "Related.Graveyard.Title"],
         ["Main.Live.Panel.LikelyDeck", "OpponentDeck.Setting", "OpponentDeck.Title"],
-        ["Main.Live.Panel.BgBar", "Overlay.Panel.BgBar"],
+        ["Main.Live.Panel.BgHub", "Overlay.BgHub.Title"],
         ["Main.Live.Panel.BgSession", "Settings.Overlay.Session"],
         ["Settings.Tracker.Summary", "Overlay.Panel.Toast"],
         ["Main.Live.Panel.Odds", "Settings.Overlay.Odds", "Overlay.Panel.Odds"],
@@ -97,8 +97,8 @@ public sealed class UxRound2MarkupTests
             Assert.All(keys.Skip(1), key => Assert.True(table[keys[0]] == table[key], $"{keys[0]} \"{table[keys[0]]}\" vs {key} \"{table[key]}\""));
         }
 
-        // Inside the Battlegrounds group of Settings the short name stands for the same bar.
-        Assert.Contains(table["Settings.Overlay.TopBar"], table["Main.Live.Panel.BgBar"], StringComparison.OrdinalIgnoreCase);
+        // Settings says where the tab strip is, under the same name.
+        Assert.Contains(table["Main.Live.Panel.BgHub"], table["Settings.Overlay.BgHub"], StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
@@ -212,13 +212,16 @@ public sealed class UxRound2MarkupTests
 
         var wpf = Panels(WpfOverlay);
         var ava = Panels(AvaOverlay);
-        Assert.Equal(31, wpf.Count);
+        Assert.Equal(29, wpf.Count);
         Assert.Equal(wpf.Order(), ava.Order());
     }
 
-    /// <summary>The overlay panels that are lists under a header (not strips like the Battlegrounds bar or a timer).</summary>
+    /// <summary>
+    /// The overlay panels that are lists under a header (not strips like the Battlegrounds tab strip or a timer, nor the
+    /// Battlegrounds lobby panel, whose title is its fold button over title bands as HSReplay draws it).
+    /// </summary>
     private static readonly string[] ListPanels =
-        ["deck", "opponent", "opponent-archetype", "secrets", "ladder-session", "card-pool", "arena-draft", "lobby", "bg-lobby"];
+        ["deck", "opponent", "opponent-archetype", "secrets", "ladder-session", "card-pool", "arena-draft", "lobby"];
 
     /// <summary>
     /// List panels whose columns carry their own headings under the band instead of a muted line in it, with the headings'
@@ -321,12 +324,12 @@ public sealed class UxRound2MarkupTests
         var ava = Markup("src/Hearthpulse.UI/Overlay/OverlayLook.axaml").Elements().Single(e => (string?)e.Attribute("Selector") == "TextBlock.headerNote");
         Assert.Equal("11", FontSize(ava));
 
-        // The strips without a header (the Battlegrounds bar's turn, the session, the turn timers) label their figures alike.
+        // The strips without a header (the Battlegrounds tab strip's turn, the session, the turn timers) label their figures alike.
         foreach (var (file, text) in new[]
                  {
-                     ("src/Hearthpulse.App/Overlay/BattlegroundsBarPanel.xaml", "{i:Loc Overlay.Bar.Turn}"), ("src/Hearthpulse.App/Overlay/SessionPanel.xaml", "{i:Loc Overlay.Session.Title}"),
+                     ("src/Hearthpulse.App/Overlay/BgHubPanel.xaml", "{i:Loc Overlay.Bar.Turn}"), ("src/Hearthpulse.App/Overlay/SessionPanel.xaml", "{i:Loc Overlay.Session.Title}"),
                      ("src/Hearthpulse.App/Overlay/TurnTimerPanel.xaml", "{Binding Label}"),
-                     ("src/Hearthpulse.UI/Overlay/BattlegroundsBarPanel.axaml", "{i:Loc Overlay.Bar.Turn}"), ("src/Hearthpulse.UI/Overlay/SessionPanel.axaml", "{i:Loc Overlay.Session.Title}"),
+                     ("src/Hearthpulse.UI/Overlay/BgHubPanel.axaml", "{i:Loc Overlay.Bar.Turn}"), ("src/Hearthpulse.UI/Overlay/SessionPanel.axaml", "{i:Loc Overlay.Session.Title}"),
                      ("src/Hearthpulse.UI/Overlay/TurnTimerPanel.axaml", "{Binding Label}"),
                  })
         {
@@ -414,7 +417,7 @@ public sealed class UxRound2MarkupTests
         string File(string name) => folder + name + extension;
         Assert.DoesNotContain(Bindings(File("OpponentPanel")), b => b == "{Binding Hand}" || b.StartsWith("{Binding Hand,", StringComparison.Ordinal)
             || b.Contains("OpponentSecrets", StringComparison.Ordinal) || b.Contains("OpponentMatchup", StringComparison.Ordinal));
-        Assert.DoesNotContain(Bindings(File("BattlegroundsBarPanel")), b => b.Contains("Combats", StringComparison.Ordinal));
+        Assert.DoesNotContain(Bindings(File("BgHubPanel")), b => b.Contains("Combats", StringComparison.Ordinal));
         Assert.DoesNotContain(Bindings(File("MulliganPanel")), b => b.Contains("Details", StringComparison.Ordinal) || b.Contains("PickTier", StringComparison.Ordinal));
         Assert.DoesNotContain(Bindings(File("MulliganSummary")), b => b.Contains("MulliganScopeLine", StringComparison.Ordinal));
         Assert.DoesNotContain(Bindings(File("SecretsPanel")), b => b.Contains("SecretsPool", StringComparison.Ordinal));

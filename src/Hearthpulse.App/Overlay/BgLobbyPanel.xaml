@@ -3,83 +3,189 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure">
-    <!-- The compact lobby panel ("bg-lobby", DataContext: the overlay view model): the lobby's tribes, then one line per
-         player - place, portrait, hero, tavern tier and the main tribe of the board last seen in words ("Murlocs: 3"). -->
+    <!-- "bg-lobby" (task 2026-12-04, after HSReplay): a narrow panel left of the game's leaderboard - its title (the fold
+         button), then leaderboard ratings (with the opponents' MMR setting only), minion types (the lobby's, then the
+         season's missing ones under the red cross), the session's MMR and the latest games, each under a title band.
+         Folded, only the title shows. The body scrolls where the overlay holds the panel to the screen (FitsHeight).
+         Same tree as the Avalonia BgLobbyPanel.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="OverlayLook.xaml" />
+                <ResourceDictionary Source="/Hearthpulse;component/Overlay/OverlayPanels.xaml" />
             </ResourceDictionary.MergedDictionaries>
-            <i:VisibleWhen x:Key="Vis" />
+
+            <!-- A tribe of "Minion types": its medallion, named in the tooltip; a tribe the lobby lacks under the red cross -->
+            <DataTemplate x:Key="LobbyTribeTemplate" DataType="{x:Type o:LobbyTribe}">
+                <Grid Background="Transparent" Margin="0,4" ToolTip="{Binding Name}">
+                    <o:TribeMedallion Tribe="{Binding Key}" Size="32" Missing="{Binding Missing}" Guessed="{Binding Guessed}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Grid>
+            </DataTemplate>
+
+            <ItemsPanelTemplate x:Key="FiveColumns">
+                <UniformGrid Columns="5" />
+            </ItemsPanelTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Border Style="{StaticResource OverlayCard}" Width="280">
-        <StackPanel>
-            <!-- The header every list panel has: glyph and title, "not confirmed" on the right while the tribes are a guess -->
-            <Border Style="{StaticResource OverlayHeader}">
-                <DockPanel>
-                    <TextBlock Text="&#xF0849;" Style="{StaticResource OverlayHeaderIcon}" />
-                    <TextBlock DockPanel.Dock="Right" Text="{i:Loc Overlay.BgLobby.Unconfirmed}" Style="{StaticResource OverlayHeaderNote}" Margin="8,0,0,0" VerticalAlignment="Center"
-                               Visibility="{Binding LobbyTribesUnconfirmed, Converter={StaticResource Vis}}" />
-                    <TextBlock Text="{i:Loc Overlay.BgLobby.Title}" Style="{StaticResource OverlayHeaderTitle}" />
-                </DockPanel>
-            </Border>
-            <StackPanel Margin="12,7,12,7">
-                <TextBlock Text="{i:Loc Overlay.BgLobby.Tribes}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" Margin="0,0,0,5" />
-                <ItemsControl ItemsSource="{Binding LobbyTribes}">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type o:TribeIcon}">
-                            <Border Height="20" CornerRadius="10" Padding="7,0" Margin="0,0,3,3" Background="{StaticResource Surface3}">
-                                <TextBlock Text="{Binding Name}" FontSize="10.5" VerticalAlignment="Center" />
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{Binding LobbyWaitText}" FontSize="10.5" Foreground="{StaticResource Muted}"
-                           Visibility="{Binding LobbyTribes, Converter={StaticResource Vis}, ConverterParameter=!}" />
-                <ItemsControl ItemsSource="{Binding LobbyRows}" Margin="0,4,0,0" Visibility="{Binding LobbyRows, Converter={StaticResource Vis}}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type o:LobbyRow}">
-                            <!-- Column 3 is kept empty for the opponents' rating (up to 6 characters): it takes its width from that
-                                 text, and the name column gives way -->
-                            <Grid x:Name="Row" Height="22">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="14" />
-                                    <ColumnDefinition Width="22" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="20" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="{Binding Place}" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                                <Border Grid.Column="1" Width="18" Height="18" CornerRadius="9" Background="{StaticResource Surface3}" HorizontalAlignment="Left"
-                                        i:CardArt.Portrait="{Binding HeroCardId}" />
-                                <TextBlock x:Name="Name" Grid.Column="2" Text="{Binding Name}" FontSize="11" FontWeight="Medium" TextTrimming="CharacterEllipsis"
-                                           VerticalAlignment="Center" Margin="0,0,4,0" />
-                                <Border Grid.Column="4" Width="18" Height="16" CornerRadius="4" Background="{StaticResource Surface3}" VerticalAlignment="Center" HorizontalAlignment="Left">
-                                    <TextBlock Text="{Binding Tier}" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+
+    <Border x:Name="LobbyCard" Style="{StaticResource OverlayCardSolid}" Width="220" o:OverlayHit.Interactive="True">
+        <DockPanel>
+            <!-- The title is the fold button: the chevron says which way it goes -->
+            <Button x:Name="LobbyToggle" DockPanel.Dock="Top" Command="{Binding ToggleLobby}" Cursor="Hand" Focusable="False"
+                    ToolTip="{Binding LobbyToggleTip}" AutomationProperties.Name="{Binding LobbyToggleTip}">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Head" Height="32" Padding="12,0,8,0" Background="Transparent">
+                            <DockPanel>
+                                <TextBlock x:Name="Chevron" DockPanel.Dock="Right" Text="{Binding LobbyToggleGlyph}" Style="{StaticResource Icon}"
+                                           FontSize="{StaticResource FontSizeIcon}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                                <TextBlock Text="{i:Loc Overlay.BgLobby.Title}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource Text}"
+                                           VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chevron" Property="Foreground" Value="{StaticResource Text}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
+            </Button>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding LobbyCollapsed, Converter={StaticResource Vis}, ConverterParameter=!}">
+                <StackPanel Margin="0,0,0,8">
+                    <!-- Only with the opponents' MMR setting on (docs/bg-opponent-mmr.md); the source in the band's tooltip -->
+                    <StackPanel Margin="0,0,0,8" Visibility="{Binding ShowLobbyRatings, Converter={StaticResource Vis}}">
+                        <ContentControl Style="{StaticResource OverlaySectionBand}" Content="{i:Loc Overlay.BgHub.Ratings}" ToolTip="{i:Loc Overlay.BgHub.RatingsSource}" />
+                        <ItemsControl ItemsSource="{Binding LobbyRatings}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type o:LobbyRating}">
+                                    <Border x:Name="Row" Height="22" Padding="8,0" Background="Transparent">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Place}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                                       VerticalAlignment="Center" />
+                                            <TextBlock x:Name="PlayerName" Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                            <TextBlock x:Name="Value" Grid.Column="2" Text="{Binding Value}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold"
+                                                       Foreground="{StaticResource Text}" VerticalAlignment="Center" Background="Transparent" />
+                                        </Grid>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding Shaded}" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{StaticResource Row}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Named}" Value="False">
+                                            <Setter TargetName="PlayerName" Property="Foreground" Value="{StaticResource Muted}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding You}" Value="True">
+                                            <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedFill}" />
+                                            <Setter TargetName="PlayerName" Property="Foreground" Value="{StaticResource Accent}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HasTip}" Value="True">
+                                            <Setter TargetName="Value" Property="ToolTip" Value="{Binding Tip}" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Dead}" Value="True">
+                                            <Setter TargetName="Row" Property="Opacity" Value="0.4" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <!-- Minion types: the lobby's first, then the season's tribes it lacks under the red cross -->
+                    <ContentControl Style="{StaticResource OverlaySectionBand}" Content="{i:Loc Overlay.BgHub.Tribes}" />
+                    <StackPanel Margin="8,4,8,8">
+                        <ItemsControl ItemsSource="{Binding LobbyTribes}" ItemTemplate="{StaticResource LobbyTribeTemplate}" ItemsPanel="{StaticResource FiveColumns}"
+                                      Visibility="{Binding LobbyTribes, Converter={StaticResource Vis}}" />
+                        <ItemsControl ItemsSource="{Binding LobbyMissingTribes}" ItemTemplate="{StaticResource LobbyTribeTemplate}" ItemsPanel="{StaticResource FiveColumns}"
+                                      Visibility="{Binding LobbyMissingTribes, Converter={StaticResource Vis}}" />
+                        <TextBlock Text="{Binding LobbyWaitText}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                   Visibility="{Binding LobbyTribes, Converter={StaticResource Vis}, ConverterParameter=!}" />
+                        <TextBlock Text="{i:Loc Overlay.BgHub.Guessed}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                   Margin="0,4,0,0" Visibility="{Binding LobbyTribesGuessed, Converter={StaticResource Vis}}" />
+                    </StackPanel>
+
+                    <!-- The session's MMR: start (Solo only) and now with the change -->
+                    <ContentControl Style="{StaticResource OverlaySectionBand}" Content="{i:Loc Overlay.BgHub.Mmr}" />
+                    <Grid Margin="8,8,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource OverlayStatPlate}" Visibility="{Binding LobbyHasStart, Converter={StaticResource Vis}}">
+                            <StackPanel>
+                                <TextBlock Text="{i:Loc Overlay.BgHub.Start}" Style="{StaticResource OverlayStatLabel}" FontSize="{StaticResource FontSizeSmall}" />
+                                <TextBlock Text="{Binding LobbyMmrStart}" Style="{StaticResource OverlayStatValue}" FontSize="{StaticResource FontSizeTitle}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource OverlayStatPlate}">
+                            <StackPanel>
+                                <TextBlock Text="{i:Loc Overlay.BgHub.Now}" Style="{StaticResource OverlayStatLabel}" FontSize="{StaticResource FontSizeSmall}" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Text="{Binding LobbyMmrNow}" Style="{StaticResource OverlayStatValue}" FontSize="{StaticResource FontSizeTitle}" />
+                                    <TextBlock Text="{Binding LobbyMmrDelta}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"
+                                               Foreground="{Binding LobbyMmrDeltaValue, Converter={StaticResource SignBrush}}" Visibility="{Binding LobbyMmrDelta, Converter={StaticResource Vis}}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding SessionOffReason}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="8,4,8,0"
+                               Visibility="{Binding SessionOffReason, Converter={StaticResource Vis}}" />
+
+                    <!-- The latest games of the mode in play, from the history: a table with its column heads -->
+                    <ContentControl Style="{StaticResource OverlaySectionBand}" Content="{i:Loc Overlay.BgHub.Games}" Margin="0,12,0,0" />
+                    <Grid Margin="8,4,8,2" Visibility="{Binding LobbyGames, Converter={StaticResource Vis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="40" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{i:Loc Overlay.BgHub.Hero}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
+                        <TextBlock Grid.Column="1" Text="{i:Loc Overlay.BgHub.Place}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                   HorizontalAlignment="Right" />
+                        <TextBlock Grid.Column="2" Text="{i:Loc Overlay.BgHub.Change}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                   HorizontalAlignment="Right" />
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding LobbyGames}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type o:LobbyGame}">
+                                <Border x:Name="Row" Height="24" Padding="8,0" Background="Transparent">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="24" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="40" />
+                                            <ColumnDefinition Width="40" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Left"
+                                                i:CardArt.Portrait="{Binding HeroCardId}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding HeroName}" ToolTip="{Binding HeroName}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}"
+                                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Place}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" Foreground="{Binding PlaceSign, Converter={StaticResource SignBrush}}" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Delta}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" HorizontalAlignment="Right"
+                                                   VerticalAlignment="Center" Foreground="{Binding DeltaValue, Converter={StaticResource SignBrush}}" />
+                                    </Grid>
                                 </Border>
-                                <!-- The main tribe in words ("Murlocs: 3"), empty until a board was seen: an opponent's only after a fight with them -->
-                                <TextBlock Grid.Column="5" Text="{Binding TribeText}" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Right" VerticalAlignment="Center"
-                                           Margin="6,0,0,0" Visibility="{Binding Tribe, Converter={StaticResource Vis}}" />
-                            </Grid>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding You}" Value="True">
-                                    <Setter TargetName="Name" Property="Foreground" Value="{StaticResource Accent}" />
-                                </DataTrigger>
-                                <DataTrigger Binding="{Binding Dead}" Value="True">
-                                    <Setter TargetName="Row" Property="Opacity" Value="0.35" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </StackPanel>
-        </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding Shaded}" Value="True">
+                                        <Setter TargetName="Row" Property="Background" Value="{StaticResource Row}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{i:Loc Overlay.BgHub.NoGames}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="8,4,8,0"
+                               Visibility="{Binding LobbyGames, Converter={StaticResource Vis}, ConverterParameter=!}" />
+                </StackPanel>
+            </ScrollViewer>
+        </DockPanel>
     </Border>
 </UserControl>

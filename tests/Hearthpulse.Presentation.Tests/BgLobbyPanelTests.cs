@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -9,15 +10,51 @@ using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
 using WpfOverlay = Hearthpulse.App.Overlay.OverlayViewModel;
 using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
+using Scenes = Hearthpulse.UI.Overlay.BgHubScenes;
 
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The compact Battlegrounds lobby panel ("bg-lobby"): the lobby's tribes, and for every player the tavern tier and the
-/// main tribe of the board last seen, in both compiled overlays.
+/// The Battlegrounds lobby panel left of the leaderboard ("bg-lobby", task 2026-12-04) in both compiled overlays: the
+/// leaderboard ratings only under the opponents' MMR setting (docs/bg-opponent-mmr.md), the lobby's and the missing
+/// tribes, the session's MMR, the latest games of the mode in play and its fold; and the main tribe of every board last
+/// seen, which the leaderboard badges and the popup show.
 /// </summary>
-public sealed class BgLobbyPanelTests
+public sealed class BgLobbyPanelTests : IDisposable
 {
+    public BgLobbyPanelTests() => Loc.Instance.SetLanguage(Loc.English);
+
+    public void Dispose() => Loc.Instance.SetLanguage(Loc.English);
+
+    /// <summary>
+    /// A season's pool: five minions of each of ten tribes, two Naga (a tribe the pool keeps two of is not in the
+    /// rotation), one amalgam and one neutral minion.
+    /// </summary>
+    internal static CardDb SeasonCards()
+    {
+        string[] tribes = ["BEAST", "DEMON", "DRAGON", "ELEMENTAL", "MECHANICAL", "MURLOC", "PIRATE", "QUILBOAR", "UNDEAD", "ABERRATION"];
+        var cards = new List<string>();
+        var dbf = 1000;
+        foreach (var tribe in tribes)
+        {
+            for (var i = 0; i < 5; i++)
+            {
+                cards.Add(Minion($"BG_{tribe}_{i}", $"{tribe} {i}", tribe, (i % 3) + 1, ++dbf));
+            }
+        }
+
+        cards.Add(Minion("BG_NAGA_0", "Naga 0", "NAGA", 2, ++dbf));
+        cards.Add(Minion("BG_NAGA_1", "Naga 1", "NAGA", 3, ++dbf));
+        cards.Add(Minion("BG_AMALGAM", "Amalgam", "ALL", 1, ++dbf));
+        cards.Add(Json(new { id = "BG_NEUTRAL", dbfId = ++dbf, name = "Neutral", type = "MINION", techLevel = 1, isBattlegroundsPoolMinion = true }));
+        return CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("[" + string.Join(',', cards) + "]")));
+
+        static string Minion(string id, string name, string tribe, int tier, int dbf) =>
+            Json(new { id, dbfId = dbf, name, type = "MINION", races = new[] { tribe }, techLevel = tier, attack = tier + 1, health = tier + 2, isBattlegroundsPoolMinion = true });
+
+        static string Json(object card) => System.Text.Json.JsonSerializer.Serialize(card);
+    }
+
     private static readonly CardDb Cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
         [
           {"id":"BG_MURLOC","dbfId":21,"name":"Murloc","type":"MINION","races":["MURLOC"]},
@@ -37,13 +74,16 @@ public sealed class BgLobbyPanelTests
 
     private static LiveSnapshot Live(BattlegroundsView view) => LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true };
 
-    /// <summary>The panel is off by default (the lobby list shows the same players).</summary>
     private static AppSettings On() => new() { ShowBgLobbyPanel = true };
+
+    private static void Show(dynamic model, LiveSnapshot snapshot, AppSettings settings) => model.Update(snapshot, SeasonCards(), settings, null);
+
+    private static string N(int value) => value.ToString("N0", CultureInfo.CurrentCulture);
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Shows_the_lobby_tribes_and_every_players_tier_and_main_tribe(bool wpf)
+    public void Every_players_main_tribe_counts_amalgams_and_follows_the_language(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
@@ -56,18 +96,14 @@ public sealed class BgLobbyPanelTests
         model.Update(Live(view), Cards, On(), null);
 
         Assert.True((bool)model.ShowBgLobby);
-        Assert.False((bool)model.LobbyTribesUnconfirmed);
-        var tribes = ((IEnumerable<dynamic>)model.LobbyTribes).ToList();
-        Assert.Equal(["DRAGON", "BEAST", "MURLOC"], tribes.Select(t => (string)t.Key));
-        Assert.Equal(["Dragon", "Beast", "Murloc"], tribes.Select(t => (string)t.Name));
-        Assert.Equal(["Dragons", "Beasts", "Murlocs"], tribes.Select(t => (string)t.Plural));
+        Assert.Equal(["DRAGON", "BEAST", "MURLOC"], ((IEnumerable<dynamic>)model.LobbyTribes).Select(t => (string)t.Key));
 
         var rows = ((IEnumerable<dynamic>)model.LobbyRows).ToList();
         Assert.Equal(["HERO_A", "HERO_ME", "HERO_B", "HERO_C", "HERO_D"], rows.Select(r => (string)r.HeroCardId));
         Assert.Equal([4, 3, 3, 2, 5], rows.Select(r => (int)r.Tier));
         // The amalgam adds one to each tribe on the board: three murlocs and the amalgam.
         Assert.Equal(("MURLOC", 4), ((string)rows[0].Tribe.Key, (int)rows[0].TribeCount));
-        Assert.Equal("Murlocs: 4", (string)rows[0].TribeText);
+        Assert.Equal("Murlocs", (string)rows[0].Tribe.Plural);
         // The player's own row, from their own board.
         Assert.True((bool)rows[1].You);
         Assert.Equal(("BEAST", 1), ((string)rows[1].Tribe.Key, (int)rows[1].TribeCount));
@@ -76,7 +112,6 @@ public sealed class BgLobbyPanelTests
         // Never fought: nothing about the board.
         Assert.Null((object?)rows[3].Tribe);
         Assert.Equal(0, (int)rows[3].TribeCount);
-        Assert.Equal(string.Empty, (string)rows[3].TribeText);
         Assert.True((bool)rows[4].Dead);
         Assert.Equal(("DRAGON", 2), ((string)rows[4].Tribe.Key, (int)rows[4].TribeCount));
 
@@ -91,9 +126,9 @@ public sealed class BgLobbyPanelTests
         try
         {
             model.Update(Live(view), Cards, On(), null);
-            Assert.Equal(["Дракон", "Зверь", "Мурлок"], ((IEnumerable<dynamic>)model.LobbyTribes).Select(t => (string)t.Name));
+            Assert.Equal(["Драконы", "Звери", "Мурлоки"], ((IEnumerable<dynamic>)model.LobbyTribes).Select(t => (string)t.Name));
             Assert.Equal("Мурлок", (string)((IEnumerable<dynamic>)model.LobbyRows).First().Tribe.Name);
-            Assert.Equal("Мурлоки: 4", (string)((IEnumerable<dynamic>)model.LobbyRows).First().TribeText);
+            Assert.Equal("Мурлоки", (string)((IEnumerable<dynamic>)model.LobbyRows).First().Tribe.Plural);
         }
         finally
         {
@@ -135,24 +170,22 @@ public sealed class BgLobbyPanelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void Shows_only_in_a_battlegrounds_game_with_its_setting_and_marks_tribes_seen_only_in_the_tavern(bool wpf)
+    public void Shows_past_the_hero_pick_by_default_and_marks_tribes_seen_only_in_the_tavern(bool wpf)
     {
-        Loc.Instance.SetLanguage(Loc.English);
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
         var shop = Lobby(["BEAST", "MURLOC"], confirmed: false, [], []);
 
-        // Off by default.
+        // On by default (task 2026-12-04: it replaces the hub's lobby tab).
         var settings = new AppSettings();
         model.Update(Live(shop), Cards, settings, null);
-        Assert.False((bool)model.ShowBgLobby);
-
-        settings.ShowBgLobbyPanel = true;
-        model.Update(Live(shop), Cards, settings, null);
         Assert.True((bool)model.ShowBgLobby);
-        Assert.True((bool)model.LobbyTribesUnconfirmed);
+        Assert.True((bool)model.LobbyTribesGuessed);
         Assert.Equal(["BEAST", "MURLOC"], ((IEnumerable<dynamic>)model.LobbyTribes).Select(t => (string)t.Key));
+        Assert.All((IEnumerable<dynamic>)model.LobbyTribes, t => Assert.True((bool)t.Guessed));
+        // Seen in the tavern only: nothing ruled out yet.
+        Assert.Empty((IEnumerable<dynamic>)model.LobbyMissingTribes);
 
-        model.Update(Live(shop) with { InGame = false }, Cards, settings, null);
+        model.Update(Live(shop with { IsHeroSelection = true }), Cards, settings, null);
         Assert.False((bool)model.ShowBgLobby);
         model.Update(LiveSnapshot.Empty with { InGame = true, HearthstoneRunning = true }, Cards, settings, null);
         Assert.False((bool)model.ShowBgLobby);
@@ -161,7 +194,12 @@ public sealed class BgLobbyPanelTests
         model.Update(Live(Lobby([], confirmed: false, [], [])), Cards, settings, null);
         Assert.True((bool)model.ShowBgLobby);
         Assert.Empty((IEnumerable<dynamic>)model.LobbyTribes);
-        Assert.False((bool)model.LobbyTribesUnconfirmed);
+        Assert.False((bool)model.LobbyTribesGuessed);
+        Assert.Equal("Reading the lobby…", (string)model.LobbyWaitText);
+
+        settings.ShowBgLobbyPanel = false;
+        model.Update(Live(shop), Cards, settings, null);
+        Assert.False((bool)model.ShowBgLobby);
     }
 
     /// <summary>
@@ -248,38 +286,172 @@ public sealed class BgLobbyPanelTests
         Assert.Equal(1.0, rows[3].Opacity, 3);
     });
 
-    /// <summary>The WPF row template with data: place, hero, tier and the main tribe; the player's name in the accent colour; the dead faded.</summary>
-    [Fact]
-    public void Wpf_rows_bind_tier_and_main_tribe_and_fade_the_dead() => WpfThread.RunThemed(() =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Ratings_show_only_with_the_opponents_mmr_setting_on_and_word_every_status(bool wpf)
     {
-        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var settings = new AppSettings();
+        // Off: the session gives no names or ratings, and the block hides even if a stale view carried some.
+        Show(model, Scenes.Lobby(SeasonCards(), mmr: true), settings);
+        Assert.False((bool)model.ShowLobbyRatings);
+        Assert.Empty((IEnumerable<dynamic>)model.LobbyRatings);
+
+        settings.ShowBgOpponentMmr = true;
+        Show(model, Scenes.Lobby(SeasonCards(), mmr: true), settings);
+        Assert.True((bool)model.ShowLobbyRatings);
+        var rows = ((IEnumerable<dynamic>)model.LobbyRatings).ToList();
+        Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8], rows.Select(r => (int)r.Place));
+        Assert.Equal(["Kelthorn", "Аметистовый_Странник", "You", "Bramble", "Zarya", "Mossweaver", "Ignis"], rows.Take(7).Select(r => (string)r.Name));
+        // Two marks only: "<8,000" off the public table, "…" for a rating not known (a shared name, the table loading);
+        // nothing at all without a name or a table.
+        Assert.Equal([N(12480), N(9031), N(6779), "<" + N(8000), "…", "…", "", ""], rows.Select(r => (string)r.Value));
+        Assert.True((bool)rows[2].You);
+        Assert.Equal([false, true, false, true, false, true, false, true], rows.Select(r => (bool)r.Shaded));
+        // No name read: the hero's name, drawn muted; the dead players dimmed.
+        Assert.False((bool)rows[7].Named);
+        Assert.True((bool)rows[7].Dead);
+        Assert.Equal("Several players have this name: no rating is picked", (string)rows[4].Tip);
+        Assert.Equal("The leaderboard is still loading", (string)rows[5].Tip);
+        Assert.Equal(string.Empty, (string)rows[0].Tip);
+
+        settings.ShowBgOpponentMmr = false;
+        Show(model, Scenes.Lobby(SeasonCards(), mmr: false), settings);
+        Assert.False((bool)model.ShowLobbyRatings);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Latest_games_are_the_newest_five_of_the_mode_in_play_with_place_and_mmr_change(bool wpf)
+    {
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var settings = new AppSettings();
+        Show(model, Scenes.Lobby(SeasonCards(), mmr: false), settings);
+        Assert.Empty((IEnumerable<dynamic>)model.LobbyGames);
+
+        model.SetRecentBattlegrounds(Scenes.Games());
+        var games = ((IEnumerable<dynamic>)model.LobbyGames).ToList();
+        Assert.Equal(["6th", "1st", "4th", "8th", "2nd"], games.Select(g => (string)g.Place));
+        Assert.Equal(["−28", "+77", "+12", "−64", "+52"], games.Select(g => (string)g.Delta));
+        Assert.Equal([false, true, true, false, true], games.Select(g => (bool)g.Top));
+        Assert.Equal([false, true, false, true, false], games.Select(g => (bool)g.Shaded));
+        Assert.Equal("TB_BaconShop_HERO_72", (string)games[0].HeroCardId);
+
+        // A Duos game lists the Duos games only, with a top-2 cut and no rating change of its own.
+        var duos = Scenes.Lobby(SeasonCards(), mmr: false);
+        Show(model, duos with { Battlegrounds = duos.Battlegrounds! with { IsDuos = true } }, settings);
+        var duo = Assert.Single((IEnumerable<dynamic>)model.LobbyGames);
+        Assert.Equal(("1st", true, "—"), ((string)duo.Place, (bool)duo.Top, (string)duo.Delta));
+        Assert.False((bool)model.LobbyHasStart);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_panel_names_the_lobbys_tribes_the_missing_ones_and_the_sessions_mmr(bool wpf)
+    {
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var settings = new AppSettings();
+        Show(model, Scenes.Lobby(SeasonCards(), mmr: false), settings);
+        Assert.Equal(["QUILBOAR", "MURLOC", "UNDEAD", "DEMON", "ELEMENTAL"], ((IEnumerable<dynamic>)model.LobbyTribes).Select(t => (string)t.Key));
+        Assert.Equal("Murlocs", (string)((IEnumerable<dynamic>)model.LobbyTribes).ElementAt(1).Name);
+        // The season's tribes (five minions or more in the pool) the lobby lacks; Naga has two, so it is no season tribe.
+        Assert.Equal(["ABERRATION", "BEAST", "DRAGON", "MECHANICAL", "PIRATE"], ((IEnumerable<dynamic>)model.LobbyMissingTribes).Select(t => (string)t.Key));
+        Assert.All((IEnumerable<dynamic>)model.LobbyMissingTribes, t => Assert.True((bool)t.Missing));
+        Assert.False((bool)model.LobbyTribesGuessed);
+        Assert.Equal((N(6751), N(6779), "+28", true), ((string)model.LobbyMmrStart, (string)model.LobbyMmrNow, (string)model.LobbyMmrDelta, (bool)model.LobbyHasStart));
+    }
+
+    /// <summary>
+    /// Until the player folds or opens it, the panel starts folded where its open card at the default spot would lie on
+    /// the leaderboard (the game draws it at the left edge of its centred 4:3 area) or reach the counters under it: open on
+    /// 16:9 and 21:9 at the usual overlay scales, folded on 4:3, on 16:10 and at a large scale; it follows a resize. The
+    /// player's choice then holds.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_panel_folds_by_default_where_the_screen_has_no_room_left_of_the_leaderboard(bool wpf)
+    {
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var settings = new AppSettings();
+        var lobby = Scenes.Lobby(SeasonCards(), mmr: false);
+        foreach (var (width, scale, folds) in new[]
+                 {
+                     (1920.0, 0.7, false), (1920.0, 1.0, false), (1920.0, 1.6, true), (2520.0, 1.0, false), (2520.0, 1.6, true),
+                     (1728.0, 0.7, true), (1728.0, 1.0, true), (1440.0, 0.7, true), (1440.0, 1.0, true),
+                 })
+        {
+            // The surface in overlay units: 1080 / scale high, its width following the screen.
+            var (surfaceWidth, surfaceHeight) = (width / scale, 1080 / scale);
+            model.ArrangeLeaderboard(surfaceWidth, surfaceHeight, settings);
+            Show(model, lobby, settings);
+            Assert.Equal(folds, (bool)model.LobbyCollapsed);
+            Assert.Equal(folds, AvaOverlay.LobbyFoldsByDefault(surfaceWidth, surfaceHeight));
+            // Open, the card ends left of the leaderboard and above the counters' row.
+            var right = (AvaOverlay.LobbySpotLeft * surfaceHeight / 1080) + AvaOverlay.LobbyWidth;
+            var bottom = (AvaOverlay.LobbySpotTop * surfaceHeight / 1080) + AvaOverlay.LobbyOpenHeight;
+            Assert.Equal(folds, right > Hearthpulse.UI.Overlay.LeaderboardGeometry.Left(surfaceWidth, surfaceHeight) || bottom > surfaceHeight - AvaOverlay.LobbyBottomRoom);
+        }
+
+        Assert.Null(settings.BgLobbyCollapsed);
+        model.ToggleLobby.Execute(null);
+        Assert.Equal(false, settings.BgLobbyCollapsed);
+        model.ArrangeLeaderboard(1440.0, 1080.0, settings);
+        Show(model, lobby, settings);
+        Assert.False((bool)model.LobbyCollapsed);
+        Assert.Equal("Fold the lobby", (string)model.LobbyToggleTip);
+
+        model.ToggleLobby.Execute(null);
+        Assert.Equal(true, settings.BgLobbyCollapsed);
+        model.ArrangeLeaderboard(1920.0, 1080.0, settings);
+        Assert.True((bool)model.LobbyCollapsed);
+        Assert.Equal("Open the lobby", (string)model.LobbyToggleTip);
+    }
+
+    /// <summary>
+    /// The WPF panel with data: its title (the fold button, named by what it does), the four title bands with the ratings
+    /// only under the MMR setting, the tribes as medallions named in their tooltips; folded, only the title.
+    /// </summary>
+    [Fact]
+    public void Wpf_panel_shows_its_bands_and_folds_to_its_title() => WpfThread.RunThemed(() =>
+    {
         var model = new WpfOverlay();
-        var fought = new BgOpponent(2, "HERO_A", "Alice", 20, 0, 4, 1, false, 0, [M("BG_MURLOC"), M("BG_MURLOC"), M("BG_MURLOC")], 6, "Win", 3, false);
-        var unseen = new BgOpponent(3, "HERO_B", "Bob", 0, 0, 2, 3, true, 0, [], 0, null, 0, false);
-        model.Update(Live(Lobby(["MURLOC", "BEAST"], confirmed: false, [fought, unseen], [])), Cards, On(), null);
+        var settings = new AppSettings { ShowBgOpponentMmr = true, BgLobbyCollapsed = false };
+        model.SetRecentBattlegrounds(Scenes.Games());
+        Show(model, Scenes.Lobby(SeasonCards(), mmr: true), settings);
 
         var panel = new Hearthpulse.App.Overlay.BgLobbyPanel { DataContext = model };
-        panel.Measure(new Size(400, 800));
-        panel.Arrange(new Rect(0, 0, 400, 800));
-        // Bindings attach at DataBind priority: let them, then lay out again.
+        Settle(panel);
+        string[] Shown(DependencyObject root) => Descendants<TextBlock>(root).Where(t => Visible(t, root) && t.Text.Length > 0).Select(t => t.Text).ToArray();
+        var bands = Descendants<ContentControl>(panel).Where(c => Visible(c, panel) && c.Content is string).Select(c => (string)c.Content).ToList();
+        Assert.Equal(["Leaderboard ratings", "Minion types", "MMR", "Latest games"], bands);
+        Assert.Equal("Lobby", Shown(panel)[1]);
+        Assert.Equal("Fold the lobby", System.Windows.Automation.AutomationProperties.GetName(Descendants<Button>(panel).Single(b => b.Name == "LobbyToggle")));
+        Assert.Equal(10, Descendants<Hearthpulse.App.Overlay.TribeMedallion>(panel).Count(m => Visible(m, panel)));
+
+        settings.ShowBgOpponentMmr = false;
+        Show(model, Scenes.Lobby(SeasonCards(), mmr: false), settings);
+        Settle(panel);
+        Assert.DoesNotContain("Leaderboard ratings", Descendants<ContentControl>(panel).Where(c => Visible(c, panel)).Select(c => c.Content as string));
+
+        model.ToggleLobby.Execute(null);
+        Settle(panel);
+        Assert.Equal(["\U000F0140", "Lobby"], Shown(panel));
+    });
+
+    /// <summary>Lets the bindings attach (DataBind priority) and lays the panel out again.</summary>
+    private static void Settle(FrameworkElement panel)
+    {
+        panel.Measure(new Size(400, 1200));
+        panel.Arrange(new Rect(0, 0, 400, 1200));
         var frame = new DispatcherFrame();
         _ = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
         Dispatcher.PushFrame(frame);
         panel.UpdateLayout();
-
-        string[] Shown(DependencyObject root) => Descendants<TextBlock>(root).Where(t => Visible(t, root)).Select(t => t.Text).ToArray();
-        // The header first (glyph, "not confirmed" docked right, title), then the tribes.
-        Assert.Equal(["\U000F0849", "not confirmed", Loc.T("Overlay.BgLobby.Title"), "Tribes", "Murloc", "Beast"],
-            Shown(panel).Take(6));
-
-        var rows = Descendants<Grid>(panel).Where(g => g.Name == "Row").ToList();
-        Assert.Equal(3, rows.Count);
-        Assert.Equal(["1", "Alice", "4", "Murlocs: 3"], Shown(rows[0]));
-        Assert.Equal(["2", "Me", "3"], Shown(rows[1]));
-        Assert.Same(Application.Current.FindResource("Accent"), Descendants<TextBlock>(rows[1]).Single(t => t.Name == "Name").Foreground);
-        Assert.Equal(["3", "Bob", "2"], Shown(rows[2]));
-        Assert.Equal(0.35, rows[2].Opacity, 3);
-    });
+    }
 
     /// <summary>Visible in the panel: neither the element nor any parent up to <paramref name="root"/> is collapsed.</summary>
     private static bool Visible(DependencyObject element, DependencyObject root)

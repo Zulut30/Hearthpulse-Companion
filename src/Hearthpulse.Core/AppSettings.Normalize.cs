@@ -120,13 +120,26 @@ public sealed partial class AppSettings
         }
 
         // Version 1: panels that repeat what the game already shows went off by default; older files still hold "on".
-        if (OverlayDefaultsVersion < CurrentOverlayDefaults)
+        if (OverlayDefaultsVersion < 1)
         {
             ShowTurnTimer = false;
             ShowGameToasts = false;
             ShowLobbyPanel = false;
-            OverlayDefaultsVersion = CurrentOverlayDefaults;
         }
+
+        // Version 2: the hub became the tab strip at the top edge, all tabs folded; the old top-right lobby panel became
+        // the one left of the leaderboard, on for everyone. Their old spots no longer fit, and the bar is gone.
+        if (OverlayDefaultsVersion < 2)
+        {
+            BgHubTab = string.Empty;
+            ShowBgLobbyPanel = true;
+            Panels.Remove("bg-hub");
+            Panels.Remove("bg-lobby");
+            Panels.Remove("bgbar");
+            Panels.Remove("bg-timewarp-pool");
+        }
+
+        OverlayDefaultsVersion = CurrentOverlayDefaults;
 
         if (OverlayDensityVersion < OverlayDensity.Version)
         {

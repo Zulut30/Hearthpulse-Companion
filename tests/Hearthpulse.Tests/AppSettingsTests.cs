@@ -71,12 +71,12 @@ public sealed class AppSettingsTests : IDisposable
             StreamWindows = { ["session"] = new() { X = -20, Y = 30, Width = 400, Height = 500 } },
             TrackedAchievements = [12, 7],
             LeaderboardGeometryVersion = 2,
-            OverlayDefaultsVersion = 1,
+            OverlayDefaultsVersion = 2,
             OverlayDensityVersion = 1,
             TimewarpCollapsed = true,
             PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"],
-            BgHubTab = "Lobby",
-            BgHubCollapsed = true,
+            BgHubTab = "Strategies",
+            BgLobbyCollapsed = true,
         };
 
         // Exercise each persisted switch with a value its constructor would not restore by default.
@@ -119,7 +119,7 @@ public sealed class AppSettingsTests : IDisposable
     {
         var json = $$$"""
             {"PickHints":{{{hints}}},"PanelLooks":{"deck":{"Compact":true}},"PanelLooks":{},
-             "SettingsTab":"Tracker","SettingsTab":"Data","LeaderboardGeometryVersion":2,"OverlayDefaultsVersion":1,
+             "SettingsTab":"Tracker","SettingsTab":"Data","LeaderboardGeometryVersion":2,"OverlayDefaultsVersion":2,
              "OverlayDensityVersion":1,"ClientLocale":{"ignored":true},"unknown":[1,{"nested":true}]}
             """;
         var reference = JsonSerializer.Deserialize<AppSettings>(json, ReflectionJson);
@@ -240,6 +240,31 @@ public sealed class AppSettingsTests : IDisposable
         var json = settings.ToJson();
         Assert.DoesNotContain("IsDefault", json, StringComparison.Ordinal);
         Assert.Equal(0.7, AppSettings.FromJson(json).PanelLooks["deck"].Opacity);
+    }
+
+    /// <summary>
+    /// Task 2026-12-04: a file from before the tab strip (overlay defaults 1) still loads. The bar's switch and the hub's
+    /// fold are dropped, every tab starts folded, the lobby panel is on in its new place, and the stale spots of the
+    /// moved and removed panels go; a newer file keeps the player's choices.
+    /// </summary>
+    [Fact]
+    public void Settings_from_before_the_tab_strip_load_with_the_tabs_folded_and_the_lobby_panel_on()
+    {
+        var old = AppSettings.FromJson("""
+            {"OverlayDefaultsVersion":1,"ShowBattlegroundsBar":false,"BgHubTab":"Tiers","BgHubCollapsed":false,"ShowBgLobbyPanel":false,
+             "ShowTurnTimer":true,
+             "Panels":{"bgbar":{"X":0.1,"Y":0.1,"Scale":1},"bg-hub":{"X":0.8,"Y":0.2,"Scale":1},"bg-lobby":{"X":0.8,"Y":0.1,"Scale":1},
+                       "bg-timewarp-pool":{"X":0,"Y":0.6,"Scale":1},"deck":{"X":0.9,"Y":0.1,"Scale":1}}}
+            """);
+        Assert.Equal((string.Empty, true, 2), (old.BgHubTab, old.ShowBgLobbyPanel, old.OverlayDefaultsVersion));
+        Assert.Equal(["deck"], old.Panels.Keys);
+        // Version 1's own defaults are not applied again.
+        Assert.True(old.ShowTurnTimer);
+        Assert.DoesNotContain("ShowBattlegroundsBar", old.ToJson(), StringComparison.Ordinal);
+        Assert.DoesNotContain("BgHubCollapsed", old.ToJson(), StringComparison.Ordinal);
+
+        var kept = AppSettings.FromJson("""{"OverlayDefaultsVersion":2,"BgHubTab":"Library","ShowBgLobbyPanel":false,"BgLobbyCollapsed":true}""");
+        Assert.Equal(("Library", false, true), (kept.BgHubTab, kept.ShowBgLobbyPanel, kept.BgLobbyCollapsed == true));
     }
 
     [Fact]

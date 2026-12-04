@@ -41,7 +41,7 @@ public partial class App
         if (RenderOnly("bgicons")) await RenderBgIconsAsync(folder);
         if (RenderOnly("bgleaderboard")) await RenderBgLeaderboardAsync(folder);
         if (RenderOnly("lobbypopup")) await RenderLobbyPopupAsync(folder);
-        if (RenderOnly("bgbar")) await RenderBgBarAsync(folder);
+        if (RenderOnly("bglayout")) await RenderBgLayoutAsync(folder);
         if (RenderOnly("bghub")) await RenderBgHubAsync(folder);
         if (RenderOnly("collection")) await RenderCollectionAsync(folder);
         if (RenderOnly("collectionpage")) await RenderCollectionPageAsync(folder);

@@ -1,11 +1,4 @@
 {
-  "Overlay.BgBar.MissingTip": "Not in this lobby: {0}",
-  "Overlay.BgBar.PresentTip": "In this lobby: {0}. Comps that need other tribes are left out.",
-  "Overlay.BgBar.GuessedTip": "Tribes seen in the tavern, not confirmed yet: {0}",
-  "Overlay.BgBar.RatingTip": "Your rating and its change this session",
-  "Overlay.BgBar.Pool": "Pool",
-  "Overlay.BgBar.PoolTip": "Your lobby's minions by tavern tier",
-  "Overlay.BgPool.Title": "Minion pool",
   "Overlay.BgPool.YourTier": "Tier {0}, yours",
   "Overlay.BgPool.LockedTier": "Tier {0} isn't in this lobby",
   "Overlay.BgPool.EmptyFilter": "No minions of this tribe on tier {0}",

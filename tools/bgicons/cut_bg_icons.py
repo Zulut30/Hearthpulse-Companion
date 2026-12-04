@@ -25,17 +25,19 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = [ROOT / "src/Hearthpulse.App/Assets/BgIcons", ROOT / "src/Hearthpulse.UI/Assets/BgIcons"]
 
 # Key (a Races.ById name, lower case) -> wiki tile, and the disc on it: centre x, y and radius in the tile's pixels.
+# Each disc is centred on the tile's subject (the head, the fel orb, the whole skull and bones), so the picture sits
+# centred in its medallion (task 2026-12-04: the owner found the old crops "crooked").
 TRIBES = {
-    "beast": ("Beast_static.png", 128, 128, 62),
-    "demon": ("Demon_static.png", 122, 138, 68),
-    "dragon": ("Dragon_static.png", 92, 112, 62),
-    "elemental": ("Elemental_static.png", 108, 118, 70),
-    "mechanical": ("Mech_static.png", 96, 96, 58),
-    "murloc": ("Murloc_static.png", 108, 112, 66),
-    "naga": ("Naga_static.png", 80, 92, 56),
-    "pirate": ("Pirate_static.png", 110, 142, 62),
-    "quilboar": ("Quilboar_static.png", 110, 106, 52),
-    "undead": ("Undead_static.png", 100, 72, 48),
+    "beast": ("Beast_static.png", 124, 122, 60),
+    "demon": ("Demon_static.png", 134, 156, 52),
+    "dragon": ("Dragon_static.png", 88, 116, 60),
+    "elemental": ("Elemental_static.png", 104, 124, 66),
+    "mechanical": ("Mech_static.png", 90, 100, 56),
+    "murloc": ("Murloc_static.png", 106, 110, 62),
+    "naga": ("Naga_static.png", 100, 80, 54),
+    "pirate": ("Pirate_static.png", 108, 142, 80),
+    "quilboar": ("Quilboar_static.png", 108, 100, 50),
+    "undead": ("Undead_static.png", 96, 74, 50),
 }
 TRIBE_PX = 96
 
@@ -124,7 +126,9 @@ def main():
         OUT = [Path(sys.argv[2])]
     for key, spec in TRIBES.items():
         tribe(folder, key, *spec)
-    shield(folder)
+    # The shield needs the five card renders; a folder with the tribe tiles alone recuts only the tribes.
+    if all((folder / f"{c}_Battlegrounds.png").exists() for c in SHIELD_CARDS):
+        shield(folder)
 
 
 if __name__ == "__main__":

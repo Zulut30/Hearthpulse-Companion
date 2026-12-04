@@ -11,9 +11,10 @@ namespace Hearthpulse.UI.Overlay;
 #endif
 
 /// <summary>
-/// Made-up Battlegrounds moments for the hub's render scenes (render group <c>bghub</c>), the same in both renderers:
-/// a turn 9 lobby with seven named opponents (every rating status of docs/bg-opponent-mmr.md when <c>mmr</c> is on),
-/// a session from 6,751 and five games. Nothing is read from a game or the history.
+/// Made-up Battlegrounds moments for the render scenes of the tab strip and the lobby panel (render groups <c>bghub</c>
+/// and <c>bglayout</c>), the same in both renderers: a turn 9 lobby with seven named opponents (every rating status of
+/// docs/bg-opponent-mmr.md when <c>mmr</c> is on), a session from 6,751 and five games. Nothing is read from a game or
+/// the history.
 /// </summary>
 public static class BgHubScenes
 {
@@ -31,9 +32,9 @@ public static class BgHubScenes
     /// <summary>
     /// The moment: tier 4 of 6, five confirmed tribes (or, with <paramref name="confirmed"/> false, two seen in the
     /// tavern), the player third. With <paramref name="mmr"/> the opponents carry names and ratings, as the session gives
-    /// them while the opponents' MMR setting is on.
+    /// them while the opponents' MMR setting is on; with <paramref name="timewarp"/> the mode has Timewarped cards.
     /// </summary>
-    public static LiveSnapshot Lobby(CardDb cards, bool mmr, bool confirmed = true)
+    public static LiveSnapshot Lobby(CardDb cards, bool mmr, bool confirmed = true, BgTimewarpView? timewarp = null)
     {
         var opponents = Players.Select((p, i) =>
         {
@@ -42,7 +43,11 @@ public static class BgHubScenes
             return mmr ? opponent with { PlayerName = p.Name.Length > 0 ? p.Name : null, Mmr = p.Mmr } : opponent;
         }).ToList();
         IReadOnlyList<string> races = confirmed ? ["QUILBOAR", "MURLOC", "UNDEAD", "DEMON", "ELEMENTAL"] : ["MURLOC", "DEMON"];
-        var view = new BattlegroundsView(9, 4, 6, "TB_BaconShop_HERO_72", 24, 3, 3, false, false, false, [], races, confirmed, opponents, [], [], [], null, 0, [], []) { Strategies = BgStrategiesScene.For(races, cards) };
+        var view = new BattlegroundsView(9, 4, 6, "TB_BaconShop_HERO_72", 24, 3, 3, false, false, false, [], races, confirmed, opponents, [], [], [], null, 0, [], [])
+        {
+            Strategies = BgStrategiesScene.For(races, cards),
+            Timewarp = timewarp,
+        };
         return LiveSnapshot.Empty with
         {
             Scene = "GAMEPLAY", HearthstoneRunning = true, InGame = true, GameType = "GT_BATTLEGROUNDS",

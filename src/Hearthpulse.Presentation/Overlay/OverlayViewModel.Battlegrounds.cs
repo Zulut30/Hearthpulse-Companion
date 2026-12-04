@@ -20,20 +20,11 @@ namespace Hearthpulse.UI.Overlay;
 
 public sealed partial class OverlayViewModel
 {
-    private void UpdateBattlegrounds(BattlegroundsView view, LiveSnapshot snapshot)
+    private void UpdateBattlegrounds(BattlegroundsView view)
     {
         Turn = view.Turn;
         IsDuos = view.IsDuos;
         Phase = view.IsHeroSelection ? Loc.T("Overlay.Phase.HeroSelection") : view.InCombat ? Loc.T("Overlay.Phase.Combat") : Loc.T("Overlay.Phase.Recruit");
-        var anomaly = view.AnomalyCardId is { } a ? _cards.NameOf(a) : string.Empty;
-        Anomaly = anomaly;
-
-        var rating = snapshot.Rating is null ? 0 : view.IsDuos ? snapshot.Rating.Duos : snapshot.Rating.Solo;
-        Rating = rating > 0 ? rating.ToString("N0", CultureInfo.CurrentCulture) : "—";
-        var delta = view.IsDuos ? null : snapshot.Session.Delta;
-        RatingDeltaValue = delta ?? 0;
-        RatingDelta = delta is { } dv && dv != 0 ? (dv > 0 ? $"+{dv}" : $"−{-dv}") : string.Empty;
-
         Replace(nameof(Tribes), view.Races, r => r, () =>
         {
             Tribes = view.Races.Select(r => Races.Display(r, _locale)).ToList();

@@ -6,12 +6,6 @@ namespace Hearthpulse.UI.Overlay;
 #endif
 
 /// <summary>
-/// A tribe medallion on the Battlegrounds bar: a tribe of this lobby (<see cref="Guessed"/> while only the tavern has
-/// shown it) or, with <see cref="Missing"/>, a tribe of this season's pool the lobby does not have.
-/// </summary>
-public sealed record BarTribe(string Key, bool Missing, bool Guessed) : IImmutableView;
-
-/// <summary>
 /// One section of the "bg-timewarp-pool" list: the cards for the player's board, the ranked rest, "Not enough data", or
 /// (without the pool's numbers) one tribe's cards. The player folds it to its header.
 /// </summary>

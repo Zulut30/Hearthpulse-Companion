@@ -84,6 +84,11 @@ fresh output folder and check these files yourself when bypassing the wrapper.
 records switch). Use a scratch profile with a synthetic HTTPS PoolEndpoint. Render mode never starts the source
 delivery loop.
 `HEARTHPULSE_RENDER_ONLY=mystats` checks the full-length statistics scenes separately.
+`HEARTHPULSE_RENDER_ONLY=bghub` renders the Battlegrounds tab strip and lobby panel at overlay scales 0.7, 1 and 1.6
+(`overlay-bghub-folded`, `-library`, `-lobby-mmr`, at 1 also `-strategies`, `-timewarp`, `-lobby-empty`,
+`-lobby-folded`, `-off` and the crops `-strip`, `-library-panel`, `-lobby-panel`); `bglayout` renders where they sit on
+16:9, 16:10, 21:9 and 4:3 with the leaderboard guides (`overlay-bg-layout-<shape>-s07|s10|s16`, `-library`). Both on
+the made-up lobby of `BgHubScenes`; the Timewarped cards' content has its own group, `timewarp`.
 `HEARTHPULSE_RENDER_ONLY=card` renders the card page (`docs/card-page.md`): `main-card`, `main-card-full`, `-loading`, `-error`, `-stale` (made-up states,
 `CardPageScene`), `main-card-theme.txt` (the theme drawn and its colours), Avalonia also
 `main-card-compact`, `-error-compact`; the card is `HEARTHPULSE_RENDER_CARD=<card id>`, else the first card of the loaded Standard meta's
@@ -191,7 +196,7 @@ Open the PNGs with the Read tool (they are images). For each one touched by the 
   names - check both English and Russian UI text, plus card/hero/deck names in the card locale. Cyrillic text can
   be longer; also check tooltips leaving the 1920x1080 surface and the sidebar's status card (two lines at most).
 - **Overlap**: panels on top of each other in `overlay-layout.png` - fine only between panels that never show in the
-  same mode (e.g. `card-pool` vs `bgbar`); text over art.
+  same mode (e.g. Constructed `deck` vs a Battlegrounds panel); text over art.
 - **Contrast**: parchment `Text` on wood surfaces; `Muted` for secondary text (`Faint` only for separators, glyphs and disabled things); semantic colours
   (`Positive`/`Negative`/`Tier*`/`Rarity*`) still distinct.
 - **Spacing**: the same margins as neighbouring cards (24 between cards, page margin 40), aligned baselines in rows,

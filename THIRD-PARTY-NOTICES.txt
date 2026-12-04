@@ -145,7 +145,7 @@ Used by the owner's decision of 2026-12-03 against legal finding LEGAL-2026-12-0
 
 Battlegrounds tribe and tavern tier pictures (Assets/BgIcons), the tribe icons and tier shields of the Battlegrounds
 overlay, are cut by tools/bgicons/cut_bg_icons.py from these files, (c) Blizzard Entertainment, via hearthstone.wiki.gg,
-downloaded 2026-12-03:
+downloaded 2026-12-03 (the tribe tiles again on 2026-12-04, recut centred on their subjects):
   tribe-beast.png       https://hearthstone.wiki.gg/wiki/File:Beast_static.png
   tribe-demon.png       https://hearthstone.wiki.gg/wiki/File:Demon_static.png
   tribe-dragon.png      https://hearthstone.wiki.gg/wiki/File:Dragon_static.png

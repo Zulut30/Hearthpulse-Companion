@@ -53,7 +53,7 @@ public sealed partial class OverlayViewModel
         _surfaceWidth = surfaceWidth;
         _surfaceHeight = surfaceHeight;
         _leaderboardSettings = settings;
-        FoldHubByDefault();
+        FoldLobbyByDefault();
         RebuildBgBadges();
     }
 

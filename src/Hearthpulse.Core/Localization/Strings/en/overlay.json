@@ -7,7 +7,6 @@
   "Overlay.Panel.CardPoolBrowser": "Card pool: all options",
   "Overlay.Panel.MulliganStrip": "Mulligan bars",
   "Overlay.Panel.MulliganSummary": "Mulligan summary",
-  "Overlay.Panel.BgBar": "Battlegrounds top bar",
   "Overlay.Panel.HeroPick": "Hero pick",
   "Overlay.Panel.TrinketPick": "Trinket pick",
   "Overlay.Panel.TavernRow": "Tavern buy hints",
@@ -80,7 +79,6 @@
   "Overlay.Bar.TurnTip": "Current turn",
   "Overlay.Bar.ReadingLobby": "Reading the lobby…",
   "Overlay.Bar.LobbyReadingOff": "Client reading is off",
-  "Overlay.Bar.Anomaly": "Anomaly",
   "Overlay.Phase.HeroSelection": "Hero selection",
   "Overlay.Phase.Combat": "Combat",
   "Overlay.Phase.Recruit": "Recruit",
@@ -89,7 +87,6 @@
   "Overlay.Result.Loss": "Loss",
   "Overlay.Result.Tie": "Tie",
 
-  "Overlay.Browser.MinionsInLobby": "minions in this lobby",
   "Overlay.Browser.Title": "Tier {0}",
   "Overlay.Browser.Neutral": "Neutral",
   "Overlay.Browser.AllTribes": "All tribes",
@@ -201,10 +198,9 @@
   "Overlay.Lobby.Next": "Next",
   "Overlay.Lobby.Out": "Out",
 
-  "Overlay.BgLobby.Title": "Tribes and tiers",
-  "Overlay.BgLobby.Tribes": "Tribes",
-  "Overlay.BgLobby.Unconfirmed": "not confirmed",
-  "Overlay.BgLobby.TribeCount": "{0}: {1}",
+  "Overlay.BgLobby.Title": "Lobby",
+  "Overlay.BgLobby.Collapse": "Fold the lobby",
+  "Overlay.BgLobby.Expand": "Open the lobby",
 
   "Overlay.Toast.Place": "{0} place",
   "Overlay.Toast.Victory": "Victory",

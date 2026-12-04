@@ -75,7 +75,8 @@ for the "<Floor" caption):
 | `Unknown` | no region (China, no account in the log), no whole table (offline without a cached copy, empty, cut short), no name read, memory not readable or reading the client turned off (`AppSettings.ReadGameMemory`) | nothing |
 | `Off` | reserved; the session gives `Mmr = null` while the setting is off | - |
 
-The hub shows two marks besides a number (task 2026-12-04): "<8000" and "…". The "?" of the rules above is the
+The lobby panel left of the leaderboard ("bg-lobby", "Leaderboard ratings") shows two marks besides a number (task
+2026-12-04): "<8000" and "…". The "?" of the rules above is the
 `Ambiguous` status, drawn as "…".
 
 ## Code and tests

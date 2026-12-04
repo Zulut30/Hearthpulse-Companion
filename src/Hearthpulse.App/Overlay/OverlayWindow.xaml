@@ -167,27 +167,16 @@
                 <o:MulliganSummary />
             </o:MovablePanel>
 
-            <!-- ============ Battlegrounds: the hub (turn; tabs Tiers / Strategies / Lobby) at the top right, in the right column's
-                 first free placeholder slot under "session", "deck" and "bg-lobby"; the bar's "Pool" button opens it on Tiers. The Timewarped cards at the left edge above the counters (GameSpot: below the
-                 leaderboard's last tile at any overlay scale); open, the list grows up to the bar, and where it would lie on
-                 the leaderboard (narrower than 16:9, a large overlay scale) it starts folded to its tab. Both hold to the
-                 screen (FitsHeight): only their lists scroll. Before "lobby-popup", which draws over them ============ -->
-            <o:MovablePanel Id="bg-hub" Title="{i:Loc Overlay.BgHub.Title}" FitsHeight="True" Shown="{Binding ShowBgHub}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,172,12,0">
+            <!-- ============ Battlegrounds: the tab strip (turn; Library / Strategies / Timewarped cards) flush with the screen's top
+                 edge at the right, its panels dropping under it; the lobby panel in the margin left of the leaderboard (the
+                 game draws the leaderboard at the left edge of its centred 4:3 area: 240 units of room on 16:9; GameSpot: its title
+                 above the first tile at any overlay scale, its placeholder above the Constructed opponent's). Both hold to
+                 the screen (FitsHeight): only their lists scroll. Before "lobby-popup", which draws over them ============ -->
+            <o:MovablePanel Id="bg-hub" Title="{i:Loc Overlay.BgHub.Title}" FitsHeight="True" Shown="{Binding ShowBgHub}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,12,0">
                 <o:BgHubPanel />
             </o:MovablePanel>
-            <o:MovablePanel Id="bg-timewarp-pool" Title="{i:Loc Overlay.Timewarp.Title}" CanCompact="True" FitsHeight="True" StaysBelow="bgbar" GameSpot="True" Shown="{Binding ShowTimewarpPool}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="12,0,0,112">
-                <o:BgTimewarpPanel />
-            </o:MovablePanel>
-
-            <!-- ============ Battlegrounds: lobby tribes, tavern tiers and main tribes (top-right: clear of the leaderboard on 16:9,
-                 16:10 and 4:3; declared before the bar, so the bar's tier list draws over it) ============ -->
-            <o:MovablePanel Id="bg-lobby" Title="{i:Loc Overlay.BgLobby.Title}" Shown="{Binding ShowBgLobby}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,124,12,0">
+            <o:MovablePanel Id="bg-lobby" Title="{i:Loc Overlay.BgLobby.Title}" FitsHeight="True" GameSpot="True" Shown="{Binding ShowBgLobby}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,24,0,0">
                 <o:BgLobbyPanel />
-            </o:MovablePanel>
-
-            <!-- ============ Battlegrounds: slim top bar (top-left); its "Pool" button opens "bg-hub" on Tiers ============ -->
-            <o:MovablePanel Id="bgbar" Title="{i:Loc Overlay.Panel.BgBar}" CanCompact="True" Shown="{Binding ShowBattlegrounds}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12,10,0,0">
-                <o:BattlegroundsBarPanel />
             </o:MovablePanel>
 
             <!-- ============ Battlegrounds: hero pick badges, one above each hero (HDT: pitch 340, +7 x) ============ -->
@@ -337,8 +326,8 @@
                 <o:ArenaPicksPanel />
             </o:MovablePanel>
 
-            <!-- ============ Battlegrounds: session (top-right) ============ -->
-            <o:MovablePanel Id="session" Title="{i:Loc Overlay.Session.Title}" Shown="{Binding ShowSession}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,12,0">
+            <!-- ============ Battlegrounds: session at the hero pick (top-right, under the tab strip's spot and the deck's) ============ -->
+            <o:MovablePanel Id="session" Title="{i:Loc Overlay.Session.Title}" Shown="{Binding ShowSession}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,124,12,0">
                 <o:SessionPanel />
             </o:MovablePanel>
 

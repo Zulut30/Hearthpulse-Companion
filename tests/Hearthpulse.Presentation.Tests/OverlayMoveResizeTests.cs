@@ -247,8 +247,8 @@ public sealed class OverlayMoveResizeTests
     public void Wpf_panel_shows_its_corner_marker_and_move_hint_and_ends_a_drag_that_lost_the_mouse() => WpfThread.Run(WpfPanel);
 
     /// <summary>
-    /// The WPF panel tag at the screen's edges (AC8), as in the Avalonia overlay: the session panel at its default spot,
-    /// 10 from the top at the right edge, armed, shows its whole tag under itself, its row 8 below it, lined up with its
+    /// The WPF panel tag at the screen's edges (AC8), as in the Avalonia overlay: the Battlegrounds tab strip at its
+    /// default spot, flush with the top at the right edge, armed, shows its whole tag under itself, its row 8 below it, lined up with its
     /// right side with the lock in the corner; in the middle of the screen the tag is above it at its left edge again.
     /// </summary>
     [Fact]
@@ -265,7 +265,7 @@ public sealed class OverlayMoveResizeTests
         root.Arrange(new Rect(0, 0, 1920, 1080));
         Idle();
         root.UpdateLayout();
-        var session = Descendants<MovablePanel>(root).Single(p => p.Id == "session");
+        var session = Descendants<MovablePanel>(root).Single(p => p.Id == "bg-hub");
         var surface = (FrameworkElement)session.Parent;
         session.Shown = true;
         session.IsDragArmed = true;
