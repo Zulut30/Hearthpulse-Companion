@@ -102,6 +102,12 @@ public sealed class Entity
     /// </summary>
     public bool Revealing { get; internal set; }
 
+    /// <summary>True once a <c>FULL_ENTITY - Creating</c> line created it (not only a reference to its id).</summary>
+    internal bool Announced { get; set; }
+
+    /// <summary>Created under an id an earlier card of this game had (handed out again after a rewind).</summary>
+    internal bool ReusesId { get; set; }
+
     /// <summary>True when the card was part of the starting deck (not generated mid-game).</summary>
     public bool IsOriginalDeckCard =>
         CreatedTurn == 0
