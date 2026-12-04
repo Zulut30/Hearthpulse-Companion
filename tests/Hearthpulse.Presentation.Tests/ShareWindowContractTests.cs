@@ -61,7 +61,8 @@ public sealed class ShareWindowContractTests
         Assert.Equal((1920, 1080), (cover.PixelWidth, cover.PixelHeight));
         window.Close();
 
-        var year = new YearCard("Hearthpulse 2026 in review", "sub", [new ShareStat("Games this year", "73")], "HERO_11", string.Empty, string.Empty, "empty");
+        var year = new YearCard("Hearthpulse 2026 in review", "sub", "2026", "Year in review", new ShareStat("Games this year", "73"), [new ShareStat("Time played", "12 h")],
+            [new YearSection("Games with decks", "60 games", "HERO_11", "Warrior", "Favourite class · 40 games", "Favourite deck: Control · 12 games", [new ShareStat("Win rate", "55%")])], "empty");
         Picture(new ShareViewModel(ShareKind.Year, year, "Year", "file", settings, null), 720).Close();
         Assert.Equal("a_b_c", ShareWindow.SafeFileName("a/b:c"));
     }

@@ -6,26 +6,81 @@
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
              xmlns:s="using:Hearthpulse.UI.Main.Share"
              Width="720">
-    <!-- The year in review picture (proposal A3), as WPF's Main/Share/YearCardView.xaml. Only the player's own history. -->
+    <!-- The year in review picture (proposal A3), as WPF's Main/Share/YearCardView.xaml: the brand and the year, the games
+         as the lead number with two more beside it, a section per kind of play and the card of the year. Only the player's
+         own history. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Hearthpulse.UI/Main/Share/ShareLook.axaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!-- A number beside the lead: the value over its label, after a hairline -->
+            <DataTemplate x:Key="YearHighlight" x:DataType="s:ShareStat">
+                <Border BorderBrush="{StaticResource Outline}" BorderThickness="1,0,0,0" Padding="16,0,8,0">
+                    <StackPanel VerticalAlignment="Bottom">
+                        <TextBlock Text="{Binding Value}" Classes="stat" FontSize="{StaticResource FontSizeHeadline}" TextWrapping="Wrap"
+                                   s:ShareTextFit.Mode="Words" s:ShareTextFit.MinFontSize="{StaticResource FontSizeLead}" />
+                        <TextBlock Text="{Binding Label}" Classes="label" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </DataTemplate>
+
+            <!-- A section: heading and game count over a hairline, the portrait with its name, then one row of tiles -->
+            <DataTemplate x:Key="YearSectionView" x:DataType="s:YearSection">
+                <StackPanel Margin="0,24,0,0">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Classes="label" VerticalAlignment="Bottom" Margin="16,0,0,0" IsVisible="{Binding HasCount}" />
+                        <TextBlock Text="{Binding Title}" Classes="h2 yearSection" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <Border Height="1" Background="{StaticResource Outline}" Margin="0,8,0,16" />
+
+                    <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,12" IsVisible="{Binding HasFeature}">
+                        <Border Width="64" Height="64" Margin="0,0,16,0" Classes="sharePortrait" i:CardArt.Portrait="{Binding PortraitCardId}" IsVisible="{Binding HasPortrait}" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" Classes="h2" FontSize="{StaticResource FontSizeSubhead}" TextWrapping="Wrap"
+                                       IsVisible="{Binding Name, Converter={StaticResource Truthy}}" />
+                            <TextBlock Text="{Binding Caption}" Classes="label" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       IsVisible="{Binding Caption, Converter={StaticResource Truthy}}" />
+                            <TextBlock Text="{Binding Note}" Classes="caption" TextWrapping="Wrap" Margin="0,4,0,0" IsVisible="{Binding HasNote}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- The tiles keep an 8 gap on their right and bottom: the negative margin puts the last one on the card's edge -->
+                    <ItemsControl ItemsSource="{Binding Stats}" ItemTemplate="{StaticResource ShareStatTile}" Margin="0,0,-8,-8" Focusable="False" IsVisible="{Binding HasStats}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" Columns="{Binding Columns}" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+            </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
     <UserControl.Styles>
         <StyleInclude Source="avares://Hearthpulse.UI/Main/Share/ShareStyles.axaml" />
+        <Style Selector="TextBlock.yearSection">
+            <Setter Property="Foreground" Value="{StaticResource Accent}" />
+        </Style>
+        <Style Selector="TextBlock.yearGilded">
+            <Setter Property="Foreground" Value="{StaticResource GildedText}" />
+        </Style>
+        <Style Selector="TextBlock.yearLead">
+            <Setter Property="Foreground" Value="{StaticResource Accent}" />
+        </Style>
     </UserControl.Styles>
 
     <Border Background="{StaticResource Bg}" Padding="16">
         <Border Classes="card" Padding="32,24">
             <StackPanel>
+                <!-- The brand on the left, the year on the right: the window and the file carry the full title -->
                 <DockPanel>
-                    <Image Source="{StaticResource HearthpulseLogo}" Width="40" Height="40" VerticalAlignment="Center" />
                     <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Year.Title}" Classes="h2" FontSize="{StaticResource FontSizeSubhead}" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding Year.Year}" Classes="stat yearGilded" FontSize="{StaticResource FontSizeDisplay}" HorizontalAlignment="Right" />
+                        <TextBlock Text="{Binding Year.Kicker}" Classes="label" HorizontalAlignment="Right" />
                     </StackPanel>
+                    <Image Source="{StaticResource HearthpulseLogo}" Width="40" Height="40" VerticalAlignment="Center" />
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="Hearthpulse" Classes="wordmark" FontSize="{StaticResource FontSizeSubhead}" />
                         <TextBlock Text="{i:Loc Growth.Share.Tagline}" Classes="caption" />
@@ -33,25 +88,27 @@
                 </DockPanel>
                 <c:Wave Width="168" HorizontalAlignment="Left" IsHitTestVisible="False" Margin="2,12,0,0" />
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,16" IsVisible="{Binding !Year.IsEmpty}">
-                    <Border Width="88" Height="88" Margin="8,0" Classes="sharePortrait" i:CardArt.Portrait="{Binding Year.ClassHeroCardId}"
-                            IsVisible="{Binding Year.ClassHeroCardId, Converter={StaticResource Truthy}}" />
-                    <Border Width="88" Height="88" Margin="8,0" Classes="sharePortrait" i:CardArt.Portrait="{Binding Year.HeroCardId}" IsVisible="{Binding Year.HasHero}" />
-                    <Border Width="88" Height="88" Margin="8,0" Classes="sharePortrait" i:CardArt.Portrait="{Binding Year.TopCardId}" IsVisible="{Binding Year.HasTopCard}" />
-                </StackPanel>
+                <!-- The lead number and the two beside it -->
+                <Grid ColumnDefinitions="Auto,*" Margin="0,16,0,0" IsVisible="{Binding !Year.IsEmpty}">
+                    <StackPanel Margin="0,0,24,0">
+                        <TextBlock Text="{Binding Year.Lead.Value}" Classes="stat yearLead" FontSize="{StaticResource FontSizeHero}" />
+                        <TextBlock Text="{Binding Year.Lead.Label}" Classes="label" FontSize="{StaticResource FontSizeLead}" />
+                    </StackPanel>
+                    <ItemsControl Grid.Column="1" ItemsSource="{Binding Year.Highlights}" ItemTemplate="{StaticResource YearHighlight}" VerticalAlignment="Bottom" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </Grid>
 
-                <ItemsControl ItemsSource="{Binding Year.Stats}" ItemTemplate="{StaticResource ShareStatTile}" Focusable="False">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <UniformGrid Columns="3" />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding Year.Sections}" ItemTemplate="{StaticResource YearSectionView}" Focusable="False" />
 
                 <TextBlock Text="{Binding Year.Empty}" Classes="caption" FontSize="{StaticResource FontSizeLead}" Margin="0,24" HorizontalAlignment="Center"
                            TextWrapping="Wrap" IsVisible="{Binding Year.IsEmpty}" />
 
-                <DockPanel Margin="0,16,0,0">
+                <DockPanel Margin="0,24,0,0">
                     <TextBlock DockPanel.Dock="Right" Text="{i:Loc Growth.Share.Site}" Classes="site" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center" />
                     <TextBlock Text="{Binding BattleTag}" Classes="label" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" s:ShareTextFit.Mode="Line" />
                 </DockPanel>

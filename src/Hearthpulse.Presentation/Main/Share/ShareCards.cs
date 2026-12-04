@@ -97,12 +97,34 @@ public sealed record DeckPictureCard(
     public double CoverNameMinFontSize => Math.Max(NameMinFontSize, (NameMinFontSize - 1) / CoverScale);
 }
 
-/// <summary>The year in review: its title, the tiles, and the portraits the picture leads with.</summary>
-public sealed record YearCard(string Title, string Subtitle, IReadOnlyList<ShareStat> Stats, string ClassHeroCardId, string HeroCardId, string TopCardId, string Empty)
+/// <summary>
+/// One part of the year in review (games with a deck, Battlegrounds, the card of the year): its heading and game count,
+/// a portrait with the name it shows and what it is ("favourite class · 26 games"), a further line, and its numbers.
+/// </summary>
+public sealed record YearSection(string Title, string Count, string PortraitCardId, string Name, string Caption, string Note, IReadOnlyList<ShareStat> Stats)
 {
-    public bool IsEmpty => Stats.Count == 0;
+    public bool HasCount => Count.Length > 0;
 
-    public bool HasHero => HeroCardId.Length > 0;
+    public bool HasPortrait => PortraitCardId.Length > 0;
 
-    public bool HasTopCard => TopCardId.Length > 0;
+    /// <summary>The portrait row shows: a name or a portrait.</summary>
+    public bool HasFeature => Name.Length > 0 || HasPortrait;
+
+    public bool HasNote => Note.Length > 0;
+
+    public bool HasStats => Stats.Count > 0;
+
+    /// <summary>One row of equal tiles, however many there are: no tile is left alone on a second row.</summary>
+    public int Columns => Math.Max(1, Stats.Count);
+}
+
+/// <summary>
+/// The year in review: <paramref name="Title"/> for the window and the file, the big year and its caption on the
+/// picture, the year's main number (<paramref name="Lead"/>, the games) with two more beside it, then the sections.
+/// </summary>
+public sealed record YearCard(
+    string Title, string Subtitle, string Year, string Kicker, ShareStat? Lead, IReadOnlyList<ShareStat> Highlights,
+    IReadOnlyList<YearSection> Sections, string Empty)
+{
+    public bool IsEmpty => Lead is null;
 }

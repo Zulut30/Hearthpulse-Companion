@@ -7,13 +7,19 @@ namespace Hearthpulse.Core.Share;
 /// "Hearthpulse 2026" year in review (proposal A3): the player's own year from local history. Only the player's games and
 /// what they played; no opponent names. A field with no data is null (or 0 for counts).
 /// </summary>
+/// <param name="Record">Wins and losses of the games with a deck (not Battlegrounds or Mercenaries); its
+/// <see cref="WinLoss.Games"/> counts them all, ties and unknown results too.</param>
 /// <param name="FavouriteClass">The class with the most non-Battlegrounds games.</param>
-/// <param name="FavouriteDeck">The deck name with the most games.</param>
+/// <param name="FavouriteDeck">The deck name the player gave the most played deck; null when it is known by its archetype
+/// or carries only the name the client gave it after its class (<see cref="FavouriteDecks"/>).</param>
+/// <param name="FavouriteDeckArchetype">The most played deck's archetype (English HSGuru key), or null.</param>
 /// <param name="BestRank">The highest ranked rank at a game's start (Legend: the best place).</param>
 /// <param name="BestRating">The highest Battlegrounds solo rating after a game.</param>
 /// <param name="TopCard">The own deck card played most (card id) with its count.</param>
 /// <param name="FavouriteHero">The Battlegrounds base hero picked most, with its games.</param>
 /// <param name="TopRate">Battlegrounds solo games in the top 4, over placed games.</param>
+/// <param name="BattlegroundsPlaced">Battlegrounds solo games with a known final place: what <paramref name="TopRate"/> is of.</param>
+/// <param name="AveragePlacement">The mean final place of those games, or null without any.</param>
 public sealed record YearInReviewData(
     int Year,
     int Games,
@@ -22,6 +28,7 @@ public sealed record YearInReviewData(
     string? FavouriteClass,
     int FavouriteClassGames,
     string? FavouriteDeck,
+    string? FavouriteDeckArchetype,
     string? FavouriteDeckClass,
     int FavouriteDeckGames,
     int BestWinStreak,
@@ -33,6 +40,8 @@ public sealed record YearInReviewData(
     int FavouriteHeroGames,
     int BattlegroundsGames,
     double? TopRate,
+    int BattlegroundsPlaced,
+    double? AveragePlacement,
     int? BestMonth)
 {
     public bool IsEmpty => Games == 0;
@@ -65,25 +74,23 @@ public static class YearInReview
     /// <param name="games">Games of any time, any order; only <paramref name="year"/>'s are counted.</param>
     /// <param name="playedCards">Own cards played that year by card id (<see cref="HistoryStore.PlayedCardCounts"/>).</param>
     /// <param name="baseHero">Maps a Battlegrounds hero skin to its hero; identity when null.</param>
+    /// <param name="deckArchetype">The archetype key of a game that saved none (older rows), or null for none.</param>
     public static YearInReviewData Build(
         IEnumerable<GameRecord> games,
         int year,
         IReadOnlyDictionary<string, int>? playedCards = null,
-        Func<string, string>? baseHero = null)
+        Func<string, string>? baseHero = null,
+        Func<GameRecord, string?>? deckArchetype = null)
     {
         ArgumentNullException.ThrowIfNull(games);
-        var all = games.Where(g => g.StartedAt.Year == year && !g.IsAbandoned).OrderBy(g => g.StartedAt).ToList();
+        // Local time, as the Wrapped page counts a year: a game saved in UTC late on December 31 belongs to that year.
+        var all = games.Where(g => Wrapped.Local(g.StartedAt).Year == year && !g.IsAbandoned).OrderBy(g => g.StartedAt).ToList();
         var constructed = all.Where(g => !g.IsBattlegrounds && g.Mode != "Mercenaries").ToList();
         var bgSolo = all.Where(g => g.Mode == "Battlegrounds").ToList();
         var hero = baseHero ?? (h => h);
 
         var favouriteClass = Top(constructed.Where(g => !string.IsNullOrEmpty(g.PlayerClass) && g.PlayerClass != "NEUTRAL"), g => g.PlayerClass);
-        var favouriteDeck = constructed.Where(g => !string.IsNullOrWhiteSpace(g.DeckName))
-            .GroupBy(g => (Name: g.DeckName!.Trim(), g.PlayerClass))
-            .OrderByDescending(g => g.Count())
-            .ThenBy(g => g.Key.Name, StringComparer.Ordinal)
-            .Select(g => ((string Name, string Class, int Games)?)(g.Key.Name, g.Key.PlayerClass, g.Count()))
-            .FirstOrDefault();
+        var favouriteDeck = FavouriteDecks.Of(constructed, deckArchetype);
         var bestRank = all.Where(g => g.Mode == "Ranked")
             .Select(ConstructedStats.RankOf)
             .OfType<(int StarLevel, int? LegendRank)>()
@@ -98,7 +105,7 @@ public static class YearInReview
             .FirstOrDefault();
         var favouriteHero = Top(bgSolo.Where(g => !string.IsNullOrEmpty(g.HeroCardId)), g => hero(g.HeroCardId));
         var placed = bgSolo.Where(g => g.Placement > 0).ToList();
-        var bestMonth = all.GroupBy(g => g.StartedAt.Month).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => (int?)g.Key).FirstOrDefault();
+        var bestMonth = all.GroupBy(g => Wrapped.Local(g.StartedAt).Month).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Select(g => (int?)g.Key).FirstOrDefault();
 
         return new YearInReviewData(
             year,
@@ -107,8 +114,9 @@ public static class YearInReview
             WinLoss.Of(constructed),
             favouriteClass?.Key,
             favouriteClass?.Count ?? 0,
-            favouriteDeck is { } d ? DeckName.Display(d.Name) : null,
-            favouriteDeck?.Class,
+            favouriteDeck?.Name,
+            favouriteDeck?.Archetype,
+            favouriteDeck?.PlayerClass,
             favouriteDeck?.Games ?? 0,
             SessionRecap.LongestWinStreak(constructed),
             bestRank,
@@ -119,6 +127,8 @@ public static class YearInReview
             favouriteHero?.Count ?? 0,
             bgSolo.Count,
             placed.Count == 0 ? null : placed.Count(g => g.Placement <= 4) / (double)placed.Count,
+            placed.Count,
+            placed.Count == 0 ? null : placed.Average(g => g.Placement),
             bestMonth);
     }
 

@@ -28,7 +28,7 @@ layout switch (deck only), "Show BattleTag", "Copy image", "Save", "Close" and a
 | Session recap | Home, "Session recap" on the recent games card | 640 wide → 1280 | the latest session (the ladder session's rule: Hearthstone's start or a break longer than the setting): Ranked per format (games and win rate, wins–losses, rank now with where it started and the change, the deck that won most, the longest win streak), Battlegrounds / Duos (games, average place, top 4 / top 2, rating change, the best hero by average place, the places), Arena (the run's record, finished or not, the rewards typed in on the run) |
 | Deck, list | the deck page's list card, "Deck image"; the match page's header (deck icon) | 420 wide → 840 | the class portrait, the name, cards · dust · average cost, the rows as the tracker lists them, the curve, the deck code |
 | Deck, 16:9 cover | the same, layout "16:9 cover" | 960 × 540 → 1920 × 1080 | the class art behind the name and facts, the curve, the cards in two columns (a 40-card deck shrinks to fit) |
-| Year in review | the year page, "Share as a picture" | 720 wide → 1440 | the year's tiles (below) under the favourite class, Battlegrounds hero and most played card |
+| Year in review | the year page, "Share as a picture" | 720 wide → 1440 | the brand and the year, the games as the lead number, then a section per kind of play (below) |
 
 The deck picture is built from the deck code (`Core/Share/DeckImage.cs`), so the deck page (the main version) and the
 match page (the game's deck) draw the same thing. Dust: 40 / 100 / 400 / 1600 by rarity, Core cards free.
@@ -53,10 +53,19 @@ History's header, "YouTube timestamps" (`Main/Share/TimestampsWindow`, `Core/Sha
   (tests, renders). Home then shows a banner that opens the year page, a window of its own: the sidebar and its
   Ctrl+1…8 shortcuts stay as they are. An isolated run (the visual baselines) lives on 15 June 2026 (`Isolation.Now`),
   so it shows no banner in December and January either.
-- Tiles (each only with data): games (with wins–losses outside Battlegrounds), hours (a game counts at most 3 h),
-  favourite class, favourite deck, longest win streak, highest rank, highest Battlegrounds rating (solo), most played own
-  card (`cards_played`, read for the year only: `HistoryStore.PlayedCardCounts`), favourite Battlegrounds hero (skins
-  count as their hero), Battlegrounds top-4 rate, busiest month.
+- The picture is also the page (`Main/Share/YearCardView`): the window's title bar names it, so no heading repeats the
+  title. Lead: the year's games, with the time played (a game counts at most 3 h) and the busiest month beside it.
+  Sections, each only with games, the one with more games first, every tile row a single row of equal tiles:
+  - Games with a deck (everything but Battlegrounds and Mercenaries): the favourite class with its portrait and games;
+    the favourite deck; tiles win rate (with wins and losses), highest rank, longest win streak.
+  - Battlegrounds (solo): the favourite hero (skins count as their hero) with its portrait; tiles top-4 rate (of the
+    games with a known place, and says how many), average place and highest rating.
+  - Card of the year: the most played own card (`cards_played`, read for the year only: `HistoryStore.PlayedCardCounts`).
+- Favourite deck (`Core/Stats/FavouriteDeck.cs`): a game counts toward its archetype (`deck_archetype`, else for older
+  Ranked and Casual rows its deck code matched in the loaded meta), so versions of a deck are one; without one toward the
+  name the player gave the deck. A name the client gave after the class ("Воин", "Mage2", "Custom Mage") never counts:
+  it only repeats the favourite class. The Recap page counts by name with the same rule.
+- A year is counted in local time, as the Recap page counts it.
 - The year's games are read off the UI thread when the page opens.
 
 ## Chat commands (site side)
