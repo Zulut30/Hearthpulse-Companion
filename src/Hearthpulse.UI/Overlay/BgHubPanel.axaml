@@ -25,7 +25,7 @@
                         ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding Tip, Converter={StaticResource Truthy}}" ToolTip.ShowOnDisabled="True">
                     <StackPanel Background="Transparent" Margin="0,0,0,2">
                         <o:BgIcon Name="Shield" Tier="{Binding Tier}" Size="32" HorizontalAlignment="Center" />
-                        <Border Name="Underline" Width="28" Height="3" CornerRadius="2" Margin="0,4,0,0" />
+                        <Border Name="Underline" Width="28" Height="3" CornerRadius="1.5" Margin="0,4,0,0" />
                         <TextBlock Name="Now" Text="{i:Loc Overlay.BgHub.TierNow}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
                                    Foreground="{StaticResource Accent}" HorizontalAlignment="Center" Margin="0,2,0,0" />
                     </StackPanel>

@@ -65,7 +65,7 @@
                         <ControlTemplate TargetType="Button">
                             <StackPanel Background="Transparent" Margin="0,0,0,2">
                                 <o:BgIcon x:Name="Shield" Tier="{Binding Tier}" Size="32" HorizontalAlignment="Center" Opacity="0.55" />
-                                <Border x:Name="Underline" Width="28" Height="3" CornerRadius="2" Margin="0,4,0,0" Background="Transparent" />
+                                <Border x:Name="Underline" Width="28" Height="3" CornerRadius="1.5" Margin="0,4,0,0" Background="Transparent" />
                                 <TextBlock x:Name="Now" Text="{i:Loc Overlay.BgHub.TierNow}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
                                            Foreground="{StaticResource Accent}" HorizontalAlignment="Center" Margin="0,2,0,0" Visibility="Hidden" />
                             </StackPanel>
