@@ -70,10 +70,12 @@ public sealed class CollectionMemoryTests
     [Fact]
     public void A_client_whose_netcache_service_is_not_found_says_so()
     {
-        using var memory = ClientImage.Attach(new ClientImage().Build());
+        Assert.Null(Read(new Client { WithNetCacheService = false }, out var miss));
+        Assert.Contains("NetCache service was not found", miss, StringComparison.Ordinal);
 
-        Assert.Null(memory.GetCollection());
-        Assert.Contains("NetCache service was not found", memory.LastCollectionMiss, StringComparison.Ordinal);
+        // A NetCache without the collection is the client still loading, not a missing service.
+        Assert.Null(Read(new Client { WithCollection = false }, out miss));
+        Assert.Contains("has not loaded its collection", miss, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -196,13 +198,18 @@ public sealed class CollectionMemoryTests
 
     private static CardCollection? Read(Client client) => Read(client.Build());
 
-    private static CardCollection? Read(IMemorySource source)
+    private static CardCollection? Read(IMemorySource source) => Read(source, out _);
+
+    private static CardCollection? Read(Client client, out string? miss) => Read(client.Build(), out miss);
+
+    private static CardCollection? Read(IMemorySource source, out string? miss)
     {
         using var memory = new HearthstoneMemory();
         Assert.True(memory.AttachTo(ProcessMemory.FromSource(source)), memory.Status);
         var collection = memory.GetCollection();
         // A read gives a collection or a reason, never neither.
-        Assert.Equal(collection is null, memory.LastCollectionMiss is not null);
+        miss = memory.LastCollectionMiss;
+        Assert.Equal(collection is null, miss is not null);
         return collection;
     }
 
@@ -272,6 +279,8 @@ public sealed class CollectionMemoryTests
 
         public bool PlainFieldNames { get; init; }
 
+        public bool WithNetCacheService { get; init; } = true;
+
         public ServiceRoot Services { get; init; }
 
         public Damage Damage { get; init; }
@@ -335,7 +344,7 @@ public sealed class CollectionMemoryTests
             var netCache = b.Object(netCacheClass);
             b.Ptr(netCache + 16, netCacheMap);
 
-            ServiceLocatorImage.Add(b, Services, [("NetCache", netCache)]);
+            ServiceLocatorImage.Add(b, Services, WithNetCacheService ? [("NetCache", netCache)] : []);
             return b.Build();
         }
     }
