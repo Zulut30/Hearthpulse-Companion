@@ -16,18 +16,14 @@ namespace Hearthpulse.UI.Overlay;
 #endif
 
 /// <summary>
-/// The bar over one offered card: the guide's call, a gauge from "replace" to "keep" with the edge in points, and flags;
-/// the keep rate, the win rate when drawn and the rest in the tooltip.
+/// The plate over one offered card: the guide's call with its icon and colour, and what keeping is worth against
+/// replacing in points; the win rate, the keep rate and the rest are in the short tooltip.
 /// </summary>
 /// <param name="Call">"Keep", "Replace" or "No data": what the guide recommends.</param>
 /// <param name="Number">What keeping is worth against replacing, in points ("+3.1"); empty without numbers.</param>
-/// <param name="Tier">The keep tier of that edge (<see cref="OverlayTiers.Keep"/>), S to D; empty without numbers.</param>
-/// <param name="Good">The edge is at least <see cref="MulliganGuide.CloseCall"/>; <paramref name="Bad"/> the same below 0.</param>
-/// <param name="FillLeft">Width of the gauge's fill left of its middle (a card to replace), in overlay units.</param>
-/// <param name="FillRight">Width of the fill right of the middle (a card to keep).</param>
 /// <param name="Kept">The player's current choice (starts as the recommendation; a click toggles it).</param>
-/// <param name="Duplicate">A second copy (counts once, heuristic).</param>
-/// <param name="Late">Usually played late (curve rule).</param>
+/// <param name="Synergy">Kept together with another offered card, the pair does better (a small mark).</param>
+/// <param name="LateKept">A late card (curve rule) the player keeps: a small clock, the one time it matters.</param>
 /// <param name="Soft">The call comes from the cards' general results, not the deck's mulligan stats (Arena): "keep" in
 /// the accent colour, "replace" muted, instead of green and red.</param>
 public sealed record MulliganPlate(
@@ -37,26 +33,14 @@ public sealed record MulliganPlate(
     bool KeepCall,
     bool MulliganCall,
     string Number,
-    string Tier,
-    bool Good,
-    bool Bad,
-    double FillLeft,
-    double FillRight,
     bool Synergy,
-    bool Duplicate,
-    bool Late,
+    bool LateKept,
     bool Kept,
     string Tooltip,
     bool Soft = false) : IImmutableView
 {
     /// <summary>Neither keep nor replace: no numbers for the card.</summary>
     public bool NoCall => !KeepCall && !MulliganCall;
-
-    /// <summary>The bar leads with the keep tier letter instead of the call's icon.</summary>
-    public bool HasTier => Tier.Length > 0;
-
-    /// <summary>A close call: the edge is within half a point either way (drawn neutral).</summary>
-    public bool Close => !NoCall && !Good && !Bad;
 }
 
 /// <summary>
@@ -81,12 +65,6 @@ public sealed partial class OverlayViewModel
     /// largest overlay scale.
     /// </summary>
     public const double MulliganConfirmTop = 800;
-
-    /// <summary>Half the gauge's track, in overlay units (MulliganPanel's track is twice this).</summary>
-    public const double MulliganGaugeHalf = 38;
-
-    /// <summary>An edge of this many win rate points fills half the gauge.</summary>
-    private const double MulliganGaugeFull = 0.04;
 
     private double _mulliganRowWidth = MulliganRowGameWidth;
 
@@ -257,7 +235,6 @@ public sealed partial class OverlayViewModel
                 Loc.F("Mulligan.YourKeeps", impact.Kept, view.Cards.Count, impact.Expected.ToString("P1", culture)),
                 Loc.F("Mulligan.FullMulligan", impact.FullMulligan.ToString("P1", culture), impact.Recommended.ToString("P1", culture)),
             }.Concat(notes).Append(view.HasPairData || view.ArenaBasis is not null ? string.Empty : Loc.T("Mulligan.NoPairData"))
-             .Append(Loc.T("Overlay.Tier.KeepLegend"))
              .Where(s => s.Length > 0));
             MulliganImpactGood = impact.Expected >= impact.Recommended - OverlayFormat.HalfStep && vsAverage > OverlayFormat.HalfStep;
             MulliganImpactBad = impact.Expected < impact.Recommended - 0.005;
@@ -270,35 +247,23 @@ public sealed partial class OverlayViewModel
             return;
         }
 
+        // The tooltip stays short: what the plate's number means, the win rate with the card, who keeps it, and only the
+        // notes that change the decision. The coin and class shifts are already inside the numbers.
         MulliganCards = view.Cards.Select(c =>
         {
             var kept = _mulliganKept.Contains(c.EntityId);
             var synergy = view.Synergies.FirstOrDefault(s => s.EntityA == c.EntityId || s.EntityB == c.EntityId);
             var late = MulliganGuide.IsLate(c);
-            var edge = c.Edge ?? 0;
-            var fill = c.Edge is null ? 0 : Math.Min(1, Math.Abs(edge) / MulliganGaugeFull) * MulliganGaugeHalf;
-            var arena = view.ArenaBasis is not null;
-            var tier = OverlayTiers.Keep(c.Edge) ?? string.Empty;
             var lines = new List<string> { c.Name };
-            if (tier.Length > 0)
+            if (c.WinRate is { } rate && c.Delta is not null)
             {
-                lines.Add(Loc.F("Overlay.Tier.Keep", tier));
-            }
-            if (c.WinRate is { } rate && c.Delta is { } delta)
-            {
-                if (c.Edge is not null)
+                if (c.Edge is { } edge)
                 {
-                    lines.Add(Loc.F(arena ? "Mulligan.Arena.EdgeLine" : "Mulligan.EdgeLine", Points(edge), Points(delta), Points(view.ReplaceDelta)));
-                    if (Math.Abs(edge - (delta - view.ReplaceDelta)) > OverlayFormat.HalfStep)
-                    {
-                        // The other copy changes what keeping this one adds.
-                        lines.Add(Loc.T("Mulligan.EdgeWithOthers"));
-                    }
+                    lines.Add(Loc.F("Mulligan.EdgeLine", Points(edge)));
                 }
 
                 if (view.ArenaBasis is { } basis)
                 {
-                    // Arena: the card's own results, no keep rate and no turn played.
                     lines.Add(Loc.P("Mulligan.Arena.CardWinRate", c.Sample, rate.ToString("P1", culture), view.CardBaseline.ToString("P1", culture),
                         Loc.T("Mulligan.Arena.Basis." + basis)));
                 }
@@ -308,16 +273,10 @@ public sealed partial class OverlayViewModel
                     lines.Add(view.Scope == MulliganScope.Archetype
                         ? Loc.P("Mulligan.CardWinRate", c.Sample, rate.ToString("P1", culture), view.CardBaseline.ToString("P1", culture))
                         : Loc.F("Mulligan.Deck.CardWinRate", rate.ToString("P1", culture), view.CardBaseline.ToString("P1", culture)));
-                    lines.Add(Loc.F("Mulligan.KeptBy", c.KeepRate?.ToString("P0", culture), c.ExpectedTurn.ToString("0.#", culture)));
-                }
-                if (c.CoinShift is { } coinShift)
-                {
-                    lines.Add(Loc.F(view.GoingFirst == true ? "Mulligan.Shift.First" : "Mulligan.Shift.Coin", Points(coinShift)));
-                }
-
-                if (c.OpponentShift is { } opponentShift)
-                {
-                    lines.Add(Loc.F("Mulligan.Shift.Class", ClassName(view.OpponentClass), Points(opponentShift)));
+                    if (c.KeepRate is { } keepRate)
+                    {
+                        lines.Add(Loc.F("Mulligan.KeptBy", keepRate.ToString("P0", culture)));
+                    }
                 }
             }
             else
@@ -325,14 +284,9 @@ public sealed partial class OverlayViewModel
                 lines.Add(Loc.T("Mulligan.NotEnoughGames"));
             }
 
-            if (c.KeptDelta is not null || c.ReplacedDelta is not null)
+            if (late)
             {
-                lines.Add(Loc.F("Mulligan.KeptReplaced", c.KeptDelta is { } k ? Points(k) : "—", c.ReplacedDelta is { } r ? Points(r) : "—", SliceName(c.Slice)));
-            }
-
-            if (c.DrawnDelta is { } drawnDelta)
-            {
-                lines.Add(Loc.F("Mulligan.DrawnLine", Points(drawnDelta)));
+                lines.Add(Loc.F("Mulligan.LateCard", c.ExpectedTurn.ToString("0", culture)));
             }
 
             if (c.PickTier is { } pickTier)
@@ -350,30 +304,19 @@ public sealed partial class OverlayViewModel
                 lines.Add(Loc.F("Mulligan.SynergyWith", synergy.EntityA == c.EntityId ? synergy.NameB : synergy.NameA, Points(synergy.Interaction), Margin(synergy.Margin), synergy.Games));
             }
 
-            if (late)
-            {
-                lines.Add(Loc.F("Mulligan.LateCard", c.ExpectedTurn.ToString("0", culture)));
-            }
-
-            lines.Add(kept ? Loc.T("Mulligan.Keeping") : Loc.T("Mulligan.Replacing"));
+            lines.Add(kept ? Loc.T("Mulligan.ClickToReplace") : Loc.T("Mulligan.ClickToKeep"));
             return new MulliganPlate(
                 c.EntityId,
                 c.Name,
                 c.Call switch { Core.Tracking.MulliganCall.Keep => Loc.T("Mulligan.Call.Keep"), Core.Tracking.MulliganCall.Mulligan => Loc.T("Mulligan.Call.Replace"), _ => Loc.T("Mulligan.Call.NoData") },
                 c.Call == Core.Tracking.MulliganCall.Keep,
                 c.Call == Core.Tracking.MulliganCall.Mulligan,
-                c.Edge is null ? string.Empty : Points(edge),
-                tier,
-                c.Edge >= MulliganGuide.CloseCall,
-                c.Edge <= -MulliganGuide.CloseCall,
-                edge < 0 ? fill : 0,
-                edge > 0 ? fill : 0,
+                c.Edge is { } shown ? Points(shown) : string.Empty,
                 synergy is not null,
-                c.Copy > 1,
-                late,
+                late && kept,
                 kept,
                 string.Join('\n', lines),
-                arena);
+                view.ArenaBasis is not null);
         }).ToList();
     }
 
@@ -401,16 +344,6 @@ public sealed partial class OverlayViewModel
         "diamond" or "top_legend" => Loc.T("Core.MulliganRankSource." + MulliganGuide.FilterRankOf(rank)),
         _ => Loc.T("Mulligan.Slice.AllRanks"),
     };
-
-    /// <summary>"slice: Legend, on the coin": where a card's kept / replaced numbers come from.</summary>
-    private static string SliceName(MulliganSlice? slice) => slice is null
-        ? string.Empty
-        : string.Join(", ", new[]
-        {
-            Loc.F("Mulligan.SliceSource", SliceRankName(slice.Rank)),
-            slice.Coin switch { "going_first" => Loc.T("Mulligan.GoingFirst"), "on_coin" => Loc.T("Mulligan.OnTheCoin"), _ => null },
-            slice.OpponentClass == MulliganGuide.AnyOpponent ? null : Loc.F("Mulligan.VsClass", ClassName(slice.OpponentClass)).Trim(),
-        }.Where(s => s is not null));
 
     /// <summary>A win rate difference in points: 0.023 → "+2.3".</summary>
     private static string Points(double delta) => (delta * 100).ToString("+0.0;−0.0;0.0", CultureInfo.CurrentCulture);

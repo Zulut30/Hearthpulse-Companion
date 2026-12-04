@@ -1,5 +1,4 @@
 using Hearthpulse.Core.Constructed;
-using Hearthpulse.Core.Tracking;
 
 #if HEARTHPULSE_WPF
 namespace Hearthpulse.App.Overlay;
@@ -33,18 +32,4 @@ public static class OverlayTiers
         var lower = (p + z2 / (2 * games) - MetaZ * Math.Sqrt(p * (1 - p) / games + z2 / (4.0 * games * games))) / (1 + z2 / games);
         return MetaTiers.Of(lower);
     }
-
-    /// <summary>
-    /// Tier of keeping a mulligan card, from its edge over a replacement in win rate: S from +3 points, A from +1.5,
-    /// B from the close-call margin, C a close call, D a card to replace. Null without numbers.
-    /// </summary>
-    public static string? Keep(double? edge) => edge switch
-    {
-        null => null,
-        >= 0.03 => "S",
-        >= 0.015 => "A",
-        >= MulliganGuide.CloseCall => "B",
-        > -MulliganGuide.CloseCall => "C",
-        _ => "D",
-    };
 }

@@ -177,16 +177,19 @@ The per-class Arena card endpoint of hearthpulse.net (`/api/v1/arena/statistics/
 Code: `src/Hearthpulse.Core/Tracking/MulliganGuide.cs` (maths), `MulliganGuideSource.cs` (background loading; disk cache
 through `HearthpulseData`, 6 h), `Mulligan.cs` (entry point, Firestone fallback), `MulliganReplay.cs` (render checks).
 UI: `Overlay/MulliganPanel.xaml` (WPF) / `MulliganPanel.axaml` (Avalonia), view model `OverlayViewModel.Mulligan.cs`.
-Since 2026-10-25 a bar **over** each offered card in the HSReplay style (it replaced the badges under the cards): a large
-Keep / Replace with its icon and colour, the edge in points ("+1.9", `MulliganCardStat.Edge`), a gauge from replace (left)
-to keep (right) whose fill grows from the middle (4 points fill a half), coloured Negative / Accent (close call, under
-half a point) / Positive; the keep rate and the win rate when drawn are in the tooltip (a second line "kept 61% · drawn
-−1.3" on the bar repeated it until 2026-11-26). Small marks for a synergy, a 2nd copy, a late card; click = keep or
-replace. Without numbers for the deck there are no bars, only the summary's "No mulligan stats for this deck yet"
-(`OverlayViewModel.ShowMulliganBars`). The summary line ("Expected impact
-of your keeps: +2.1%", source and slice in small type) is its own panel `mulligan-summary` under the cards (top at
+Since 2026-10-25 a plate **over** each offered card (it replaced the badges under the cards). Since 2026-12-04 it is one
+line: Keep / Replace with its icon (check / swap) and meaning colour, and the edge in points in muted type ("+1.9",
+`MulliganCardStat.Edge`), what keeping is worth against replacing. The gauge, the keep tier letter (S-D) and the marks for
+a 2nd copy and every late card are gone: three signals competed with the call. Two small muted marks are left, only when
+they matter: a synergy, and a late card the player keeps (`MulliganPlate.LateKept`). Click = keep or replace (a replaced
+card's plate dims). The tooltip is short: the card, "Keeping instead of replacing: +1.9 pts of win rate", the win rate
+with the card in hand against the average, the keep rate, then only the notes that change the decision (late card,
+draft tier, 2nd copy, synergy) and "Click to mark it replaced". The coin and class shifts, kept / replaced and drawn
+deltas are no longer listed: they are already inside the numbers. Without numbers for the deck there are no bars, only the summary's "No mulligan stats for this deck yet"
+(`OverlayViewModel.ShowMulliganBars`). The summary line ("Your keeps: +2.1% win rate vs an
+average hand", source and slice in its tooltip; the same solid plate, radius and border as the card plates) is its own panel `mulligan-summary` under the cards (top at
 700 of 1080, above the Confirm button): over the cards it ran into the opponent's hand markers at a large overlay scale. Win rate,
-sample, the coin / class adjustments, kept / replaced and curve notes are in the tooltips. The bars are a 1020-unit row
+sample and curve notes are in the tooltips. The bars are a 1020-unit row
 centred on the screen (3 card slots 340 apart, 4 slots 255 apart) whose **bottom** is at 300 of 1080, just over the
 card row of the mulligan screen, so the panel grows upwards with the overlay scale. These are units of the game's
 1080-high screen, not of the overlay: the player's overlay scale only sizes the bars (`MovablePanel.GameAnchored`,
@@ -206,7 +209,7 @@ numbers every card starts kept, so no bar reads as "replace".
 | Going first / coin | **data (HSGuru slices)** | The same shift from the `going_first` / `on_coin` slice. Both shifts add up (the server keeps the two splits apart). The Firestone fallback also moves the baseline with `FirstWinRate` / `CoinWinRate`. |
 | Keep rate, kept / replaced / drawn | **data (HSGuru slices)** | From the most specific slice that has the card (class, then coin, then all games; Legend first): keep rate, win rate when kept and when replaced, win rate when drawn, all against the deck's. Without a slice: HSReplay's keep rate and `winrate_when_drawn` − baseline. Shown, not used for the call (selection bias, section 2.1). |
 | Duplicates | **heuristic (labelled)** | The stat describes holding the card, so a second copy adds nothing measurable. In the estimate it counts 0 and blocks a replacement. Recommendation: keep the second copy only for an early play (expected turn ≤ 3) that players keep ≥ 50% of the time. |
-| Mana curve | **heuristic (labelled), warnings only** | Early = cost ≤ 2 or `avg_turn_played_on` ≤ 3. Late = cost ≥ 5, or cost 4 and usually played on turn 6+. The average turn alone is misleading: HSReplay counts late plays too, so 1-mana Void Soul averages turn 4.4. Warnings: no early play kept; top-heavy (≥ 2 late cards kept); both copies of a non-early card kept. A late card gets a note on its plate. The numbers do not change. |
+| Mana curve | **heuristic (labelled), warnings only** | Early = cost ≤ 2 or `avg_turn_played_on` ≤ 3. Late = cost ≥ 5, or cost 4 and usually played on turn 6+. The average turn alone is misleading: HSReplay counts late plays too, so 1-mana Void Soul averages turn 4.4. Warnings: no early play kept; top-heavy (≥ 2 late cards kept); both copies of a non-early card kept. A late card the player keeps gets a small clock on its plate and a tooltip line. The numbers do not change. |
 | Card pairs | **own data (Hearthpulse statistics), shown only** | Pairs of the player's class and format from the stats pool (`Core/Pool/MulliganPairs.cs`, metric `mulligan.pair_winrate`, section 4.2), laid beside whichever guide was found: the deck's or the archetype's. Difference = p(both kept) − p(only A) − p(only B) + p(neither), inside the pair's own games, so neither the external card rows nor their coin or class shifts touch it. It is an observed association (who kept both, and how those games went), not a proven gain from keeping both. Shown only with ≥ 200 games with both kept, ≥ 30 in each other cell, |difference| ≥ 1.5 points and a nominal 95 % interval that excludes zero; the line carries the interval marked approximate, the games, "Hearthpulse statistics" and the note that the advice does not count it. **It moves no call and no estimate**: the recommendation is the same with and without pairs. With no pairs (no pool, too few games) the panel says so, and nothing is invented. |
 | Impact of your keeps | **model + heuristic shrink** | E[WR \| keep K] ≈ baseline + (Σ Δ(first copies kept) + (cards replaced) × Δ(replacement)) / √(hand size). Pair differences are not in the sum (an observation from another population with a nominal interval). A plain sum overshoots, because the deltas are marginal and share causes: a real Void DH hand of three strong cards came out at 71%. The √ shrink brings that to 63% and leaves every comparison between keep sets unchanged. The panel compares the estimate with the recommended keeps and with a full mulligan. Clicking a plate toggles that card, and the line updates. |
 | Slices loading | **data** | `MulliganGuideSource` matches the deck to an HSGuru archetype too (by its lists), loads the all-games slices with the guide, and the coin and class slices once the mulligan knows them (`For(..., opponentClass, goingFirst)`, background, `Changed` again). Legend and all ranks, cached 6 h like every answer; 404s are remembered. A coin / class lookup that brought nothing new (offline) is tried again after 5 minutes. When HSGuru lists both an original and its reprint, the deck's id keeps the row with more games. |
