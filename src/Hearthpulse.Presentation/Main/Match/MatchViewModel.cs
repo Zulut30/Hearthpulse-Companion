@@ -60,7 +60,6 @@ public sealed partial class MatchViewModel : Observable
     private IReadOnlyList<MatchRoundView> _rounds = [];
     private IReadOnlyList<MatchLobbyRow> _lobby = [];
     private string _localDeckNote = string.Empty;
-    private string _archetypeLine = string.Empty;
     private MatchAnalysis? _analysis;
 
     /// <param name="owner">The main window's model (Back closes the page there).</param>
@@ -342,9 +341,6 @@ public sealed partial class MatchViewModel : Observable
     /// <summary>What the opponent card list says when it is empty.</summary>
     public string OpponentCardsEmpty { get => _opponentCardsEmpty; private set => Set(ref _opponentCardsEmpty, value); }
 
-    /// <summary>"Likely archetype: Zoolock (from the cards it played)" or a note that the call is not clear.</summary>
-    public string ArchetypeLine { get => _archetypeLine; private set => Set(ref _archetypeLine, value); }
-
     public IReadOnlyList<MatchRoundView> Rounds { get => _rounds; private set => Set(ref _rounds, value); }
 
     public IReadOnlyList<MatchLobbyRow> Lobby { get => _lobby; private set => Set(ref _lobby, value); }
@@ -386,7 +382,6 @@ public sealed partial class MatchViewModel : Observable
         Rounds = [];
         Lobby = [];
         Analysis = null;
-        ArchetypeLine = string.Empty;
         LocalDeckNote = string.Empty;
         ClearPlayer();
         Raise(nameof(IsConstructed));
@@ -430,12 +425,11 @@ public sealed partial class MatchViewModel : Observable
         // A file of a finished game with the post-game part shows what the log revealed; an older one only what was seen.
         var revealed = page.Replay?.HasPostGame == true;
         TableNote = Loc.T(revealed ? "Match.View.RevealNote" : "Match.View.HiddenNote");
-        OpponentCardsNote = Loc.T(revealed ? "Match.View.OpponentRevealedNote" : "Match.View.OpponentCardsNote");
+        // The likely archetype is part of the note, not a badge of its own; no call, no words about it.
+        var cardsNote = Loc.T(revealed ? "Match.View.OpponentRevealedNote" : "Match.View.OpponentCardsNote");
+        OpponentCardsNote = page.OpponentArchetype is { } archetype ? Loc.F("Match.View.OpponentNoteArchetype", cardsNote, archetype) : cardsNote;
         OpponentCardsEmpty = Loc.T(revealed ? "Match.View.NoReveals" : "Match.View.NoPlays");
 
-        ArchetypeLine = page.OpponentArchetype is { } archetype
-            ? Loc.F("Match.Deck.LikelyArchetype", archetype)
-            : page.OpponentCards.Count > 0 ? Loc.T("Match.Deck.ArchetypeUnclear") : string.Empty;
         Rounds = page.Rounds;
         Lobby = page.Lobby;
         Analysis = page.Analysis;

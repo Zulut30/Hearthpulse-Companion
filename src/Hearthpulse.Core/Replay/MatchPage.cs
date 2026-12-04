@@ -243,6 +243,7 @@ public sealed partial class MatchPage
                 var marks = new List<string>();
                 if (d > 0) marks.Add(d > 1 ? Loc.F("Match.Deck.DrawnTimes", d) : Loc.T("Match.Deck.Drawn"));
                 if (p > 0) marks.Add(p > 1 ? Loc.F("Match.Deck.PlayedTimes", p) : Loc.T("Match.Deck.Played"));
+                if (marks.Count == 0) marks.Add(Loc.T("Match.Deck.NotDrawn"));
                 return new MatchDeckRow(c.Id, cards.NameOf(c.Id), card?.Cost ?? 0, c.Copies > 1 ? $"×{c.Copies}" : string.Empty, string.Join(" · ", marks), d > 0) { Rarity = card?.Rarity ?? string.Empty };
             })
             .OrderBy(r => r.Cost).ThenBy(r => r.Name, StringComparer.CurrentCulture)

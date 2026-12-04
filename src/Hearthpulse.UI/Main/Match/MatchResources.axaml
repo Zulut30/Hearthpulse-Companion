@@ -313,31 +313,28 @@
         </Panel>
     </DataTemplate>
 
-    <!-- A deck list row as in the overlay's deck: cost gem, the card's tile art behind its name, the rarity edge, copies; the note
-         (drawn, played, revealed...) under it; the full card shows on hover -->
+    <!-- A deck list row: cost gem, then the name on the row plate with the card's art in a fixed strip at its right end (the
+         rarity edge on its left), then the copies in a column of their own: every row's art starts and ends at the same x and
+         no badge covers it. The note (drawn, played, revealed...) is on every row, so the rows keep one height. The full card
+         shows on hover. -->
     <DataTemplate x:Key="DeckRow" x:DataType="r:MatchDeckRow">
-        <StackPanel Classes.unusedTile="{Binding !Used}" Margin="0,0,0,5" Background="Transparent" c:CardPreview.CardId="{Binding CardId}">
-            <Grid Height="30" ColumnDefinitions="31,*">
+        <StackPanel Classes.unusedTile="{Binding !Used}" Margin="0,0,0,6" Background="Transparent" c:CardPreview.CardId="{Binding CardId}">
+            <Grid Height="30" ColumnDefinitions="31,*,30">
                 <c:ManaCost Width="25" Height="25" Text="{Binding Cost}" HorizontalAlignment="Left" VerticalAlignment="Center" />
                 <Border Grid.Column="1" Background="{StaticResource Row}" CornerRadius="5" ClipToBounds="True">
                     <Panel>
-                        <Image i:CardArt.Tile="{Binding CardId}" Width="140" HorizontalAlignment="Right" Stretch="UniformToFill" />
-                        <Rectangle Fill="{StaticResource TileFade}" />
+                        <Border Width="120" HorizontalAlignment="Right" i:CardArt.Tile="{Binding CardId}" />
+                        <Rectangle Width="120" HorizontalAlignment="Right" Fill="{StaticResource TileFade}" />
                         <Border Width="3" HorizontalAlignment="Left" Background="{Binding Rarity, Converter={StaticResource KeyBrush}}"
                                 IsVisible="{Binding Rarity, Converter={StaticResource Truthy}}" />
-                        <DockPanel Margin="10,0,4,0">
-                            <Border DockPanel.Dock="Right" Background="{StaticResource OverlayBadgeShade}" CornerRadius="4" MinWidth="26" Height="21" Padding="5,0"
-                                    Margin="6,0,0,0" VerticalAlignment="Center" IsVisible="{Binding Count, Converter={StaticResource Truthy}}">
-                                <TextBlock Text="{Binding Count}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource Accent}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            </Border>
-                            <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSizeLead}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                        </DockPanel>
+                        <TextBlock Text="{Binding Name}" Margin="10,0,8,0" FontSize="{StaticResource FontSizeLead}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
                     </Panel>
                 </Border>
+                <TextBlock Grid.Column="2" Text="{Binding Count}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource Accent}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" />
             </Grid>
-            <TextBlock Text="{Binding Note}" Classes="caption" FontSize="{StaticResource FontSizeSmall}" Margin="31,2,0,0" TextTrimming="CharacterEllipsis"
-                       IsVisible="{Binding Note, Converter={StaticResource Truthy}}" />
+            <TextBlock Text="{Binding Note}" Classes="caption" FontSize="{StaticResource FontSizeSmall}" Margin="31,2,30,0" TextTrimming="CharacterEllipsis" />
         </StackPanel>
     </DataTemplate>
 

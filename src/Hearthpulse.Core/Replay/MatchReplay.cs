@@ -36,7 +36,10 @@ public sealed class MatchReplay
     /// <summary>Cards the local player played from hand (hero powers left out).</summary>
     public IReadOnlyList<ShownCard> LocalPlayed { get; private set; } = [];
 
-    /// <summary>Cards the local player drew after the mulligan, with the turn.</summary>
+    /// <summary>
+    /// Cards the local player drew from the deck after the mulligan, with the turn; a card returned or created into the
+    /// hand is not a draw (<see cref="LocalHandEntries"/> has those too).
+    /// </summary>
     public IReadOnlyList<ShownCard> LocalDrawn { get; private set; } = [];
 
     /// <summary>
@@ -114,6 +117,11 @@ public sealed class MatchReplay
         private readonly HashSet<(string Card, int Id)> _opponentShown = new();
         private readonly List<(string Card, int Turn)> _localPlayed = new();
         private readonly List<(string Card, int Turn)> _localDrawn = new();
+        private readonly List<(string Card, int Turn)> _localHandEntries = new();
+
+        // Cards that left the local deck (its count went down) and have not come to light yet: the next new local card
+        // is one of them. A card returned or created into the hand comes without a smaller deck, so it is no draw.
+        private int _localDeckLeft;
         private readonly List<string> _offered = new();
         private readonly List<string> _replaced = new();
         private readonly List<string> _received = new();
@@ -179,7 +187,7 @@ public sealed class MatchReplay
             replay.OpponentShown = _opponentShown.CountBy(s => s.Card, StringComparer.Ordinal).ToDictionary(StringComparer.Ordinal);
             replay.LocalPlayed = Shown(_localPlayed);
             replay.LocalDrawn = Shown(_localDrawn);
-            replay.LocalHandEntries = _localDrawn.ToList();
+            replay.LocalHandEntries = _localHandEntries;
             if (_offered.Count > 0)
             {
                 // What went back is what left the hand while the new cards were dealt (the Coin cannot go back).
@@ -262,6 +270,7 @@ public sealed class MatchReplay
 
                     Step(new ReplayAction(ReplayActionKind.TurnStart, side));
                     CloseTurn(Int(t[3]));
+                    _localDeckLeft = 0;
                     _turn = turn;
                     _active = side;
                     _turnSeconds = Int(t[3]);
@@ -290,7 +299,13 @@ public sealed class MatchReplay
 
                     break;
                 case "D":
-                    _decks[t[1] == "L" ? 0 : 1] = Int(t[2]);
+                    var count = Int(t[2]);
+                    if (t[1] == "L")
+                    {
+                        _localDeckLeft += Math.Max(0, _decks[0] - count);
+                    }
+
+                    _decks[t[1] == "L" ? 0 : 1] = count;
                     break;
                 case "Z" when _cards.TryGetValue(Int(t[1]), out var moved):
                     moved.Position = Int(t[2]);
@@ -393,6 +408,13 @@ public sealed class MatchReplay
             }
 
             var enteredHand = zone == "HAND" && state?.Zone != "HAND";
+            // The recorder writes the smaller deck just before the card that left it, under a new replay id.
+            var fromDeck = state is null && _localDeckLeft > 0;
+            if (fromDeck)
+            {
+                _localDeckLeft--;
+            }
+
             state ??= new CardState(id) { Order = _order++ };
             state.View = null;
             state.Player = player;
@@ -438,7 +460,11 @@ public sealed class MatchReplay
                 }
                 else if (_mulliganDone)
                 {
-                    _localDrawn.Add((card, PlayerTurn));
+                    _localHandEntries.Add((card, PlayerTurn));
+                    if (fromDeck)
+                    {
+                        _localDrawn.Add((card, PlayerTurn));
+                    }
                 }
             }
         }
