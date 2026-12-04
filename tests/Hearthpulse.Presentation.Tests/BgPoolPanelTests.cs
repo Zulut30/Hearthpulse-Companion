@@ -99,6 +99,39 @@ public sealed class BgPoolPanelTests : IDisposable
     }
 
     /// <summary>
+    /// Task 2026-12-04: the open "Tiers" tab always has one tier on show - the player's own until they pick another -
+    /// a shield pressed again keeps it, and each minion carries its attack and health (a tavern spell none).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_tiers_tab_opens_on_the_players_tier_and_its_shields_keep_one_tier_on_show(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var model = Model(wpf, View(["DEMON", "BEAST"]));
+        Assert.Equal(4, (int)model.SelectedTier);
+        Assert.True((bool)model.PoolOpen);
+        Assert.Equal(string.Empty, (string)model.HubTierHint);
+        Assert.Equal([4], ((IEnumerable<dynamic>)model.Tiers).Where(t => (bool)t.IsSelected).Select(t => (int)t.Tier));
+
+        model.ShowHubTier.Execute(2);
+        model.ShowHubTier.Execute(2);
+        Assert.Equal(2, (int)model.SelectedTier);
+        Assert.Equal([2], ((IEnumerable<dynamic>)model.Tiers).Where(t => (bool)t.IsSelected).Select(t => (int)t.Tier));
+        Assert.True((bool)((IEnumerable<dynamic>)model.Tiers).ElementAt(3).IsCurrent);
+
+        var demon = ((IEnumerable<dynamic>)((IEnumerable<dynamic>)model.Browser).First().Cards).First();
+        Assert.Equal(("BG_DEMON_1", true, 3, 4), ((string)demon.CardId, (bool)demon.HasStats, (int)demon.Attack, (int)demon.Health));
+
+        // Folded, nothing is chosen for the player; opened again, the tab is on the player's tier.
+        model.ToggleHub.Execute(null);
+        model.CloseBrowser.Execute(null);
+        Assert.Equal(0, (int)model.SelectedTier);
+        model.ToggleHub.Execute(null);
+        Assert.Equal(4, (int)model.SelectedTier);
+    }
+
+    /// <summary>
     /// The pool lives in the hub's "Tiers" tab ("bg-hub", task P2a): the same 340-wide card in both UIs, its rows bound to
     /// the pool's groups, a slot named StrategiesHost for the strategies panel, and the bar has no list of its own.
     /// </summary>

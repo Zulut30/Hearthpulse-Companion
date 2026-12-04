@@ -70,10 +70,13 @@ for the "<Floor" caption):
 |---|---|---|
 | `Found` | one row has exactly this name, and no other player of the lobby has it; `Rating` set | the rating |
 | `BelowThreshold` | no row has it, in any case | "<" + `Floor` (8000) |
-| `Ambiguous` | several rows have it, the one row has it only in another case, or two players of the lobby share it | "?" |
-| `Loading` | the table is downloading, or the first memory scan is still due | a placeholder |
-| `Unknown` | no region (China, no account in the log), no whole table (offline without a cached copy, empty, cut short), no name read, memory not readable or reading the client turned off (`AppSettings.ReadGameMemory`) | nothing or "-" |
+| `Ambiguous` | several rows have it, the one row has it only in another case, or two players of the lobby share it | "…", its tooltip says the name is shared |
+| `Loading` | the table is downloading, or the first memory scan is still due | "…", its tooltip says the table is loading |
+| `Unknown` | no region (China, no account in the log), no whole table (offline without a cached copy, empty, cut short), no name read, memory not readable or reading the client turned off (`AppSettings.ReadGameMemory`) | nothing |
 | `Off` | reserved; the session gives `Mmr = null` while the setting is off | - |
+
+The hub shows two marks besides a number (task 2026-12-04): "<8000" and "…". The "?" of the rules above is the
+`Ambiguous` status, drawn as "…".
 
 ## Code and tests
 

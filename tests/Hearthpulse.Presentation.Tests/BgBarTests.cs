@@ -57,7 +57,7 @@ public sealed class BgBarTests : IDisposable
         return CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("[" + string.Join(',', cards) + "]")));
 
         static string Minion(string id, string name, string tribe, int tier, int dbf) =>
-            Json(new { id, dbfId = dbf, name, type = "MINION", races = new[] { tribe }, techLevel = tier, isBattlegroundsPoolMinion = true });
+            Json(new { id, dbfId = dbf, name, type = "MINION", races = new[] { tribe }, techLevel = tier, attack = tier + 1, health = tier + 2, isBattlegroundsPoolMinion = true });
 
         static string Json(object card) => System.Text.Json.JsonSerializer.Serialize(card);
     }
@@ -121,9 +121,11 @@ public sealed class BgBarTests : IDisposable
     {
         Loc.Instance.SetLanguage(Loc.English);
         var model = Model(wpf, View(["BEAST", "DRAGON"]));
+        // The open hub's "Tiers" tab is on the player's tavern tier (5), so the button is lit; it folds the hub, and opens it
+        // again on that tier.
+        Assert.True((bool)model.PoolOpen);
+        model.TogglePool.Execute(null);
         Assert.False((bool)model.PoolOpen);
-
-        // At the player's tavern tier (5), its tab lit.
         model.TogglePool.Execute(null);
         Assert.True((bool)model.ShowBgHub && (bool)model.PoolOpen);
         Assert.Equal(5, (int)model.SelectedTier);

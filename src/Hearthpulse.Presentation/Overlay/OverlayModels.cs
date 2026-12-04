@@ -82,7 +82,15 @@ public sealed record BrowserGroup(string Title, IReadOnlyList<BrowserCard> Cards
     public bool HasTribe => Tribe.Length > 0;
 }
 
-public sealed record BrowserCard(string CardId, string Name) : IImmutableView;
+public sealed record BrowserCard(string CardId, string Name) : IImmutableView
+{
+    /// <summary>The minion's attack and health from the card pool; false for a tavern spell, which has none.</summary>
+    public bool HasStats { get; init; }
+
+    public int Attack { get; init; }
+
+    public int Health { get; init; }
+}
 
 /// <summary>
 /// One minion of an opponent's last seen board in the leaderboard popup, drawn as a token (design 1.4): a portrait with its
@@ -147,11 +155,7 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 /// A chip of the minion pool's tribe filter: a lobby tribe with its glyph and plural name ("Beasts"), or "All tribes"
 /// with an empty <see cref="Key"/>; <see cref="Selected"/> when the pool shows that.
 /// </summary>
-public sealed record TribeChip(string Key, string Name, bool Selected) : IImmutableView
-{
-    /// <summary>The tribe chip's tooltip (choose it, or again for every tribe); empty for "All tribes".</summary>
-    public string Tip { get; init; } = string.Empty;
-}
+public sealed record TribeChip(string Key, string Name, bool Selected) : IImmutableView;
 
 /// <summary>
 /// A minion tribe in words (the "bg-lobby" panel's tribes and every main tribe): <see cref="Name"/> as the game names

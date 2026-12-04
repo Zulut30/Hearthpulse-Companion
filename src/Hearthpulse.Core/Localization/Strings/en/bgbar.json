@@ -9,7 +9,6 @@
   "Overlay.BgPool.YourTier": "Tier {0}, yours",
   "Overlay.BgPool.LockedTier": "Tier {0} isn't in this lobby",
   "Overlay.BgPool.EmptyFilter": "No minions of this tribe on tier {0}",
-  "Overlay.BgPool.TribeTip": "Show only this tribe; click again for every tribe",
   "Overlay.Timewarp.Title": "Timewarped cards",
   "Overlay.Timewarp.BoardTribe": "Your board: {0}",
   "Overlay.Timewarp.MixedBoard": "Your board: mixed",

@@ -9,7 +9,6 @@
   "Overlay.BgPool.YourTier": "Уровень {0} — ваш",
   "Overlay.BgPool.LockedTier": "Уровня {0} нет в этом лобби",
   "Overlay.BgPool.EmptyFilter": "На уровне {0} нет существ этой расы",
-  "Overlay.BgPool.TribeTip": "Показать только эту расу; ещё раз — все расы",
   "Overlay.Timewarp.Title": "Хрономальные карты",
   "Overlay.Timewarp.BoardTribe": "Ваш стол: {0}",
   "Overlay.Timewarp.MixedBoard": "Ваш стол: смешанный",

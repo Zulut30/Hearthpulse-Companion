@@ -3,8 +3,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure">
-    <!-- "bgbar" from the first tavern turn, one line (design 10): the season's tribes this lobby lacks (struck through, on the
-         left as HSReplay puts them), the lobby's tribes, the player's rating, the turn and the "Pool" button that opens the
+    <!-- "bgbar" from the first tavern turn, one line (design 10): the season's tribes this lobby lacks (under a red cross, on
+         the left as HSReplay puts them), the lobby's tribes, the player's rating, the turn (left out while the hub "bg-hub"
+         shows it) and the "Pool" button that opens the
          minion pool (the hub "bg-hub" on its Tiers tab). Compact: the missing tribes, the rating and the button's glyph. Same tree as the
          Avalonia BattlegroundsBarPanel.axaml. -->
     <UserControl.Resources>
@@ -20,13 +21,13 @@
                 </Style.Triggers>
             </Style>
             <DataTemplate x:Key="BarTribeTemplate" DataType="{x:Type o:BarTribe}">
-                <o:TribeMedallion Tribe="{Binding Key}" Size="24" Missing="{Binding Missing}" Guessed="{Binding Guessed}" Margin="0,0,4,0" />
+                <o:TribeMedallion Tribe="{Binding Key}" Size="28" Missing="{Binding Missing}" Guessed="{Binding Guessed}" Margin="0,0,4,0" />
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
     <StackPanel>
         <Border Style="{StaticResource OverlayCard}" Padding="12,4" HorizontalAlignment="Left" o:OverlayHit.Interactive="True">
-            <StackPanel Orientation="Horizontal" Height="32">
+            <StackPanel Orientation="Horizontal" Height="36">
                 <!-- Not in this lobby: only once the game told the lobby -->
                 <StackPanel Orientation="Horizontal" Visibility="{Binding MissingTribes, Converter={StaticResource Vis}}">
                     <ItemsControl ItemsSource="{Binding MissingTribes}" ItemTemplate="{StaticResource BarTribeTemplate}" ItemsPanel="{StaticResource HRow}"
@@ -51,11 +52,14 @@
                     <TextBlock Text="{Binding RatingDelta}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"
                                Foreground="{Binding RatingDeltaValue, Converter={StaticResource SignBrush}}" Visibility="{Binding RatingDelta, Converter={StaticResource Vis}}" />
                 </StackPanel>
+                <!-- The turn, unless the hub shows it in its head -->
                 <StackPanel Orientation="Horizontal" Style="{StaticResource FullOnly}">
-                    <Border Style="{StaticResource Divider}" />
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" ToolTip="{i:Loc Overlay.Bar.TurnTip}">
-                        <TextBlock Text="{i:Loc Overlay.Bar.Turn}" Style="{StaticResource OverlayHeaderNote}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                        <TextBlock Text="{Binding Turn}" Style="{StaticResource Number}" VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding ShowBgHub, Converter={StaticResource Vis}, ConverterParameter=!}">
+                        <Border Style="{StaticResource Divider}" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" ToolTip="{i:Loc Overlay.Bar.TurnTip}">
+                            <TextBlock Text="{i:Loc Overlay.Bar.Turn}" Style="{StaticResource OverlayHeaderNote}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBlock Text="{Binding Turn}" Style="{StaticResource Number}" VerticalAlignment="Center" />
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
                 <Border Style="{StaticResource Divider}" />

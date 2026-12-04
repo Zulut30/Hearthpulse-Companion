@@ -256,10 +256,10 @@ public sealed class TavernTierShield : FrameworkElement
 }
 
 /// <summary>
-/// A tribe on a round plate (design section 1.1): <see cref="Size"/> 24 in the bar, 28 at the leaderboard; a tribe's
-/// picture fills the plate inside its rim (a glyph: 16 and 18). <see cref="Missing"/>: not in the lobby (faint rim,
-/// muted struck icon); <see cref="Guessed"/>: seen in the tavern, not confirmed (dashed rim). An unknown tribe draws
-/// nothing. Same as the Avalonia TribeMedallion.
+/// A tribe on a round plate (design section 1.1): <see cref="Size"/> 28 in the bar, 40 in the hub, 28 at the leaderboard; a
+/// tribe's picture fills the plate inside its rim (a glyph: 16 and 18). <see cref="Missing"/>: not in the lobby (faint rim,
+/// faded picture under a red cross, <see cref="BgIconSet.AbsentCross"/>); <see cref="Guessed"/>: seen in the tavern, not
+/// confirmed (dashed rim). An unknown tribe draws nothing. Same as the Avalonia TribeMedallion.
 /// </summary>
 public sealed class TribeMedallion : Decorator
 {
@@ -272,11 +272,13 @@ public sealed class TribeMedallion : Decorator
     public static readonly DependencyProperty GuessedProperty = Register(nameof(Guessed), typeof(bool), false);
 
     private readonly BgIcon _glyph = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Path _crossShade = Cross("Bg");
+    private readonly Path _cross = Cross("Negative");
     private string _ownName = string.Empty;
 
     public TribeMedallion()
     {
-        Child = _glyph;
+        Child = new Grid { Children = { _glyph, _crossShade, _cross } };
         Build();
         BgIcons.FollowLanguage(this, Build);
     }
@@ -300,11 +302,34 @@ public sealed class TribeMedallion : Decorator
 
     protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
 
+    private static Path Cross(string brushKey)
+    {
+        var path = new Path
+        {
+            Data = BgIcons.Parse(BgIconSet.AbsentCross),
+            Stretch = Stretch.Fill,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            IsHitTestVisible = false,
+        };
+        path.SetResourceReference(Shape.StrokeProperty, brushKey);
+        return path;
+    }
+
     private void Build()
     {
         _glyph.Tribe = Tribe;
         _glyph.Size = BgIconSet.MedallionIcon(Tribe, Size);
-        _glyph.Muted = Missing;
+        _glyph.Opacity = Missing ? BgIconSet.AbsentOpacity : 1;
+        var width = Math.Max(2, Size * BgIconSet.AbsentCrossWidth);
+        // The dark stroke under the red one keeps the cross readable over bright tribe art.
+        foreach (var (path, stroke) in new[] { (_crossShade, width + 2), (_cross, width) })
+        {
+            path.Visibility = Missing ? Visibility.Visible : Visibility.Collapsed;
+            path.Margin = new Thickness((Size * BgIconSet.AbsentCrossInset) + ((width + 2 - stroke) / 2));
+            path.StrokeThickness = stroke;
+        }
+
         var name = Shown ? BgIconSet.Name("tribe", Tribe!) : string.Empty;
         if (name.Length > 0 && (Missing || Guessed))
         {
@@ -316,7 +341,8 @@ public sealed class TribeMedallion : Decorator
 
     protected override Size MeasureOverride(Size constraint)
     {
-        base.MeasureOverride(constraint);
+        // The plate's own box: the cross stretches to it, so it never takes the room a panel offers.
+        base.MeasureOverride(new Size(Size, Size));
         return Shown ? new Size(Size, Size) : default;
     }
 

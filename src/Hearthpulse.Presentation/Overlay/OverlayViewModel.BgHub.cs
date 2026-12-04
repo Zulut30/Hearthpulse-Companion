@@ -51,6 +51,7 @@ public sealed partial class OverlayViewModel
     private IReadOnlyList<HubGame> _hubGames = [];
     private RelayCommand? _selectHubTab;
     private RelayCommand? _toggleHub;
+    private RelayCommand? _showHubTier;
 
     /// <summary>The player changed the hub's tab or folded it: the choice is in the settings, which the host saves.</summary>
     public event Action? BgHubChanged;
@@ -131,7 +132,7 @@ public sealed partial class OverlayViewModel
     /// <summary>The "Lobby" tab's state.</summary>
     public bool HubOnLobby { get => HubTab == HubLobby; set => OnHubTab(HubLobby, value); }
 
-    /// <summary>"Choose a tavern tier…" while no tier is on show in the "Tiers" tab; empty otherwise.</summary>
+    /// <summary>"Choose a tavern tier…" while no tier is on show in the "Tiers" tab (folded); empty otherwise.</summary>
     public string HubTierHint { get => _hubTierHint; private set => Set(ref _hubTierHint, value); }
 
     /// <summary>Shows a tab (its name as parameter) and opens the folded hub.</summary>
@@ -142,7 +143,20 @@ public sealed partial class OverlayViewModel
     {
         HubCollapsed = !HubCollapsed;
         SaveHub();
+        ShowOwnTierIfNone();
         RefreshPool();
+    });
+
+    /// <summary>
+    /// A tier shield of the "Tiers" tab: shows that tier (its number as parameter). Unlike <see cref="SelectTier"/> the
+    /// tier on show stays on a second press, so exactly one shield is chosen.
+    /// </summary>
+    public RelayCommand ShowHubTier => _showHubTier ??= new RelayCommand(p =>
+    {
+        if (Convert.ToInt32(p, CultureInfo.InvariantCulture) != SelectedTier)
+        {
+            SelectTier.Execute(p);
+        }
     });
 
     /// <summary>The lobby's players with the public leaderboard's rating; shown only while the opponents' MMR setting is on.</summary>
@@ -211,6 +225,8 @@ public sealed partial class OverlayViewModel
             return;
         }
 
+        ShowOwnTierIfNone();
+
         UpdateHubRatings(view, snapshot, settings);
         UpdateHubTribes(view);
         UpdateHubMmr(view, snapshot);
@@ -231,7 +247,22 @@ public sealed partial class OverlayViewModel
         HubTab = tab;
         HubCollapsed = false;
         SaveHub();
+        ShowOwnTierIfNone();
         RefreshPool();
+    }
+
+    /// <summary>
+    /// The open "Tiers" tab always has a tier on show: with none chosen it opens on the player's tavern tier. No setting
+    /// changes, so the hub still folds by default where it would lie on the tavern.
+    /// </summary>
+    private void ShowOwnTierIfNone()
+    {
+        if (SelectedTier == 0 && ShowBgHub && !HubCollapsed && HubTab == HubTiers && _bg is { IsHeroSelection: false } bg)
+        {
+            SelectedTier = Math.Max(1, bg.TechLevel);
+            RebuildTiers();
+            RebuildBrowser();
+        }
     }
 
     /// <summary>Without the player's choice the hub folds where it would lie on the tavern's cards; on each update and resize.</summary>
@@ -272,23 +303,30 @@ public sealed partial class OverlayViewModel
             }
 
             var own = snapshot.Rating is null ? 0 : view.IsDuos ? snapshot.Rating.Duos : snapshot.Rating.Solo;
-            rows.Add(new HubRating(view.Place, Loc.T("Overlay.BgHub.You"), true, own > 0 ? own.ToString("N0", CultureInfo.CurrentCulture) : "—",
+            rows.Add(new HubRating(view.Place, Loc.T("Overlay.BgHub.You"), true, own > 0 ? own.ToString("N0", CultureInfo.CurrentCulture) : Unrated,
                 string.Empty, view.Health <= 0, You: true));
         }
 
-        var ordered = rows.OrderBy(r => Places.SortKey(r.Place)).ToList();
-        Replace(nameof(HubRatings), ordered, r => $"{r.Place}{r.Name}{r.Value}{r.Dead}", () => Sync(ref _hubRatings, nameof(HubRatings), ordered));
+        var ordered = rows.OrderBy(r => Places.SortKey(r.Place)).Select((r, i) => r with { Shaded = i % 2 == 1 }).ToList();
+        Replace(nameof(HubRatings), ordered, r => $"{r.Place}{r.Name}{r.Value}{r.Tip}{r.Dead}", () => Sync(ref _hubRatings, nameof(HubRatings), ordered));
         ShowHubRatings = ordered.Count > 0;
     }
 
-    /// <summary>An opponent's rating in words for its status (docs/bg-opponent-mmr.md, "Contract"), and why when it is no number.</summary>
+    /// <summary>A rating that is no number (yet): still loading, or no single leaderboard row to take it from.</summary>
+    private const string Unrated = "…";
+
+    /// <summary>
+    /// An opponent's rating in words for its status (docs/bg-opponent-mmr.md, "Contract"), and why when it is no number.
+    /// Two marks only (task 2026-12-04): "&lt;8,000" off the public table and "…" for a rating not known, the tip saying
+    /// whether it is loading or the name is on several rows; with no name or table at all the cell stays empty.
+    /// </summary>
     internal static (string Value, string Tip) MmrText(BgOpponentMmr? mmr) => mmr switch
     {
         { Status: BgMmrStatus.Found, Rating: { } rating } => (rating.ToString("N0", CultureInfo.CurrentCulture), string.Empty),
         { Status: BgMmrStatus.BelowThreshold } => ("<" + (mmr.Floor ?? 8000).ToString("N0", CultureInfo.CurrentCulture), Loc.T("Overlay.BgHub.Mmr.BelowTip")),
-        { Status: BgMmrStatus.Ambiguous } => ("?", Loc.T("Overlay.BgHub.Mmr.AmbiguousTip")),
-        { Status: BgMmrStatus.Loading } => ("…", string.Empty),
-        _ => ("—", string.Empty),
+        { Status: BgMmrStatus.Ambiguous } => (Unrated, Loc.T("Overlay.BgHub.Mmr.AmbiguousTip")),
+        { Status: BgMmrStatus.Loading } => (Unrated, Loc.T("Overlay.BgHub.Mmr.LoadingTip")),
+        _ => (string.Empty, string.Empty),
     };
 
     /// <summary>The lobby's tribes and, once the game told them, the season's tribes it lacks.</summary>
@@ -340,8 +378,8 @@ public sealed partial class OverlayViewModel
         Replace(nameof(HubGames), inputs, k => k, () =>
         {
             var cut = duos ? 2 : 4;
-            HubGames = games.Select(g => new HubGame(g.HeroCardId, g.HeroCardId.Length > 0 ? _cards.NameOf(g.HeroCardId) : "—", g.Placement, Ordinal(g.Placement),
-                g.Placement <= cut, g.RatingDelta is { } d ? Signed(d) is { Length: > 0 } text ? text : "0" : "—", g.RatingDelta ?? 0)).ToList();
+            HubGames = games.Select((g, i) => new HubGame(g.HeroCardId, g.HeroCardId.Length > 0 ? _cards.NameOf(g.HeroCardId) : "—", g.Placement, Ordinal(g.Placement),
+                g.Placement <= cut, g.RatingDelta is { } d ? Signed(d) is { Length: > 0 } text ? text : "0" : "—", g.RatingDelta ?? 0) { Shaded = i % 2 == 1 }).ToList();
         });
     }
 

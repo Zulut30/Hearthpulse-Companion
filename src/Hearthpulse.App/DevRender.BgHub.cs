@@ -10,8 +10,10 @@ namespace Hearthpulse.App;
 /// Render-check scenes of the Battlegrounds hub ("bg-hub", task P2a) on the made-up lobby of <see cref="BgHubScenes"/>
 /// (render group <c>bghub</c>), whole 1920 x 1080 frames at overlay scales 0.7, 1 and 1.6 (<c>-s07</c>, <c>-s10</c>,
 /// <c>-s16</c>): <c>overlay-bghub-tiers</c> (tier 3), <c>-lobby-mmr</c> (ratings on) at every scale; at 1 also
-/// <c>-tiers-none</c>, <c>-strategies</c>, <c>-lobby</c> (ratings off), <c>-lobby-empty</c> (no games, tribes only seen
-/// in the tavern) and <c>-collapsed</c>. The theme is the run's (<c>HEARTHPULSE_THEME</c>); the settings are put back.
+/// <c>-tiers-current</c> (the tab as it opens, on the player's tier), <c>-tiers-tribe</c> (one tribe chosen),
+/// <c>-strategies</c>, <c>-lobby</c> (ratings off), <c>-lobby-empty</c> (no games, tribes only seen in the tavern),
+/// <c>-collapsed</c> and <c>-off</c> (the hub's setting off: the bar shows the turn). The theme is the run's
+/// (<c>HEARTHPULSE_THEME</c>); the settings are put back.
 /// </summary>
 public partial class App
 {
@@ -33,7 +35,10 @@ public partial class App
                     continue;
                 }
 
-                await HubFrame(folder, "tiers-none" + tag, OverlayViewModel.HubTiers, tier: 0, ratings: false);
+                await HubFrame(folder, "tiers-current" + tag, OverlayViewModel.HubTiers, tier: 4, ratings: false);
+                _overlayViewModel.SelectTribe.Execute("MURLOC");
+                await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-tiers-tribe" + tag + ".png"), 1920, 1080, 0);
+                _overlayViewModel.SelectTribe.Execute(string.Empty);
                 await HubFrame(folder, "strategies" + tag, OverlayViewModel.HubStrategies, tier: 0, ratings: false);
                 await HubFrame(folder, "lobby" + tag, OverlayViewModel.HubLobby, tier: 0, ratings: false);
                 _overlayViewModel.SetRecentBattlegrounds([]);
@@ -43,6 +48,10 @@ public partial class App
                 _overlayViewModel.Update(BgHubScenes.Lobby(_cards, mmr: false), _cards, _settings, null);
                 await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-collapsed" + tag + ".png"), 1920, 1080, 0);
                 _overlayViewModel.ToggleHub.Execute(null);
+                _settings.ShowBgHub = false;
+                _overlayViewModel.Update(BgHubScenes.Lobby(_cards, mmr: false), _cards, _settings, null);
+                await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-off" + tag + ".png"), 1920, 1080, 0);
+                _settings.ShowBgHub = true;
             }
         }
         catch (IOException ex)

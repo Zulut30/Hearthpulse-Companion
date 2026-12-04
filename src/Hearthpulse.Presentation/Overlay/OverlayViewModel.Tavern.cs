@@ -87,11 +87,10 @@ public sealed partial class OverlayViewModel
         }
 
         // "All tribes" first, lit while no tribe is chosen; no chips while the lobby is read.
-        var tip = Loc.T("Overlay.BgPool.TribeTip");
         TribeChips = races.Count == 0 ? [] :
         [
             new TribeChip(string.Empty, Loc.T("Overlay.Browser.AllTribes"), _selectedTribe.Length == 0),
-            .. races.Select(r => new TribeChip(r, ToTribeIcon(r).Plural, r == _selectedTribe) { Tip = tip }),
+            .. races.Select(r => new TribeChip(r, ToTribeIcon(r).Plural, r == _selectedTribe)),
         ];
     }
 

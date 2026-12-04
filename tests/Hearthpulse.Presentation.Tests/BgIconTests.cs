@@ -107,14 +107,21 @@ public sealed class BgIconTests
         {
             var medallion = Laid(new TribeMedallion { Tribe = tribe, Size = size });
             Assert.Equal(new Size(size, size), medallion.DesiredSize);
-            var icon = Assert.IsType<BgIcon>(medallion.Child);
+            var icon = Assert.IsType<Grid>(medallion.Child).Children.OfType<BgIcon>().Single();
             Assert.Equal(inner, icon.Size);
-            Assert.False(icon.Muted);
+            Assert.Equal(1, icon.Opacity);
+            Assert.All(Assert.IsType<Grid>(medallion.Child).Children.OfType<ShapePath>(), p => Assert.Equal(Visibility.Collapsed, p.Visibility));
             Assert.Equal(BgIconSet.Name("tribe", tribe), AutomationProperties.GetName(medallion));
         }
 
+        // Not in the lobby (task 2026-12-04): the picture faded under a red cross on a dark stroke, no slash.
         var missing = Laid(new TribeMedallion { Tribe = "DRAGON", Missing = true });
-        Assert.True(Assert.IsType<BgIcon>(missing.Child).Muted);
+        var plate = Assert.IsType<Grid>(missing.Child);
+        var faded = plate.Children.OfType<BgIcon>().Single();
+        Assert.Equal((BgIconSet.AbsentOpacity, false), (faded.Opacity, faded.Muted));
+        var cross = plate.Children.OfType<ShapePath>().ToList();
+        Assert.All(cross, p => Assert.Equal(Visibility.Visible, p.Visibility));
+        Assert.Equal([app.FindResource("Bg"), app.FindResource("Negative")], cross.Select(p => (object)p.Stroke));
         Assert.Equal(Loc.F("Overlay.BgIcon.Missing", BgIconSet.Name("tribe", "DRAGON")), AutomationProperties.GetName(missing));
         var guessed = Laid(new TribeMedallion { Tribe = "DRAGON", Guessed = true });
         Assert.Equal(Loc.F("Overlay.BgIcon.Guessed", BgIconSet.Name("tribe", "DRAGON")), AutomationProperties.GetName(guessed));

@@ -55,6 +55,19 @@ public static class BgIconSet
     /// <summary>A muted icon's opacity (a tribe not in the lobby), under its stroke.</summary>
     public const double MutedOpacity = 0.45;
 
+    /// <summary>
+    /// The mark over a tribe the lobby lacks (task 2026-12-04, as HSReplay draws it): a red cross corner to corner, inset by
+    /// <see cref="AbsentCrossInset"/> of the medallion and <see cref="AbsentCrossWidth"/> of it thick, over the tribe's
+    /// picture at <see cref="AbsentOpacity"/>.
+    /// </summary>
+    public const string AbsentCross = "M0,0 L10,10 M10,0 L0,10";
+
+    public const double AbsentCrossInset = 0.17;
+
+    public const double AbsentCrossWidth = 0.12;
+
+    public const double AbsentOpacity = 0.6;
+
     /// <summary>The tier shield's picture (Assets/BgIcons): the stone frame and magenta plate of a Battlegrounds card, its stars removed.</summary>
     public const string TierPicture = "tier-shield";
 

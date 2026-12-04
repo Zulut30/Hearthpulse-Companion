@@ -44,12 +44,16 @@ public sealed class BgHubTests : IDisposable
         var rows = ((IEnumerable<dynamic>)model.HubRatings).ToList();
         Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8], rows.Select(r => (int)r.Place));
         Assert.Equal(["Kelthorn", "Аметистовый_Странник", "You", "Bramble", "Zarya", "Mossweaver", "Ignis"], rows.Take(7).Select(r => (string)r.Name));
-        Assert.Equal([N(12480), N(9031), N(6779), "<" + N(8000), "?", "…", "—", "—"], rows.Select(r => (string)r.Value));
+        // Two marks only: "<8,000" off the public table, "…" for a rating not known (a shared name, the table loading);
+        // nothing at all without a name or a table.
+        Assert.Equal([N(12480), N(9031), N(6779), "<" + N(8000), "…", "…", "", ""], rows.Select(r => (string)r.Value));
         Assert.True((bool)rows[2].You);
+        Assert.Equal([false, true, false, true, false, true, false, true], rows.Select(r => (bool)r.Shaded));
         // No name read: the hero's name, drawn muted; the dead players dimmed.
         Assert.False((bool)rows[7].Named);
         Assert.True((bool)rows[7].Dead);
         Assert.Equal("Several players have this name: no rating is picked", (string)rows[4].Tip);
+        Assert.Equal("The leaderboard is still loading", (string)rows[5].Tip);
         Assert.Equal(string.Empty, (string)rows[0].Tip);
 
         settings.ShowBgOpponentMmr = false;
@@ -72,6 +76,7 @@ public sealed class BgHubTests : IDisposable
         Assert.Equal(["6th", "1st", "4th", "8th", "2nd"], games.Select(g => (string)g.Place));
         Assert.Equal(["−28", "+77", "+12", "−64", "+52"], games.Select(g => (string)g.Delta));
         Assert.Equal([false, true, true, false, true], games.Select(g => (bool)g.Top));
+        Assert.Equal([false, true, false, true, false], games.Select(g => (bool)g.Shaded));
         Assert.Equal("TB_BaconShop_HERO_72", (string)games[0].HeroCardId);
 
         // A Duos game lists the Duos games only, with a top-2 cut and no rating change of its own.
