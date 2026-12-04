@@ -168,7 +168,6 @@ public partial class App : Application
         _session.ApplySettings(_settings);
         _overlayViewModel.SecretToggleRequested += _session.ToggleSecret;
         _overlayViewModel.CardPoolBrowserResized += OnSettingsChanged;
-        _overlayViewModel.TimewarpFoldChanged += OnSettingsChanged;
         _overlayViewModel.StrategyPinChanged += OnSettingsChanged;
         _overlayViewModel.CardPoolControlChanged += _session.SetCardPoolControl;
         _overlayViewModel.CounterModeRequested += (id, mode) =>

@@ -14,7 +14,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// letters by place, a wide interval and too few games under "Few games", the one section that folds; by tribe without
 /// the pool's numbers, a mixed board's main tribe first), "Average place" over the numbers, the card's own names, the
 /// marks (for all boards, dimmed, ±h places), what the letters are for, the tier of the latest offer, the note for each
-/// state of the pool's answer, the fold kept for the old panel, and no content in a game without the Timewarped tavern.
+/// state of the pool's answer, and no content in a game without the Timewarped tavern.
 /// </summary>
 public sealed class BgTimewarpPanelTests : IDisposable
 {
@@ -299,7 +299,7 @@ public sealed class BgTimewarpPanelTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void The_chevron_folds_the_list_and_the_russian_names_stay_whole(bool wpf)
+    public void The_russian_names_stay_whole(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.Russian);
         var russian = new BgTimewarpView(new BgTableTribe("ELEMENTAL", 4, 6), [],
@@ -310,58 +310,6 @@ public sealed class BgTimewarpPanelTests : IDisposable
         Assert.Equal(("Все карты", "Все карты: 2 карты"), ((string)Groups((object)model)[0].Title, (string)Groups((object)model)[0].Name));
         Assert.Equal("Тиры под ваш стол: Элементали", (string)model.TimewarpBoard);
         Assert.Equal(["Хрономальные, уровень 3"], ((IEnumerable<dynamic>)model.TimewarpTiers).Select(t => (string)t.Name));
-
-        Assert.False((bool)model.TimewarpCollapsed);
-        Assert.Equal(("\U000F0141", "Свернуть хрономальные карты к краю"), ((string)model.TimewarpToggleGlyph, (string)model.TimewarpToggleTip));
-        model.ToggleTimewarp.Execute(null);
-        Assert.True((bool)model.TimewarpCollapsed);
-        Assert.Equal(("\U000F0142", "Показать хрономальные карты"), ((string)model.TimewarpToggleGlyph, (string)model.TimewarpToggleTip));
-
-        // The chevron's name follows a language change with the next update (fresh settings: open again).
-        Loc.Instance.SetLanguage(Loc.English);
-        Show(model, View(russian));
-        Assert.Equal("Fold Timewarped cards to the edge", (string)model.TimewarpToggleTip);
-    }
-
-    /// <summary>
-    /// Folded by default where the open list would lie on the leaderboard (16:10, 4:3, 16:9 at overlay scale 1.4), open on
-    /// 16:9 at scale 1 and on wider screens; the player's choice is kept in the settings, which the host saves, and wins
-    /// on any screen after that.
-    /// </summary>
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void The_panel_folds_by_screen_until_the_player_chooses_and_keeps_the_choice(bool wpf)
-    {
-        var settings = new AppSettings();
-        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
-        var saved = 0;
-        if (wpf)
-        {
-            ((WpfOverlay)model).TimewarpFoldChanged += () => saved++;
-        }
-        else
-        {
-            ((AvaOverlay)model).TimewarpFoldChanged += () => saved++;
-        }
-
-        foreach (var (width, height, folded) in new[] { (1920.0, 1080.0, false), (2520.0, 1080.0, false), (1728.0, 1080.0, true), (1440.0, 1080.0, true), (1920 / 1.4, 1080 / 1.4, true) })
-        {
-            model.ArrangeLeaderboard(width, height, settings);
-            Show(model, View(Timewarp()), settings: settings);
-            Assert.True((bool)model.TimewarpCollapsed == folded, $"{width} x {height}");
-        }
-
-        model.ToggleTimewarp.Execute(null);
-        Assert.False((bool)model.TimewarpCollapsed);
-        Assert.Equal((false, 1), (settings.TimewarpCollapsed, saved));
-
-        // Kept: the next run reads it from the saved settings, on any screen.
-        dynamic next = wpf ? new WpfOverlay() : new AvaOverlay();
-        var reread = AppSettings.FromJson(settings.ToJson());
-        next.ArrangeLeaderboard(1440.0, 1080.0, reread);
-        Show(next, View(Timewarp()), settings: reread);
-        Assert.False((bool)next.TimewarpCollapsed);
     }
 
     /// <summary>

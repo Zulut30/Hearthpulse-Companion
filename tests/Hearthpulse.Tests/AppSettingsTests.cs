@@ -73,7 +73,6 @@ public sealed class AppSettingsTests : IDisposable
             LeaderboardGeometryVersion = 2,
             OverlayDefaultsVersion = 2,
             OverlayDensityVersion = 1,
-            TimewarpCollapsed = true,
             PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"],
             BgHubTab = "Strategies",
             BgLobbyCollapsed = true,
@@ -265,6 +264,19 @@ public sealed class AppSettingsTests : IDisposable
 
         var kept = AppSettings.FromJson("""{"OverlayDefaultsVersion":2,"BgHubTab":"Library","ShowBgLobbyPanel":false,"BgLobbyCollapsed":true}""");
         Assert.Equal(("Library", false, true), (kept.BgHubTab, kept.ShowBgLobbyPanel, kept.BgLobbyCollapsed == true));
+    }
+
+    /// <summary>
+    /// The Timewarped cards live in a tab of the strip and no longer fold to the screen's edge: a file that kept the old
+    /// fold still loads, keeps its other choices and drops the key at the next save.
+    /// </summary>
+    [Fact]
+    public void Settings_with_the_removed_timewarp_fold_still_load()
+    {
+        var settings = AppSettings.FromJson("""{"OverlayDefaultsVersion":2,"TimewarpCollapsed":true,"ShowTimewarpPool":false}""");
+
+        Assert.False(settings.ShowTimewarpPool);
+        Assert.DoesNotContain("TimewarpCollapsed", settings.ToJson(), StringComparison.Ordinal);
     }
 
     [Fact]

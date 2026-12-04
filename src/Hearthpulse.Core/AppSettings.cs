@@ -171,12 +171,6 @@ public sealed partial class AppSettings
     /// </summary>
     public bool ShowTimewarpPool { get; set; } = true;
 
-    /// <summary>
-    /// The player folded the Timewarped cards to their tab (true) or opened them (false), kept between runs; null until
-    /// they choose, when the panel folds where its open list would lie on the leaderboard (screens narrower than 16:9).
-    /// </summary>
-    public bool? TimewarpCollapsed { get; set; }
-
     /// <summary>A gold frame round a tavern minion whose purchase completes a triple (Battlegrounds, under the pick hints).</summary>
     public bool ShowTripleGlow { get; set; } = true;
 
