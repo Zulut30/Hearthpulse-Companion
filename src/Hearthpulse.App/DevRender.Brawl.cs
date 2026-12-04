@@ -155,6 +155,11 @@ public partial class App
             await RenderBgStrategiesAsync(folder);
         }
 
+        if (RenderOnly("counters"))
+        {
+            await RenderCountersAsync(folder);
+        }
+
         if (RenderOnly("odds"))
         {
             // The combat odds and the Battlegrounds bar (DevRender.CombatOdds.cs).

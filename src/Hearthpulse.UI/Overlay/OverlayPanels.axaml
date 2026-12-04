@@ -103,16 +103,12 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- Counter tooltip: title and value, what the counter is, then its cards -->
+    <!-- Counter tooltip, every counter: its name and what it counts. The value is on the chip; the details and cards open
+         with a click -->
     <DataTemplate x:Key="CounterTipTemplate" x:DataType="o:CounterChip">
-        <StackPanel Width="232" Margin="0,2,0,2">
-            <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="{Binding Value}" Classes="number" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Accent}"
-                           Margin="8,0,0,0" VerticalAlignment="Center" />
-                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
-            </DockPanel>
-            <TextBlock Text="{Binding Description}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,2" />
-            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CounterCardsTemplate}" />
+        <StackPanel MaxWidth="232" Margin="0,2,0,2">
+            <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Description}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,2,0,0" />
         </StackPanel>
     </DataTemplate>
 
@@ -145,7 +141,8 @@
                             <Ellipse Width="20" Height="20" Stroke="{StaticResource OverlayBorder}" StrokeThickness="1" />
                             <StackPanel Grid.Column="1" Margin="7,0,8,0" VerticalAlignment="Center">
                                 <!-- A long name (Russian above all) takes a second line instead of an ellipsis; the tooltip repeats it -->
-                                <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeLabel}" TextWrapping="Wrap" MaxLines="2" LineHeight="15" TextTrimming="CharacterEllipsis" Margin="0,2" />
+                                <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" MaxLines="2" LineHeight="15"
+                                           TextTrimming="CharacterEllipsis" Margin="0,2" />
                                 <ItemsControl ItemsSource="{Binding Segments}" Margin="0,3,-2,0" IsVisible="{Binding Segments, Converter={StaticResource Truthy}}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate>
@@ -172,48 +169,39 @@
         </Border>
     </DataTemplate>
 
-    <!-- A Battlegrounds counter chip's tooltip: the counter, then how to move the panel -->
-    <DataTemplate x:Key="BgCounterTipTemplate" x:DataType="o:CounterChip">
-        <StackPanel>
-            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CounterTipTemplate}" />
-            <TextBlock Text="{i:Loc Overlay.Move.ChipTip}" Width="232" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
-                       Margin="0,4,0,2" />
-        </StackPanel>
-    </DataTemplate>
-
-    <!-- Battlegrounds counter chip: art, title over value; a click opens its details under the row, the cross hides it. The
-         button fills the chip, edges included; its content keeps the cross's room on the right. -->
+    <!-- Battlegrounds counter chip: art and value, the name only where the art does not tell it apart (ShowsTitle). The hover
+         cross sits on the chip's corner, in the gap to the next chip, so the chip keeps no room for it. -->
     <DataTemplate x:Key="BgCounterTemplate" x:DataType="o:CounterChip">
         <Border Classes="bgCounterChip" Classes.open="{Binding Expanded}" BorderThickness="1" CornerRadius="8" Margin="0,0,6,6"
                 Cursor="Hand" ToolTip.ShowDelay="250">
             <ToolTip.Tip>
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BgCounterTipTemplate}" />
+                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CounterTipTemplate}" />
             </ToolTip.Tip>
             <Grid>
                 <Button Classes="bare" Focusable="False" AutomationProperties.Name="{Binding Title}"
                         Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).ToggleBgCounter}" CommandParameter="{Binding Id}">
-                    <Grid ColumnDefinitions="Auto,Auto" Margin="5,4,28,4">
-                        <Grid Width="26" Height="26" VerticalAlignment="Center">
-                            <Border CornerRadius="13" Background="{StaticResource Surface3}" />
+                    <Grid ColumnDefinitions="Auto,Auto" Margin="4,4,10,4">
+                        <Grid Width="28" Height="28" VerticalAlignment="Center">
+                            <Border CornerRadius="14" Background="{StaticResource Surface3}" />
                             <!-- The counter mark until the art arrives, and for good when it has none (offline, no file) -->
                             <TextBlock Text="&#xF0199;" Classes="icon" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
-                            <Border CornerRadius="13" i:CardArt.Portrait="{Binding IconCardId}" />
+                            <Border CornerRadius="14" i:CardArt.Portrait="{Binding IconCardId}" />
                         </Grid>
                         <StackPanel Grid.Column="1" Margin="7,0,0,0" VerticalAlignment="Center">
                             <TextBlock Text="{Binding Title}" FontSize="10.5" Foreground="{StaticResource Muted}" MaxWidth="112" TextWrapping="Wrap" MaxLines="2"
-                                       LineHeight="13" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding Value}" Classes="number" FontSize="15" />
-                            <Border Height="2" CornerRadius="1" Background="{StaticResource Surface4}" Width="56" HorizontalAlignment="Left" Margin="0,2,0,0"
+                                       LineHeight="13" TextTrimming="CharacterEllipsis" IsVisible="{Binding ShowsTitle}" />
+                            <TextBlock Text="{Binding Value}" Classes="number" FontSize="16" />
+                            <Border Height="2" CornerRadius="1" Background="{StaticResource Surface4}" Width="40" HorizontalAlignment="Left" Margin="0,2,0,0"
                                     IsVisible="{Binding HasProgress}">
                                 <Border HorizontalAlignment="Left" CornerRadius="1" Background="{StaticResource Accent}"
-                                        Width="{Binding Progress, Converter={StaticResource Fraction}, ConverterParameter=56}" />
+                                        Width="{Binding Progress, Converter={StaticResource Fraction}, ConverterParameter=40}" />
                             </Border>
                         </StackPanel>
                     </Grid>
                 </Button>
-                <Button Classes="icon hideCounter" Content="&#xF0156;" FontSize="{StaticResource FontSizeMicro}" Width="18" Height="18" Margin="0,4,6,0"
-                        HorizontalAlignment="Right" VerticalAlignment="Top"
+                <Button Classes="icon hideCounter" Background="{StaticResource Surface3}" Content="&#xF0156;" FontSize="{StaticResource FontSizeMicro}" Width="18" Height="18"
+                        Margin="0,-7,-7,0" HorizontalAlignment="Right" VerticalAlignment="Top"
                         Focusable="False" ToolTip.Tip="{i:Loc Overlay.BgCounter.HideTip}" AutomationProperties.Name="{i:Loc Overlay.Counter.HideName}"
                         Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).HideBgCounter}" CommandParameter="{Binding Id}" />
             </Grid>

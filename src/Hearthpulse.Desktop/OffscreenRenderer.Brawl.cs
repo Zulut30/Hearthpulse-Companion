@@ -174,6 +174,13 @@ internal static partial class OffscreenRenderer
             overlay.Close();
         }
 
+        if (RenderOnly("counters"))
+        {
+            var (overlay, overlayView) = OpenOverlay(host, host.Settings);
+            await RenderCountersAsync(folder, host, host.Settings, overlay, overlayView);
+            overlay.Close();
+        }
+
         if (RenderOnly("odds"))
         {
             // The combat odds and the Battlegrounds bar (OffscreenRenderer.CombatOdds.cs).
