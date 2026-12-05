@@ -18,7 +18,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Hearthpulse.UI/Main/MainPages.axaml" />
-                <!-- The headline tiles above the decks -->
+                <!-- The headline tiles under the banner -->
                 <ResourceInclude Source="avares://Hearthpulse.UI/Main/Stats/StatsResources.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
@@ -64,14 +64,15 @@
     </UserControl.Styles>
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <StackPanel Orientation="Horizontal">
-                <Panel>
-                    <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Standard}" IsVisible="{Binding !ConstructedWild}" />
-                    <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Wild}" IsVisible="{Binding ConstructedWild}" />
-                </Panel>
-                <TextBlock Text="{Binding ConstructedTitle}" Classes="display pageTitle" />
-            </StackPanel>
-            <c:Wave Classes="pageRule" />
+            <!-- The banner, then the headline tiles of My stats rising onto its floor. On the other tabs the tiles fade out
+                 but keep their room and the banner spans their row (BannerTiles), so the tab row stays where it is. -->
+            <Grid Name="BannerHead" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
+                <c:PageBanner Name="Banner" Title="{Binding ConstructedTitle}" Subtitle="{i:Loc Banner.Constructed.Subtitle}" />
+                <!-- The four headline numbers of the page's format -->
+                <Border Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap" i:ContentMotion.Lit="{Binding #TabMyDecks.IsChecked}">
+                    <ItemsControl Name="CtStatTiles" ItemsSource="{Binding CtStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,-12" />
+                </Border>
+            </Grid>
 
             <!-- The tabs, then the period of My stats (one filter row for the page; the window shows it with My stats) -->
             <WrapPanel Margin="0,0,0,6">
@@ -101,10 +102,9 @@
             <!-- Community tabs (Main/Meta): tier list, top decks, matchup heat map -->
             <mm:ConstructedMetaView Name="CtMeta" IsVisible="False" />
 
-            <!-- My stats: the four headline numbers, then your decks (the way into a deck page), then the rank and the rest
-                 (Main/Stats ConstructedStatsView) -->
+            <!-- My stats: your decks (the way into a deck page), then the rank and the rest (Main/Stats ConstructedStatsView);
+                 the headline numbers are under the banner -->
             <StackPanel Name="DeckColumns">
-                <ItemsControl ItemsSource="{Binding CtStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,4" />
                 <Border Classes="card" Margin="0,0,0,16">
                     <StackPanel>
                         <c:Ornament Text="{i:Loc Main.Ct.Decks}" Icon="&#xF0639;" Size="13" Margin="0,0,0,10" />

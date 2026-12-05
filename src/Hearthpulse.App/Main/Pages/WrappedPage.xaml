@@ -61,29 +61,20 @@
     </UserControl.Resources>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="40,0,40,120">
-            <Grid>
-                <StackPanel>
-                    <!-- The glyph, then the title in the rest of the width: a long title wraps under itself. -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <c:GoldGlyph Style="{StaticResource PageGlyph}" Glyph="{x:Static c:GameIcons.Wrapped}" />
-                        <TextBlock Grid.Column="1" Text="{i:Loc Wrapped.Title}" Style="{StaticResource PageTitle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-                    </Grid>
-                    <c:Wave Style="{StaticResource PageRule}" />
-                </StackPanel>
-                <!-- Month or year, over the head's right side -->
-                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0" Style="{StaticResource SegmentBar}" ToolTip="{i:Loc Wrapped.Span.Tip}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="SpanMonth" Style="{StaticResource Segment}" Content="{i:Loc Wrapped.Span.Month}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsMonth, Mode=OneWay}"
-                                     Command="{Binding SetWrappedSpan}" CommandParameter="Month" />
-                        <RadioButton x:Name="SpanYear" Style="{StaticResource Segment}" Content="{i:Loc Wrapped.Span.Year}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsYear, Mode=OneWay}"
-                                     Command="{Binding SetWrappedSpan}" CommandParameter="Year" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+            <!-- 4 under the banner: the "working out" line below keeps its room (20 and 4) before the hero card -->
+            <c:PageBanner x:Name="Banner" Title="{i:Loc Wrapped.Title}" Subtitle="{i:Loc Banner.Wrapped.Subtitle}" Margin="0,0,0,4">
+                <!-- Month or year -->
+                <c:PageBanner.Actions>
+                    <Border Style="{StaticResource BannerSegmentBar}" ToolTip="{i:Loc Wrapped.Span.Tip}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="SpanMonth" Style="{StaticResource Segment}" Content="{i:Loc Wrapped.Span.Month}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsMonth, Mode=OneWay}"
+                                         Command="{Binding SetWrappedSpan}" CommandParameter="Month" />
+                            <RadioButton x:Name="SpanYear" Style="{StaticResource Segment}" Content="{i:Loc Wrapped.Span.Year}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsYear, Mode=OneWay}"
+                                         Command="{Binding SetWrappedSpan}" CommandParameter="Year" />
+                        </StackPanel>
+                    </Border>
+                </c:PageBanner.Actions>
+            </c:PageBanner>
 
             <!-- "Working out your recap…": keeps its room, lit only while a request is being worked out -->
             <StackPanel Orientation="Horizontal" Height="20" Margin="0,0,0,4" IsHitTestVisible="False"

@@ -24,14 +24,8 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <c:GoldGlyph Style="{StaticResource PageGlyph}" Glyph="{x:Static c:GameIcons.History}" />
-                    <TextBlock Text="{i:Loc Main.Nav.History}" Style="{StaticResource PageTitle}" />
-                </StackPanel>
-                <c:Wave Style="{StaticResource PageRule}" Margin="2,0,0,0" />
-            </StackPanel>
-            <WrapPanel Grid.Row="1" Margin="0,8,0,8">
+            <c:PageBanner x:Name="Banner" Title="{i:Loc Main.Nav.History}" Subtitle="{i:Loc Banner.History.Subtitle}" Margin="0,0,0,24" />
+            <WrapPanel Grid.Row="1" Margin="0,0,0,8">
             <Button x:Name="TimestampsButton" Style="{StaticResource GhostButton}" Content="{i:Loc Growth.Timestamps.Button}" Padding="12,6" Margin="0,0,16,0"
                     FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" Click="OnTimestamps" ToolTip="{i:Loc Growth.Timestamps.ButtonTip}"
                     AutomationProperties.Name="{i:Loc Growth.Timestamps.Button}" />

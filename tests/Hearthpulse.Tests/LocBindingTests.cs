@@ -70,7 +70,7 @@ public sealed partial class LocBindingTests
     }
 
     [Fact]
-    public void Main_view_takes_the_main_look_rule_and_empty_state_styles() => Headless.Run(MainLookStyles);
+    public void Main_view_takes_the_page_banners_and_empty_state_styles() => Headless.Run(MainLookStyles);
 
     private static void MainLookStyles()
     {
@@ -88,14 +88,15 @@ public sealed partial class LocBindingTests
             window.Content = view;
             Dispatcher.UIThread.RunJobs();
 
-            // Main/MainLook.axaml is included: the gold rule under each page title takes its size from there.
-            var all = view.GetLogicalDescendants().OfType<Hearthpulse.UI.Controls.Wave>().Where(w => w.Classes.Contains("pageRule")).ToList();
-            var rules = all.Where(w => w.FindLogicalAncestorOfType<Hearthpulse.UI.Main.Match.MatchView>() is null).ToList();
-            // Seven pages, and the three library pages after History (Collection, Achievements, Recap).
-            Assert.Equal(10, rules.Count);
-            // The match page (inside History) has its own rule under the game's title.
-            Assert.Single(all.Except(rules));
-            Assert.All(all, r => Assert.Equal(168, r.Width));
+            // Each page opens with its banner and its look (Theme.axaml): seven pages, and the three library pages after
+            // History (Collection, Achievements, Recap). The deck, card and match pages have their own.
+            var banners = view.GetLogicalDescendants().OfType<Hearthpulse.UI.Controls.PageBanner>()
+                .Where(b => b.FindLogicalAncestorOfType<Hearthpulse.UI.Main.Match.MatchView>() is null && b.FindLogicalAncestorOfType<Hearthpulse.UI.Main.Decks.DeckDetailsView>() is null
+                    && b.FindLogicalAncestorOfType<Hearthpulse.UI.Main.Cards.CardPageView>() is null).ToList();
+            Assert.Equal(10, banners.Count);
+            Assert.All(banners, b => Assert.Equal(200, b.MinHeight));
+            Assert.DoesNotContain(view.GetLogicalDescendants().OfType<Hearthpulse.UI.Controls.Wave>(), w => w.Classes.Contains("pageRule")
+                && w.FindLogicalAncestorOfType<Hearthpulse.UI.Main.Match.MatchView>() is null);
 
             // An empty list shows its glyph in a cookie over the localized line, not the content's type name.
             var empty = view.GetLogicalDescendants().OfType<ContentControl>().Single(c => c.Classes.Contains("emptyState") && Equals(c.Tag, "\U000F02DA"));

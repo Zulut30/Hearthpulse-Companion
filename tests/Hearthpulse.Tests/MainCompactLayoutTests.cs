@@ -239,8 +239,8 @@ public sealed class MainCompactLayoutTests
     public void Battlegrounds_tiles_without_a_rating_leave_no_hole(double width) => OnPage(width, "ru", "Battlegrounds", (view, model, compact) =>
     {
         Assert.Equal(3, model.BgStatTiles.Count);
-        var stats = view.GetVisualDescendants().OfType<Hearthpulse.UI.Main.Stats.BattlegroundsStatsView>().Single();
-        var panel = stats.GetVisualDescendants().OfType<TilesPanel>().First(p => p.IsEffectivelyVisible);
+        // The headline row under the page's banner
+        var panel = Named<ItemsControl>(view, "BgStatTiles").GetVisualDescendants().OfType<TilesPanel>().Single();
         var tiles = panel.Children.Where(c => c.IsVisible).Select(c => c.Bounds).ToList();
         Assert.Equal(3, tiles.Count);
 
@@ -260,11 +260,58 @@ public sealed class MainCompactLayoutTests
     }, rated: false);
 
     /// <summary>
-    /// A heading whole only without the gap before its rule takes that gap (no rule is drawn) instead of ending in an
-    /// ellipsis; shorter still, it is cut and carries the whole title as its tip.
+    /// The Battlegrounds banner (TASK-2026-12-05-main-window-banner, AC4, AC5, AC12): its title and subtitle whole and
+    /// clear of the art box, Solo / Duos inside it; the headline tiles rise 48 onto its floor, below its text, in one line
+    /// on a wide page and two columns in compact. On Heroes the tiles go dark and the banner takes their row, so the tab
+    /// row stays where it was; back on My stats everything is where it was.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Widths))]
+    public void Battlegrounds_banner_holds_its_text_and_its_tiles_keep_the_tabs_in_place(double width, string language) => OnPage(width, language, "Battlegrounds", (view, model, compact) =>
+    {
+        var page = view.GetVisualDescendants().OfType<Hearthpulse.UI.Main.Pages.BattlegroundsPage>().Single();
+        var banner = Named<PageBanner>(page, "Banner");
+        var overlap = Named<Border>(page, "TilesOverlap");
+        Assert.Equal(4, model.BgStatTiles.Count);
+
+        var title = Named<TextBlock>(banner, "PART_Title");
+        var subtitle = Named<TextBlock>(banner, "PART_Subtitle");
+        Whole(title);
+        Whole(subtitle);
+        var text = Named<StackPanel>(banner, "PART_Text");
+        Assert.True(Box(text, banner).Right <= Box(Named<Panel>(banner, "PART_ArtBox"), banner).Left + 0.5, $"the text column ends at {Box(text, banner).Right}");
+        var mode = Named<Control>(banner, "PART_Actions");
+        Assert.True(Box(mode, banner).Right <= banner.Bounds.Width - banner.Padding.Right + 0.5, $"Solo / Duos ends at {Box(mode, banner).Right} in {banner.Bounds.Width}");
+        var floor = banner.Bounds.Height - 48;
+        Assert.True(Box(text, banner).Bottom <= floor + 0.5 && Box(mode, banner).Bottom <= floor + 0.5, $"the text reaches {Box(text, banner).Bottom}, the tiles start at {floor}");
+
+        Assert.Equal(banner.Bounds.Bottom - 48, overlap.Bounds.Top, 1);
+        var tiles = overlap.GetVisualDescendants().OfType<TilesPanel>().Single().Children.Select(c => c.Bounds).ToList();
+        Assert.Equal(4, tiles.Count);
+        Assert.Equal(compact ? 2 : 4, tiles.Count(t => Math.Abs(t.Top - tiles[0].Top) < 1));
+
+        // Heroes: the banner takes the dark tiles' row, the tabs stay; My stats again: as before
+        var mine = Named<RadioButton>(page, "TabMine");
+        var (tabs, before) = (Box(mine, page).Top, banner.Bounds);
+        Named<RadioButton>(page, "TabHeroes").IsChecked = true;
+        Settle(view);
+        Assert.Equal(tabs, Box(mine, page).Top, 1);
+        Assert.Equal(overlap.Bounds.Bottom, banner.Bounds.Bottom, 1);
+        Assert.False(ContentMotion.GetLit(overlap));
+        Assert.False(overlap.IsHitTestVisible);
+        mine.IsChecked = true;
+        Settle(view);
+        Assert.Equal(before, banner.Bounds);
+        Assert.True(ContentMotion.GetLit(overlap));
+        Assert.True(overlap.IsHitTestVisible);
+    });
+
+    /// <summary>
+    /// A heading as wide as its icon and title, or a little wider, shows the title whole; narrower, it is cut and carries
+    /// the whole title as its tip. No rule follows the title any more (TASK-2026-12-05-main-window-banner).
     /// </summary>
     [Fact]
-    public void A_heading_whole_only_without_its_rule_is_not_cut() => LocBindingTests.Headless.Run(() =>
+    public void A_heading_is_whole_down_to_its_title_and_cut_with_a_tip_below() => LocBindingTests.Headless.Run(() =>
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
         try

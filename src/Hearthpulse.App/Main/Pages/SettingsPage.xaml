@@ -10,12 +10,10 @@
     <UserControl.Resources>
         <ResourceDictionary Source="/Hearthpulse;component/Main/MainPages.xaml" />
     </UserControl.Resources>
-    <StackPanel Margin="40,0,40,120" MaxWidth="780" HorizontalAlignment="Left">
-        <StackPanel Orientation="Horizontal">
-            <c:GoldGlyph Style="{StaticResource PageGlyph}" Glyph="{x:Static c:GameIcons.Settings}" />
-            <TextBlock Text="{i:Loc Settings.Title}" Style="{StaticResource PageTitle}" AutomationProperties.HeadingLevel="Level1" />
-        </StackPanel>
-        <c:Wave Style="{StaticResource PageRule}" />
+    <!-- The banner takes the page's width; the search and the tabs keep to 780 under it -->
+    <StackPanel Margin="40,0,40,120">
+        <c:PageBanner x:Name="Banner" Title="{i:Loc Settings.Title}" Subtitle="{i:Loc Banner.Settings.Subtitle}" Margin="0,0,0,24" />
+        <StackPanel MaxWidth="780" HorizontalAlignment="Left">
 
         <!-- Search over every tab; while a query is typed its matches replace the tabs -->
         <st:SettingsSearchBox x:Name="SettingsSearchBar" />
@@ -42,5 +40,6 @@
              SettingsPage.xaml.cs -->
         </StackPanel>
 
+        </StackPanel>
     </StackPanel>
 </UserControl>

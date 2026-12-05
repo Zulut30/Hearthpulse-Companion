@@ -96,25 +96,20 @@
     </UserControl.Styles>
     <ScrollViewer Name="Scroller" Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <Grid Classes="pageHead" RowDefinitions="Auto,Auto">
-                <StackPanel>
-                    <!-- The glyph, then the title in the rest of the width: a long title wraps under itself. -->
-                    <Grid ColumnDefinitions="Auto,*">
-                        <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Wrapped}" />
-                        <TextBlock Grid.Column="1" Text="{i:Loc Wrapped.Title}" Classes="display pageTitle" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
-                    </Grid>
-                    <c:Wave Classes="pageRule" />
-                </StackPanel>
-                <!-- Month or year: top right; under the title in compact -->
-                <Border Classes="segmentBar headFilter" ToolTip.Tip="{i:Loc Wrapped.Span.Tip}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Name="SpanMonth" Classes="segment" Content="{i:Loc Wrapped.Span.Month}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsMonth, Mode=OneWay}"
-                                     Command="{Binding SetWrappedSpan}" CommandParameter="Month" />
-                        <RadioButton Name="SpanYear" Classes="segment" Content="{i:Loc Wrapped.Span.Year}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsYear, Mode=OneWay}"
-                                     Command="{Binding SetWrappedSpan}" CommandParameter="Year" />
-                    </StackPanel>
-                </Border>
-            </Grid>
+            <!-- 4 under the banner: the "working out" line below keeps its room (20 and 4) before the hero card -->
+            <c:PageBanner Name="Banner" Title="{i:Loc Wrapped.Title}" Subtitle="{i:Loc Banner.Wrapped.Subtitle}" Margin="0,0,0,4">
+                <!-- Month or year: top right; under the subtitle in a narrow banner -->
+                <c:PageBanner.Actions>
+                    <Border Classes="segmentBar banner" ToolTip.Tip="{i:Loc Wrapped.Span.Tip}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Name="SpanMonth" Classes="segment" Content="{i:Loc Wrapped.Span.Month}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsMonth, Mode=OneWay}"
+                                         Command="{Binding SetWrappedSpan}" CommandParameter="Month" />
+                            <RadioButton Name="SpanYear" Classes="segment" Content="{i:Loc Wrapped.Span.Year}" GroupName="WrappedSpan" IsChecked="{Binding WrappedIsYear, Mode=OneWay}"
+                                         Command="{Binding SetWrappedSpan}" CommandParameter="Year" />
+                        </StackPanel>
+                    </Border>
+                </c:PageBanner.Actions>
+            </c:PageBanner>
 
             <!-- "Working out your recap…": keeps its room, lit only while a request is being worked out -->
             <StackPanel Orientation="Horizontal" Height="20" Margin="0,0,0,4" IsHitTestVisible="False"

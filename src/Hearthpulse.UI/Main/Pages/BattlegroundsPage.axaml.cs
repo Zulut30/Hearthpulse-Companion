@@ -8,5 +8,9 @@ namespace Hearthpulse.UI.Main.Pages;
 /// </summary>
 public partial class BattlegroundsPage : UserControl
 {
-    public BattlegroundsPage() => InitializeComponent();
+    public BattlegroundsPage()
+    {
+        InitializeComponent();
+        TabMine.IsCheckedChanged += (_, _) => BannerTiles.Span(Banner, TilesOverlap, TabMine.IsChecked != true);
+    }
 }

@@ -31,21 +31,27 @@
         <!-- The Arena and Tavern Brawl pages' content, built on their first visit (MainWindow.Pages.cs) -->
         <DataTemplate x:Key="ArenaPageContent">
             <StackPanel Margin="40,0,40,120">
-                <StackPanel Orientation="Horizontal">
-                    <c:GoldGlyph Style="{StaticResource PageGlyph}" Glyph="{x:Static c:GameIcons.Arena}" />
-                    <TextBlock Text="{i:Loc Main.Mode.Arena}" Style="{StaticResource PageTitle}" />
-                </StackPanel>
-                <c:Wave Style="{StaticResource PageRule}" />
+                <StackPanel.Resources>
+                    <!-- The headline tiles under the banner -->
+                    <ResourceDictionary Source="/Hearthpulse;component/Main/Stats/StatsResources.xaml" />
+                </StackPanel.Resources>
+                <!-- The banner, then the four headline numbers rising onto its floor (none without runs) -->
+                <Grid x:Name="ArenaBannerHead" Margin="0,0,0,24">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <c:PageBanner Title="{i:Loc Main.Mode.Arena}" Subtitle="{i:Loc Banner.Arena.Subtitle}" />
+                    <Border Grid.Row="1" Style="{StaticResource BannerOverlap}" Visibility="{Binding ArenaStatTiles, Converter={StaticResource Vis}}">
+                        <ItemsControl x:Name="ArenaStatTiles" ItemsSource="{Binding ArenaStatTiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" Margin="0,0,-12,-12" />
+                    </Border>
+                </Grid>
                 <s:ArenaStatsView />
             </StackPanel>
         </DataTemplate>
         <DataTemplate x:Key="BrawlPageContent">
             <StackPanel Margin="40,0,40,120">
-                <StackPanel Orientation="Horizontal">
-                    <c:GoldGlyph Style="{StaticResource PageGlyph}" Glyph="{x:Static c:GameIcons.Brawl}" />
-                    <TextBlock Text="{i:Loc Main.Mode.Brawl}" Style="{StaticResource PageTitle}" />
-                </StackPanel>
-                <c:Wave Style="{StaticResource PageRule}" />
+                <c:PageBanner Title="{i:Loc Main.Mode.Brawl}" Subtitle="{i:Loc Banner.Brawl.Subtitle}" Margin="0,0,0,24" />
                 <s:BrawlView />
             </StackPanel>
         </DataTemplate>

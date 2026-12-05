@@ -196,16 +196,7 @@
     </UserControl.Styles>
     <ScrollViewer Name="Scroller" Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <Grid Classes="pageHead" RowDefinitions="Auto,Auto">
-                <StackPanel>
-                    <!-- The glyph, then the title in the rest of the width: a long title wraps under itself. -->
-                    <Grid ColumnDefinitions="Auto,*">
-                        <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Achievements}" />
-                        <TextBlock Grid.Column="1" Text="{i:Loc Achievements.Title}" Classes="display pageTitle" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
-                    </Grid>
-                    <c:Wave Classes="pageRule" />
-                </StackPanel>
-            </Grid>
+            <c:PageBanner Name="Banner" Title="{i:Loc Achievements.Title}" Subtitle="{i:Loc Banner.Achievements.Subtitle}" Margin="0,0,0,24" />
 
             <!-- Where the numbers come from and of what time; none without a book (the empty state says why) -->
             <ContentControl Name="StatusLine" Content="{Binding AchievementsStatusLine}" ContentTemplate="{StaticResource LibraryStatusLine}" Focusable="False"

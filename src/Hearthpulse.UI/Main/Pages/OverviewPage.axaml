@@ -79,11 +79,14 @@
     </UserControl.Styles>
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <StackPanel Orientation="Horizontal">
-                <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Home}" />
-                <TextBlock Text="{i:Loc Main.Nav.Home}" Classes="display pageTitle" />
-            </StackPanel>
-            <c:Wave Classes="pageRule" />
+            <!-- The banner, then the headline tiles rising onto its floor; without tiles (no games yet) the banner stands alone -->
+            <Grid Name="BannerHead" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
+                <c:PageBanner Name="Banner" Title="{i:Loc Main.Nav.Home}" Subtitle="{i:Loc Banner.Home.Subtitle}" />
+                <Border Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap" IsVisible="{Binding OverviewTiles, Converter={StaticResource Truthy}}">
+                    <ItemsControl Name="OverviewTilesList" ItemsSource="{Binding OverviewTiles}" ItemTemplate="{StaticResource StatTileTemplate}" ItemsPanel="{StaticResource TilesPanel}"
+                                  Margin="0,0,-12,0" />
+                </Border>
+            </Grid>
 
             <Border Name="SetupBanner" Background="{StaticResource AccentContainer}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1" CornerRadius="12" Padding="17,13" Margin="0,0,0,16"
                     IsVisible="{Binding SetupWarning, Converter={StaticResource Truthy}}">
@@ -130,8 +133,6 @@
                 </StackPanel>
             </Border>
 
-            <ItemsControl ItemsSource="{Binding OverviewTiles}" ItemTemplate="{StaticResource StatTileTemplate}" ItemsPanel="{StaticResource TilesPanel}"
-                          Margin="0,0,-14,16" />
 
             <!-- Ranked ladder session: Standard and Wild apart (the overlay shows it in the game's menus) -->
             <Border Classes="card" Margin="0,0,0,16" IsVisible="{Binding ShowLadder}">

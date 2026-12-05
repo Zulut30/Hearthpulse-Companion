@@ -221,16 +221,7 @@
 
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <Grid Classes="pageHead" RowDefinitions="Auto,Auto">
-                <StackPanel>
-                    <!-- The glyph, then the title in the rest of the width: a long title wraps under itself. -->
-                    <Grid ColumnDefinitions="Auto,*">
-                        <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Collection}" />
-                        <TextBlock Grid.Column="1" Text="{i:Loc CollectionPage.Title}" Classes="display pageTitle" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
-                    </Grid>
-                    <c:Wave Classes="pageRule" />
-                </StackPanel>
-            </Grid>
+            <c:PageBanner Name="Banner" Title="{i:Loc CollectionPage.Title}" Subtitle="{i:Loc Banner.Collection.Subtitle}" Margin="0,0,0,24" />
 
             <!-- The tabs, then the set filter (on Expansions only); in the compact layout the filter wraps under them -->
             <WrapPanel Margin="0,0,0,8">

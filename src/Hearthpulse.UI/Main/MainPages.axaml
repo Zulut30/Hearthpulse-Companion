@@ -10,11 +10,12 @@
     <i:SignBrush x:Key="SignBrush" />
     <i:FractionWidth x:Key="Fraction" />
 
+    <!-- A headline tile of Home under the banner (bannerOverlap): label, number, line, the anatomy of StatsTile -->
     <DataTemplate x:Key="StatTileTemplate" x:DataType="m:StatTile">
-        <Border Classes="card tile" Margin="0,0,14,0" Padding="20,16" ToolTip.Tip="{Binding Detail}">
+        <Border Classes="kpiTile" Margin="0,0,12,0" ToolTip.Tip="{Binding Detail}">
             <StackPanel>
                 <TextBlock Text="{Binding Label}" Classes="label" />
-                <TextBlock Text="{Binding Value}" Classes="stat" Margin="0,8,0,2" TextTrimming="CharacterEllipsis"
+                <TextBlock Text="{Binding Value}" Classes="stat" FontSize="{StaticResource FontSizeHeadline}" Margin="0,4,0,4" TextTrimming="CharacterEllipsis"
                            Foreground="{Binding Sign, Converter={StaticResource SignBrush}, ConverterParameter=text}" />
                 <TextBlock Text="{Binding Detail}" Classes="caption" TextTrimming="CharacterEllipsis" />
             </StackPanel>

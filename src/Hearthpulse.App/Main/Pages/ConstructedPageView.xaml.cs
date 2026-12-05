@@ -17,5 +17,9 @@ public partial class ConstructedPageView : UserControl
     /// </summary>
     public event Action<bool>? TabChanged;
 
-    private void OnTab(object sender, RoutedEventArgs e) => TabChanged?.Invoke(sender is RadioButton { IsChecked: true });
+    private void OnTab(object sender, RoutedEventArgs e)
+    {
+        BannerTiles.Span(Banner, TilesOverlap, !ReferenceEquals(sender, TabMyDecks));
+        TabChanged?.Invoke(sender is RadioButton { IsChecked: true });
+    }
 }
