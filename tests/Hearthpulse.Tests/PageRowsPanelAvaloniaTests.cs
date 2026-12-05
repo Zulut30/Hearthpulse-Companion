@@ -346,7 +346,10 @@ public sealed class PageRowsPanelAvaloniaTests
             Assert.False(sections.IsVisible);
             Assert.Empty(MulliganCards(card));
             Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == model.SelectedArchetypeTitle && t.IsEffectivelyVisible);
-            var place = (list.TranslatePoint(default, view)!.Value, list.Bounds.Width);
+            // Where the list stands in the meta view: the page's head above it may still grow once My stats are first
+            // worked out (the dark headline tiles keep their room on this tab, TASK-2026-12-05-main-window-banner)
+            var meta = list.FindAncestorOfType<Hearthpulse.UI.Main.Meta.ConstructedMetaView>()!;
+            var place = (list.TranslatePoint(default, meta)!.Value, list.Bounds.Width);
 
             // The dispatcher idle: the sections of the chosen archetype are there, and the list stands where it stood.
             Settle(window);
@@ -354,7 +357,7 @@ public sealed class PageRowsPanelAvaloniaTests
             Assert.True(sections.IsEffectivelyVisible);
             Assert.Equal(model.Mulligan.Select(m => m.CardId), MulliganCards(card));
             Assert.Equal(["CARD_" + model.SelectedArchetype!.Id], MulliganCards(card));
-            Assert.Equal(place, (list.TranslatePoint(default, view)!.Value, list.Bounds.Width));
+            Assert.Equal(place, (list.TranslatePoint(default, meta)!.Value, list.Bounds.Width));
 
             // The tier's letter is in the tier's colour; on the chosen row it takes the text colour (the tier colours are
             // too close to the selected plate), as the archetype's name beside it.

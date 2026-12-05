@@ -34,7 +34,9 @@ public sealed class PageBannerWindowTests
                 Idle();
             }
 
-            var banners = Visuals(window).OfType<PageBanner>().ToList();
+            // Every banner of the window, drawn or not: the match, deck and card pages stand in collapsed pages, out of
+            // the visual tree until shown but in the logical one, and joined to the content grid all the same
+            var banners = Tree(window).OfType<PageBanner>().ToList();
             Assert.True(banners.Count >= 10, $"{banners.Count} banners");
             model.BackgroundIntensity = 0.4;
             Assert.All(banners, b => Assert.Equal(model.BackgroundIntensity, PageBanner.GetHeroStrength(b)));
@@ -136,6 +138,36 @@ public sealed class PageBannerWindowTests
 
         Walk(UIElementAutomationPeer.CreatePeerForElement(page));
         return names;
+    }
+
+    /// <summary>Everything under <paramref name="root"/> in the visual tree and in the logical one, once each.</summary>
+    private static HashSet<DependencyObject> Tree(DependencyObject root)
+    {
+        var seen = new HashSet<DependencyObject>();
+        var stack = new Stack<DependencyObject>([root]);
+        while (stack.TryPop(out var node))
+        {
+            if (!seen.Add(node))
+            {
+                continue;
+            }
+
+            foreach (var child in LogicalTreeHelper.GetChildren(node).OfType<DependencyObject>())
+            {
+                stack.Push(child);
+            }
+
+            if (node is Visual)
+            {
+                for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                {
+                    stack.Push(VisualTreeHelper.GetChild(node, i));
+                }
+            }
+        }
+
+        seen.Remove(root);
+        return seen;
     }
 
     private static IEnumerable<DependencyObject> Visuals(DependencyObject root)

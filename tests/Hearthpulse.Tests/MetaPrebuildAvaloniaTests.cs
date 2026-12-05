@@ -90,7 +90,7 @@ public sealed class MetaPrebuildAvaloniaTests
         PageRowsPanelAvaloniaTests.Settle(window);
         Assert.True(meta.IsEffectivelyVisible);
         Assert.Equal(segments, Segments(meta));
-        Assert.Equal(11, list.GetRealizedContainers().Count());
+        AllRowsBuilt(list);
         Assert.True(meta.Bounds.Height > 300);
     });
 
@@ -111,7 +111,7 @@ public sealed class MetaPrebuildAvaloniaTests
         Assert.True(double.IsNaN(meta.Height));
         Assert.NotEqual(Avalonia.Input.KeyboardNavigationMode.None, Avalonia.Input.KeyboardNavigation.GetTabNavigation(meta));
         Assert.All(Parts, name => Assert.True(Named<Control>(meta, name).Bounds.Height > 0, name));
-        Assert.Equal(11, Named<ItemsControl>(meta, "MetaTierList").GetRealizedContainers().Count());
+        AllRowsBuilt(Named<ItemsControl>(meta, "MetaTierList"));
     });
 
     [Fact]
@@ -191,7 +191,7 @@ public sealed class MetaPrebuildAvaloniaTests
         // The click: the rows of the stats, the chosen archetype in the side card, the same fixed segments.
         view.ShowConstructedTab("Tiers");
         PageRowsPanelAvaloniaTests.Settle(window);
-        Assert.Equal(11, list.GetRealizedContainers().Count());
+        AllRowsBuilt(list);
         Assert.Equal(fixedBars, bars.SelectMany(name => Segments(Named<Control>(meta, name))));
         Assert.True(Segments(Named<Control>(meta, "FilterClasses")).Count >= 7, "a segment per class of the stats");
         Assert.Contains(Named<Control>(meta, "ArchetypeCard").GetVisualDescendants().OfType<TextBlock>(), t => t.Text == model.SelectedArchetype!.Name && t.IsEffectivelyVisible);
@@ -210,8 +210,10 @@ public sealed class MetaPrebuildAvaloniaTests
         view.ShowConstructedTab("Tiers");
         PageRowsPanelAvaloniaTests.Settle(window);
         var meta = view.GetVisualDescendants().OfType<ConstructedMetaView>().Single();
-        var rows = Named<ItemsControl>(meta, listName).GetVisualDescendants().OfType<Button>().Where(b => b.DataContext is MetaArchetypeRow).ToList();
-        Assert.Equal(7, rows.Count);
+        var shown = Named<ItemsControl>(meta, listName);
+        var rows = shown.GetVisualDescendants().OfType<Button>().Where(b => b.DataContext is MetaArchetypeRow).ToList();
+        InView(shown);
+        Assert.Equal(shown.Items.OfType<MetaArchetypeRow>().Count(), rows.Count);
         var first = (MetaArchetypeRow)rows[0].DataContext!;
         Assert.Same(first, model.SelectedArchetype);
         Assert.Contains("selected", rows[0].Classes);
@@ -242,6 +244,23 @@ public sealed class MetaPrebuildAvaloniaTests
         Assert.Contains(Named<Control>(meta, "ArchetypeCard").GetVisualDescendants().OfType<TextBlock>(), t => t.Text == fifth.Name && t.IsEffectivelyVisible);
     });
 
+    /// <summary>
+    /// The scene's whole list stands in the page's viewport (the window is tall enough for the page's banner, its
+    /// headline tiles' room and the tabs above it), so every row is built: one per item.
+    /// </summary>
+    private static void AllRowsBuilt(ItemsControl list)
+    {
+        InView(list);
+        Assert.Equal(list.ItemCount, list.GetRealizedContainers().Count());
+    }
+
+    private static void InView(ItemsControl list)
+    {
+        var page = list.FindAncestorOfType<ScrollViewer>()!;
+        var bottom = list.TranslatePoint(new Point(0, list.Bounds.Height), page)!.Value.Y;
+        Assert.True(bottom <= page.Viewport.Height + 0.5, $"the list ends at {bottom}, the page shows {page.Viewport.Height}");
+    }
+
     /// <summary>The filter segments whose template is applied.</summary>
     private static List<RadioButton> Segments(Control meta) =>
         meta.GetVisualDescendants().OfType<RadioButton>().Where(r => r.Classes.Contains("segment") && r.GetVisualChildren().Any()).ToList();
@@ -255,7 +274,8 @@ public sealed class MetaPrebuildAvaloniaTests
         var db = TestDataFolder.Scratch("hp-meta-prebuild") + ".db";
         var model = new MainViewModel(new HistoryStore(db), PageRowsPanelAvaloniaTests.NoPool(), TestDataFolder.App);
         var view = new MainView { DataContext = model };
-        var window = new Window { Width = 1280, Height = 800 };
+        // Tall enough to show the whole scene's list under the page's banner (InView)
+        var window = new Window { Width = 1280, Height = 1200 };
         // The headless platform has no Inter: the app swaps UiFont at startup the same way (HearthpulseApp).
         window.Resources["UiFont"] = Avalonia.Media.FontFamily.Default;
         window.Content = view;
