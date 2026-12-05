@@ -22,7 +22,7 @@ public sealed record ShopBadge(double Left, int Copies, string Tribe, bool BestS
     /// <summary>Two copies: buying it makes a triple.</summary>
     public bool Triple => Copies >= 2;
 
-    /// <summary>The minion belongs to a strategy the player pinned: the pin mark, in the strategy colour.</summary>
+    /// <summary>The minion belongs to a strategy the player pinned, or is pinned in the Library: the pin mark, in the strategy colour.</summary>
     public bool Strategy { get; init; }
 
     /// <summary>A rule between the marks and the place: both are on the capsule.</summary>

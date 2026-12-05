@@ -6,7 +6,7 @@
              x:Class="Hearthpulse.UI.Overlay.BgHubPanel"
              x:DataType="o:OverlayViewModel">
     <!-- "bg-hub" (task 2026-12-04, after HSReplay): a strip flush with the screen's top edge, the turn and the tabs; a tab
-         drops its panel (at least 340 wide) under the strip and folds it again. The whole card takes the mouse. Same tree
+         drops its panel (at least 340 wide, the Timewarped panel's width; the strip's tabs fit in it) under the strip and folds it again. The whole card takes the mouse. Same tree
          as the WPF BgHubPanel.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
@@ -15,17 +15,18 @@
             </ResourceDictionary.MergedDictionaries>
 
             <!-- A tavern tier: its shield, bright with the accent line under it when on show (only one is), faded otherwise;
-                 "now" under the player's own tier; a tier the lobby lacks fainter still -->
+                 "yours" under the player's own tier in plain text, so the accent marks only the tier on show; a tier the
+                 lobby does not reach (7) fainter still, its minions browsable -->
             <DataTemplate x:Key="HubTierTemplate" x:DataType="o:TierButton">
                 <Button Classes="bare hubTier" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}" Classes.locked="{Binding Locked}"
                         Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).ShowHubTier}" CommandParameter="{Binding Tier}"
-                        IsEnabled="{Binding !Locked}" HorizontalAlignment="Stretch" Focusable="False" Cursor="Hand" AutomationProperties.Name="{Binding Name}"
-                        ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding Tip, Converter={StaticResource Truthy}}" ToolTip.ShowOnDisabled="True">
+                        HorizontalAlignment="Stretch" Focusable="False" Cursor="Hand" AutomationProperties.Name="{Binding Name}"
+                        ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding Tip, Converter={StaticResource Truthy}}">
                     <StackPanel Background="Transparent" Margin="0,0,0,2">
                         <o:BgIcon Name="Shield" Tier="{Binding Tier}" Size="32" HorizontalAlignment="Center" />
                         <Border Name="Underline" Width="28" Height="3" CornerRadius="1.5" Margin="0,4,0,0" />
                         <TextBlock Name="Now" Text="{i:Loc Overlay.BgHub.TierNow}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold"
-                                   Foreground="{StaticResource Accent}" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                   HorizontalAlignment="Center" Margin="0,2,0,0" />
                     </StackPanel>
                 </Button>
             </DataTemplate>
@@ -45,14 +46,21 @@
                 </Button>
             </DataTemplate>
 
-            <!-- A minion of the tier: round portrait and name; the whole card on hover -->
+            <!-- A minion of the tier: round portrait and name, the whole card on hover; its tier in the pinned group; the pin
+                 (outlined, filled in the strategies' pin colour once pinned) -->
             <DataTemplate x:Key="HubMinionTemplate" x:DataType="o:BrowserCard">
-                <Grid Height="36" ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Name}"
-                      c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Placement="Adjacent">
-                    <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource Surface3}" BorderBrush="{StaticResource OverlayBorder}" BorderThickness="1"
-                            i:CardArt.Portrait="{Binding CardId}" />
-                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}"
-                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0" />
+                <Grid Height="36" ColumnDefinitions="*,Auto,Auto" Background="Transparent">
+                    <Grid ColumnDefinitions="Auto,*" Background="Transparent" AutomationProperties.Name="{Binding Name}"
+                          c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Placement="Adjacent">
+                        <Border Width="32" Height="32" CornerRadius="16" Background="{StaticResource Surface3}" BorderBrush="{StaticResource OverlayBorder}" BorderThickness="1"
+                                i:CardArt.Portrait="{Binding CardId}" />
+                        <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}"
+                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="8,0" />
+                    </Grid>
+                    <o:BgIcon Grid.Column="1" Tier="{Binding Tier}" Size="20" Margin="0,0,2,0" VerticalAlignment="Center" IsVisible="{Binding ShowsTier}" />
+                    <Button Grid.Column="2" Classes="icon hubPin" Classes.pinned="{Binding Pinned}" Width="28" Height="28" Content="{Binding PinGlyph}" VerticalAlignment="Center"
+                            Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).ToggleMinionPin}" CommandParameter="{Binding CardId}"
+                            ToolTip.Tip="{Binding PinTip}" AutomationProperties.Name="{Binding PinTip}" Focusable="False" IsVisible="{Binding CanPin}" />
                 </Grid>
             </DataTemplate>
 
@@ -71,8 +79,8 @@
                 <ControlTemplate>
                     <Panel Background="Transparent" Height="40">
                         <TextBlock Name="Label" Text="{TemplateBinding Content}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold"
-                                   Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0" />
-                        <Border Name="Line" Height="2" VerticalAlignment="Bottom" Margin="8,0" CornerRadius="1" />
+                                   Foreground="{StaticResource Muted}" VerticalAlignment="Center" Margin="8,0" />
+                        <Border Name="Line" Height="2" VerticalAlignment="Bottom" Margin="4,0" CornerRadius="1" />
                     </Panel>
                 </ControlTemplate>
             </Setter>
@@ -95,9 +103,13 @@
         </Style>
         <Style Selector="Button.hubTier TextBlock#Now">
             <Setter Property="Opacity" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
         </Style>
         <Style Selector="Button.hubTier.current TextBlock#Now">
             <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="Button.hubTier.locked o|BgIcon#Shield">
+            <Setter Property="Opacity" Value="0.25" />
         </Style>
         <Style Selector="Button.hubTier.selected o|BgIcon#Shield">
             <Setter Property="Opacity" Value="1" />
@@ -105,8 +117,11 @@
         <Style Selector="Button.hubTier.selected Border#Underline">
             <Setter Property="Background" Value="{StaticResource Accent}" />
         </Style>
-        <Style Selector="Button.hubTier.locked o|BgIcon#Shield">
-            <Setter Property="Opacity" Value="0.25" />
+        <Style Selector="Button.hubTier.selected TextBlock#Now">
+            <Setter Property="Foreground" Value="{StaticResource Text}" />
+        </Style>
+        <Style Selector="Button.icon.hubPin.pinned, Button.icon.hubPin.pinned:pointerover">
+            <Setter Property="Foreground" Value="{StaticResource Info}" />
         </Style>
 
         <Style Selector="Button.hubTribe Border#Chip">
@@ -141,7 +156,7 @@
                     <ToggleButton Name="TimewarpTab" Classes="hubTab" Content="{i:Loc Overlay.BgHub.Tab.Timewarp}" IsChecked="{Binding HubOnTimewarp, Mode=TwoWay}"
                                   AutomationProperties.Name="{i:Loc Overlay.BgHub.Tab.Timewarp}" IsVisible="{Binding ShowTimewarpPool}" />
                 </StackPanel>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,8,0" Background="Transparent" ToolTip.Tip="{i:Loc Overlay.Bar.TurnTip}">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,4,0" Background="Transparent" ToolTip.Tip="{i:Loc Overlay.Bar.TurnTip}">
                     <TextBlock Text="{i:Loc Overlay.Bar.Turn}" Classes="headerNote" VerticalAlignment="Center" Margin="0,0,4,0" />
                     <TextBlock Classes="tnum" Text="{Binding Turn}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
                                Foreground="{StaticResource Text}" VerticalAlignment="Center" />
@@ -172,6 +187,8 @@
                                         <StackPanel Margin="0,0,0,8">
                                             <Border Background="{StaticResource Surface2}" CornerRadius="4" Padding="8,4" Margin="0,0,0,4">
                                                 <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="&#xF0403;" Classes="icon" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Info}"
+                                                               Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding Pinned}" />
                                                     <o:BgIcon Tribe="{Binding Tribe}" Size="20" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasTribe}" />
                                                     <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource Text}"
                                                                VerticalAlignment="Center" />

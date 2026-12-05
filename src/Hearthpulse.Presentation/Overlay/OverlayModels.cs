@@ -16,8 +16,8 @@ public sealed record PlayedTile(string CardId, string Name, int Cost, string Cou
 
 /// <summary>
 /// A tavern tier tab of the minion pool (the hub "bg-hub" on its Library tab): <see cref="IsSelected"/> is the tier on show (filled),
-/// <see cref="IsCurrent"/> the player's own (a ring while another tier shows), <see cref="Locked"/> a tier this lobby
-/// does not have.
+/// <see cref="IsCurrent"/> the player's own ("yours" under it), <see cref="Locked"/> a tier this lobby does not reach (tier 7
+/// without it): faded, its minions still browsable.
 /// </summary>
 public sealed record TierButton(int Tier, bool IsCurrent, bool IsSelected, bool Locked) : IImmutableView
 {
@@ -80,10 +80,32 @@ public sealed record BrowserGroup(string Title, IReadOnlyList<BrowserCard> Cards
     public string Tribe { get; init; } = string.Empty;
 
     public bool HasTribe => Tribe.Length > 0;
+
+    /// <summary>The player's pinned minions, on top of the list whatever the tier: the band carries the pin glyph.</summary>
+    public bool Pinned { get; init; }
 }
 
-/// <summary>A minion or tavern spell of the Library: name and card id only (the card shows on hover).</summary>
-public sealed record BrowserCard(string CardId, string Name) : IImmutableView;
+/// <summary>A minion or tavern spell of the Library: name and card id (the card shows on hover), and a minion's pin.</summary>
+public sealed record BrowserCard(string CardId, string Name) : IImmutableView
+{
+    /// <summary>A minion, which has a pin button; tavern spells have none.</summary>
+    public bool CanPin { get; init; }
+
+    /// <summary>The player pinned it: listed on top of the Library and marked in the tavern.</summary>
+    public bool Pinned { get; init; }
+
+    /// <summary>Its tavern tier, shown in the pinned group (which mixes tiers); 0 elsewhere.</summary>
+    public int Tier { get; init; }
+
+    /// <summary><see cref="Tier"/> is shown.</summary>
+    public bool ShowsTier => Tier > 0;
+
+    /// <summary>"Pin" or "Unpin" with its name: the pin button's tooltip and automation name.</summary>
+    public string PinTip { get; init; } = string.Empty;
+
+    /// <summary>The pin button's glyph: filled when pinned, outlined otherwise (the strategies' pin).</summary>
+    public string PinGlyph => Pinned ? "\U000F0403" : "\U000F0931";
+}
 
 /// <summary>
 /// One minion of an opponent's last seen board in the leaderboard popup, drawn as the game draws it on the board

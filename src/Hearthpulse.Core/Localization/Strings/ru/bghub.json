@@ -2,9 +2,9 @@
   "Overlay.BgHub.Title": "Вкладки Полей сражений",
   "Overlay.BgHub.Tab.Library": "Библиотека",
   "Overlay.BgHub.Tab.Strategies": "Стратегии",
-  "Overlay.BgHub.Tab.Timewarp": "Хрономальные карты",
+  "Overlay.BgHub.Tab.Timewarp": "Хрономальные",
   "Overlay.BgHub.PickTier": "Выберите уровень таверны — покажем существ этого лобби",
-  "Overlay.BgHub.TierNow": "сейчас",
+  "Overlay.BgHub.TierNow": "ваш",
   "Overlay.BgHub.AllTribes": "Все",
   "Overlay.BgHub.Ratings": "Рейтинги лобби",
   "Overlay.BgHub.RatingsSource": "С публичной таблицы Blizzard, от 8000",
@@ -26,6 +26,6 @@
   "Overlay.BgHub.Change": "MMR",
   "Overlay.BgHub.NoGames": "Сыгранных игр пока нет",
   "Settings.Overlay.BgHub": "Вкладки Полей сражений сверху",
-  "Settings.Overlay.BgHubTip": "У верхнего края справа: ход и вкладки «Библиотека» (существа этого лобби по уровням таверны), «Стратегии» и «Хрономальные карты». Вкладка раскрывает свою панель, повторный щелчок её сворачивает.",
+  "Settings.Overlay.BgHubTip": "У верхнего края справа: ход и вкладки «Библиотека» (существа этого лобби по уровням таверны), «Стратегии» и «Хрономальные». Вкладка раскрывает свою панель, повторный щелчок её сворачивает.",
   "Main.Live.Panel.BgHub": "Вкладки Полей сражений"
 }
