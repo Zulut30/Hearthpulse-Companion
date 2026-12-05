@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -24,7 +26,7 @@ public sealed class PageBannerWpfTests
     [Fact]
     public void Wpf_banner_takes_the_window_hero_and_keeps_its_text_off_the_art() => OnSta(() =>
     {
-        foreach (var width in new[] { 1418.0, 928.0, 708.0, 500.0 })
+        foreach (var width in new[] { 1418.0, 928.0, 708.0, 640.0, 639.0, 500.0 })
         {
             var hero = Hero();
             var (host, banner, actions) = Banner();
@@ -39,6 +41,11 @@ public sealed class PageBannerWpfTests
             Assert.Equal(Part<Border>(banner, "PART_Plate").CornerRadius.TopLeft - 1, RoundClip.GetRadius(Part<Grid>(banner, "PART_Layers")));
             Assert.Equal(0.25, Assert.Single(box.Children.Cast<UIElement>()).Opacity);
             Assert.Contains(hero, new[] { CardArt.GetSplash(Part<Border>(banner, "PART_ArtA")), CardArt.GetSplash(Part<Border>(banner, "PART_ArtB")) });
+
+            // The brightness slider moves while the banner is shown: the art follows.
+            PageBanner.SetHeroStrength(host, 0.5);
+            Layout(host, width);
+            Assert.Equal(0.5, Assert.Single(box.Children.Cast<UIElement>()).Opacity);
 
             var narrow = width < PageBanner.NarrowWidth;
             Assert.Equal(narrow, banner.IsNarrow);
@@ -62,6 +69,50 @@ public sealed class PageBannerWpfTests
             Assert.Equal(Visibility.Collapsed, art.Visibility);
             Assert.Equal(height, banner.ActualHeight, 1);
         }
+    });
+
+    /// <summary>
+    /// The banner is the page's level 1 heading for UI Automation, named by its title and in the control view (the title
+    /// drawn in its template is no control element).
+    /// </summary>
+    [Fact]
+    public void Wpf_banner_is_the_page_heading_for_ui_automation() => OnSta(() =>
+    {
+        var (host, banner, _) = Banner();
+        Layout(host, 928);
+        var peer = UIElementAutomationPeer.CreatePeerForElement(banner);
+        Assert.Equal(AutomationHeadingLevel.Level1, peer.GetHeadingLevel());
+        Assert.True(peer.IsControlElement());
+        Assert.Equal("Поля сражений", peer.GetName());
+    });
+
+    /// <summary>
+    /// The subtitle is a string (the muted line) or an element (shown as it is), and it can change after the template is
+    /// applied: string -> element -> none shows the matching part only.
+    /// </summary>
+    [Fact]
+    public void Wpf_banner_subtitle_shows_a_string_or_an_element_and_follows_changes() => OnSta(() =>
+    {
+        var (host, banner, _) = Banner();
+        Layout(host, 928);
+        var line = Part<TextBlock>(banner, "PART_Subtitle");
+        var content = Part<ContentPresenter>(banner, "PART_SubtitleContent");
+        Assert.Equal(Visibility.Visible, line.Visibility);
+        Assert.Equal("Ваши результаты и тир-листы", line.Text);
+        Assert.Equal(Visibility.Collapsed, content.Visibility);
+
+        var element = new TextBlock { Text = "Маг · 30 карт" };
+        banner.Subtitle = element;
+        Layout(host, 928);
+        Assert.Equal(Visibility.Collapsed, line.Visibility);
+        Assert.Equal(Visibility.Visible, content.Visibility);
+        Assert.Same(element, content.Content);
+        Assert.True(element.ActualWidth > 0);
+
+        banner.Subtitle = null;
+        Layout(host, 928);
+        Assert.Equal(Visibility.Collapsed, line.Visibility);
+        Assert.Equal(Visibility.Collapsed, content.Visibility);
     });
 
     private static (Grid Host, PageBanner Banner, Border Actions) Banner()

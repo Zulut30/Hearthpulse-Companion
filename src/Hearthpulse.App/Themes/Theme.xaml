@@ -126,6 +126,12 @@
     </LinearGradientBrush>
     <!-- A card's edge in the Border tone, no gold -->
     <SolidColorBrush x:Key="CardEdge" Color="{StaticResource BorderColor}" />
+    <!-- Popups (tooltips, drop-downs, menus) and the share pictures keep the gold rim lit on top: it is their only edge -->
+    <LinearGradientBrush x:Key="PopupEdge" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#A88146" Offset="0" />
+        <GradientStop Color="#765834" Offset="0.35" />
+        <GradientStop Color="#58412C" Offset="1" />
+    </LinearGradientBrush>
     <LinearGradientBrush x:Key="GhostFill" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#47321C" Offset="0" />
         <GradientStop Color="#34241A" Offset="1" />
@@ -1446,7 +1452,7 @@
                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0" IsHitTestVisible="False" />
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" VerticalOffset="4" AllowsTransparency="True"
                                Focusable="False" PopupAnimation="None">
-                            <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource CardEdge}" BorderThickness="1" CornerRadius="10" Padding="{StaticResource Space4}"
+                            <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource PopupEdge}" BorderThickness="1" CornerRadius="10" Padding="{StaticResource Space4}"
                                     MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                 <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto">
                                     <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
@@ -1517,7 +1523,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource CardEdge}" BorderThickness="1" CornerRadius="10" Padding="{StaticResource Space4}" MinWidth="160">
+                    <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource PopupEdge}" BorderThickness="1" CornerRadius="10" Padding="{StaticResource Space4}" MinWidth="160">
                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                     </Border>
                 </ControlTemplate>
@@ -1573,7 +1579,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToolTip">
-                    <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource CardEdge}" BorderThickness="1" CornerRadius="8" Padding="12,7">
+                    <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource PopupEdge}" BorderThickness="1" CornerRadius="8" Padding="12,7">
                         <!-- Plain-text tips wrap at a readable width (the Avalonia theme caps ToolTip at 320) -->
                         <ContentPresenter>
                             <ContentPresenter.Resources>

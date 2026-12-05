@@ -122,7 +122,7 @@
                                             <TextBlock x:Name="PART_Glyph" Text="{TemplateBinding Glyph}" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeDisplay}"
                                                        Foreground="{StaticResource Accent}" Margin="0,0,12,0" VerticalAlignment="Top" />
                                             <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" Style="{StaticResource Display}" Foreground="{StaticResource Text}"
-                                                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+                                                       TextWrapping="Wrap" />
                                         </DockPanel>
                                         <TextBlock x:Name="PART_Subtitle" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLead}" TextWrapping="Wrap" Margin="0,4,0,0" />
                                         <ContentPresenter x:Name="PART_SubtitleContent" Content="{x:Null}" Margin="0,4,0,0" />
