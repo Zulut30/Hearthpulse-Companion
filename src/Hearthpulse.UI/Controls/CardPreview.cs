@@ -1,8 +1,11 @@
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hearthpulse.Core;
@@ -41,8 +44,20 @@ public static class CardPreview
     public static readonly AttachedProperty<bool> ShowRelatedProperty =
         AvaloniaProperty.RegisterAttached<Control, bool>("ShowRelated", typeof(CardPreview), defaultValue: true);
 
+    /// <summary>
+    /// The card rises out of the control (<see cref="CardPreviewLayout.RiseFrom"/>) over <see cref="Motion.Enter"/>, and
+    /// on a move to the next control the old card leaves toward its own control over <see cref="Motion.Fast"/> while the
+    /// new one rises: the Battlegrounds tokens of the match page. Off: the preview behaves as before.
+    /// </summary>
+    public static readonly AttachedProperty<bool> RiseProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("Rise", typeof(CardPreview));
+
     /// <summary>Related cards of a previewed card id; set once by the host, null = no related block.</summary>
     public static Func<string, IReadOnlyList<MatchListRow>>? Related { get; set; }
+
+    public static bool GetRise(Control c) => c.GetValue(RiseProperty);
+
+    public static void SetRise(Control c, bool value) => c.SetValue(RiseProperty, value);
 
     public static bool GetShowRelated(Control c) => c.GetValue(ShowRelatedProperty);
 
@@ -133,6 +148,23 @@ public sealed class CardPreviewHost : Canvas
     /// <summary>The show or hide fade running on the preview, if any.</summary>
     private CancellationTokenSource? _fade;
 
+    /// <summary>The big card's rise: its scale about its centre, then its shift.</summary>
+    private readonly ScaleTransform _frameScale = new();
+    private readonly TranslateTransform _frameShift = new();
+
+    /// <summary>The card that leaves while the next one rises (<see cref="CardPreview.RiseProperty"/>), under the big card.</summary>
+    private readonly Image _leaving;
+    private readonly ScaleTransform _leavingScale = new();
+    private readonly TranslateTransform _leavingShift = new();
+
+    /// <summary>The rise and the leave running, if any.</summary>
+    private CancellationTokenSource? _rise;
+    private CancellationTokenSource? _leave;
+
+    /// <summary>The control the card on screen belongs to, and where it was when the card was placed.</summary>
+    private Control? _shown;
+    private PreviewRect _anchor;
+
     public CardPreviewHost()
     {
         IsHitTestVisible = false;
@@ -147,7 +179,11 @@ public sealed class CardPreviewHost : Canvas
         {
             Width = CardPreviewLayout.BattlegroundsCardWidth, Height = CardPreviewLayout.BattlegroundsCardHeight, Stretch = Stretch.Uniform, IsVisible = false,
         };
-        _frame = new StackPanel { Width = CardWidth, IsVisible = false };
+        _frame = new StackPanel
+        {
+            Width = CardWidth, IsVisible = false, RenderTransformOrigin = RelativePoint.Center,
+            RenderTransform = new TransformGroup { Children = { _frameScale, _frameShift } },
+        };
         _frame.Children.Add(_captionPlate);
         _frame.Children.Add(_image);
         _frame.Children.Add(_bgImage);
@@ -171,6 +207,14 @@ public sealed class CardPreviewHost : Canvas
         _related.Children.Add(_relatedPlate);
         _related.Children.Add(_relatedGrid);
         Children.Add(_related);
+
+        // Added last so the frame stays the first child; drawn below the big card.
+        _leaving = new Image
+        {
+            Stretch = Stretch.Uniform, IsVisible = false, ZIndex = -1, RenderTransformOrigin = RelativePoint.Center,
+            RenderTransform = new TransformGroup { Children = { _leavingScale, _leavingShift } },
+        };
+        Children.Add(_leaving);
 
         // A short grace period: the pointer crossing the gap between two rows must not close and reopen the preview.
         _hide = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(140) };
@@ -262,6 +306,13 @@ public sealed class CardPreviewHost : Canvas
     {
         Waiting = false;
         var swap = _frame.IsVisible;
+        // The same control again (the pointer back within the grace period) keeps its card as it is.
+        var rise = CardPreview.GetRise(control) && CardArt.Moves(this) && !(swap && ReferenceEquals(_shown, control));
+        if (rise && swap)
+        {
+            Leave();
+        }
+
         var cardId = CardPreview.GetCardId(control);
         var caption = CardPreview.GetCaption(control);
         _caption.Text = caption ?? string.Empty;
@@ -275,13 +326,173 @@ public sealed class CardPreviewHost : Canvas
         _frame.IsVisible = true;
         ShowRelated(battlegrounds || string.IsNullOrEmpty(cardId) || !CardPreview.GetShowRelated(control) ? null : cardId);
         Place(control);
-        // From row to row (or back while it fades out) the card swaps in place at full strength; a new preview fades in.
+        var again = ReferenceEquals(_shown, control);
+        _shown = control;
         StopFade();
+        if (rise)
+        {
+            Rise();
+            return;
+        }
+
+        if (!(again && CardPreview.GetRise(control)))
+        {
+            Rest();
+        }
+
+        // From row to row (or back while it fades out) the card swaps in place at full strength; a new preview fades in.
         if (!swap && CardArt.Moves(this))
         {
+            // A card still leaving would vanish and come back with the whole preview's fade.
+            StopLeaving();
             Fade(0, 1);
         }
     }
+
+    /// <summary>The rise of the card on screen, the leave of the leaving one (null: the card came without a rise, no card leaves).</summary>
+    internal RiseRun? LastRise { get; private set; }
+
+    /// <inheritdoc cref="LastRise"/>
+    internal RiseRun? LastLeave { get; private set; }
+
+    /// <summary>How many rises have started.</summary>
+    internal int Rises { get; private set; }
+
+    /// <summary>True while the big card rises.</summary>
+    internal bool Rising => _rise is not null;
+
+    /// <summary>The leaving card's art while it leaves (null when no card leaves).</summary>
+    internal IImage? CardLeaving => _leaving.IsVisible ? _leaving.Source : null;
+
+    /// <summary>
+    /// The placed card rises: from <see cref="CardPreviewLayout.RiseFrom"/> toward its control (scale 0.86, shifted,
+    /// transparent) to its place over <see cref="Motion.Enter"/>, eased out like every entrance.
+    /// </summary>
+    private void Rise()
+    {
+        Rest();
+        var size = _frame.DesiredSize;
+        var (x, y, scale) = CardPreviewLayout.RiseFrom(_anchor, new PreviewRect(GetLeft(_frame), GetTop(_frame), size.Width, size.Height));
+        var run = new RiseRun(new RisePose(x, y, scale, 0), RisePose.Rest, Motion.Enter);
+        LastRise = run;
+        Rises++;
+        var cancel = _rise = new CancellationTokenSource();
+        EndRunAsync(
+            Animate(_frame, run, new QuinticEaseOut(), cancel.Token),
+            cancel,
+            () => _rise = null).Forget("Card preview rise");
+    }
+
+    /// <summary>
+    /// The card on screen leaves from where its motion stands now toward its own control (scale 0.86, transparent) over
+    /// <see cref="Motion.Fast"/>, on the layer under the big card. A card still leaving gives the layer up at once, so no
+    /// more than two cards are ever on screen.
+    /// </summary>
+    private void Leave()
+    {
+        var image = _bgImage.IsVisible ? _bgImage : _image;
+        if (CardShown is not { } art)
+        {
+            return;
+        }
+
+        // From where it stands, the whole preview's fade included (it may be fading out from a control without a rise).
+        var start = new RisePose(_frameShift.X, _frameShift.Y, _frameScale.ScaleX, _frame.Opacity * Opacity);
+        StopLeaving();
+        var top = GetTop(_frame) + (_captionPlate.IsVisible ? _captionPlate.Bounds.Height : 0);
+        var box = new PreviewRect(GetLeft(_frame), top, image.Width, image.Height);
+        var (x, y, scale) = CardPreviewLayout.RiseFrom(_anchor, box);
+        var run = new RiseRun(start, new RisePose(x, y, scale, 0), Motion.Fast);
+        LastLeave = run;
+        _leaving.Source = art;
+        _leaving.Width = box.Width;
+        _leaving.Height = box.Height;
+        SetLeft(_leaving, box.X);
+        SetTop(_leaving, box.Y);
+        _leaving.IsVisible = true;
+        var cancel = _leave = new CancellationTokenSource();
+        EndRunAsync(
+            Animate(_leaving, run, new CubicEaseOut(), cancel.Token),
+            cancel,
+            StopLeaving).Forget("Card preview leave");
+    }
+
+    /// <summary>
+    /// Moves <paramref name="layer"/> (opacity, and the scale and shift of its render transform) as <paramref name="run"/>
+    /// says; the end values are set under the motion, so they stay once it is over or cancelled.
+    /// </summary>
+    private static Task Animate(Visual layer, RiseRun run, Easing easing, CancellationToken cancel)
+    {
+        var (from, to) = (run.From, run.To);
+        var group = (TransformGroup)layer.RenderTransform!;
+        var (scale, shift) = ((ScaleTransform)group.Children[0], (TranslateTransform)group.Children[1]);
+        (scale.ScaleX, scale.ScaleY, shift.X, shift.Y, layer.Opacity) = (to.Scale, to.Scale, to.X, to.Y, to.Opacity);
+        return new Animation
+        {
+            Duration = run.Duration,
+            Easing = easing,
+            Children =
+            {
+                Frame(0, from),
+                Frame(1, to),
+            },
+        }.RunAsync(layer, cancel);
+
+        static KeyFrame Frame(double cue, RisePose at) => new()
+        {
+            Cue = new Cue(cue),
+            Setters =
+            {
+                new Setter(ScaleTransform.ScaleXProperty, at.Scale),
+                new Setter(ScaleTransform.ScaleYProperty, at.Scale),
+                new Setter(TranslateTransform.XProperty, at.X),
+                new Setter(TranslateTransform.YProperty, at.Y),
+                new Setter(Visual.OpacityProperty, at.Opacity),
+            },
+        };
+    }
+
+    /// <summary>A rise or a leave ended or was cut short (tests wait for it).</summary>
+    internal event EventHandler? MotionEnded;
+
+    private async Task EndRunAsync(Task run, CancellationTokenSource cancel, Action done)
+    {
+        await run;
+        if (!cancel.IsCancellationRequested)
+        {
+            done();
+        }
+
+        cancel.Dispose();
+        MotionEnded?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The big card at rest: no rise on it, whole, in its place.</summary>
+    private void Rest()
+    {
+        Cancel(ref _rise);
+        Still(_frame, _frameScale, _frameShift, 1);
+        LastRise = null;
+    }
+
+    /// <summary>The leaving card gone.</summary>
+    private void StopLeaving()
+    {
+        Cancel(ref _leave);
+        Still(_leaving, _leavingScale, _leavingShift, 0);
+        _leaving.IsVisible = false;
+        _leaving.Source = null;
+        LastLeave = null;
+    }
+
+    private static void Cancel(ref CancellationTokenSource? run)
+    {
+        run?.Cancel();
+        run = null;
+    }
+
+    private static void Still(Visual layer, ScaleTransform scale, TranslateTransform shift, double opacity) =>
+        (scale.ScaleX, scale.ScaleY, shift.X, shift.Y, layer.Opacity) = (1, 1, 0, 0, opacity);
 
     /// <summary>True while the preview fades in or out.</summary>
     internal bool Fading => _fade is not null;
@@ -386,18 +597,28 @@ public sealed class CardPreviewHost : Canvas
     /// <summary>Hides the preview now (the overlay went click-through or was hidden).</summary>
     public void Hide()
     {
+        HideCard();
+        StopLeaving();
+    }
+
+    /// <summary>The big card and its related cards gone at once; a card already leaving finishes its leave.</summary>
+    private void HideCard()
+    {
         _hide.Stop();
         _turn++;
         _target = null;
+        _shown = null;
         Waiting = false;
         _frame.IsVisible = false;
         _related.IsVisible = false;
         StopFade();
+        Rest();
     }
 
     /// <summary>
     /// The pointer left the rows for good (after the grace period): the preview fades out over <see cref="Motion.Fast"/>,
-    /// or goes at once with motion off. It takes no clicks, and a hover meanwhile takes it back at once.
+    /// or goes at once with motion off; a risen card leaves toward its control as on a move to the next one. It takes no
+    /// clicks, and a hover meanwhile takes it back at once.
     /// </summary>
     private void HideAfterGrace()
     {
@@ -405,6 +626,13 @@ public sealed class CardPreviewHost : Canvas
         if (!_frame.IsVisible || !CardArt.Moves(this))
         {
             Hide();
+            return;
+        }
+
+        if (_shown is { } shown && CardPreview.GetRise(shown))
+        {
+            Leave();
+            HideCard();
             return;
         }
 
@@ -448,6 +676,7 @@ public sealed class CardPreviewHost : Canvas
         _frame.Measure(Size.Infinity);
         var size = _frame.DesiredSize;
         var row = Box(new Rect(control.Bounds.Size).TransformToAABB(toHost));
+        _anchor = row;
         Visual? panel = null;
         var (left, top) = CardPreviewLayout.Place(CardPreview.GetPlacement(control), row, size.Width, size.Height, Bounds.Width, Bounds.Height,
             () => BoundsIn(panel ??= PanelOf(control, surface)) ?? row,
