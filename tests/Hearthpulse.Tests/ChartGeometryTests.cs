@@ -127,7 +127,20 @@ public sealed class ChartGeometryTests
     public void A_percentage_axis_keeps_to_zero_and_a_hundred()
     {
         Assert.Equal([0, 50, 100], ChartGeometry.GridValues(0, 100, ChartAxis.Percent));
-        Assert.Equal([95, 100], ChartGeometry.GridValues(100, 100, ChartAxis.Percent));
+
+        // A flat win rate, or one that hardly moves, spans 10 points inside 0..100: three lines, never "0 % / 1 %".
+        Assert.Equal([90, 95, 100], ChartGeometry.GridValues(100, 100, ChartAxis.Percent));
+        Assert.Equal([0, 5, 10], ChartGeometry.GridValues(0, 0, ChartAxis.Percent));
+        Assert.Equal([0, 5, 10], ChartGeometry.GridValues(0, 1, ChartAxis.Percent));
+        Assert.Equal([45, 50, 55], ChartGeometry.GridValues(50, 50, ChartAxis.Percent));
+        Assert.Equal([90, 95, 100], ChartGeometry.GridValues(97, 100, ChartAxis.Percent));
+        Assert.All(new[] { (0.0, 0.0), (100.0, 100.0), (0.0, 1.0), (33.0, 34.0), (12.5, 87.5) }, r =>
+            Assert.InRange(ChartGeometry.GridValues(r.Item1, r.Item2, ChartAxis.Percent).Count, 3, 5));
+
+        // The plot of a deck that lost its first games: lines at 0, 5 and 10 %, the points on the 0 % line.
+        var lost = ChartGeometry.Line(Values(0, 0, 0), 400, 200, Width, ChartAxis.Percent);
+        Assert.Equal([0, 5, 10], lost.Grid.Select(g => g.Value));
+        Assert.All(lost.At, p => Assert.Equal(lost.Grid[0].Y, p.Y, 9));
     }
 
     [Fact]

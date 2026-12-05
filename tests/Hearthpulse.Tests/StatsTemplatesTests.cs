@@ -24,11 +24,13 @@ public sealed class StatsTemplatesTests
     private const string AvaloniaStyles = "src/Hearthpulse.UI/Main/Stats/StatsStyles.axaml";
 
     [Theory]
-    [InlineData(WpfResources)]
-    [InlineData(AvaloniaResources)]
-    public void A_kpi_tile_is_the_banner_tile_with_no_rule_under_its_label(string file)
+    [InlineData(WpfResources, "StatsTile")]
+    [InlineData(AvaloniaResources, "StatsTile")]
+    [InlineData("src/Hearthpulse.App/Main/Cards/CardPageView.xaml", "CardTile")]
+    [InlineData("src/Hearthpulse.UI/Main/Cards/CardPageView.axaml", "CardTile")]
+    public void A_kpi_tile_is_the_banner_tile_with_no_rule_under_its_label(string file, string key)
     {
-        var tile = Keyed(Load(file), "StatsTile");
+        var tile = Keyed(Load(file), key);
         var plate = tile.Elements().Single(e => e.Name.LocalName == "Border");
         Assert.True((string?)plate.Attribute("Style") == "{DynamicResource KpiTile}" || (string?)plate.Attribute("Classes") == "kpiTile",
             $"{file}: the tile is {plate}");
@@ -36,6 +38,24 @@ public sealed class StatsTemplatesTests
         // No 2-px gold rule, no gold at all, inside the tile.
         Assert.DoesNotContain(tile.Descendants(), e => (string?)e.Attribute("Height") == "2");
         Assert.DoesNotContain("AccentLine", tile.ToString(), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The charts that draw round grid lines say so in their markup: the MMR chart a number, the deck's win rate a
+    /// percentage; the rank chart keeps its league labels (no Axis). Without it the MMR chart falls back to min/max guides.
+    /// </summary>
+    [Theory]
+    [InlineData("src/Hearthpulse.App/Main/Stats/BattlegroundsStatsView.xaml", "RatingChart", "Number")]
+    [InlineData("src/Hearthpulse.UI/Main/Stats/BattlegroundsStatsView.axaml", "RatingChart", "Number")]
+    [InlineData("src/Hearthpulse.App/Main/Decks/DeckDetailsView.xaml", "WinRateChart", "Percent")]
+    [InlineData("src/Hearthpulse.UI/Main/Decks/DeckDetailsView.axaml", "WinRateChart", "Percent")]
+    [InlineData("src/Hearthpulse.App/Main/Stats/ConstructedStatsView.xaml", "RankChart", null)]
+    [InlineData("src/Hearthpulse.UI/Main/Stats/ConstructedStatsView.axaml", "RankChart", null)]
+    public void Each_line_chart_names_its_axis(string file, string chart, string? axis)
+    {
+        var charts = Load(file).Descendants().Where(e => e.Name.LocalName == "StatsLineChart").ToList();
+        var named = Assert.Single(charts, e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == chart));
+        Assert.Equal(axis, (string?)named.Attribute("Axis"));
     }
 
     [Theory]

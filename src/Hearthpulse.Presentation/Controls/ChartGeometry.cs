@@ -70,6 +70,9 @@ internal static class ChartGeometry
     /// <summary>Free room between two game numbers under the x axis.</summary>
     public const double TickGap = 16;
 
+    /// <summary>The narrowest span of a percentage axis, in points.</summary>
+    private const double PercentSpan = 10;
+
     /// <summary>Room a numeric axis keeps beyond its outermost value or grid line, as a share of the span.</summary>
     private const double GridPad = 0.06;
 
@@ -96,11 +99,17 @@ internal static class ChartGeometry
     /// step is the smallest of 1, 2 or 5 × 10ⁿ (at least 1) that is a third of the range or more, the lines are its multiples
     /// from the first at or over <paramref name="min"/> to the first at or over <paramref name="max"/>, and a step that gives
     /// fewer than 3 lines gets one smaller, more than 5 one larger. No range (one point, a flat line) counts as a tenth of
-    /// the value (at least 1) around it. A percentage keeps to 0..100.
+    /// the value (at least 1) around it. A percentage spans at least 10 points, kept inside 0..100: a win rate of 0 % or
+    /// 100 % gets 0/5/10 or 90/95/100, not a "1 %" line that makes a scale up.
     /// </summary>
     public static IReadOnlyList<double> GridValues(double min, double max, ChartAxis axis = ChartAxis.Number)
     {
-        if (max - min <= 0)
+        if (axis == ChartAxis.Percent && max - min < PercentSpan)
+        {
+            var centre = Math.Clamp((min + max) / 2, PercentSpan / 2, 100 - (PercentSpan / 2));
+            (min, max) = (centre - (PercentSpan / 2), centre + (PercentSpan / 2));
+        }
+        else if (max - min <= 0)
         {
             var range = Math.Max(1, Math.Abs(max) * 0.1);
             (min, max) = (max - (range / 2), max + (range / 2));
