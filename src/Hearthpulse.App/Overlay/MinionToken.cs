@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Hearthpulse.App.Infrastructure;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Battlegrounds;
@@ -153,7 +154,8 @@ public sealed class MinionToken : FrameworkElement
 
         if (art is not null && Face?.CardId == cardId)
         {
-            InvalidateVisual();
+            // Posted: art already on disk completes the task at once, inside the render pass that asked for it.
+            _ = Dispatcher.InvokeAsync(InvalidateVisual, DispatcherPriority.Background);
         }
     }
 

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
+using Avalonia.Threading;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
@@ -166,7 +167,8 @@ public sealed class MinionToken : Control
 
         if (art is not null && Face?.CardId == cardId)
         {
-            InvalidateVisual();
+            // Posted: art already on disk completes the task at once, inside the render pass that asked for it.
+            Dispatcher.UIThread.Post(InvalidateVisual, DispatcherPriority.Background);
         }
     }
 
