@@ -77,8 +77,9 @@ public sealed partial class LocBindingTests
             // The turn reads "Turn 9", the glyph is out of the control view; the third tab is "Хроно" in Russian, its full
             // name in the tooltip and to UI Automation (QA P2, Q5).
             Assert.Equal(russian ? "Ход 9" : "Turn 9", AutomationProperties.GetName(panel.FindControl<StackPanel>("TurnBlock")!));
-            Assert.All(panel.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "󰔟"),
-                t => Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(t)));
+            var glyphs = panel.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "\U000F051F").ToList();
+            Assert.NotEmpty(glyphs);
+            Assert.All(glyphs, t => Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(t)));
             var timewarpTab = panel.FindControl<ToggleButton>("TimewarpTab")!;
             Assert.Equal(russian ? ("Хроно", "Хрономальные") : ("Timewarped", "Timewarped"), ((string)timewarpTab.Content!, AutomationProperties.GetName(timewarpTab)));
             Assert.Equal(AutomationProperties.GetName(timewarpTab), ToolTip.GetTip(timewarpTab));
@@ -91,6 +92,9 @@ public sealed partial class LocBindingTests
             Assert.InRange(card.Bounds.Height, 400, 600);
             var list = panel.FindControl<ScrollViewer>("LibraryList")!;
             Assert.True(list.Extent.Height > list.Viewport.Height, $"{list.Extent.Height} <= {list.Viewport.Height}");
+            // Virtualized: fewer lines built than the list holds (review of P2, m7).
+            var built = list.GetVisualDescendants().OfType<ItemsControl>().First().GetRealizedContainers().Count();
+            Assert.InRange(built, 1, model.BrowserLines.Count - 1);
 
             model.HubOnStrategies = true;
             Dispatcher.UIThread.RunJobs();

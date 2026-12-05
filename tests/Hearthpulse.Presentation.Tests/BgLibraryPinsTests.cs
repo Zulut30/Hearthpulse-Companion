@@ -109,6 +109,11 @@ public sealed class BgLibraryPinsTests : IDisposable
         Assert.Equal(["BG_SEVEN", "BG_BEAST_3"], Ids((object)groups[0]));
         Assert.Equal([7, 3], ((IEnumerable<dynamic>)groups[0].Cards).Select(c => (int)c.Tier));
         Assert.True(((IEnumerable<dynamic>)groups[0].Cards).All(c => (bool)c.Pinned && (bool)c.ShowsTier));
+        // The flat list the view draws opens with the pinned group's head (QA P2, Q6).
+        var top = ((IEnumerable<object>)model.BrowserLines).First();
+        Assert.Equal("BrowserHead", top.GetType().Name);
+        Assert.True((bool)((dynamic)top).Pinned && (bool)((dynamic)top).First);
+        Assert.Equal(2, (int)((dynamic)top).Count);
         var tierRow = ((IEnumerable<dynamic>)groups.Single(g => (string)g.Tribe == "BEAST").Cards).Single();
         Assert.True((bool)tierRow.Pinned);
         Assert.False((bool)tierRow.ShowsTier);

@@ -147,6 +147,16 @@ public sealed class BgPoolPanelTests : IDisposable
         Assert.True(after.Count > before.Count);
         Assert.Equal("BG_DEMON_0", (string)((dynamic)after[1]).Card.CardId);
         Assert.Same(before[1], after[1]);
+
+        // Each head counts the lines under it; only the first head has no gap above it (QA P2, Q6).
+        var heads = after.Select((line, index) => (line, index)).Where(x => x.line.GetType().Name == "BrowserHead").ToList();
+        Assert.NotEmpty(heads);
+        foreach (var (head, index) in heads)
+        {
+            var under = after.Skip(index + 1).TakeWhile(l => l.GetType().Name == "BrowserLine").Count();
+            Assert.Equal(under, (int)((dynamic)head).Count);
+            Assert.Equal(index == 0, (bool)((dynamic)head).First);
+        }
     }
 
     /// <summary>

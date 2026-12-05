@@ -140,7 +140,7 @@ public sealed class BgHubTests : IDisposable
     /// <summary>
     /// AC6, AC7, AC13 in WPF (task 2026-12-05): with the Timewarped tab on, in Russian and English, the card is 272 wide
     /// folded and open and at most 600 high with a long Library list (it scrolls inside); the turn and all three tabs fit
-    /// the strip side by side; the Strategies slot is 248 x 536 at most and the Timewarped tab's rows stay inside the card.
+    /// the strip side by side; the Strategies slot is 246 x 536 at most and the Timewarped tab's rows stay inside the card.
     /// </summary>
     [Theory]
     [InlineData(true)]
@@ -163,8 +163,9 @@ public sealed class BgHubTests : IDisposable
         Assert.Equal(russian ? "Ход 9" : "Turn 9", model.HubTurnTip);
         var turnPeer = UIElementAutomationPeer.CreatePeerForElement((UIElement)panel.FindName("TurnBlock"));
         Assert.Equal(model.HubTurnTip, turnPeer.GetName());
-        Assert.All(Descendants<TextBlock>(panel).Where(t => t.Text == "󰔟"),
-            t => Assert.False(UIElementAutomationPeer.CreatePeerForElement(t).IsControlElement()));
+        var glyphs = Descendants<TextBlock>(panel).Where(t => t.Text == "\U000F051F").ToList();
+        Assert.NotEmpty(glyphs);
+        Assert.All(glyphs, t => Assert.False(UIElementAutomationPeer.CreatePeerForElement(t).IsControlElement()));
         var timewarpTab = (ToggleButton)panel.FindName("TimewarpTab");
         Assert.Equal(russian ? ("Хроно", "Хрономальные") : ("Timewarped", "Timewarped"), ((string)timewarpTab.Content, AutomationProperties.GetName(timewarpTab)));
         Assert.Equal(AutomationProperties.GetName(timewarpTab), timewarpTab.ToolTip);
@@ -177,6 +178,9 @@ public sealed class BgHubTests : IDisposable
         Assert.InRange(card.ActualHeight, 400, 600);
         var list = Descendants<ScrollViewer>((DependencyObject)panel.FindName("LibraryList")).First();
         Assert.True(list.ExtentHeight > list.ViewportHeight, $"{list.ExtentHeight} <= {list.ViewportHeight}");
+        // Virtualized: fewer lines built than the list holds (review of P2, m7).
+        var built = Descendants<VirtualizingStackPanel>(list).Single().Children.Count;
+        Assert.InRange(built, 1, model.BrowserLines.Count - 1);
         Inside(card, (FrameworkElement)panel.FindName("OpenPanel"));
         StripFits(panel, card);
 
