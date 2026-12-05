@@ -160,6 +160,47 @@ public sealed class GameMemorySwitchTests
         Assert.Equal(posted, session.MemoryReader.Posted);
     }
 
+    /// <summary>
+    /// Owner, 2026-12-05: the lobby panel's latest games showed "—" for every rating change. Live games were saved without
+    /// a rating before, because the client had reported none when they started; the first rating read while the game is
+    /// still on is the one it started with, and the rating after it is then waited for and saved.
+    /// </summary>
+    [Fact]
+    public void A_battlegrounds_game_started_before_any_rating_was_read_takes_the_first_one_read_during_it()
+    {
+        using var memory = new HearthstoneMemory();
+        var now = Noon;
+        var history = HistoryStore.InMemory();
+        var session = ManualSession(memory, () => now, history);
+        session.OnSessionStarted("Hearthstone_2026_11_26_12_00_00", Noon, attachedMidSession: false);
+        void Poll(IEnumerable<string> lines)
+        {
+            session.OnLines("Power.log", lines.ToList(), catchingUp: false);
+            now = now.AddMilliseconds(100);
+            session.OnTick();
+        }
+
+        var game = BgGame("12:30:00");
+        var lost = game.FindIndex(l => l.Contains("tag=PLAYSTATE value=LOST", StringComparison.Ordinal));
+        Poll(game.Take(lost));
+        Assert.Null(session.Current.Rating);
+        session.MemoryReader.Deliver(Reading(session.BuildMemoryRequest(), rating: new BattlegroundsRating(6000, 0)));
+        now = now.AddSeconds(1);
+        session.OnTick();
+        Poll(game.Skip(lost));
+        now = now.AddSeconds(3);
+        session.OnTick();
+        var saved = Assert.Single(history.Recent());
+        Assert.Equal(6000, saved.RatingBefore);
+
+        var asked = session.BuildMemoryRequest();
+        Assert.Equal(saved.Key, asked.AwaitingRatingKey);
+        session.MemoryReader.Deliver(new MemoryReading(asked, new BattlegroundsRating(5960, 0), 5960, null, null, null));
+        now = now.AddSeconds(1);
+        session.OnTick();
+        Assert.Equal(-40, Assert.Single(history.Recent()).RatingDelta);
+    }
+
     [Fact]
     public void Turned_off_the_tavern_buttons_cost_read_for_now_is_forgotten()
     {
