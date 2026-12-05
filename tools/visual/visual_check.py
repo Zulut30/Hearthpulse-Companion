@@ -58,9 +58,7 @@ THEMES = {
     "Shadow": ["main-overview", "main-settings", "overlay-counters-16x9"],
 }
 # Screens being redesigned: compared and reported, never failed, until their baselines are taken again (README).
-PENDING: dict[str, str] = {
-    page: "TASK-2026-12-05-main-window-banner: the page hero moves into a banner card, one frame, less gold" for page in PAGES
-}
+PENDING: dict[str, str] = {}
 # Areas left out of the comparison (left, top, right, bottom), by scene prefix: the app version under the sidebar
 # changes with every release.
 MASKS = {
