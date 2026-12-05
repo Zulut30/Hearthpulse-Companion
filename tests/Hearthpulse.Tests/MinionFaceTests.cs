@@ -15,6 +15,7 @@ public sealed class MinionFaceTests
         [
           {"id":"BGS_071","dbfId":1001,"name":"Deflect-o-Bot","attack":3,"health":2,"type":"MINION","techLevel":3,"battlegroundsPremiumDbfId":1002},
           {"id":"TB_BaconUps_123","dbfId":1002,"name":"Deflect-o-Bot","attack":6,"health":4,"type":"MINION","techLevel":3,"battlegroundsNormalDbfId":1001},
+          {"id":"BG_ZERO","dbfId":1004,"name":"Dozy Whelp","attack":0,"health":3,"type":"MINION","techLevel":1},
           {"id":"BG19_010","dbfId":1003,"name":"Sinrunner Blanchy","attack":3,"health":3,"type":"MINION","techLevel":4,"mechanics":["DEATHRATTLE","REBORN"],"battlegroundsPremiumDbfId":9999}
         ]
         """)));
@@ -26,6 +27,14 @@ public sealed class MinionFaceTests
 
         Assert.Equal((3, 2), (face.BaseAttack, face.BaseHealth));
         Assert.Equal((StatTone.Buffed, StatTone.Buffed), (face.AttackTone, face.HealthTone));
+    }
+
+    [Fact]
+    public void A_printed_zero_attack_is_a_base_too()
+    {
+        var face = MinionFaces.Build(Cards, "BG_ZERO", 2, 3, false, FaceMarks.None);
+
+        Assert.Equal((StatTone.Buffed, StatTone.Plain), (face.AttackTone, face.HealthTone));
     }
 
     [Theory]

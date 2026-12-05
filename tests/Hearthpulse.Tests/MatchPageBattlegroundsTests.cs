@@ -202,7 +202,9 @@ public sealed class MatchPageBattlegroundsTests : IDisposable
               {"id":"BG28_810","dbfId":2003,"name":"Tavern Spell","type":"BATTLEGROUND_SPELL","techLevel":1},
               {"id":"BG26_801","dbfId":2004,"name":"Our Minion","attack":4,"health":6,"type":"MINION","techLevel":2},
               {"id":"BGS_119","dbfId":2005,"name":"Marked","attack":1,"health":2,"type":"MINION","techLevel":2,"mechanics":["DEATHRATTLE"]},
-              {"id":"BGS_061","dbfId":2006,"name":"Venomous","attack":1,"health":3,"type":"MINION","techLevel":2}
+              {"id":"BGS_061","dbfId":2006,"name":"Venomous","attack":1,"health":3,"type":"MINION","techLevel":2},
+              {"id":"BGS_071","dbfId":2007,"name":"Deflect-o-Bot","attack":3,"health":2,"type":"MINION","techLevel":3,"battlegroundsPremiumDbfId":2008},
+              {"id":"TB_BaconUps_123","dbfId":2008,"name":"Deflect-o-Bot","attack":6,"health":4,"type":"MINION","techLevel":3,"battlegroundsNormalDbfId":2007}
             ]
             """)));
         string[] game =
@@ -223,6 +225,7 @@ public sealed class MatchPageBattlegroundsTests : IDisposable
             .. Entity(111, "BGS_119", Bob, "PLAY", "MINION", "ATK=1", "HEALTH=2", "ZONE_POSITION=1", "TAUNT=1", "DIVINE_SHIELD=1",
                 "WINDFURY=1", "MEGA_WINDFURY=1", "REBORN=1", "POISONOUS=1", "VENOMOUS=1", "STEALTH=1"),
             .. Entity(112, "BGS_061", Bob, "PLAY", "MINION", "ATK=2", "HEALTH=3", "ZONE_POSITION=2", "WINDFURY=1", "VENOMOUS=1"),
+            .. Entity(113, "BGS_071", Bob, "PLAY", "MINION", "ATK=6", "HEALTH=4", "ZONE_POSITION=3", "PREMIUM=1"),
             End,
             Game("STEP", "MAIN_START"),
             Start("ATTACK", 101), Game("PROPOSED_DEFENDER", 112), Tag(112, "DEFENDING", 1),
@@ -253,6 +256,9 @@ public sealed class MatchPageBattlegroundsTests : IDisposable
         Assert.Equal(FaceMarks.Windfury | FaceMarks.Venomous, venomous.Face!.Marks);
         Assert.Equal((StatTone.Buffed, StatTone.Plain), (venomous.Face.AttackTone, venomous.Face.HealthTone));
         Assert.DoesNotContain("Deathrattle", venomous.Tooltip, StringComparison.Ordinal);
+        // A golden minion under its normal id: golden frame, measured against the golden card, so 6/4 is plain.
+        var golden = start.OpponentBoard[2].Face!;
+        Assert.Equal((true, StatTone.Plain, StatTone.Plain), (golden.Golden, golden.AttackTone, golden.HealthTone));
 
         var attack = steps.First(s => s.Kind == MatchStepKind.Attack);
         Assert.Equal((1, StatTone.Damaged), (attack.OpponentBoard[1].Face!.Health, attack.OpponentBoard[1].Face!.HealthTone));

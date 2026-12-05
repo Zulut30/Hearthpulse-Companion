@@ -219,7 +219,7 @@ public sealed class MatchPageTests : IDisposable
                     Board = [new ReplayMinion("BGS_071", 574, 527, false), new ReplayMinion("BGS_071", 6, 4, true), new ReplayMinion("BG99_NEW", 9, 9, false)],
                     OpponentHero = "TB_BaconShop_HERO_01",
                     OpponentBoard = [new ReplayMinion("BG19_010", 3, 3, false)],
-                    Shop = ["BG19_010", "BG28_810"],
+                    Shop = ["BG19_010", "BG28_810", "TB_BaconUps_123"],
                     Result = "Win", DamageDealt = 4,
                 },
             ],
@@ -247,5 +247,8 @@ public sealed class MatchPageTests : IDisposable
         Assert.Equal((3, 3, 0, StatTone.Plain, true), (offer.Attack, offer.Health, offer.Tier, offer.AttackTone, offer.Has(FaceMarks.Deathrattle)));
         Assert.Null(round.Shop[1].Face);
         Assert.False(round.Shop[1].ShowStats);
+        // A golden offer comes under the golden card's own id: golden frame, its printed stats plain.
+        var golden = round.Shop[2].Face!;
+        Assert.Equal((true, 6, 4, StatTone.Plain, StatTone.Plain), (golden.Golden, golden.Attack, golden.Health, golden.AttackTone, golden.HealthTone));
     }
 }

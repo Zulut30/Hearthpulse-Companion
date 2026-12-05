@@ -296,13 +296,15 @@ public sealed partial class MatchPage
         var card = cards.Get(id);
         var minion = card?.Type == "MINION";
         var (attack, health) = (card?.Attack ?? 0, card?.Health ?? 0);
+        var golden = card?.BattlegroundsNormalDbfId > 0;
         return new MatchCardView(id, cards.NameOf(id), false)
         {
             Attack = attack,
             Health = health,
             ShowStats = minion,
+            Golden = golden,
             Tooltip = cards.NameOf(id),
-            Face = minion ? MinionFaces.Build(cards, id, attack, health, false, FaceMarks.None) : null,
+            Face = minion ? MinionFaces.Build(cards, id, attack, health, golden, FaceMarks.None) : null,
         };
     }
 
