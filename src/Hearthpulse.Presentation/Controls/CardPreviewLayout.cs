@@ -31,6 +31,15 @@ internal readonly record struct PreviewRect(double X, double Y, double Width, do
     public double Bottom => Y + Height;
 }
 
+/// <summary>A card layer's shift, scale (about its centre) and opacity.</summary>
+internal readonly record struct RisePose(double X, double Y, double Scale, double Opacity)
+{
+    public static RisePose Rest { get; } = new(0, 0, 1, 1);
+}
+
+/// <summary>One rise or leave as the preview started it: from, to and how long.</summary>
+internal readonly record struct RiseRun(RisePose From, RisePose To, TimeSpan Duration);
+
 /// <summary>The related cards' block beside the big card: its top-left, the grid and one card's size, in host pixels.</summary>
 internal readonly record struct RelatedPlacement(double Left, double Top, int Columns, int Rows, double CardWidth, double CardHeight);
 

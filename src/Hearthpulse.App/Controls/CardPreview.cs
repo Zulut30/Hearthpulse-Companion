@@ -327,15 +327,20 @@ public sealed class CardPreviewHost : Canvas
         }
         else
         {
+            // A card still leaving would vanish and come back with the whole preview's fade.
+            StopLeaving();
             BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, Motion.Fast) { EasingFunction = Motion.Ease });
         }
     }
 
-    /// <summary>Where the rise of the card on screen started, the leave of the leaving one ends (null: the card came without a rise, no card leaves).</summary>
-    internal (double ShiftX, double ShiftY, double Scale)? RiseStart { get; private set; }
+    /// <summary>The rise of the card on screen, the leave of the leaving one (null: the card came without a rise, no card leaves).</summary>
+    internal RiseRun? LastRise { get; private set; }
 
-    /// <inheritdoc cref="RiseStart"/>
-    internal (double ShiftX, double ShiftY, double Scale)? LeaveEnd { get; private set; }
+    /// <inheritdoc cref="LastRise"/>
+    internal RiseRun? LastLeave { get; private set; }
+
+    /// <summary>How many rises have started.</summary>
+    internal int Rises { get; private set; }
 
     /// <summary>The leaving card's art while it leaves (null when no card leaves).</summary>
     internal ImageSource? CardLeaving => _leaving.Visibility == Visibility.Visible ? _leaving.Source : null;
@@ -347,10 +352,12 @@ public sealed class CardPreviewHost : Canvas
     private void Rise()
     {
         var size = _frame.DesiredSize;
-        var from = CardPreviewLayout.RiseFrom(_anchor, new PreviewRect(GetLeft(_frame), GetTop(_frame), size.Width, size.Height));
-        RiseStart = from;
+        var (x, y, scale) = CardPreviewLayout.RiseFrom(_anchor, new PreviewRect(GetLeft(_frame), GetTop(_frame), size.Width, size.Height));
+        var run = new RiseRun(new RisePose(x, y, scale, 0), RisePose.Rest, Motion.Enter);
+        LastRise = run;
+        Rises++;
         var turn = ++_riseTurn;
-        Animate(_frame, _frameScale, _frameShift, from: (from.ShiftX, from.ShiftY, from.Scale, 0), to: (0, 0, 1, 1), Motion.Enter, Motion.Travel, () =>
+        Animate(_frame, _frameScale, _frameShift, run, Motion.Travel, () =>
         {
             if (turn == _riseTurn)
             {
@@ -375,16 +382,18 @@ public sealed class CardPreviewHost : Canvas
         var turn = ++_leaveTurn;
         var top = GetTop(_frame) + (_captionPlate.Visibility == Visibility.Visible ? _captionPlate.ActualHeight : 0);
         var box = new PreviewRect(GetLeft(_frame), top, image.Width, image.Height);
-        var start = (_frameShift.X, _frameShift.Y, _frameScale.ScaleX, _frame.Opacity);
-        var end = CardPreviewLayout.RiseFrom(_anchor, box);
-        LeaveEnd = end;
+        // From where it stands, the whole preview's fade included (it may be fading out from an element without a rise).
+        var (x, y, scale) = CardPreviewLayout.RiseFrom(_anchor, box);
+        var run = new RiseRun(
+            new RisePose(_frameShift.X, _frameShift.Y, _frameScale.ScaleX, _frame.Opacity * Opacity), new RisePose(x, y, scale, 0), Motion.Fast);
+        LastLeave = run;
         _leaving.Source = art;
         _leaving.Width = box.Width;
         _leaving.Height = box.Height;
         SetLeft(_leaving, box.X);
         SetTop(_leaving, box.Y);
         _leaving.Visibility = Visibility.Visible;
-        Animate(_leaving, _leavingScale, _leavingShift, start, (end.ShiftX, end.ShiftY, end.Scale, 0), Motion.Fast, Motion.Ease, () =>
+        Animate(_leaving, _leavingScale, _leavingShift, run, Motion.Ease, () =>
         {
             if (turn == _leaveTurn)
             {
@@ -394,23 +403,16 @@ public sealed class CardPreviewHost : Canvas
     }
 
     /// <summary>
-    /// Moves <paramref name="layer"/> from <paramref name="from"/> to <paramref name="to"/> (shift, scale, opacity) over
-    /// <paramref name="duration"/>; the end values are set under the motion, so they stay once it is over.
-    /// <paramref name="done"/> runs at its end.
+    /// Moves <paramref name="layer"/> (shift, scale, opacity) as <paramref name="run"/> says; the end values are set under
+    /// the motion, so they stay once it is over. <paramref name="done"/> runs at its end.
     /// </summary>
-    private static void Animate(
-        UIElement layer, ScaleTransform scale, TranslateTransform shift,
-        (double X, double Y, double Scale, double Opacity) from, (double X, double Y, double Scale, double Opacity) to,
-        TimeSpan duration, IEasingFunction ease, Action? done = null)
+    private static void Animate(UIElement layer, ScaleTransform scale, TranslateTransform shift, RiseRun run, IEasingFunction ease, Action done)
     {
+        var (from, to) = (run.From, run.To);
         (scale.ScaleX, scale.ScaleY, shift.X, shift.Y, layer.Opacity) = (to.Scale, to.Scale, to.X, to.Y, to.Opacity);
-        DoubleAnimation Run(double a, double b) => new(a, b, duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
+        DoubleAnimation Run(double a, double b) => new(a, b, run.Duration) { EasingFunction = ease, FillBehavior = FillBehavior.Stop };
         var fade = Run(from.Opacity, to.Opacity);
-        if (done is not null)
-        {
-            fade.Completed += (_, _) => done();
-        }
-
+        fade.Completed += (_, _) => done();
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, Run(from.Scale, to.Scale));
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, Run(from.Scale, to.Scale));
         shift.BeginAnimation(TranslateTransform.XProperty, Run(from.X, to.X));
@@ -423,7 +425,7 @@ public sealed class CardPreviewHost : Canvas
     {
         _riseTurn++;
         Still(_frame, _frameScale, _frameShift, 1);
-        RiseStart = null;
+        LastRise = null;
     }
 
     /// <summary>The leaving card gone.</summary>
@@ -433,7 +435,7 @@ public sealed class CardPreviewHost : Canvas
         Still(_leaving, _leavingScale, _leavingShift, 0);
         _leaving.Visibility = Visibility.Collapsed;
         _leaving.Source = null;
-        LeaveEnd = null;
+        LastLeave = null;
     }
 
     private static void Still(UIElement layer, ScaleTransform scale, TranslateTransform shift, double opacity)

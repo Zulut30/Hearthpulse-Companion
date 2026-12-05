@@ -343,15 +343,20 @@ public sealed class CardPreviewHost : Canvas
         // From row to row (or back while it fades out) the card swaps in place at full strength; a new preview fades in.
         if (!swap && CardArt.Moves(this))
         {
+            // A card still leaving would vanish and come back with the whole preview's fade.
+            StopLeaving();
             Fade(0, 1);
         }
     }
 
-    /// <summary>Where the rise of the card on screen started, the leave of the leaving one ends (null: the card came without a rise, no card leaves).</summary>
-    internal (double ShiftX, double ShiftY, double Scale)? RiseStart { get; private set; }
+    /// <summary>The rise of the card on screen, the leave of the leaving one (null: the card came without a rise, no card leaves).</summary>
+    internal RiseRun? LastRise { get; private set; }
 
-    /// <inheritdoc cref="RiseStart"/>
-    internal (double ShiftX, double ShiftY, double Scale)? LeaveEnd { get; private set; }
+    /// <inheritdoc cref="LastRise"/>
+    internal RiseRun? LastLeave { get; private set; }
+
+    /// <summary>How many rises have started.</summary>
+    internal int Rises { get; private set; }
 
     /// <summary>True while the big card rises.</summary>
     internal bool Rising => _rise is not null;
@@ -367,11 +372,13 @@ public sealed class CardPreviewHost : Canvas
     {
         Rest();
         var size = _frame.DesiredSize;
-        var from = CardPreviewLayout.RiseFrom(_anchor, new PreviewRect(GetLeft(_frame), GetTop(_frame), size.Width, size.Height));
-        RiseStart = from;
+        var (x, y, scale) = CardPreviewLayout.RiseFrom(_anchor, new PreviewRect(GetLeft(_frame), GetTop(_frame), size.Width, size.Height));
+        var run = new RiseRun(new RisePose(x, y, scale, 0), RisePose.Rest, Motion.Enter);
+        LastRise = run;
+        Rises++;
         var cancel = _rise = new CancellationTokenSource();
         EndRunAsync(
-            Animate(_frame, (from.ShiftX, from.ShiftY, from.Scale, 0), (0, 0, 1, 1), Motion.Enter, new QuinticEaseOut(), cancel.Token),
+            Animate(_frame, run, new QuinticEaseOut(), cancel.Token),
             cancel,
             () => _rise = null).Forget("Card preview rise");
     }
@@ -389,12 +396,14 @@ public sealed class CardPreviewHost : Canvas
             return;
         }
 
-        var start = (_frameShift.X, _frameShift.Y, _frameScale.ScaleX, _frame.Opacity);
+        // From where it stands, the whole preview's fade included (it may be fading out from a control without a rise).
+        var start = new RisePose(_frameShift.X, _frameShift.Y, _frameScale.ScaleX, _frame.Opacity * Opacity);
         StopLeaving();
         var top = GetTop(_frame) + (_captionPlate.IsVisible ? _captionPlate.Bounds.Height : 0);
         var box = new PreviewRect(GetLeft(_frame), top, image.Width, image.Height);
-        var end = CardPreviewLayout.RiseFrom(_anchor, box);
-        LeaveEnd = end;
+        var (x, y, scale) = CardPreviewLayout.RiseFrom(_anchor, box);
+        var run = new RiseRun(start, new RisePose(x, y, scale, 0), Motion.Fast);
+        LastLeave = run;
         _leaving.Source = art;
         _leaving.Width = box.Width;
         _leaving.Height = box.Height;
@@ -403,26 +412,24 @@ public sealed class CardPreviewHost : Canvas
         _leaving.IsVisible = true;
         var cancel = _leave = new CancellationTokenSource();
         EndRunAsync(
-            Animate(_leaving, start, (end.ShiftX, end.ShiftY, end.Scale, 0), Motion.Fast, new CubicEaseOut(), cancel.Token),
+            Animate(_leaving, run, new CubicEaseOut(), cancel.Token),
             cancel,
             StopLeaving).Forget("Card preview leave");
     }
 
     /// <summary>
-    /// Moves <paramref name="layer"/> (opacity, and the scale and shift of its render transform) from
-    /// <paramref name="from"/> to <paramref name="to"/>; the end values are set under the motion, so they stay once it is
-    /// over or cancelled.
+    /// Moves <paramref name="layer"/> (opacity, and the scale and shift of its render transform) as <paramref name="run"/>
+    /// says; the end values are set under the motion, so they stay once it is over or cancelled.
     /// </summary>
-    private static Task Animate(
-        Visual layer, (double X, double Y, double Scale, double Opacity) from, (double X, double Y, double Scale, double Opacity) to,
-        TimeSpan duration, Easing easing, CancellationToken cancel)
+    private static Task Animate(Visual layer, RiseRun run, Easing easing, CancellationToken cancel)
     {
+        var (from, to) = (run.From, run.To);
         var group = (TransformGroup)layer.RenderTransform!;
         var (scale, shift) = ((ScaleTransform)group.Children[0], (TranslateTransform)group.Children[1]);
         (scale.ScaleX, scale.ScaleY, shift.X, shift.Y, layer.Opacity) = (to.Scale, to.Scale, to.X, to.Y, to.Opacity);
         return new Animation
         {
-            Duration = duration,
+            Duration = run.Duration,
             Easing = easing,
             Children =
             {
@@ -431,7 +438,7 @@ public sealed class CardPreviewHost : Canvas
             },
         }.RunAsync(layer, cancel);
 
-        static KeyFrame Frame(double cue, (double X, double Y, double Scale, double Opacity) at) => new()
+        static KeyFrame Frame(double cue, RisePose at) => new()
         {
             Cue = new Cue(cue),
             Setters =
@@ -445,7 +452,10 @@ public sealed class CardPreviewHost : Canvas
         };
     }
 
-    private static async Task EndRunAsync(Task run, CancellationTokenSource cancel, Action done)
+    /// <summary>A rise or a leave ended or was cut short (tests wait for it).</summary>
+    internal event EventHandler? MotionEnded;
+
+    private async Task EndRunAsync(Task run, CancellationTokenSource cancel, Action done)
     {
         await run;
         if (!cancel.IsCancellationRequested)
@@ -454,6 +464,7 @@ public sealed class CardPreviewHost : Canvas
         }
 
         cancel.Dispose();
+        MotionEnded?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>The big card at rest: no rise on it, whole, in its place.</summary>
@@ -461,7 +472,7 @@ public sealed class CardPreviewHost : Canvas
     {
         Cancel(ref _rise);
         Still(_frame, _frameScale, _frameShift, 1);
-        RiseStart = null;
+        LastRise = null;
     }
 
     /// <summary>The leaving card gone.</summary>
@@ -471,7 +482,7 @@ public sealed class CardPreviewHost : Canvas
         Still(_leaving, _leavingScale, _leavingShift, 0);
         _leaving.IsVisible = false;
         _leaving.Source = null;
-        LeaveEnd = null;
+        LastLeave = null;
     }
 
     private static void Cancel(ref CancellationTokenSource? run)
