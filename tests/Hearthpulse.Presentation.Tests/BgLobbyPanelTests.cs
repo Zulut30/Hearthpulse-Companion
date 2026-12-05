@@ -293,14 +293,20 @@ public sealed class BgLobbyPanelTests : IDisposable
     {
         dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
         var settings = new AppSettings();
-        // Off: the session gives no names or ratings, and the block hides even if a stale view carried some.
+        // Off: the session gives no names or ratings, and the block hides even if a stale view carried some. In its place
+        // the panel says the setting is off (owner, 2026-12-05: "the other players' ratings are not shown"), and its button
+        // turns the setting on; the default stays off.
         Show(model, Scenes.Lobby(SeasonCards(), mmr: true), settings);
         Assert.False((bool)model.ShowLobbyRatings);
         Assert.Empty((IEnumerable<dynamic>)model.LobbyRatings);
+        Assert.True((bool)model.ShowLobbyRatingsOff);
+        Assert.False(new AppSettings().ShowBgOpponentMmr);
+        model.TurnOnLobbyRatings.Execute(null);
+        Assert.True(settings.ShowBgOpponentMmr);
 
-        settings.ShowBgOpponentMmr = true;
         Show(model, Scenes.Lobby(SeasonCards(), mmr: true), settings);
         Assert.True((bool)model.ShowLobbyRatings);
+        Assert.False((bool)model.ShowLobbyRatingsOff);
         var rows = ((IEnumerable<dynamic>)model.LobbyRatings).ToList();
         Assert.Equal([1, 2, 3, 4, 5, 6, 7, 8], rows.Select(r => (int)r.Place));
         Assert.Equal(["Kelthorn", "Аметистовый_Странник", "You", "Bramble", "Zarya", "Mossweaver", "Ignis"], rows.Take(7).Select(r => (string)r.Name));
@@ -338,12 +344,17 @@ public sealed class BgLobbyPanelTests : IDisposable
         Assert.Equal([false, true, true, false, true], games.Select(g => (bool)g.Top));
         Assert.Equal([false, true, false, true, false], games.Select(g => (bool)g.Shaded));
         Assert.Equal("TB_BaconShop_HERO_72", (string)games[0].HeroCardId);
+        Assert.True((bool)model.LobbyGamesHaveMmr);
+        Assert.All(games, g => Assert.True((bool)g.ShowsMmr));
 
         // A Duos game lists the Duos games only, with a top-2 cut and no rating change of its own.
         var duos = Scenes.Lobby(SeasonCards(), mmr: false);
         Show(model, duos with { Battlegrounds = duos.Battlegrounds! with { IsDuos = true } }, settings);
         var duo = Assert.Single((IEnumerable<dynamic>)model.LobbyGames);
         Assert.Equal(("1st", true, "—"), ((string)duo.Place, (bool)duo.Top, (string)duo.Delta));
+        // No listed game knows its rating change: the MMR column is left out rather than a column of dashes.
+        Assert.False((bool)model.LobbyGamesHaveMmr);
+        Assert.False((bool)duo.ShowsMmr);
         Assert.False((bool)model.LobbyHasStart);
     }
 
@@ -435,7 +446,9 @@ public sealed class BgLobbyPanelTests : IDisposable
         settings.ShowBgOpponentMmr = false;
         Show(model, Scenes.Lobby(SeasonCards(), mmr: false), settings);
         Settle(panel);
-        Assert.DoesNotContain("Leaderboard ratings", Descendants<ContentControl>(panel).Where(c => Visible(c, panel)).Select(c => c.Content as string));
+        Assert.DoesNotContain("Kelthorn", Shown(panel));
+        Assert.Contains(Loc.T("Overlay.BgHub.RatingsOff"), Shown(panel));
+        Assert.True(Visible(Descendants<Button>(panel).Single(b => b.Name == "TurnOnRatings"), panel));
 
         model.ToggleLobby.Execute(null);
         Settle(panel);

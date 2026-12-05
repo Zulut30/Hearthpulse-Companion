@@ -67,6 +67,8 @@
   "Settings.Overlay.BgLobby": "Lobby left of the leaderboard",
   "Settings.Overlay.BgLobbyTip": "Left of the leaderboard: lobby ratings (with opponents' MMR on), minion types, your MMR and latest games. Where there is no room on the left, the panel starts folded.",
   "Settings.Overlay.BgBadges": "Leaderboard badges",
+  "Settings.Overlay.BgOpponentMmr": "Opponents' ratings",
+  "Settings.Overlay.BgOpponentMmrTip": "In the Lobby panel: each opponent's rating from Blizzard's public leaderboard of your region (8000 and up). Names are read from the client and matched with the leaderboard on this computer; they are never sent or saved. Free.",
   "Settings.Overlay.BgBadgesTip": "Beside every portrait on the leaderboard, yours too: the tavern tier on a shield and, once a fight showed the board, an icon of its main tribe.",
   "Settings.Overlay.Odds": "Combat odds",
   "Settings.Overlay.OddsTip": "Win, tie and loss from thousands of simulated fights of both boards, shown while the fight plays.",

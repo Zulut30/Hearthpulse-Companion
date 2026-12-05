@@ -63,7 +63,11 @@ public sealed partial class LocBindingTests
             settings.ShowBgOpponentMmr = false;
             model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, cards, settings, null);
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(["Minion types", "MMR", "Latest games"], Bands());
+            // The ratings block says the setting is off, with the button that turns it on.
+            Assert.Equal(["Leaderboard ratings", "Minion types", "MMR", "Latest games"], Bands());
+            Assert.DoesNotContain("Alice", panel.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+            Assert.Contains(Loc.T("Overlay.BgHub.RatingsOff"), panel.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text));
+            Assert.True(panel.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "TurnOnRatings").IsEffectivelyVisible);
 
             model.ToggleLobby.Execute(null);
             Dispatcher.UIThread.RunJobs();

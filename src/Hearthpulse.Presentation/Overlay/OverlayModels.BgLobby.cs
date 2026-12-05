@@ -31,6 +31,9 @@ public sealed record LobbyGame(string HeroCardId, string HeroName, int Placement
     /// <summary>Every second line of the table carries the zebra shade.</summary>
     public bool Shaded { get; init; }
 
+    /// <summary>The table has an MMR column: some listed game knows its change (<c>OverlayViewModel.LobbyGamesHaveMmr</c>).</summary>
+    public bool ShowsMmr { get; init; }
+
     /// <summary>The place's colour as a sign: a top-half place is positive.</summary>
     public int PlaceSign => Top ? 1 : -1;
 }
