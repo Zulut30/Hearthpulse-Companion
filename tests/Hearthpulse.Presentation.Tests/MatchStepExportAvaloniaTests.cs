@@ -1,7 +1,5 @@
-using System.Runtime.ExceptionServices;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Headless;
 using Avalonia.Threading;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
@@ -16,38 +14,13 @@ namespace Hearthpulse.Presentation.Tests;
 /// <summary>
 /// "Save the step as PNG" in Avalonia (plan R4): on a headless platform that really draws (Skia, as <c>--render-ui</c>),
 /// either mode's table card comes out as a PNG at twice its size, drawn, with its round corners clear, also when the
-/// card is partly out of the window. Hearthpulse.Tests' headless platform draws nothing, so the check lives here.
+/// card is partly out of the window. Hearthpulse.Tests' headless platform draws nothing, so the check lives here
+/// (<see cref="AvaloniaSkia"/>).
 /// </summary>
 public sealed class MatchStepExportAvaloniaTests
 {
     [Fact]
-    public void Avalonia_step_picture_is_the_whole_table_card_at_twice_its_size()
-    {
-        ExceptionDispatchInfo? failure = null;
-        var thread = new Thread(() =>
-        {
-            try
-            {
-                AppBuilder.Configure<Hearthpulse.UI.HearthpulseApp>()
-                    .UseSkia()
-                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-                    .WithInterFont()
-                    .SetupWithoutStarting();
-                Check();
-            }
-            catch (Exception ex)
-            {
-                failure = ExceptionDispatchInfo.Capture(ex);
-            }
-        })
-        {
-            IsBackground = true,
-            Name = "Avalonia step picture",
-        };
-        thread.Start();
-        thread.Join();
-        failure?.Throw();
-    }
+    public void Avalonia_step_picture_is_the_whole_table_card_at_twice_its_size() => AvaloniaSkia.Run(Check);
 
     private static void Check()
     {

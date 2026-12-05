@@ -13,7 +13,8 @@ namespace Hearthpulse.App;
 /// the made-up lobby of <see cref="BgHubScenes"/> (render group <c>bghub</c>), whole 1920 x 1080 frames at overlay
 /// scales 0.7, 1 and 1.6 (<c>-s07</c>, <c>-s10</c>, <c>-s16</c>): <c>overlay-bghub-folded</c> (every tab folded, the
 /// lobby as the screen has it), <c>-library</c> (tier 3) and <c>-lobby-mmr</c> (ratings on) at every scale; at 1 also
-/// <c>-library-current</c> (on the player's tier), <c>-library-tribe</c> (one tribe chosen), <c>-strategies</c>,
+/// <c>-library-current</c> (on the player's tier), <c>-library-tribe</c> (one tribe chosen), <c>-library-multi</c> (tiers
+/// 2-4, demons and murlocs; 2x crop <c>overlay-bghub-library-multi-panel</c>), <c>-strategies</c>,
 /// <c>-timewarp</c>, <c>-lobby-empty</c> (no games, tribes only seen in the tavern), <c>-lobby-folded</c> and <c>-off</c>
 /// (both settings off), with 2x crops <c>overlay-bghub-strip</c>, <c>-library-panel</c> and <c>-lobby-panel</c>. The
 /// theme is the run's (<c>HEARTHPULSE_THEME</c>); the settings are put back.
@@ -56,6 +57,13 @@ public partial class App
                 _overlayViewModel.SelectTribe.Execute("MURLOC");
                 await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-library-tribe" + tag + ".png"), 1920, 1080, 0);
                 _overlayViewModel.SelectTribe.Execute(string.Empty);
+                _overlayViewModel.ShowHubTier.Execute(2);
+                _overlayViewModel.ShowHubTier.Execute(3);
+                _overlayViewModel.SelectTribe.Execute("DEMON");
+                _overlayViewModel.SelectTribe.Execute("MURLOC");
+                await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-library-multi" + tag + ".png"), 1920, 1080, 0);
+                SaveHubPart("HubCard", folder, "overlay-bghub-library-multi-panel.png");
+                _overlayViewModel.SelectTribe.Execute(string.Empty);
                 await HubFrame(folder, "strategies" + tag, OverlayViewModel.HubStrategies, tier: 0, ratings: false);
                 await HubFrame(folder, "timewarp" + tag, OverlayViewModel.HubTimewarp, tier: 0, ratings: false, timewarp: true);
                 _overlayViewModel.SetRecentBattlegrounds([]);
@@ -92,16 +100,13 @@ public partial class App
         _settings.BgHubTab = tab;
         var moment = BgHubScenes.Lobby(_cards, ratings, confirmed, timewarp ? BgPoolScenes.Timewarp(_cards, OwnStatsState.Ok) : null);
         ShowBgMoment(moment, 1920);
-        if (_overlayViewModel.SelectedTier != tier)
+        if (tier == 0)
         {
-            if (tier == 0)
-            {
-                _overlayViewModel.CloseBrowser.Execute(null);
-            }
-            else
-            {
-                _overlayViewModel.ShowHubTier.Execute(tier);
-            }
+            _overlayViewModel.CloseBrowser.Execute(null);
+        }
+        else
+        {
+            _overlayViewModel.SelectTier.Execute(tier);
         }
 
         await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-bghub-" + name + ".png"), 1920, 1080, 0);

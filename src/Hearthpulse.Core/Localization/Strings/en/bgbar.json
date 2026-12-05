@@ -1,7 +1,7 @@
 {
   "Overlay.BgPool.YourTier": "Tier {0}, yours",
   "Overlay.BgPool.LockedTier": "Tier {0} isn't open in this lobby yet: its minions for reference",
-  "Overlay.BgPool.EmptyFilter": "No minions of this tribe on tier {0}",
+  "Overlay.BgPool.EmptyChoice": "No minions of the chosen tribes on the chosen tiers",
   "Overlay.Timewarp.Title": "Timewarped cards",
   "Overlay.Timewarp.BoardTribe": "Tiers for your board: {0}",
   "Overlay.Timewarp.MixedBoard": "Tiers for a mixed board",

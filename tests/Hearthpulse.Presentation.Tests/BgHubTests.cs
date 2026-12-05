@@ -1,9 +1,20 @@
+using System.Reflection;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Hearthpulse.App.Overlay;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Pool.Own;
 using Hearthpulse.Core.Tracking;
 using WpfOverlay = Hearthpulse.App.Overlay.OverlayViewModel;
 using AvaOverlay = Hearthpulse.UI.Overlay.OverlayViewModel;
+using PoolScenes = Hearthpulse.UI.Overlay.BgPoolScenes;
 using Scenes = Hearthpulse.UI.Overlay.BgHubScenes;
 
 namespace Hearthpulse.Presentation.Tests;
@@ -54,7 +65,7 @@ public sealed class BgHubTests : IDisposable
         Assert.True((bool)model.HubOpen);
         Assert.Equal(AvaOverlay.HubLibrary, settings.BgHubTab);
         // The Library opens on the player's tavern tier.
-        Assert.Equal(4, (int)model.SelectedTier);
+        Assert.Equal([4], (IEnumerable<int>)model.SelectedTiers);
 
         // Another tab takes its place.
         model.HubOnStrategies = true;
@@ -124,5 +135,164 @@ public sealed class BgHubTests : IDisposable
         restarted.ShowBgHub = true;
         Show(fresh, lobby with { Battlegrounds = lobby.Battlegrounds! with { IsHeroSelection = true } }, restarted);
         Assert.False((bool)fresh.ShowBgHub);
+    }
+
+    /// <summary>
+    /// AC6, AC7, AC13 in WPF (task 2026-12-05): with the Timewarped tab on, in Russian and English, the card is 272 wide
+    /// folded and open and at most 600 high with a long Library list (it scrolls inside); the turn and all three tabs fit
+    /// the strip side by side; the Strategies slot is 248 x 536 at most and the Timewarped tab's rows stay inside the card.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Wpf_hub_card_is_272_wide_and_600_high_at_most_with_the_strip_in_it(bool russian) => WpfThread.RunThemed(() =>
+    {
+        Loc.Instance.SetLanguage(russian ? Loc.Russian : Loc.English);
+        var cards = BgLobbyPanelTests.SeasonCards();
+        var settings = new AppSettings();
+        var model = new WpfOverlay();
+        model.Update(Scenes.Lobby(cards, mmr: false, timewarp: PoolScenes.Timewarp(cards, OwnStatsState.Ok)), cards, settings, null);
+        var panel = new BgHubPanel { DataContext = model };
+        Settle(panel);
+        var card = (FrameworkElement)panel.FindName("HubCard");
+        Assert.Equal((272d, 41d), (card.ActualWidth, card.ActualHeight));
+        StripFits(panel, card);
+
+        model.SelectTier.Execute(3);
+        model.ShowHubTier.Execute(1);
+        model.ShowHubTier.Execute(2);
+        Settle(panel);
+        Assert.Equal(272, card.ActualWidth);
+        Assert.InRange(card.ActualHeight, 400, 600);
+        var list = (ScrollViewer)panel.FindName("LibraryList");
+        Assert.True(list.ExtentHeight > list.ViewportHeight, $"{list.ExtentHeight} <= {list.ViewportHeight}");
+        Inside(card, (FrameworkElement)panel.FindName("OpenPanel"));
+        StripFits(panel, card);
+
+        model.HubOnStrategies = true;
+        Settle(panel);
+        var strategies = (FrameworkElement)panel.FindName("StrategiesHost");
+        // 272 - 2 x 12 = 248 by the contract, less the card's 1 px side borders.
+        Assert.Equal(246, strategies.ActualWidth);
+        Assert.InRange(strategies.ActualHeight, 1, 536);
+        Assert.InRange(card.ActualHeight, 41, 600);
+        StripFits(panel, card);
+
+        model.HubOnTimewarp = true;
+        Settle(panel);
+        Assert.Equal(272, card.ActualWidth);
+        Assert.InRange(card.ActualHeight, 41, 600);
+        Inside(card, (FrameworkElement)panel.FindName("TimewarpHost"));
+        StripFits(panel, card);
+    });
+
+    /// <summary>
+    /// AC11 in WPF: the shields and chips are toggles an agent finds by name ("Tier 3", "Demons"; Russian "Уровень 3",
+    /// "Демоны") and toggles through UI Automation; a click on the only tier on show leaves it checked.
+    /// </summary>
+    [Fact]
+    public void Wpf_shields_and_chips_toggle_by_name_and_the_last_tier_stays_checked() => WpfThread.RunThemed(() =>
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var cards = BgLobbyPanelTests.SeasonCards();
+        var settings = new AppSettings { BgHubTab = WpfOverlay.HubLibrary };
+        var model = new WpfOverlay();
+        model.Update(Scenes.Lobby(cards, mmr: false), cards, settings, null);
+        var panel = new BgHubPanel { DataContext = model };
+        Settle(panel);
+        Assert.Equal(new[] { 4 }, model.SelectedTiers);
+
+        var tier3 = Toggle(panel, "Tier 3");
+        Assert.Equal(ToggleState.Off, tier3.ToggleState);
+        tier3.Toggle();
+        Settle(panel);
+        Assert.Equal(new[] { 3, 4 }, model.SelectedTiers);
+        Assert.Equal(ToggleState.On, Toggle(panel, "Tier 3").ToggleState);
+
+        Toggle(panel, "Demons").Toggle();
+        Settle(panel);
+        Assert.Equal(new[] { "DEMON" }, model.SelectedTribes);
+        Assert.Equal(ToggleState.On, Toggle(panel, "Demons").ToggleState);
+        Assert.Equal(ToggleState.Off, Toggle(panel, "All tribes").ToggleState);
+
+        // A click on the only tier on show changes nothing, the shield stays checked.
+        model.SelectTier.Execute(4);
+        Settle(panel);
+        var shield = Named(panel, "Tier 4");
+        typeof(ToggleButton).GetMethod("OnClick", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(shield, null);
+        Settle(panel);
+        Assert.Equal(new[] { 4 }, model.SelectedTiers);
+        Assert.True(Named(panel, "Tier 4").IsChecked);
+
+        Loc.Instance.SetLanguage(Loc.Russian);
+        model.Update(Scenes.Lobby(cards, mmr: false), cards, settings, null);
+        Settle(panel);
+        Assert.Equal(ToggleState.On, Toggle(panel, "Уровень 4").ToggleState);
+        Assert.Equal(ToggleState.On, Toggle(panel, "Демоны").ToggleState);
+    });
+
+    private static ChoiceToggle Named(DependencyObject root, string name) =>
+        Descendants<ChoiceToggle>(root).Single(t => AutomationProperties.GetName(t) == name);
+
+    private static IToggleProvider Toggle(DependencyObject root, string name) =>
+        (IToggleProvider)UIElementAutomationPeer.CreatePeerForElement(Named(root, name)).GetPattern(PatternInterface.Toggle);
+
+    /// <summary>The turn and every tab shown lie side by side inside the card, none cut.</summary>
+    private static void StripFits(FrameworkElement panel, FrameworkElement card)
+    {
+        var turn = (FrameworkElement)panel.FindName("TurnBlock");
+        var tabs = new[] { "LibraryTab", "StrategiesTab", "TimewarpTab" }.Select(n => (FrameworkElement)panel.FindName(n)).ToList();
+        Assert.All(tabs, t => Assert.Equal(Visibility.Visible, t.Visibility));
+        var turnRight = turn.TranslatePoint(new Point(turn.ActualWidth, 0), card).X;
+        var tabsLeft = tabs[0].TranslatePoint(default, card).X;
+        var tabsRight = tabs[2].TranslatePoint(new Point(tabs[2].ActualWidth, 0), card).X;
+        Assert.True(turn.TranslatePoint(default, card).X >= 0 && turnRight <= tabsLeft && tabsRight <= card.ActualWidth,
+            $"turn ends at {turnRight}, tabs {tabsLeft}-{tabsRight} in {card.ActualWidth}");
+        foreach (var tab in tabs)
+        {
+            tab.Measure(new Size(double.PositiveInfinity, 40));
+            Assert.True(tab.DesiredSize.Width <= tab.ActualWidth + 0.5, $"{AutomationProperties.GetName(tab)}: {tab.DesiredSize.Width} > {tab.ActualWidth}");
+        }
+    }
+
+    /// <summary>Every shown text, icon and toggle under <paramref name="root"/> ends inside the card's width.</summary>
+    private static void Inside(FrameworkElement card, FrameworkElement root)
+    {
+        foreach (var e in Descendants<FrameworkElement>(root).Where(e => e is TextBlock or BgIcon or ToggleButton && e.IsVisible))
+        {
+            var right = e.TranslatePoint(new Point(e.ActualWidth, 0), card).X;
+            Assert.True(right <= card.ActualWidth - 1 + 0.5, $"{e.GetType().Name} {(e as TextBlock)?.Text} ends at {right}");
+        }
+    }
+
+    /// <summary>Lets the bindings attach and lays the panel out as the overlay does, at its own size.</summary>
+    private static void Settle(FrameworkElement panel)
+    {
+        for (var i = 0; i < 2; i++)
+        {
+            panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            panel.Arrange(new Rect(panel.DesiredSize));
+            var frame = new DispatcherFrame();
+            _ = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
+            Dispatcher.PushFrame(frame);
+            panel.UpdateLayout();
+        }
+    }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T match)
+            {
+                yield return match;
+            }
+
+            foreach (var nested in Descendants<T>(child))
+            {
+                yield return nested;
+            }
+        }
     }
 }

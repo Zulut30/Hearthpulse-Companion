@@ -63,8 +63,8 @@ public sealed class BgLibraryPinsTests : IDisposable
         Assert.Equal([7], tabs.Where(t => (bool)t.Locked).Select(t => (int)t.Tier));
         Assert.Equal("Tier 7 isn't open in this lobby yet: its minions for reference", (string)tabs[6].Tip);
 
-        model.ShowHubTier.Execute(7);
-        Assert.Equal(7, (int)model.SelectedTier);
+        model.SelectTier.Execute(7);
+        Assert.Equal([7], (IEnumerable<int>)model.SelectedTiers);
         Assert.Equal(["BG_SEVEN"], Groups((object)model).SelectMany(g => Ids((object)g)));
 
         Show(model, View(maxTier: 7));
@@ -115,7 +115,7 @@ public sealed class BgLibraryPinsTests : IDisposable
         Assert.Equal("Unpin “Beast 3”", (string)tierRow.PinTip);
 
         // Another tier and a tribe filter keep the pinned group.
-        model.ShowHubTier.Execute(1);
+        model.SelectTier.Execute(1);
         model.SelectTribe.Execute("DEMON");
         Assert.Equal(["BG_SEVEN", "BG_BEAST_3"], Ids((object)Groups((object)model)[0]));
         Assert.Equal(["BG_DEMON_1"], Ids((object)Groups((object)model)[1]));

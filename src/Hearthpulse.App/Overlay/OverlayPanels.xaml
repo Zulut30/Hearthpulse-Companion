@@ -331,54 +331,6 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- A tavern tier tab of the minion pool (the hub "bg-hub" on its Library tab): filled = the tier on show, a gold ring = the player's own
-         tier while another shows, faded = a tier this lobby does not have -->
-    <DataTemplate x:Key="TierTemplate" DataType="{x:Type o:TierButton}">
-        <Button Command="{Binding DataContext.SelectTier, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Tier}"
-                Cursor="Hand" Margin="0,0,4,0" Focusable="False" AutomationProperties.Name="{Binding Name}" ToolTipService.ShowOnDisabled="True">
-            <Button.Style>
-                <Style TargetType="Button">
-                    <Setter Property="ToolTip" Value="{Binding Tip}" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding Tip}" Value="">
-                            <Setter Property="ToolTip" Value="{x:Null}" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding Locked}" Value="True">
-                            <Setter Property="IsEnabled" Value="False" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Button.Style>
-            <Button.Template>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="Chip" Width="32" Height="32" CornerRadius="16" Background="{StaticResource Surface3}"
-                            BorderBrush="Transparent" BorderThickness="2">
-                        <TextBlock x:Name="Num" Text="{Binding Tier}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
-                                   Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource AccentLine}" />
-                            <Setter TargetName="Num" Property="Foreground" Value="{StaticResource Text}" />
-                        </Trigger>
-                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
-                            <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Accent}" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                            <Setter TargetName="Chip" Property="Background" Value="{StaticResource Accent}" />
-                            <Setter TargetName="Chip" Property="BorderBrush" Value="{StaticResource Accent}" />
-                            <Setter TargetName="Num" Property="Foreground" Value="{StaticResource OnAccent}" />
-                        </DataTrigger>
-                        <DataTrigger Binding="{Binding Locked}" Value="True">
-                            <Setter TargetName="Chip" Property="Opacity" Value="0.4" />
-                            <Setter TargetName="Chip" Property="BorderBrush" Value="Transparent" />
-                        </DataTrigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Button.Template>
-        </Button>
-    </DataTemplate>
-
     <DataTemplate x:Key="CombatTemplate" DataType="{x:Type o:CombatDot}">
         <Border x:Name="Dot" Width="10" Height="10" CornerRadius="5" Margin="0,0,4,0" Background="{StaticResource Faint}" />
         <DataTemplate.Triggers>

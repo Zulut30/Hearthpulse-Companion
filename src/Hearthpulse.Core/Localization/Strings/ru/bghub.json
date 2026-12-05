@@ -3,6 +3,8 @@
   "Overlay.BgHub.Tab.Library": "Библиотека",
   "Overlay.BgHub.Tab.Strategies": "Стратегии",
   "Overlay.BgHub.Tab.Timewarp": "Хрономальные",
+  "Overlay.BgHub.Tab.TimewarpShort": "Хроно",
+  "Overlay.BgHub.TurnTip": "Ход {0}",
   "Overlay.BgHub.PickTier": "Выберите уровень таверны — покажем существ этого лобби",
   "Overlay.BgHub.TierNow": "ваш",
   "Overlay.BgHub.AllTribes": "Все",

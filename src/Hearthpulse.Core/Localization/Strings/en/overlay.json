@@ -75,8 +75,6 @@
   "Overlay.BgCounter.HideTip": "Hide this counter (bring it back in Settings → Counters)",
   "Overlay.Counter.HideName": "Hide counter",
 
-  "Overlay.Bar.Turn": "Turn",
-  "Overlay.Bar.TurnTip": "Current turn",
   "Overlay.Bar.ReadingLobby": "Reading the lobby…",
   "Overlay.Bar.LobbyReadingOff": "Client reading is off",
   "Overlay.Phase.HeroSelection": "Hero selection",

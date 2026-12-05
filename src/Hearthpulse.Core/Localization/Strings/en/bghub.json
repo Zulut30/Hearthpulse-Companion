@@ -3,6 +3,8 @@
   "Overlay.BgHub.Tab.Library": "Library",
   "Overlay.BgHub.Tab.Strategies": "Strategies",
   "Overlay.BgHub.Tab.Timewarp": "Timewarped",
+  "Overlay.BgHub.Tab.TimewarpShort": "Timewarped",
+  "Overlay.BgHub.TurnTip": "Turn {0}",
   "Overlay.BgHub.PickTier": "Choose a tavern tier to see this lobby's minions",
   "Overlay.BgHub.TierNow": "yours",
   "Overlay.BgHub.AllTribes": "All",
