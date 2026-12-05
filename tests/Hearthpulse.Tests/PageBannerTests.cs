@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
@@ -42,7 +43,7 @@ public sealed class PageBannerTests
     public void Each_banner_swaps_its_hero_on_its_own_template_parts(string code, string theme)
     {
         var source = Read(code);
-        Assert.Matches(new Regex(@"""PART_GlowA"".*_artA.*""PART_GlowB"".*_artB.*new HeroSwap\(glowA, _artA, glowB, _artB\)", RegexOptions.Singleline), source);
+        Assert.Matches(new Regex(@"""PART_GlowA"".*_artA.*""PART_GlowB"".*_artB.*new HeroSwap\(glowA, _artA, glowB, _artB[,)]", RegexOptions.Singleline), source);
         Assert.Contains("_swap?.Show(hero)", source, StringComparison.Ordinal);
 
         var template = Template(theme);
@@ -223,7 +224,7 @@ public sealed class PageBannerTests
             window.Show();
             PageRowsPanelAvaloniaTests.Settle(window);
 
-            var narrow = width < PageBanner.NarrowWidth;
+            var narrow = width < 640;
             Assert.Equal(narrow, banner.IsNarrow);
             Assert.True(banner.Bounds.Height >= 200);
             var (textRight, boxLeft) = Gap(banner);
@@ -382,7 +383,7 @@ public sealed class PageBannerTests
         var theme = PageRowsPanelAvaloniaTests.Theme();
         try
         {
-            var banner = new PageBanner { Title = "Поля сражений" };
+            var banner = new PageBanner { Title = "Поля сражений", Subtitle = "Ваши результаты и тир-листы" };
             var window = new Window { Width = 1010, Height = 600, Content = banner };
             window.Show();
             PageRowsPanelAvaloniaTests.Settle(window);
@@ -391,6 +392,18 @@ public sealed class PageBannerTests
             Assert.Equal(1, peer.GetHeadingLevel());
             Assert.True(peer.IsControlElement());
             Assert.Equal("Поля сражений", peer.GetName());
+            // The subtitle is read after the title (review m5); an element in its place is not a line of text
+            Assert.Equal("Ваши результаты и тир-листы", peer.GetHelpText());
+            banner.Subtitle = new Border();
+            Assert.True(string.IsNullOrEmpty(peer.GetHelpText()));
+            // A title or subtitle that changes on the shown page (Standard / Wild, a renamed deck) is told to the reader (QA N2)
+            var changed = new List<(AutomationProperty Property, object? Value)>();
+            peer.PropertyChanged += (_, e) => changed.Add((e.Property, e.NewValue));
+            banner.Title = "Вольный";
+            banner.Subtitle = "Ваши колоды";
+            Assert.Contains((AutomationElementIdentifiers.NameProperty, (object?)"Вольный"), changed);
+            Assert.Contains((AutomationElementIdentifiers.HelpTextProperty, (object?)"Ваши колоды"), changed);
+            Assert.Equal("Вольный", peer.GetName());
             var title = ControlAutomationPeer.CreatePeerForElement(Named<TextBlock>(banner, "PART_Title"));
             Assert.False(title.IsControlElement());
             Assert.False(title.IsContentElement());

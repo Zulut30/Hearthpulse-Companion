@@ -49,10 +49,6 @@
         <Style Selector="Grid.navGroup">
             <Setter Property="Margin" Value="28,12,20,4" />
         </Style>
-        <Style Selector="StackPanel.pageSubtitle">
-            <Setter Property="Orientation" Value="Horizontal" />
-            <Setter Property="Margin" Value="2,6,0,24" />
-        </Style>
         <Style Selector="ScrollViewer.page">
             <Setter Property="Padding" Value="40,0,40,120" />
         </Style>
@@ -517,8 +513,8 @@
         <!-- The content plate: lamplight, a wash of the second accent and the theme's motif (same as the WPF window) -->
         <Border Grid.Column="1" Background="{StaticResource ContentFill}" BorderBrush="{StaticResource ContentEdge}" BorderThickness="1" CornerRadius="16"
                 Margin="0,10,10,10" ClipToBounds="True">
-            <!-- The page's hero (MainViewModel.PageHero) and its strength reach every page's PageBanner from here: inherited,
-                 through the deck and match pages' own data. Same as the WPF MainWindow. -->
+            <!-- The page's hero (MainViewModel.PageHero) and its strength reach every page's PageBanner from here: each
+                 banner finds this grid when attached and follows it (not inherited: AC13). Same as the WPF MainWindow. -->
             <Grid RowDefinitions="52,*" c:PageBanner.Hero="{Binding PageHero}" c:PageBanner.HeroStrength="{Binding BackgroundIntensity}">
                 <!-- Top bar: what runs in the background on the left (only while something does), the update and the site link on the right -->
                 <!-- A dock, not a horizontal stack: the stack measures the line at infinite width, so the ellipsis never showed.
@@ -575,11 +571,24 @@
                 <!-- ===== Arena ===== -->
                 <ScrollViewer Name="PageArena" Grid.Row="1" Classes="page" VerticalScrollBarVisibility="Auto" IsVisible="False">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Arena}" />
-                            <TextBlock Text="{i:Loc Main.Mode.Arena}" Classes="display pageTitle" />
-                        </StackPanel>
-                        <c:Wave Classes="pageRule" />
+                        <StackPanel.Resources>
+                            <ResourceDictionary>
+                                <ResourceDictionary.MergedDictionaries>
+                                    <!-- The headline tiles under the banner -->
+                                    <ResourceInclude Source="avares://Hearthpulse.UI/Main/Stats/StatsResources.axaml" />
+                                </ResourceDictionary.MergedDictionaries>
+                            </ResourceDictionary>
+                        </StackPanel.Resources>
+                        <StackPanel.Styles>
+                            <StyleInclude Source="avares://Hearthpulse.UI/Main/Stats/StatsStyles.axaml" />
+                        </StackPanel.Styles>
+                        <!-- The banner, then the four headline numbers rising onto its floor (none without runs) -->
+                        <Grid Name="ArenaBannerHead" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
+                            <c:PageBanner Title="{i:Loc Main.Mode.Arena}" Subtitle="{i:Loc Banner.Arena.Subtitle}" />
+                            <Border Grid.Row="1" Classes="bannerOverlap" IsVisible="{Binding ArenaStatTiles, Converter={StaticResource Truthy}}">
+                                <ItemsControl Name="ArenaStatTiles" ItemsSource="{Binding ArenaStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,-12" />
+                            </Border>
+                        </Grid>
                         <s:ArenaStatsView Name="ArenaStats" />
                     </StackPanel>
                 </ScrollViewer>
@@ -587,11 +596,7 @@
                 <!-- ===== Tavern Brawl ===== -->
                 <ScrollViewer Name="PageBrawl" Grid.Row="1" Classes="page" VerticalScrollBarVisibility="Auto" IsVisible="False">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Brawl}" />
-                            <TextBlock Text="{i:Loc Main.Mode.Brawl}" Classes="display pageTitle" />
-                        </StackPanel>
-                        <c:Wave Classes="pageRule" />
+                        <c:PageBanner Title="{i:Loc Main.Mode.Brawl}" Subtitle="{i:Loc Banner.Brawl.Subtitle}" Margin="0,0,0,24" />
                         <s:BrawlView />
                     </StackPanel>
                 </ScrollViewer>
@@ -611,12 +616,10 @@
 
                 <!-- ===== Settings: tabs General / Appearance / Overlay / Tracker / Stream / Account / Data / About (the last one shown is kept in AppSettings.SettingsTab) ===== -->
                 <ScrollViewer Name="PageSettings" Grid.Row="1" Classes="page" VerticalScrollBarVisibility="Auto" IsVisible="False">
+                    <!-- The banner takes the page's width; the search and the tabs keep to 780 under it -->
+                    <StackPanel>
+                    <c:PageBanner Title="{i:Loc Settings.Title}" Subtitle="{i:Loc Banner.Settings.Subtitle}" Margin="0,0,0,24" />
                     <StackPanel MaxWidth="780" HorizontalAlignment="Left">
-                        <StackPanel Orientation="Horizontal">
-                            <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Settings}" />
-                            <TextBlock Text="{i:Loc Settings.Title}" Classes="display pageTitle" AutomationProperties.HeadingLevel="1" />
-                        </StackPanel>
-                        <c:Wave Classes="pageRule" />
 
                         <!-- Search over every tab; while a query is typed its matches replace the tabs -->
                         <st:SettingsSearchBox Name="SettingsSearchBar" />
@@ -660,6 +663,7 @@
                         <st:AboutSettings Name="SettingsAbout" IsVisible="False" i:Motion.RevealOnShow="True" />
                         </StackPanel>
 
+                    </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
 

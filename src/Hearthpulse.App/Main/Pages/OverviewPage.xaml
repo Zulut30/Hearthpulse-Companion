@@ -14,11 +14,18 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="40,0,40,120">
-            <StackPanel Orientation="Horizontal">
-                <c:GoldGlyph Style="{StaticResource PageGlyph}" Glyph="{x:Static c:GameIcons.Home}" />
-                <TextBlock Text="{i:Loc Main.Nav.Home}" Style="{StaticResource PageTitle}" />
-            </StackPanel>
-            <c:Wave Style="{StaticResource PageRule}" />
+            <!-- The banner, then the headline tiles rising onto its floor; without tiles (no games yet) the banner stands alone -->
+            <Grid x:Name="BannerHead" Margin="0,0,0,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <c:PageBanner x:Name="Banner" Title="{i:Loc Main.Nav.Home}" Subtitle="{i:Loc Banner.Home.Subtitle}" />
+                <Border x:Name="TilesOverlap" Grid.Row="1" Style="{StaticResource BannerOverlap}" Visibility="{Binding OverviewTiles, Converter={StaticResource Vis}}">
+                    <ItemsControl x:Name="OverviewTilesList" ItemsSource="{Binding OverviewTiles}" ItemTemplate="{StaticResource StatTileTemplate}" ItemsPanel="{StaticResource TilesPanel}"
+                                  Margin="0,0,-12,0" Focusable="False" />
+                </Border>
+            </Grid>
 
             <Border x:Name="SetupBanner" Background="{StaticResource AccentContainer}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1" CornerRadius="12" Padding="17,13" Margin="0,0,0,16"
                     Visibility="{Binding SetupWarning, Converter={StaticResource Vis}}">
@@ -82,8 +89,6 @@
                 </StackPanel>
             </Border>
 
-            <ItemsControl ItemsSource="{Binding OverviewTiles}" ItemTemplate="{StaticResource StatTileTemplate}" ItemsPanel="{StaticResource TilesPanel}"
-                          Margin="0,0,-14,16" />
 
             <!-- Ranked ladder session: Standard and Wild apart (the overlay shows it in the game's menus) -->
             <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding ShowLadder, Converter={StaticResource Vis}}">

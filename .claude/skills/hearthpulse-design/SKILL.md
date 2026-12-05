@@ -143,8 +143,8 @@ Buttons are rounded rectangles (r8), never stretched ovals; icon buttons stay ci
 - `Ornament` - section heading (`Text`, `Size`, `Centered`, `Icon`).
 - `PageBanner` - the first block of every main-window page (`Title`, `Subtitle`, `Actions`, `Glyph`, `Content`): a card
   with the title on the left and the page's hero in a box on the right that fades in from the left, the page colour
-  rising from its bottom. The hero and its strength come from the inherited attached `PageBanner.Hero` /
-  `HeroStrength`, set once by the window on its content grid (`PageHero`, `BackgroundIntensity`); each banner swaps its
+  rising from its bottom. The hero and its strength come from the attached `PageBanner.Hero` /
+  `HeroStrength`, set once by the window on its content grid (`PageHero`, `BackgroundIntensity`), which each banner finds when loaded and follows (a shared source, not inheritance: an inherited value walked the whole tree on every slider step); each banner swaps its
   hero through its own `HeroSwap`. The code keeps the text column 8 clear of the art box (no text over art), and under
   640 of its own width the banner is narrow (WPF `IsNarrow`, Avalonia `:tight`). The KPI row under it goes into
   `BannerOverlap` / `bannerOverlap` (tiles `KpiTile` / `kpiTile`), segments in its actions into `BannerSegmentBar` /

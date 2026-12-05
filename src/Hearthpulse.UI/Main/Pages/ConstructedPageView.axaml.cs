@@ -8,5 +8,9 @@ namespace Hearthpulse.UI.Main.Pages;
 /// </summary>
 public partial class ConstructedPageView : UserControl
 {
-    public ConstructedPageView() => InitializeComponent();
+    public ConstructedPageView()
+    {
+        InitializeComponent();
+        TabMyDecks.IsCheckedChanged += (_, _) => BannerTiles.Span(Banner, TilesOverlap, TabMyDecks.IsChecked != true);
+    }
 }

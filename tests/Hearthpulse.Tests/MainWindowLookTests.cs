@@ -49,33 +49,6 @@ public sealed class MainWindowLookTests
     }
 
     [Fact]
-    public void Every_page_title_has_its_glyph_and_the_gold_rule_under_it_in_both_UIs()
-    {
-        // The window and its page controls (Main/Pages), which hold the pages' trees.
-        var wpf = Load("src/Hearthpulse.App/Main/MainWindow.xaml");
-        var titles = WithPages(wpf, "src/Hearthpulse.App/Main/Pages", "*.xaml").Where(e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Style") == "{StaticResource PageTitle}").ToList();
-        // Overview, Battlegrounds, Constructed, History, the three library pages (Collection, Achievements, Recap) in
-        // their controls; Arena, Brawl and Settings in the window.
-        Assert.Equal(10, titles.Count);
-        Assert.All(titles, t => Assert.Equal("{StaticResource PageRule}", (string?)Next(Head(t))?.Attribute("Style")));
-        Assert.All(titles, t => Assert.Contains(Head(t).Descendants(), e => e.Name.LocalName == "GoldGlyph"));
-        Assert.DoesNotContain(wpf.Descendants(), e => (string?)e.Attribute("Style") == "{StaticResource Display}");
-
-        var ava = Load("src/Hearthpulse.UI/Main/MainView.axaml");
-        var avaTitles = WithPages(ava, "src/Hearthpulse.UI/Main/Pages", "*.axaml").Where(e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Classes") == "display pageTitle").ToList();
-        Assert.Equal(10, avaTitles.Count);
-        Assert.All(avaTitles, t => Assert.Equal("pageRule", (string?)Next(Head(t))?.Attribute("Classes")));
-        Assert.All(avaTitles, t => Assert.Contains(Head(t).Descendants(), e => e.Name.LocalName == "GoldGlyph"));
-
-        // A title stands in a row after its page's gold glyph (V3 icons I1); the rule follows the row. The row is a
-        // horizontal stack, or a grid whose second column takes the rest of the width so a long title wraps (Battlegrounds).
-        static XElement Head(XElement title) =>
-            title.Parent is { Name.LocalName: "StackPanel" } row && (string?)row.Attribute("Orientation") == "Horizontal" ? row
-            : title.Parent is { Name.LocalName: "Grid" } grid && (string?)title.Attribute("Grid.Column") == "1" && (string?)title.Attribute("TextWrapping") == "Wrap" ? grid
-            : title;
-    }
-
-    [Fact]
     public void Meta_tier_rows_line_up_with_their_header_and_hide_the_empty_play_split_together()
     {
         foreach (var path in new[] { "src/Hearthpulse.App/Main/Meta/ConstructedMetaView.xaml", "src/Hearthpulse.UI/Main/Meta/ConstructedMetaView.axaml" })
@@ -185,8 +158,6 @@ public sealed class MainWindowLookTests
         }
     }
 
-    private static XElement? Next(XElement element) => element.ElementsAfterSelf().FirstOrDefault();
-
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     private static string? Named(XElement e) => (string?)e.Attribute(X + "Name") ?? (string?)e.Attribute("Name");
@@ -246,8 +217,9 @@ public sealed class MainWindowLookTests
     /// <summary>
     /// "Hero in page headers" (Settings > Appearance: by page, one hero, none) writes AppSettings.PageHeroes and
     /// BackgroundHero; the window hands the page's hero and its strength to every PageBanner once, on its content grid
-    /// (inherited), and no longer draws a hero of its own. In the banner's template the art box is 0.9 opaque, its inner
-    /// layer at the chosen strength, the wash at half under the art, in both UIs.
+    /// (each banner finds that grid and follows it; not inherited), and no longer draws a hero of its own. In the
+    /// banner's template the art box is 0.9 opaque, its inner layer at the chosen strength, the wash at half under the
+    /// art, in both UIs.
     /// </summary>
     [Fact]
     public void Background_characters_switch_and_backdrop_are_bound_in_both_UIs()

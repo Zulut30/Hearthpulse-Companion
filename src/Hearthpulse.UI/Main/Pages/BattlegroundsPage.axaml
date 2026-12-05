@@ -18,10 +18,13 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Hearthpulse.UI/Main/MainPages.axaml" />
+                <!-- The headline tiles under the banner -->
+                <ResourceInclude Source="avares://Hearthpulse.UI/Main/Stats/StatsResources.axaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
     <UserControl.Styles>
+        <StyleInclude Source="avares://Hearthpulse.UI/Main/Stats/StatsStyles.axaml" />
         <Style Selector="Border.headFilter.away">
             <Setter Property="Opacity" Value="0" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -30,26 +33,25 @@
     </UserControl.Styles>
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <Grid Classes="pageHead" RowDefinitions="Auto,Auto">
-                <StackPanel>
-                    <!-- The glyph, then the title in the rest of the width: a long title (Russian in the compact
-                         layout) wraps under itself instead of running past the page's edge. -->
-                    <Grid ColumnDefinitions="Auto,*">
-                        <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Battlegrounds}" />
-                        <TextBlock Grid.Column="1" Text="{i:Loc Main.Mode.Battlegrounds}" Classes="display pageTitle" TextWrapping="Wrap" />
-                    </Grid>
-                    <c:Wave Classes="pageRule" />
-                </StackPanel>
-                <!-- Solo / Duos: on My stats, and on Heroes when the service has a Duos list. Where it does not apply it is
-                     out of sight and out of reach but keeps its room: in the compact layout it is a row of its own above
-                     the tabs, and a row that came and went would move the tabs from under the pointer. -->
-                <Border Classes="segmentBar headFilter" Classes.away="{Binding !ShowBgMode}"
-                        ToolTip.Tip="{i:Loc Main.Bg.ModeTip}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Classes="segment" Content="{i:Loc Main.Bg.Solo}" GroupName="BgMode" IsChecked="True" Command="{Binding SetBgMode}" CommandParameter="Battlegrounds" />
-                        <RadioButton Classes="segment" Content="{i:Loc Main.Mode.Duos}" GroupName="BgMode" Command="{Binding SetBgMode}" CommandParameter="Duos" />
-                    </StackPanel>
-                </Border>
+            <!-- The banner, then the headline tiles of My stats rising onto its floor. On the other tabs the tiles fade out
+                 but keep their room and the banner spans their row (BannerTiles), so the tab row stays where it is. -->
+            <Grid Name="BannerHead" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
+                <c:PageBanner Name="Banner" Title="{i:Loc Main.Mode.Battlegrounds}" Subtitle="{i:Loc Banner.Battlegrounds.Subtitle}">
+                    <!-- Solo / Duos: on My stats, and on Heroes when the service has a Duos list. Where it does not apply it is
+                         out of sight and out of reach but keeps its room, so the narrow banner keeps its height. -->
+                    <c:PageBanner.Actions>
+                        <Border Classes="segmentBar banner headFilter" Classes.away="{Binding !ShowBgMode}" ToolTip.Tip="{i:Loc Main.Bg.ModeTip}">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton Classes="segment" Content="{i:Loc Main.Bg.Solo}" GroupName="BgMode" IsChecked="True" Command="{Binding SetBgMode}" CommandParameter="Battlegrounds" />
+                                <RadioButton Classes="segment" Content="{i:Loc Main.Mode.Duos}" GroupName="BgMode" Command="{Binding SetBgMode}" CommandParameter="Duos" />
+                            </StackPanel>
+                        </Border>
+                    </c:PageBanner.Actions>
+                </c:PageBanner>
+                <!-- Highest MMR, average placement, games, time played -->
+                <c:KpiRow Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap" i:ContentMotion.Lit="{Binding #TabMine.IsChecked}">
+                    <ItemsControl Name="BgStatTiles" ItemsSource="{Binding BgStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,-12" />
+                </c:KpiRow>
             </Grid>
 
             <!-- One tab row: My stats first (as Standard and Wild), then the community tier lists; after the tabs the period

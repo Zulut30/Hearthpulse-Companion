@@ -17,5 +17,9 @@ public partial class BattlegroundsPage : UserControl
     /// </summary>
     public event Action<bool>? TabChanged;
 
-    private void OnTab(object sender, RoutedEventArgs e) => TabChanged?.Invoke(sender is RadioButton { IsChecked: true });
+    private void OnTab(object sender, RoutedEventArgs e)
+    {
+        BannerTiles.Span(Banner, TilesOverlap, !ReferenceEquals(sender, TabMine));
+        TabChanged?.Invoke(sender is RadioButton { IsChecked: true });
+    }
 }

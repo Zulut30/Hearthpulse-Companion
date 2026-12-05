@@ -157,16 +157,7 @@
     </UserControl.Resources>
     <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="40,0,40,120">
-            <!-- The glyph, then the title in the rest of the width: a long title wraps under itself. -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <c:GoldGlyph Style="{StaticResource PageGlyph}" Glyph="{x:Static c:GameIcons.Achievements}" />
-                <TextBlock Grid.Column="1" Text="{i:Loc Achievements.Title}" Style="{StaticResource PageTitle}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
-            </Grid>
-            <c:Wave Style="{StaticResource PageRule}" />
+            <c:PageBanner x:Name="Banner" Title="{i:Loc Achievements.Title}" Subtitle="{i:Loc Banner.Achievements.Subtitle}" Margin="0,0,0,24" />
 
             <!-- Where the numbers come from and of what time; none without a book (the empty state says why) -->
             <ContentControl x:Name="StatusLine" Content="{Binding AchievementsStatusLine}" ContentTemplate="{StaticResource LibraryStatusLine}" Focusable="False"

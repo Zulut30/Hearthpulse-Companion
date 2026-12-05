@@ -73,13 +73,18 @@ Navigation is hand-written lists, not data binding - a new page must be added to
    `<RadioButton x:Name="NavFoo" Style="{StaticResource NavItem}" Content="Foo" Tag="&#xF0xxx;" GroupName="Nav" Checked="OnNavigate" ToolTip="..." />`
 2. Page in the content grid (Row 1), collapsed:
    `<ScrollViewer x:Name="PageFoo" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">`
-   -> `<StackPanel Margin="40,0,40,120">` -> `TextBlock Style="{StaticResource Display}"` title ->
-   (since Oct 2026: `Style="{StaticResource PageTitle}"` followed by `<c:Wave Style="{StaticResource PageRule}" />`,
-   from `Main/MainLook.xaml`; Avalonia `Classes="display pageTitle"` + `<c:Wave Classes="pageRule" />` from
-   `Main/MainLook.axaml`, which also has `TileCard`/`tile` and the `EmptyState`/`emptyState` glyph + line) ->
-   `StackPanel Style="{StaticResource PageSubtitle}"` caption -> `Border Style="{StaticResource Card}"` sections with
-   `c:Ornament` headings, `Margin="0,0,0,24"` between cards. (History is the exception: a `Grid` with a virtualizing
-   list.) A long list of equal-height rows inside such a page takes `ItemsPanel="{StaticResource PageRows}"`
+   -> `<StackPanel Margin="40,0,40,120">` -> first block the banner (since Dec 2026, `docs/design-identity.md`):
+   `<c:PageBanner Title="{i:Loc ...}" Subtitle="{i:Loc Banner.Foo.Subtitle}" Margin="0,0,0,24" />` (same tag in
+   Avalonia; subtitle keys in `Strings/{en,ru}/banner.json`). The banner draws the page's hero (the shared
+   `PageBanner.Hero` from the window), the title as the level 1 heading, and takes a mode switch or buttons in
+   `<c:PageBanner.Actions>` on `BannerSegmentBar` / `Border.segmentBar.banner`. No title `TextBlock`, glyph or gold
+   rule of the page's own (`PageBannerPagesTests`). A page with headline numbers puts them under the banner: a `Grid`
+   of two `Auto` rows, the banner in row 0, `Border Style="{StaticResource BannerOverlap}"` (`Classes="bannerOverlap"`)
+   in row 1 around the tiles' `ItemsControl` (`Margin="0,0,-12,-12"`), the grid's `Margin="0,0,0,24"`; on tabs
+   without the numbers bind `i:ContentMotion.Lit` to the stats tab and call `BannerTiles.Span` from the tab handler
+   (Battlegrounds, Constructed), so the tab row does not move. Then `Border Style="{StaticResource Card}"` sections with
+   `c:Ornament` headings, `Margin="0,0,0,24"` between cards. `Main/MainLook.xaml(.axaml)` also has `TileCard`/`tile`
+   and the `EmptyState`/`emptyState` glyph + line. (History is the exception: a `Grid` with a virtualizing list.) A long list of equal-height rows inside such a page takes `ItemsPanel="{StaticResource PageRows}"`
    (`Controls/PageRowsPanel`: builds only the rows near the page's viewport; a plain or virtualizing StackPanel there
    builds every row). Rows of different heights (wrapping text, hidden lines) stay on a StackPanel.
 3. Code-behind: add `"Foo"` to the `ShowPage` switch and to `CurrentPage`; add `NavFoo` -> `PageFoo` to `PageToShow`
@@ -190,6 +195,7 @@ ones silently - list them in [hearthpulse-design](../hearthpulse-design/SKILL.md
   Build both hosts and run the Windows presentation contract suite as well as the cross-platform tests. Use
   Headless for Avalonia bindings and the nonparallel `GlobalLanguage` collection in the existing suite for tests
   that change the process-wide language.
-- [ ] Layout: 40/120 page margins, cards 24 apart, Ornament headings, empty state text, compact mode (Avalonia).
+- [ ] Layout: 40/120 page margins, `PageBanner` first with a `banner.json` subtitle (ru + en), cards 24 apart,
+  Ornament headings, empty state text, compact mode (Avalonia).
 - [ ] Tokens only; WPF rendered with one non-default theme.
 - [ ] Render scene added; PNGs of both UIs inspected side by side.

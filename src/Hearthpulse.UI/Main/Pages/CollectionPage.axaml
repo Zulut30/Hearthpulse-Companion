@@ -17,13 +17,12 @@
                 <ResourceInclude Source="avares://Hearthpulse.UI/Main/Meta/MetaResources.axaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- A sum tile: the stats' KPI card (label, gold rule, big value, caption) with its own tip; its words wrap, never cut -->
+            <!-- A sum tile: the stats' KPI card (label, big value, caption; no gold rule) with its own tip; its words wrap, never cut -->
             <DataTemplate x:Key="CollectionSumTile" x:DataType="m:CollectionSumTile">
-                <Border Classes="card tile" Padding="16,12,16,12" Margin="0,0,12,12" ToolTip.Tip="{Binding Tip}"
+                <Border Classes="kpiTile" Margin="0,0,12,12" ToolTip.Tip="{Binding Tip}"
                         AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Value}">
                     <StackPanel>
                         <TextBlock Text="{Binding Label}" Classes="label" TextWrapping="Wrap" />
-                        <Border Width="22" Height="2" CornerRadius="1" Background="{StaticResource AccentLine}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding Value}" Classes="stat statsValue" Margin="0,4,0,2" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding Detail}" Classes="caption" TextWrapping="Wrap" />
                     </StackPanel>
@@ -221,16 +220,7 @@
 
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <Grid Classes="pageHead" RowDefinitions="Auto,Auto">
-                <StackPanel>
-                    <!-- The glyph, then the title in the rest of the width: a long title wraps under itself. -->
-                    <Grid ColumnDefinitions="Auto,*">
-                        <c:GoldGlyph Classes="pageGlyph" Glyph="{x:Static c:GameIcons.Collection}" />
-                        <TextBlock Grid.Column="1" Text="{i:Loc CollectionPage.Title}" Classes="display pageTitle" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
-                    </Grid>
-                    <c:Wave Classes="pageRule" />
-                </StackPanel>
-            </Grid>
+            <c:PageBanner Name="Banner" Title="{i:Loc CollectionPage.Title}" Subtitle="{i:Loc Banner.Collection.Subtitle}" Margin="0,0,0,24" />
 
             <!-- The tabs, then the set filter (on Expansions only); in the compact layout the filter wraps under them -->
             <WrapPanel Margin="0,0,0,8">
