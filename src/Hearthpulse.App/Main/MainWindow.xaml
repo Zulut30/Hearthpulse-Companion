@@ -389,8 +389,8 @@
             <!-- ================= Content ================= -->
             <Border Grid.Column="1" Background="{StaticResource ContentFill}" BorderBrush="{StaticResource ContentEdge}" BorderThickness="1" CornerRadius="16"
                     Margin="0,10,10,10" ClipToBounds="True">
-                <!-- The page's hero (MainViewModel.PageHero) and its strength reach every page's PageBanner from here: inherited,
-                     through the slots and the deck and match pages' own data. Same as the Avalonia MainView. -->
+                <!-- The page's hero (MainViewModel.PageHero) and its strength reach every page's PageBanner from here: each
+                     banner finds this grid when loaded and follows it (not inherited: AC13). Same as the Avalonia MainView. -->
                 <Grid c:PageBanner.Hero="{Binding PageHero}" c:PageBanner.HeroStrength="{Binding BackgroundIntensity}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="52" />

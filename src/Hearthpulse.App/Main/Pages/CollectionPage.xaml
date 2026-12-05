@@ -15,13 +15,12 @@
                 <ResourceDictionary Source="/Hearthpulse;component/Main/Pages/LibraryLook.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- A sum tile: the stats' KPI card (label, gold rule, big value, caption) with its own tip; its words wrap, never cut -->
+            <!-- A sum tile: the stats' KPI card (label, big value, caption; no gold rule) with its own tip; its words wrap, never cut -->
             <DataTemplate x:Key="CollectionSumTile" DataType="{x:Type m:CollectionSumTile}">
-                <Border Style="{DynamicResource TileCard}" Padding="16,12,16,12" Margin="0,0,12,12" ToolTip="{Binding Tip}"
+                <Border Style="{StaticResource KpiTile}" Margin="0,0,12,12" ToolTip="{Binding Tip}"
                         AutomationProperties.Name="{Binding Label}" AutomationProperties.HelpText="{Binding Value}">
                     <StackPanel>
                         <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextWrapping="Wrap" />
-                        <Border Width="22" Height="2" CornerRadius="1" Background="{StaticResource AccentLine}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding Value}" Style="{StaticResource Stat}" FontSize="{StaticResource FontSizeHeadline}" Margin="0,4,0,2" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     </StackPanel>

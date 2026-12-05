@@ -125,7 +125,7 @@ public sealed class PageBannerPagesTests
 
     /// <summary>The overlap belongs to the pages: the My stats views keep their other tile rows flat (AC4, AC7).</summary>
     [Fact]
-    public void Stats_views_and_home_tiles_have_no_overlap_or_gold_rule_of_their_own()
+    public void Stats_views_and_page_tiles_have_no_overlap_or_gold_rule_of_their_own()
     {
         foreach (var file in Directory.EnumerateFiles(Path.Combine(RepoFiles.Root, "src/Hearthpulse.App/Main/Stats"), "*.xaml")
             .Concat(Directory.EnumerateFiles(Path.Combine(RepoFiles.Root, "src/Hearthpulse.UI/Main/Stats"), "*.axaml")))
@@ -135,10 +135,14 @@ public sealed class PageBannerPagesTests
             Assert.DoesNotContain("bannerOverlap", text, StringComparison.Ordinal);
         }
 
-        // Home's tile has the KPI tile's plate and no gold line under its label
-        foreach (var (file, plate) in new[] { ("src/Hearthpulse.App/Main/MainPages.xaml", "{StaticResource KpiTile}"), ("src/Hearthpulse.UI/Main/MainPages.axaml", "kpiTile") })
+        // Home's and Collection's tiles have the KPI tile's plate and no gold line under their label
+        foreach (var (file, key, plate) in new[]
         {
-            var template = Load(file).Descendants().Single(e => (string?)e.Attribute(X + "Key") == "StatTileTemplate");
+            ("src/Hearthpulse.App/Main/MainPages.xaml", "StatTileTemplate", "{StaticResource KpiTile}"), ("src/Hearthpulse.UI/Main/MainPages.axaml", "StatTileTemplate", "kpiTile"),
+            ("src/Hearthpulse.App/Main/Pages/CollectionPage.xaml", "CollectionSumTile", "{StaticResource KpiTile}"), ("src/Hearthpulse.UI/Main/Pages/CollectionPage.axaml", "CollectionSumTile", "kpiTile"),
+        })
+        {
+            var template = Load(file).Descendants().Single(e => (string?)e.Attribute(X + "Key") == key);
             var tile = template.Elements().First();
             Assert.Equal(plate, (string?)tile.Attribute("Style") ?? (string?)tile.Attribute("Classes"));
             Assert.DoesNotContain(template.Descendants(), e => ((string?)e.Attribute("Background"))?.Contains("AccentLine", StringComparison.Ordinal) == true);

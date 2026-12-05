@@ -75,7 +75,7 @@ Navigation is hand-written lists, not data binding - a new page must be added to
    `<ScrollViewer x:Name="PageFoo" Grid.Row="1" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">`
    -> `<StackPanel Margin="40,0,40,120">` -> first block the banner (since Dec 2026, `docs/design-identity.md`):
    `<c:PageBanner Title="{i:Loc ...}" Subtitle="{i:Loc Banner.Foo.Subtitle}" Margin="0,0,0,24" />` (same tag in
-   Avalonia; subtitle keys in `Strings/{en,ru}/banner.json`). The banner draws the page's hero (inherited
+   Avalonia; subtitle keys in `Strings/{en,ru}/banner.json`). The banner draws the page's hero (the shared
    `PageBanner.Hero` from the window), the title as the level 1 heading, and takes a mode switch or buttons in
    `<c:PageBanner.Actions>` on `BannerSegmentBar` / `Border.segmentBar.banner`. No title `TextBlock`, glyph or gold
    rule of the page's own (`PageBannerPagesTests`). A page with headline numbers puts them under the banner: a `Grid`

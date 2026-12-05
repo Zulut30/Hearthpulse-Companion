@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
@@ -12,7 +13,7 @@ namespace Hearthpulse.App.Controls;
 /// from the bottom, where the KPI tiles overlap the card (<c>BannerOverlap</c>). The look is the implicit style in
 /// <c>Main/MainLook.xaml</c> (the theme file is parsed without the app's types); the same control with the same parts is
 /// in the Avalonia UI.
-/// <para>The hero comes from <see cref="HeroProperty"/>, inherited from the window's content grid, and changes through
+/// <para>The hero comes from <see cref="HeroProperty"/>, shared from the window's content grid, and changes through
 /// this banner's own <see cref="HeroSwap"/>. The code keeps the text column clear of the art box, so the title and the
 /// subtitle never lie over the art and read in every theme (ThemeContrastTests).</para>
 /// </summary>
@@ -28,10 +29,15 @@ public sealed class PageBanner : ContentControl
     private static readonly (double Text, double Art) WideShares = (48, 52), NarrowShares = (56, 44);
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
-        nameof(Title), typeof(string), typeof(PageBanner), new FrameworkPropertyMetadata(string.Empty));
+        nameof(Title), typeof(string), typeof(PageBanner), new FrameworkPropertyMetadata(string.Empty, (d, e) => ((PageBanner)d).Announce(AutomationElementIdentifiers.NameProperty, e)));
 
     public static readonly DependencyProperty SubtitleProperty = DependencyProperty.Register(
-        nameof(Subtitle), typeof(object), typeof(PageBanner), new FrameworkPropertyMetadata(null, (d, _) => ((PageBanner)d).ShowSubtitle()));
+        nameof(Subtitle), typeof(object), typeof(PageBanner), new FrameworkPropertyMetadata(null, (d, e) =>
+        {
+            var banner = (PageBanner)d;
+            banner.ShowSubtitle();
+            banner.Announce(AutomationElementIdentifiers.HelpTextProperty, e);
+        }));
 
     public static readonly DependencyProperty ActionsProperty = DependencyProperty.Register(
         nameof(Actions), typeof(object), typeof(PageBanner), new FrameworkPropertyMetadata(null));
@@ -39,21 +45,28 @@ public sealed class PageBanner : ContentControl
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
         nameof(Glyph), typeof(string), typeof(PageBanner), new FrameworkPropertyMetadata(string.Empty));
 
-    /// <summary>The page's hero (card id), inherited: the window sets it once on its content grid. Null: no art.</summary>
+    /// <summary>
+    /// The page's hero (card id): the window sets it once on its content grid (the host), and every banner under the
+    /// host takes it from there (<see cref="Join"/>). Not an inherited value: inheriting walked every element under the
+    /// grid on each step of the brightness slider and each hero change (about 1.2 µs an element, 15-20 ms with every page
+    /// built; AC13 of TASK-2026-12-05-main-window-banner). Null: no art.
+    /// </summary>
     public static readonly DependencyProperty HeroProperty = DependencyProperty.RegisterAttached(
-        "Hero", typeof(string), typeof(PageBanner),
-        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits, OnHeroChanged));
+        "Hero", typeof(string), typeof(PageBanner), new FrameworkPropertyMetadata(null, OnHeroChanged));
 
-    /// <summary>How strongly the hero shows (Settings → Appearance brightness, 0..1), inherited like <see cref="HeroProperty"/>.</summary>
+    /// <summary>How strongly the hero shows (Settings → Appearance brightness, 0..1), shared like <see cref="HeroProperty"/>.</summary>
     public static readonly DependencyProperty HeroStrengthProperty = DependencyProperty.RegisterAttached(
-        "HeroStrength", typeof(double), typeof(PageBanner),
-        new FrameworkPropertyMetadata(1.0, FrameworkPropertyMetadataOptions.Inherits));
+        "HeroStrength", typeof(double), typeof(PageBanner), new FrameworkPropertyMetadata(1.0, OnStrengthChanged));
+
+    /// <summary>The banners loaded under each host, which a change on the host reaches.</summary>
+    private static readonly ConditionalWeakTable<DependencyObject, List<PageBanner>> Banners = [];
 
     private static readonly DependencyPropertyKey IsNarrowKey = DependencyProperty.RegisterReadOnly(
         nameof(IsNarrow), typeof(bool), typeof(PageBanner), new FrameworkPropertyMetadata(false));
 
     public static readonly DependencyProperty IsNarrowProperty = IsNarrowKey.DependencyProperty;
 
+    private DependencyObject? _host;
     private HeroSwap? _swap;
     private Border? _plate;
     private FrameworkElement? _layers;
@@ -67,7 +80,12 @@ public sealed class PageBanner : ContentControl
     static PageBanner() =>
         DefaultStyleKeyProperty.OverrideMetadata(typeof(PageBanner), new FrameworkPropertyMetadata(typeof(PageBanner)));
 
-    public PageBanner() => SizeChanged += (_, _) => Fit();
+    public PageBanner()
+    {
+        SizeChanged += (_, _) => Fit();
+        Loaded += (_, _) => Join();
+        Unloaded += (_, _) => Leave();
+    }
 
     /// <summary>The page title (Display, a level 1 heading for UI Automation).</summary>
     public string Title { get => (string)GetValue(TitleProperty); set => SetValue(TitleProperty, value); }
@@ -120,6 +138,7 @@ public sealed class PageBanner : ContentControl
                 && GetTemplateChild("PART_GlowB") is Border glowB && _artB is not null
             ? new HeroSwap(glowA, _artA, glowB, _artB)
             : null;
+        Join();
         ShowHero(GetHero(this));
         ShowSubtitle();
         Fit();
@@ -131,6 +150,68 @@ public sealed class PageBanner : ContentControl
         {
             banner.ShowHero((string?)e.NewValue);
         }
+        else
+        {
+            Share(d, HeroProperty, e.NewValue);
+        }
+    }
+
+    private static void OnStrengthChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not PageBanner)
+        {
+            Share(d, HeroStrengthProperty, e.NewValue);
+        }
+    }
+
+    /// <summary>A change on a host goes to the banners loaded under it, hidden pages' too (their swap shows it without motion).</summary>
+    private static void Share(DependencyObject host, DependencyProperty property, object? value)
+    {
+        if (Banners.TryGetValue(host, out var banners))
+        {
+            foreach (var banner in banners)
+            {
+                banner.SetCurrentValue(property, value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Templated or loaded, whichever comes first: the nearest ancestor that sets the hero or its strength is the host;
+    /// the banner takes both from it and follows its changes. The walk goes up the visual tree and, where an element has
+    /// no visual parent yet, the logical one.
+    /// </summary>
+    private void Join()
+    {
+        if (_host is not null)
+        {
+            return;
+        }
+
+        for (var node = Up(this); node is not null; node = Up(node))
+        {
+            if (node.ReadLocalValue(HeroProperty) != DependencyProperty.UnsetValue || node.ReadLocalValue(HeroStrengthProperty) != DependencyProperty.UnsetValue)
+            {
+                _host = node;
+                Banners.GetOrCreateValue(node).Add(this);
+                SetCurrentValue(HeroProperty, GetHero(node));
+                SetCurrentValue(HeroStrengthProperty, GetHeroStrength(node));
+                return;
+            }
+        }
+
+        static DependencyObject? Up(DependencyObject child) =>
+            (child is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(child) : null) ?? LogicalTreeHelper.GetParent(child);
+    }
+
+    private void Leave()
+    {
+        if (_host is not null && Banners.TryGetValue(_host, out var banners))
+        {
+            banners.Remove(this);
+        }
+
+        _host = null;
     }
 
     /// <summary>The hero in the art box (null: the box is gone and the banner is a plain card with a dark floor).</summary>
@@ -143,6 +224,13 @@ public sealed class PageBanner : ContentControl
 
         _swap?.Show(hero);
     }
+
+    /// <summary>
+    /// A title or subtitle that changes on the shown page (the format of Standard / Wild, a renamed deck) is told to a
+    /// screen reader that already read the banner (QA N2 of P1); no peer yet, nobody has read it.
+    /// </summary>
+    private void Announce(AutomationProperty property, DependencyPropertyChangedEventArgs e) =>
+        UIElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(property, e.OldValue as string ?? string.Empty, e.NewValue as string ?? string.Empty);
 
     private void ShowSubtitle()
     {
@@ -206,6 +294,10 @@ public sealed class PageBanner : ContentControl
 
         protected override string GetNameCore() =>
             base.GetNameCore() is { Length: > 0 } name ? name : owner.Title ?? string.Empty;
+
+        /// <summary>The subtitle line, read after the title; an element in its place has its own peer.</summary>
+        protected override string GetHelpTextCore() =>
+            base.GetHelpTextCore() is { Length: > 0 } help ? help : owner.Subtitle as string ?? string.Empty;
 
         protected override AutomationHeadingLevel GetHeadingLevelCore() =>
             base.GetHeadingLevelCore() is var level and not AutomationHeadingLevel.None ? level : AutomationHeadingLevel.Level1;

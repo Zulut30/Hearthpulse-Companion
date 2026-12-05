@@ -47,7 +47,7 @@ public sealed class PageBannerWpfTests
             Layout(host, width);
             Assert.Equal(0.5, Assert.Single(box.Children.Cast<UIElement>()).Opacity);
 
-            var narrow = width < PageBanner.NarrowWidth;
+            var narrow = width < 640;
             Assert.Equal(narrow, banner.IsNarrow);
             Assert.True(banner.ActualHeight >= 200);
             var text = Part<StackPanel>(banner, "PART_Text");
@@ -84,6 +84,15 @@ public sealed class PageBannerWpfTests
         Assert.Equal(AutomationHeadingLevel.Level1, peer.GetHeadingLevel());
         Assert.True(peer.IsControlElement());
         Assert.Equal("Поля сражений", peer.GetName());
+        // The subtitle is read after the title (review m5); an element in its place is not a line of text
+        banner.Subtitle = "Ваши результаты и тир-листы";
+        Assert.Equal("Ваши результаты и тир-листы", peer.GetHelpText());
+        banner.Subtitle = new Border();
+        Assert.Equal(string.Empty, peer.GetHelpText());
+        // A title that changes on the shown page (Standard / Wild, a renamed deck) is the peer's new name; the banner
+        // raises NameProperty for a reader listening (QA N2; the event itself is checked in the Avalonia suite)
+        banner.Title = "Вольный";
+        Assert.Equal("Вольный", peer.GetName());
     });
 
     /// <summary>
