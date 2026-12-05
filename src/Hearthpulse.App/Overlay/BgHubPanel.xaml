@@ -186,13 +186,20 @@
                                   ToolTip="{i:Loc Overlay.BgHub.Tab.Timewarp}" AutomationProperties.Name="{i:Loc Overlay.BgHub.Tab.Timewarp}"
                                   Visibility="{Binding ShowTimewarpPool, Converter={StaticResource Vis}}" />
                 </StackPanel>
-                <StackPanel x:Name="TurnBlock" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,4,0" Background="Transparent"
-                            ToolTip="{Binding HubTurnTip}" AutomationProperties.Name="{Binding HubTurnTip}">
-                    <TextBlock Text="&#xF051F;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}"
-                               VerticalAlignment="Center" Margin="0,0,4,0" />
-                    <TextBlock Text="{Binding Turn}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
-                               Foreground="{StaticResource Text}" VerticalAlignment="Center" />
-                </StackPanel>
+                <!-- A Label: UI Automation reads "Turn N" from it; the glyph and number its template draws stay out of the tree -->
+                <Label x:Name="TurnBlock" VerticalAlignment="Center" Margin="12,0,4,0" Padding="0" Background="Transparent" Focusable="False"
+                       ToolTip="{Binding HubTurnTip}" AutomationProperties.Name="{Binding HubTurnTip}">
+                    <Label.Template>
+                        <ControlTemplate TargetType="Label">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <TextBlock Text="&#xF051F;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}"
+                                           VerticalAlignment="Center" Margin="0,0,4,0" />
+                                <TextBlock Text="{Binding Turn}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeTitle}" FontWeight="Bold"
+                                           Foreground="{StaticResource Text}" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ControlTemplate>
+                    </Label.Template>
+                </Label>
             </DockPanel>
 
             <!-- The open tab's panel, under a hairline -->
@@ -214,29 +221,46 @@
                                    Margin="0,0,0,8" Visibility="{Binding HubTierHint, Converter={StaticResource Vis}}" />
                         <TextBlock x:Name="PoolEmpty" DockPanel.Dock="Top" Text="{Binding PoolEmptyText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
                                    TextWrapping="Wrap" Margin="0,0,0,8" Visibility="{Binding PoolEmptyText, Converter={StaticResource Vis}}" />
-                        <ScrollViewer x:Name="LibraryList" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Browser}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type o:BrowserGroup}">
-                                        <StackPanel Margin="0,0,0,8">
-                                            <Border Background="{StaticResource Surface2}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,4" Margin="0,0,0,4">
-                                                <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding Cards.Count}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
-                                                               VerticalAlignment="Center" Margin="8,0,0,0" />
-                                                    <TextBlock Text="&#xF0403;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Info}"
-                                                               Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding Pinned, Converter={StaticResource Vis}}" />
-                                                    <o:BgIcon Tribe="{Binding Tribe}" Size="20" Margin="0,0,8,0" VerticalAlignment="Center"
-                                                              Visibility="{Binding HasTribe, Converter={StaticResource Vis}}" />
-                                                    <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource Text}"
-                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                </DockPanel>
-                                            </Border>
-                                            <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource HubMinionTemplate}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollViewer>
+                        <!-- One flat list of group heads and lines, virtualized: all seven tiers are some 230 lines -->
+                        <ItemsControl x:Name="LibraryList" ItemsSource="{Binding BrowserLines}" Focusable="False"
+                                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
+                            <ItemsControl.Template>
+                                <ControlTemplate TargetType="ItemsControl">
+                                    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False">
+                                        <ItemsPresenter />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </ItemsControl.Template>
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <VirtualizingStackPanel />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.Resources>
+                                <DataTemplate DataType="{x:Type o:BrowserHead}">
+                                    <Border x:Name="Head" Background="{StaticResource Surface2}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,4" Margin="0,8,0,4">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
+                                                       VerticalAlignment="Center" Margin="8,0,0,0" />
+                                            <TextBlock Text="&#xF0403;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Info}"
+                                                       Margin="0,0,8,0" VerticalAlignment="Center" Visibility="{Binding Pinned, Converter={StaticResource Vis}}" />
+                                            <o:BgIcon Tribe="{Binding Tribe}" Size="20" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                      Visibility="{Binding HasTribe, Converter={StaticResource Vis}}" />
+                                            <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource Text}"
+                                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding First}" Value="True">
+                                            <Setter TargetName="Head" Property="Margin" Value="0,0,0,4" />
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
+                                <DataTemplate DataType="{x:Type o:BrowserLine}">
+                                    <ContentControl Content="{Binding Card}" ContentTemplate="{StaticResource HubMinionTemplate}" Focusable="False" IsTabStop="False" />
+                                </DataTemplate>
+                            </ItemsControl.Resources>
+                        </ItemsControl>
                     </DockPanel>
 
                     <!-- Strategies: BgStrategiesPanel takes this slot's content -->

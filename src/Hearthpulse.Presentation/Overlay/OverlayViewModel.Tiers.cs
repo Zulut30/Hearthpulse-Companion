@@ -3,8 +3,12 @@ using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Localization;
 
 #if HEARTHPULSE_WPF
+using Hearthpulse.App.Infrastructure;
+
 namespace Hearthpulse.App.Overlay;
 #else
+using Hearthpulse.UI.Infrastructure;
+
 namespace Hearthpulse.UI.Overlay;
 #endif
 
@@ -14,6 +18,31 @@ namespace Hearthpulse.UI.Overlay;
 /// </summary>
 public sealed partial class OverlayViewModel
 {
+    private SyncList<object> _browserLines = new();
+
+    /// <summary>
+    /// <see cref="Browser"/> as one flat list of heads and lines, which the view virtualizes and which changes in place:
+    /// all seven tiers of a lobby are some 230 lines, and building them all on each click took about half a second
+    /// (review of P2, m1).
+    /// </summary>
+    public IReadOnlyList<object> BrowserLines => _browserLines;
+
+    /// <summary>Shows <paramref name="groups"/> in the Library, as groups and as the flat list the view draws.</summary>
+    private void ShowBrowser(IReadOnlyList<BrowserGroup> groups)
+    {
+        Browser = groups;
+        var lines = new List<object>(groups.Sum(g => g.Cards.Count + 1));
+        for (var i = 0; i < groups.Count; i++)
+        {
+            var index = i;
+            var group = groups[i];
+            lines.Add(new BrowserHead(group.Title, group.Tribe, group.Pinned, group.Cards.Count, First: i == 0));
+            lines.AddRange(group.Cards.Select(c => new BrowserLine(c, index)));
+        }
+
+        Sync(ref _browserLines, nameof(BrowserLines), lines);
+    }
+
     private void RebuildTiers()
     {
         if (_bg is not { } bg)
@@ -39,7 +68,7 @@ public sealed partial class OverlayViewModel
     {
         if (_bg is not { } bg || SelectedTiers.Count == 0)
         {
-            Browser = Array.Empty<BrowserGroup>();
+            ShowBrowser([]);
             PoolEmptyText = string.Empty;
             return;
         }
@@ -104,7 +133,7 @@ public sealed partial class OverlayViewModel
             tierGroups++;
         }
 
-        Browser = groups;
+        ShowBrowser(groups);
         PoolEmptyText = tierGroups == 0 && SelectedTribes.Count > 0 ? Loc.T("Overlay.BgPool.EmptyChoice") : string.Empty;
     }
 

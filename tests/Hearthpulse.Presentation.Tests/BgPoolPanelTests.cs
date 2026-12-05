@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml.Linq;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
 using WpfOverlay = Hearthpulse.App.Overlay.OverlayViewModel;
@@ -104,6 +105,12 @@ public sealed class BgPoolPanelTests : IDisposable
         Assert.Equal(["BG_DEMON_0", "BG_DEMON_3", "BG_DEMON_1", "BG_DEMON_4", "BG_DEMON_2"], Ids((object)demons));
         Assert.Equal([1, 1, 2, 2, 3], ((IEnumerable<dynamic>)demons.Cards).Select(c => (int)c.Tier));
         Assert.True(((IEnumerable<dynamic>)demons.Cards).All(c => (bool)c.ShowsTier));
+        // The view draws the groups as one flat list it virtualizes: each group's head, then its lines.
+        var lines = ((IEnumerable<object>)model.BrowserLines).ToList();
+        Assert.Equal(Groups((object)model).Sum(g => Ids((object)g).Count + 1), lines.Count);
+        Assert.True((bool)((dynamic)lines[0]).First);
+        Assert.Equal(Ids((object)demons), lines.SkipWhile(l => l.GetType().Name != "BrowserHead" || (string)((dynamic)l).Tribe != "DEMON")
+            .Skip(1).TakeWhile(l => l.GetType().Name == "BrowserLine").Select(l => (string)((dynamic)l).Card.CardId));
         // A tribe of the lobby keeps its group: Naga (not in the lobby) never shows.
         Assert.Equal(["DEMON", "MURLOC", "BEAST", "UNDEAD", "PIRATE", "ALL", string.Empty], Groups((object)model).Select(g => (string)g.Tribe));
 
@@ -117,6 +124,29 @@ public sealed class BgPoolPanelTests : IDisposable
         Assert.Equal([2], Lit((object)model));
         Assert.DoesNotContain(Groups((object)model).SelectMany(g => (IEnumerable<dynamic>)g.Cards), c => (bool)c.ShowsTier);
         Assert.Equal(string.Empty, (string)model.HubTierHint);
+    }
+
+    /// <summary>
+    /// The flat list the view virtualizes changes in place: another tier keeps the list and the lines that stay, so the
+    /// view keeps their rows (review of P2, m1: rebuilding every row of seven tiers took about half a second a click).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Another_tier_keeps_the_lines_already_on_show(bool wpf)
+    {
+        var model = Model(wpf, View(FiveTribes, tier: 1));
+        model.HubOnLibrary = true;
+        model.ShowHubTier.Execute(2);
+        var list = (object)model.BrowserLines;
+        var before = ((IEnumerable<object>)model.BrowserLines).ToList();
+
+        model.ShowHubTier.Execute(3);
+        var after = ((IEnumerable<object>)model.BrowserLines).ToList();
+        Assert.Same(list, (object)model.BrowserLines);
+        Assert.True(after.Count > before.Count);
+        Assert.Equal("BG_DEMON_0", (string)((dynamic)after[1]).Card.CardId);
+        Assert.Same(before[1], after[1]);
     }
 
     /// <summary>
@@ -181,10 +211,13 @@ public sealed class BgPoolPanelTests : IDisposable
         Assert.Equal([2, 3], (IEnumerable<int>)model.SelectedTiers);
         Assert.Equal(["DEMON", "MURLOC"], (IEnumerable<string>)model.SelectedTribes);
 
-        // A lobby without murlocs keeps the demons only.
+        Assert.Equal(["DEMON", "MURLOC"], Groups((object)model).Select(g => (string)g.Tribe));
+
+        // A lobby without murlocs keeps the demons only, and the list follows it.
         Show(model, View(["DEMON", "BEAST", "UNDEAD", "PIRATE", "QUILBOAR"], tier: 3, turn: 10));
         Assert.Equal(["DEMON"], (IEnumerable<string>)model.SelectedTribes);
         Assert.Equal(["DEMON"], LitChips((object)model));
+        Assert.Equal(["DEMON"], Groups((object)model).Select(g => (string)g.Tribe));
 
         Show(model, View([], heroPick: true));
         Assert.False((bool)model.ShowBgHub);
@@ -228,6 +261,88 @@ public sealed class BgPoolPanelTests : IDisposable
         Assert.Equal(string.Empty, (string)model.PoolEmptyText);
     }
 
+    /// <summary>A minion of two tribes, one of each and two tavern spells (tier 2 "Spell B", tier 3 "Spell A").</summary>
+    private static readonly CardDb Mixed = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+        [
+          {"id":"BG_BEAST_DEMON","dbfId":1,"name":"Beast Demon","type":"MINION","races":["BEAST","DEMON"],"techLevel":2,"isBattlegroundsPoolMinion":true},
+          {"id":"BG_BEAST_A","dbfId":2,"name":"Beast A","type":"MINION","races":["BEAST"],"techLevel":2,"isBattlegroundsPoolMinion":true},
+          {"id":"BG_DEMON_A","dbfId":3,"name":"Demon A","type":"MINION","races":["DEMON"],"techLevel":2,"isBattlegroundsPoolMinion":true},
+          {"id":"BG_SPELL_2","dbfId":4,"name":"Spell B","type":"BATTLEGROUND_SPELL","techLevel":2,"isBattlegroundsPoolSpell":true},
+          {"id":"BG_SPELL_3","dbfId":5,"name":"Spell A","type":"BATTLEGROUND_SPELL","techLevel":3,"isBattlegroundsPoolSpell":true}
+        ]
+        """)));
+
+    private dynamic MixedModel(bool wpf, IReadOnlyList<string> races)
+    {
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        ShowMixed(model, races);
+        return model;
+    }
+
+    private void ShowMixed(object model, IReadOnlyList<string> races) =>
+        ((dynamic)model).Update(LiveSnapshot.Empty with { Battlegrounds = View(races, tier: 2), InGame = true }, Mixed, _settings, null);
+
+    /// <summary>
+    /// A minion of two tribes is listed once: under its first tribe the lobby has, and with only its other tribe chosen,
+    /// under that one (QA P2, Q2).
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_minion_of_two_tribes_is_listed_once_under_the_tribe_on_show(bool wpf)
+    {
+        var model = MixedModel(wpf, ["BEAST", "DEMON", "MURLOC"]);
+        model.HubOnLibrary = true;
+        var groups = Groups((object)model);
+        Assert.Equal(["BEAST", "DEMON"], groups.Select(g => (string)g.Tribe).Take(2));
+        Assert.Equal(["BG_BEAST_A", "BG_BEAST_DEMON"], Ids((object)groups[0]));
+        Assert.Equal(1, groups.Sum(g => Ids((object)g).Count(id => id == "BG_BEAST_DEMON")));
+
+        model.SelectTribe.Execute("DEMON");
+        groups = Groups((object)model);
+        Assert.Equal(["DEMON"], groups.Select(g => (string)g.Tribe));
+        Assert.Equal(["BG_BEAST_DEMON", "BG_DEMON_A"], Ids((object)groups[0]));
+    }
+
+    /// <summary>Tavern spells of several tiers carry their tier's shield and are ordered by tier, then name (QA P2, Q3).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Tavern_spells_of_several_tiers_carry_their_tier(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var model = MixedModel(wpf, ["BEAST", "DEMON", "MURLOC"]);
+        model.HubOnLibrary = true;
+        model.ShowHubTier.Execute(3);
+        var spells = Groups((object)model).Single(g => (string)g.Title == "Tavern spells");
+        Assert.Equal(["BG_SPELL_2", "BG_SPELL_3"], Ids((object)spells));
+        Assert.Equal([2, 3], ((IEnumerable<dynamic>)spells.Cards).Select(c => (int)c.Tier));
+        Assert.True(((IEnumerable<dynamic>)spells.Cards).All(c => (bool)c.ShowsTier && !(bool)c.CanPin));
+
+        model.ShowHubTier.Execute(2);
+        spells = Groups((object)model).Single(g => (string)g.Title == "Tavern spells");
+        Assert.Equal(["BG_SPELL_3"], Ids((object)spells));
+        Assert.False((bool)((IEnumerable<dynamic>)spells.Cards).Single().ShowsTier);
+    }
+
+    /// <summary>The open Library follows the lobby's tribes when they arrive after it opened (QA P2, Q4).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_list_follows_the_lobbys_tribes_when_they_arrive(bool wpf)
+    {
+        var model = MixedModel(wpf, []);
+        model.HubOnLibrary = true;
+        // Unknown lobby: every tribe of the pool, in key order.
+        Assert.Equal(["BEAST", "DEMON"], Groups((object)model).Where(g => (string)g.Tribe != string.Empty).Select(g => (string)g.Tribe));
+
+        ShowMixed((object)model, ["DEMON", "BEAST", "MURLOC"]);
+        var groups = Groups((object)model).Where(g => (string)g.Tribe != string.Empty).ToList();
+        Assert.Equal(["DEMON", "BEAST"], groups.Select(g => (string)g.Tribe));
+        Assert.Equal(["BG_DEMON_A"], Ids((object)groups[0]));
+        Assert.Equal(["BG_BEAST_A", "BG_BEAST_DEMON"], Ids((object)groups[1]));
+    }
+
     /// <summary>
     /// The pool lives in the hub's "Library" tab ("bg-hub"): the same card in both UIs - 272 wide folded and open, rounded
     /// at the bottom only, its dropped panel at most 559 high (600 with the strip), no list of a fixed height - with its
@@ -247,7 +362,7 @@ public sealed class BgPoolPanelTests : IDisposable
             Assert.Equal("12,10,12,12", (string?)Named(hub, "StrategiesHost").Attribute("Margin"));
             Assert.Equal("ContentControl", Named(hub, "TimewarpHost").Name.LocalName);
             var bindings = hub.Descendants().SelectMany(e => e.Attributes()).Select(a => a.Value).ToList();
-            Assert.Contains("{Binding Browser}", bindings);
+            Assert.Contains("{Binding BrowserLines}", bindings);
             Assert.DoesNotContain(bindings, b => b.Contains("Binding Attack", StringComparison.Ordinal) || b.Contains("Binding Health", StringComparison.Ordinal));
             // The shields and chips are toggles whose state is the view model's (AC11).
             var toggles = hub.Descendants().Where(e => e.Name.LocalName == "ChoiceToggle").ToList();

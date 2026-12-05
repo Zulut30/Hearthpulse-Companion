@@ -89,7 +89,7 @@ public partial class App
     {
         var card = new Border
         {
-            Width = 274,
+            Width = 272,
             Padding = new Thickness(12),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),

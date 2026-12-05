@@ -94,7 +94,7 @@ internal static partial class OffscreenRenderer
             LayoutTransform = new ScaleTransform(zoom, zoom),
             Child = new Border
             {
-                Width = 274,
+                Width = 272,
                 Padding = new Thickness(12),
                 CornerRadius = new CornerRadius(8),
                 BorderThickness = new Thickness(1),

@@ -350,12 +350,12 @@ public sealed class BgStrategiesPanelTests
     }
 
     /// <summary>
-    /// AC14, AC17 in WPF: in the tab's 248 a row holds the medal, emblem, name in at most two lines, chevron and a 28 pin,
+    /// AC14, AC17 in WPF: in the tab's 246 a row holds the medal, emblem, name in at most two lines, chevron and a 28 pin,
     /// no card and no tooltip; a long strategy's page (420 letters, 12 cards) stays within 536, scrolls under the rule, and
     /// "All strategies" and the name stay on top while it scrolls.
     /// </summary>
     [Fact]
-    public void Wpf_rows_fit_248_and_a_long_page_scrolls_under_its_head() => WpfThread.RunThemed(() =>
+    public void Wpf_rows_fit_246_and_a_long_page_scrolls_under_its_head() => WpfThread.RunThemed(() =>
     {
         var model = new WpfOverlay();
         var (snapshot, cards) = LongGame();
@@ -371,14 +371,14 @@ public sealed class BgStrategiesPanelTests
             Assert.Null(head.ToolTip);
             Assert.StartsWith("Open strategy “", System.Windows.Automation.AutomationProperties.GetName(head), StringComparison.Ordinal);
             Assert.DoesNotContain(Descendants<FrameworkElement>(head), e => Hearthpulse.App.Controls.CardPreview.GetCardId(e) is not null);
-            Assert.True(head.TranslatePoint(new Point(head.ActualWidth, 0), panel).X <= 248 - 32 + 0.5);
+            Assert.True(head.TranslatePoint(new Point(head.ActualWidth, 0), panel).X <= 246 - 32 + 0.5);
             var name = Descendants<TextBlock>(head).Single(t => t.Name == "Name");
             Assert.True(name.ActualHeight <= 32.5, $"name {name.ActualHeight}");
         }
 
         var pins = Descendants<Button>(panel).Where(b => b.Style == panel.FindResource("StrategyPin") && Visible(b, panel)).ToList();
         Assert.All(pins, p => Assert.Equal(28, p.ActualWidth));
-        Assert.All(pins, p => Assert.True(p.TranslatePoint(new Point(p.ActualWidth, 0), panel).X <= 248.5));
+        Assert.All(pins, p => Assert.True(p.TranslatePoint(new Point(p.ActualWidth, 0), panel).X <= 246.5));
 
         model.OpenStrategy.Execute("long");
         Settle(panel);
@@ -393,7 +393,7 @@ public sealed class BgStrategiesPanelTests
         scroll.ScrollToEnd();
         Settle(panel);
         Assert.Equal(top, (back.TranslatePoint(default, panel).Y, pageName.TranslatePoint(default, panel).Y));
-        Assert.True(Descendants<FrameworkElement>(scroll).All(e => e.ActualWidth <= 248.5));
+        Assert.True(Descendants<FrameworkElement>(scroll).All(e => e.ActualWidth <= 246.5));
 
         // Another strategy's page opens at its top; the same page rebuilt by its pin stays where it was scrolled.
         Assert.True(scroll.VerticalOffset > 0);
@@ -454,8 +454,8 @@ public sealed class BgStrategiesPanelTests
     {
         for (var pass = 0; pass < 2; pass++)
         {
-            panel.Measure(new Size(248, double.PositiveInfinity));
-            panel.Arrange(new Rect(0, 0, 248, panel.DesiredSize.Height));
+            panel.Measure(new Size(246, double.PositiveInfinity));
+            panel.Arrange(new Rect(0, 0, 246, panel.DesiredSize.Height));
             var frame = new DispatcherFrame();
             _ = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() => frame.Continue = false));
             Dispatcher.PushFrame(frame);

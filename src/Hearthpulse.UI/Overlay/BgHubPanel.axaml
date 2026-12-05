@@ -146,6 +146,14 @@
             <Setter Property="Foreground" Value="{StaticResource Info}" />
         </Style>
 
+        <!-- A group's head band: 8 above it, none above the first -->
+        <Style Selector="Border.groupHead">
+            <Setter Property="Margin" Value="0,8,0,4" />
+        </Style>
+        <Style Selector="Border.groupHead.first">
+            <Setter Property="Margin" Value="0,0,0,4" />
+        </Style>
+
         <Style Selector="o|ChoiceToggle.hubTribe Border#Chip">
             <Setter Property="Background" Value="{StaticResource Surface2}" />
             <Setter Property="BorderBrush" Value="{StaticResource OverlayBorder}" />
@@ -206,26 +214,32 @@
                                    Margin="0,0,0,8" IsVisible="{Binding HubTierHint, Converter={StaticResource Truthy}}" />
                         <TextBlock Name="PoolEmpty" DockPanel.Dock="Top" Text="{Binding PoolEmptyText}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
                                    TextWrapping="Wrap" Margin="0,0,0,8" IsVisible="{Binding PoolEmptyText, Converter={StaticResource Truthy}}" />
+                        <!-- One flat list of group heads and lines, virtualized: all seven tiers are some 230 lines -->
                         <ScrollViewer Name="LibraryList" VerticalScrollBarVisibility="Auto">
-                            <ItemsControl ItemsSource="{Binding Browser}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="o:BrowserGroup">
-                                        <StackPanel Margin="0,0,0,8">
-                                            <Border Background="{StaticResource Surface2}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,4" Margin="0,0,0,4">
-                                                <DockPanel>
-                                                    <TextBlock DockPanel.Dock="Right" Classes="tnum" Text="{Binding Cards.Count}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
-                                                               VerticalAlignment="Center" Margin="8,0,0,0" />
-                                                    <TextBlock Text="&#xF0403;" Classes="icon" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Info}"
-                                                               Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding Pinned}" />
-                                                    <o:BgIcon Tribe="{Binding Tribe}" Size="20" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasTribe}" />
-                                                    <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource Text}"
-                                                               TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                                                </DockPanel>
-                                            </Border>
-                                            <ItemsControl ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource HubMinionTemplate}" />
-                                        </StackPanel>
+                            <ItemsControl ItemsSource="{Binding BrowserLines}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.DataTemplates>
+                                    <DataTemplate x:DataType="o:BrowserHead">
+                                        <Border Classes="groupHead" Classes.first="{Binding First}" Background="{StaticResource Surface2}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,4">
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Classes="tnum" Text="{Binding Count}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}"
+                                                           VerticalAlignment="Center" Margin="8,0,0,0" />
+                                                <TextBlock Text="&#xF0403;" Classes="icon" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Info}"
+                                                           Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding Pinned}" />
+                                                <o:BgIcon Tribe="{Binding Tribe}" Size="20" Margin="0,0,8,0" VerticalAlignment="Center" IsVisible="{Binding HasTribe}" />
+                                                <TextBlock Text="{Binding Title}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold" Foreground="{StaticResource Text}"
+                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                            </DockPanel>
+                                        </Border>
                                     </DataTemplate>
-                                </ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="o:BrowserLine">
+                                        <ContentControl Content="{Binding Card}" ContentTemplate="{StaticResource HubMinionTemplate}" Focusable="False" />
+                                    </DataTemplate>
+                                </ItemsControl.DataTemplates>
                             </ItemsControl>
                         </ScrollViewer>
                     </DockPanel>

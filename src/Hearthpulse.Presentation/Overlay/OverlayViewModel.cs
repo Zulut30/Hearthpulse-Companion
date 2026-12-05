@@ -373,7 +373,7 @@ public sealed partial class OverlayViewModel : Observable
         else if (SelectedTiers.Count != 0)
         {
             SelectedTiers = [];
-            Browser = Array.Empty<BrowserGroup>();
+            ShowBrowser([]);
         }
 
         UpdateBgPools(bg, overlayBg, snapshot, settings);

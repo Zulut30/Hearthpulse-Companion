@@ -6,7 +6,7 @@
              x:Class="Hearthpulse.UI.Overlay.BgStrategiesPanel"
              x:DataType="o:OverlayViewModel"
              AutomationProperties.Name="{i:Loc Overlay.Strategies.Title}">
-    <!-- The "Strategies" tab of the Battlegrounds hub (248 wide, at most 536 high): sections under title bands, the pinned
+    <!-- The "Strategies" tab of the Battlegrounds hub (246 wide, at most 536 high): sections under title bands, the pinned
          first (blue bar, the colour of their tavern marks; an unbuildable one dimmed with the reason), then one per tier. A
          row: medal, tribe emblems, name, chevron, pin. A press on a row opens the strategy's page in place of the list: "All
          strategies", the head (medal, emblems, pin, name, facts), then under a rule the sections that scroll: how to play,
@@ -205,7 +205,7 @@
         </Style>
     </UserControl.Styles>
 
-    <!-- The tab's content height (contract of the hub: 248 × 536); the list or the page takes what the bottom lines leave -->
+    <!-- The tab's content height (contract of the hub: 246 × 536); the list or the page takes what the bottom lines leave -->
     <DockPanel Name="StrategiesRoot" MaxHeight="536" o:OverlayHit.Interactive="True">
         <TextBlock DockPanel.Dock="Bottom" Text="{Binding StrategiesSource}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,4,0,0"
                    IsVisible="{Binding StrategiesSource, Converter={StaticResource Truthy}}" />

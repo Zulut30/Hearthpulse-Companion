@@ -15,13 +15,13 @@ namespace Hearthpulse.Tests;
 public sealed partial class LocBindingTests
 {
     /// <summary>
-    /// The Avalonia "Strategies" tab in its 248 (task 2026-12-05, AC14, AC17): a row holds the medal, emblem, name in at most
+    /// The Avalonia "Strategies" tab in its 246 (task 2026-12-05, AC14, AC17): a row holds the medal, emblem, name in at most
     /// two lines, chevron and a 28 pin, no card and no tooltip, named "Open strategy “…”"; a long strategy's page (420
     /// letters, 12 cards) stays within 536, scrolls under its rule, "All strategies" and the name stay on top while it
     /// scrolls; "All strategies" brings the list back.
     /// </summary>
     [Fact]
-    public void Bg_strategies_rows_fit_248_and_a_long_page_scrolls_under_its_head() => Headless.Run(BgStrategiesPageBindings);
+    public void Bg_strategies_rows_fit_246_and_a_long_page_scrolls_under_its_head() => Headless.Run(BgStrategiesPageBindings);
 
     private static void BgStrategiesPageBindings()
     {
@@ -29,7 +29,7 @@ public sealed partial class LocBindingTests
         var app = Application.Current!;
         var theme = Theme();
         var panel = new BgStrategiesPanel();
-        var window = new Window { Width = 248, SizeToContent = SizeToContent.Height, Content = panel };
+        var window = new Window { Width = 246, SizeToContent = SizeToContent.Height, Content = panel };
         try
         {
             var (snapshot, cards) = LongStrategies();
@@ -47,14 +47,14 @@ public sealed partial class LocBindingTests
                 Assert.Null(ToolTip.GetTip(head));
                 Assert.StartsWith("Open strategy “", Avalonia.Automation.AutomationProperties.GetName(head), StringComparison.Ordinal);
                 Assert.DoesNotContain(head.GetVisualDescendants().OfType<Control>(), c => CardPreview.GetCardId(c) is not null);
-                Assert.True(head.TranslatePoint(new Point(head.Bounds.Width, 0), panel)!.Value.X <= 248 - 32 + 0.5);
+                Assert.True(head.TranslatePoint(new Point(head.Bounds.Width, 0), panel)!.Value.X <= 246 - 32 + 0.5);
                 var name = head.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("strategyName"));
                 Assert.True(name.Bounds.Height <= 32.5, $"name {name.Bounds.Height}");
             }
 
             var pins = panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("strategyPin") && b.IsEffectivelyVisible).ToList();
             Assert.All(pins, p => Assert.Equal(28, p.Bounds.Width));
-            Assert.All(pins, p => Assert.True(p.TranslatePoint(new Point(p.Bounds.Width, 0), panel)!.Value.X <= 248.5));
+            Assert.All(pins, p => Assert.True(p.TranslatePoint(new Point(p.Bounds.Width, 0), panel)!.Value.X <= 246.5));
 
             model.OpenStrategy.Execute("long");
             Dispatcher.UIThread.RunJobs();
@@ -71,7 +71,7 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
             Assert.True(scroll.Offset.Y > 0);
             Assert.Equal(top, (Top(back), Top(pageName)));
-            Assert.All(scroll.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible), c => Assert.True(c.Bounds.Width <= 248.5, $"{c} {c.Bounds.Width}"));
+            Assert.All(scroll.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible), c => Assert.True(c.Bounds.Width <= 246.5, $"{c} {c.Bounds.Width}"));
 
             // Another strategy's page opens at its top; the same page rebuilt by its pin stays where it was scrolled.
             model.OpenStrategy.Execute("long2");

@@ -74,6 +74,14 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
             var card = panel.FindControl<Border>("HubCard")!;
             Assert.Equal((272d, 41d), (card.Bounds.Width, card.Bounds.Height));
+            // The turn reads "Turn 9", the glyph is out of the control view; the third tab is "Хроно" in Russian, its full
+            // name in the tooltip and to UI Automation (QA P2, Q5).
+            Assert.Equal(russian ? "Ход 9" : "Turn 9", AutomationProperties.GetName(panel.FindControl<StackPanel>("TurnBlock")!));
+            Assert.All(panel.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == "󰔟"),
+                t => Assert.Equal(AccessibilityView.Raw, AutomationProperties.GetAccessibilityView(t)));
+            var timewarpTab = panel.FindControl<ToggleButton>("TimewarpTab")!;
+            Assert.Equal(russian ? ("Хроно", "Хрономальные") : ("Timewarped", "Timewarped"), ((string)timewarpTab.Content!, AutomationProperties.GetName(timewarpTab)));
+            Assert.Equal(AutomationProperties.GetName(timewarpTab), ToolTip.GetTip(timewarpTab));
 
             model.SelectTier.Execute(3);
             model.ShowHubTier.Execute(1);
@@ -87,28 +95,45 @@ public sealed partial class LocBindingTests
             model.HubOnStrategies = true;
             Dispatcher.UIThread.RunJobs();
             var strategies = panel.FindControl<ContentControl>("StrategiesHost")!;
-            // 272 - 2 x 12 = 248 by the contract, less the card's 1 px side borders.
+            // 272 less the card's 1 px side borders and the slot's 12 px margins.
             Assert.Equal(246, strategies.Bounds.Width);
             Assert.InRange(strategies.Bounds.Height, 1, 536);
             Assert.InRange(card.Bounds.Height, 41, 600);
+            InsideTab(card, strategies);
+
+            // A strategy's page in the same slot.
+            model.OpenStrategy.Execute(model.StrategyGroups[0].Rows[0].Id);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(246, strategies.Bounds.Width);
+            Assert.InRange(strategies.Bounds.Height, 1, 536);
+            InsideTab(card, strategies);
 
             model.HubOnTimewarp = true;
             Dispatcher.UIThread.RunJobs();
             Assert.Equal(272, card.Bounds.Width);
             Assert.InRange(card.Bounds.Height, 41, 600);
-            foreach (var e in panel.FindControl<ContentControl>("TimewarpHost")!.GetVisualDescendants().OfType<Control>()
-                         .Where(e => e is TextBlock or BgIcon or ToggleButton && e.IsEffectivelyVisible))
-            {
-                var right = e.TranslatePoint(new Point(e.Bounds.Width, 0), card)!.Value.X;
-                Assert.True(right <= card.Bounds.Width - 0.5, $"{e.GetType().Name} {(e as TextBlock)?.Text} ends at {right}");
-            }
-
+            InsideTab(card, panel.FindControl<ContentControl>("TimewarpHost")!);
         }
         finally
         {
             window.Close();
             app.Styles.Remove(theme);
             Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    /// <summary>
+    /// Every shown text, icon and button under <paramref name="root"/> ends at the tab's content edge: the card's right
+    /// border (1) and the tab's padding (12) stay clear.
+    /// </summary>
+    private static void InsideTab(Border card, Control root)
+    {
+        var shown = root.GetVisualDescendants().OfType<Control>().Where(e => e is TextBlock or BgIcon or Button && e.IsEffectivelyVisible).ToList();
+        Assert.NotEmpty(shown);
+        foreach (var e in shown)
+        {
+            var right = e.TranslatePoint(new Point(e.Bounds.Width, 0), card)!.Value.X;
+            Assert.True(right <= card.Bounds.Width - 13 + 0.5, $"{e.GetType().Name} {(e as TextBlock)?.Text} ends at {right}");
         }
     }
 

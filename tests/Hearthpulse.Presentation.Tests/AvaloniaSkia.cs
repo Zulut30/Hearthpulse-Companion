@@ -15,6 +15,9 @@ internal static class AvaloniaSkia
     private static readonly BlockingCollection<Action> Work = new();
     private static readonly Lazy<Thread> UiThread = new(Start);
 
+    /// <summary>Why the platform did not start; every test that asks for it fails with it, the test host keeps running.</summary>
+    private static ExceptionDispatchInfo? _setupFailure;
+
     public static void Run(Action body)
     {
         _ = UiThread.Value;
@@ -24,6 +27,7 @@ internal static class AvaloniaSkia
         {
             try
             {
+                _setupFailure?.Throw();
                 body();
             }
             catch (Exception ex)
@@ -43,11 +47,19 @@ internal static class AvaloniaSkia
     {
         var thread = new Thread(() =>
         {
-            AppBuilder.Configure<Hearthpulse.UI.HearthpulseApp>()
-                .UseSkia()
-                .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
-                .WithInterFont()
-                .SetupWithoutStarting();
+            try
+            {
+                AppBuilder.Configure<Hearthpulse.UI.HearthpulseApp>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .WithInterFont()
+                    .SetupWithoutStarting();
+            }
+            catch (Exception ex)
+            {
+                _setupFailure = ExceptionDispatchInfo.Capture(ex);
+            }
+
             foreach (var job in Work.GetConsumingEnumerable())
             {
                 job();

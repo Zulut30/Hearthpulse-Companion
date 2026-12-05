@@ -158,13 +158,24 @@ public sealed class BgHubTests : IDisposable
         Assert.Equal((272d, 41d), (card.ActualWidth, card.ActualHeight));
         StripFits(panel, card);
 
+        // The turn reads "Turn 9" to UI Automation, its glyph is no control element; the third tab is "Хроно" in Russian,
+        // its full name in the tooltip and to UI Automation (QA P2, Q5).
+        Assert.Equal(russian ? "Ход 9" : "Turn 9", model.HubTurnTip);
+        var turnPeer = UIElementAutomationPeer.CreatePeerForElement((UIElement)panel.FindName("TurnBlock"));
+        Assert.Equal(model.HubTurnTip, turnPeer.GetName());
+        Assert.All(Descendants<TextBlock>(panel).Where(t => t.Text == "󰔟"),
+            t => Assert.False(UIElementAutomationPeer.CreatePeerForElement(t).IsControlElement()));
+        var timewarpTab = (ToggleButton)panel.FindName("TimewarpTab");
+        Assert.Equal(russian ? ("Хроно", "Хрономальные") : ("Timewarped", "Timewarped"), ((string)timewarpTab.Content, AutomationProperties.GetName(timewarpTab)));
+        Assert.Equal(AutomationProperties.GetName(timewarpTab), timewarpTab.ToolTip);
+
         model.SelectTier.Execute(3);
         model.ShowHubTier.Execute(1);
         model.ShowHubTier.Execute(2);
         Settle(panel);
         Assert.Equal(272, card.ActualWidth);
         Assert.InRange(card.ActualHeight, 400, 600);
-        var list = (ScrollViewer)panel.FindName("LibraryList");
+        var list = Descendants<ScrollViewer>((DependencyObject)panel.FindName("LibraryList")).First();
         Assert.True(list.ExtentHeight > list.ViewportHeight, $"{list.ExtentHeight} <= {list.ViewportHeight}");
         Inside(card, (FrameworkElement)panel.FindName("OpenPanel"));
         StripFits(panel, card);
@@ -172,11 +183,19 @@ public sealed class BgHubTests : IDisposable
         model.HubOnStrategies = true;
         Settle(panel);
         var strategies = (FrameworkElement)panel.FindName("StrategiesHost");
-        // 272 - 2 x 12 = 248 by the contract, less the card's 1 px side borders.
+        // 272 less the card's 1 px side borders and the slot's 12 px margins.
         Assert.Equal(246, strategies.ActualWidth);
         Assert.InRange(strategies.ActualHeight, 1, 536);
         Assert.InRange(card.ActualHeight, 41, 600);
+        Inside(card, strategies);
         StripFits(panel, card);
+
+        // A strategy's page in the same slot.
+        model.OpenStrategy.Execute(model.StrategyGroups[0].Rows[0].Id);
+        Settle(panel);
+        Assert.Equal(246, strategies.ActualWidth);
+        Assert.InRange(strategies.ActualHeight, 1, 536);
+        Inside(card, strategies);
 
         model.HubOnTimewarp = true;
         Settle(panel);
@@ -255,14 +274,33 @@ public sealed class BgHubTests : IDisposable
         }
     }
 
-    /// <summary>Every shown text, icon and toggle under <paramref name="root"/> ends inside the card's width.</summary>
+    /// <summary>
+    /// Every shown text, icon and button under <paramref name="root"/> ends at the tab's content edge: the card's right
+    /// border (1) and the tab's padding (12) stay clear.
+    /// </summary>
     private static void Inside(FrameworkElement card, FrameworkElement root)
     {
-        foreach (var e in Descendants<FrameworkElement>(root).Where(e => e is TextBlock or BgIcon or ToggleButton && e.IsVisible))
+        var shown = Descendants<FrameworkElement>(root).Where(e => e is TextBlock or BgIcon or ButtonBase && Shown(e, root)).ToList();
+        Assert.NotEmpty(shown);
+        foreach (var e in shown)
         {
             var right = e.TranslatePoint(new Point(e.ActualWidth, 0), card).X;
-            Assert.True(right <= card.ActualWidth - 1 + 0.5, $"{e.GetType().Name} {(e as TextBlock)?.Text} ends at {right}");
+            Assert.True(right <= card.ActualWidth - 13 + 0.5, $"{e.GetType().Name} {(e as TextBlock)?.Text} ends at {right}");
         }
+    }
+
+    /// <summary>Shown in <paramref name="root"/>: neither the element nor a parent up to it is hidden (the panel has no window).</summary>
+    private static bool Shown(DependencyObject element, DependencyObject root)
+    {
+        for (var e = element; e is not null && !ReferenceEquals(e, root); e = VisualTreeHelper.GetParent(e))
+        {
+            if (e is UIElement { Visibility: not Visibility.Visible })
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Lets the bindings attach and lays the panel out as the overlay does, at its own size.</summary>
