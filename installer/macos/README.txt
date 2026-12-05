@@ -35,7 +35,7 @@ account data, no cookie and nothing about your games). Russian archetype names: 
 dictionary (api.blizzcore.ru). Card data and art: HearthstoneJSON. Battlegrounds card details and pictures
 HearthstoneJSON lacks: hsbg.cards. The Brawl page's article: hs-manacost.ru (its "Потасовка" posts and cover
 pictures, opened in the browser).
-The Battlegrounds minion tokens (keyword effects, frames, gems, tier shields) and the tavern tier shield are cut from
+The Battlegrounds minion tokens (keyword effects, frames, gems, tier shields, the Deathrattle mark) and the tavern tier shield are cut from
 hearthstone.wiki.gg files, (c) Blizzard Entertainment; the tribe emblems are cut from HearthstoneJSON card portraits,
 (c) Blizzard Entertainment (sources in THIRD-PARTY-NOTICES.txt).
 Navigation icons and the fallback tribe symbols from game-icons.net (CC BY 3.0,

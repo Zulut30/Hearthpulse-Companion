@@ -170,8 +170,8 @@ DATA AND CREDITS
 - Card data and art: HearthstoneJSON. Battlegrounds card details and
   pictures HearthstoneJSON lacks: hsbg.cards. The mana gem picture is cut
   from a HearthstoneJSON card render; it is (c) Blizzard Entertainment, Inc.
-  The lobby popup's Battlegrounds minion tokens (keyword effects, frames,
-  gems, tier shields) and the tavern tier shield are cut from
+  The Battlegrounds minion tokens (keyword effects, frames, gems, tier
+  shields, the Deathrattle mark) and the tavern tier shield are cut from
   hearthstone.wiki.gg files, (c) Blizzard Entertainment; the tribe emblems
   are cut from HearthstoneJSON card portraits, (c) Blizzard Entertainment
   (sources in THIRD-PARTY-NOTICES.txt).

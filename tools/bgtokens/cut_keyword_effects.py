@@ -29,14 +29,27 @@ script prints.
 - stealth: the mist inside the frame of Stealth_ss.jpg, the "Zz" and the stat gems painted out, darkened into smoke
   over the portrait.
 The poison vial (Poison.png, for Poisonous and Venomous) keeps its own pixels, trimmed.
+- deathrattle.png: the skull and crossbones under the in-play Loot Hoarder of Loot_Hoarder_screenshot.jpg, its bone keyed
+  off the parchment and the frame (light and cool against warm or dark), the dark sockets inside it kept, a dark edge laid
+  under it as the game draws it; 16 units wide, centred on the frame's lower rim.
+- portrait-mask.png, portrait-mask-golden.png (--masks, from the frames already cut): the portrait's slot as the game
+  cuts it (the buildbgframe technique): a 4-connected flood fill from the slot's middle over the frame's pixels with alpha
+  145 or less, grown 2 pixels each way (a 5 x 5 square), so the art runs under the rim. Opaque inside, clear outside.
+  The script prints the slot's bounds before growing (TokenGeometry.Aperture / GoldenAperture) and fails when the fill
+  leaks out of the frame.
 
 Run (needs Pillow and numpy):
     python -I tools/bgtokens/cut_keyword_effects.py <folder with the downloaded wiki files> [<output folder>]
 The frames committed on 2026-12-05 were trued up from the earlier cut, once (each pass resamples the picture):
     python -I tools/bgtokens/cut_keyword_effects.py --true-up-frame
+The portrait masks, after any new cut of the frames:
+    python -I tools/bgtokens/cut_keyword_effects.py --masks
+The Deathrattle mark alone (the other downloads need not be at hand):
+    python -I tools/bgtokens/cut_keyword_effects.py --deathrattle <folder with Loot_Hoarder_screenshot.jpg>
 """
 
 import sys
+from collections import deque
 from pathlib import Path
 
 import numpy as np
@@ -439,10 +452,116 @@ def poison(folder):
     print(f"Vial: X {CENTRE[0] - VIAL_WIDTH / 2:.2f}, Y {CENTRE[1] + MINION[1] - height / 4:.2f}, W {VIAL_WIDTH:.2f}, H {height:.2f}")
 
 
+SLOT_SEED = (132, 186)  # a pixel in the middle of the frame's slot, frame pixels
+SLOT_ALPHA = 145  # a pixel this clear or clearer is the slot
+SLOT_GROW = 2  # pixels the mask runs under the rim
+DEATHRATTLE_WIDTH = 16  # units
+DEATHRATTLE_AT = (44, 107)  # the mark's centre: the frame's lower rim
+
+
+def slot(alpha):
+    """The frame's slot: a 4-connected flood fill from SLOT_SEED over pixels with alpha SLOT_ALPHA or less."""
+    h, w = alpha.shape
+    hole = np.zeros((h, w), bool)
+    x, y = SLOT_SEED
+    hole[y, x] = True
+    queue = deque([SLOT_SEED])
+    while queue:
+        x, y = queue.popleft()
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            if 0 <= nx < w and 0 <= ny < h and not hole[ny, nx] and alpha[ny, nx] <= SLOT_ALPHA:
+                hole[ny, nx] = True
+                queue.append((nx, ny))
+    return hole
+
+
+def masks():
+    for frame_name, mask_name, constant in (("frame.png", "portrait-mask.png", "Aperture"),
+                                             ("frame-golden.png", "portrait-mask-golden.png", "GoldenAperture")):
+        alpha = np.asarray(Image.open(OUT[0] / frame_name).convert("RGBA"))[..., 3]
+        hole = slot(alpha)
+        ys, xs = np.nonzero(hole)
+        left, top, right, bottom = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+        width, height = (right - left) / K, (bottom - top) / K
+        # A fill that leaked through a gap in the ring would take the whole box.
+        if not (50 <= width <= 66 and 70 <= height <= 86):
+            raise SystemExit(f"{frame_name}: the slot is {width:.2f} x {height:.2f} units, the fill leaked out of the frame")
+        grown = Image.fromarray(hole.astype(np.uint8) * 255, "L").filter(ImageFilter.MaxFilter(2 * SLOT_GROW + 1))
+        mask = Image.new("RGBA", grown.size, (255, 255, 255, 0))
+        mask.putalpha(grown)
+        save(mask_name, mask)
+        print(f"{constant}: X {left / K:.2f}, Y {top / K:.2f}, W {width:.2f}, H {height:.2f}")
+
+
+def specks(mask, smallest):
+    """The 8-connected parts of mask smaller than smallest pixels: JPEG noise and the frame's highlights, not bone."""
+    h, w = mask.shape
+    seen = np.zeros_like(mask)
+    out = np.zeros_like(mask)
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if seen[y0, x0]:
+            continue
+        part, queue = [], deque([(y0, x0)])
+        seen[y0, x0] = True
+        while queue:
+            y, x = queue.popleft()
+            part.append((y, x))
+            for ny in range(max(y - 1, 0), min(y + 2, h)):
+                for nx in range(max(x - 1, 0), min(x + 2, w)):
+                    if mask[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        queue.append((ny, nx))
+        if len(part) < smallest:
+            for y, x in part:
+                out[y, x] = True
+    return out
+
+
+def deathrattle(folder):
+    src = Image.open(folder / "Loot_Hoarder_screenshot.jpg").convert("RGB")
+    # The skull and crossbones under the frame; left of x 50 the attack gem's white digit begins.
+    rgb = np.asarray(src.crop((50, 128, 104, 174))).astype(np.float64)
+    light = rgb.mean(axis=2)
+    warm = rgb[..., 0] - rgb[..., 2]
+    # Bone is light and cool: the parchment is warm, the frame's metal darker.
+    alpha = np.clip((light - 110) / 40, 0, 1) * np.clip((40 - warm) / 20, 0, 1)
+    # The sockets and the shading inside the skull are dark: whatever the background fill cannot reach is the mark.
+    solid = Image.fromarray(((alpha > 0.5) * 255).astype(np.uint8), "L").filter(ImageFilter.MaxFilter(3))
+    marks = Image.fromarray(np.pad(np.asarray(solid), 1), "L").copy()
+    ImageDraw.floodfill(marks, (0, 0), 128)
+    inside = (np.asarray(marks) != 128)[1:-1, 1:-1] & (np.asarray(solid) == 0)
+    alpha = np.where(inside, 1.0, alpha)
+    alpha = np.where(specks(alpha > 0.04, 12), 0, alpha)
+    ys, xs = np.nonzero(alpha > 0.04)
+    alpha, rgb = alpha[ys.min():ys.max() + 1, xs.min():xs.max() + 1], rgb[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    # A clear edge pixel keeps the mark's own colour, not the board's.
+    bone = np.median(rgb[alpha > 0.9], axis=0)
+    colour = np.where(alpha[..., None] > 0.9, rgb, bone * (light[ys.min():ys.max() + 1, xs.min():xs.max() + 1, None] / bone.mean()).clip(0.6, 1.1))
+    pixels = premultiply(np.dstack([np.clip(colour, 0, 255) / 255, alpha]))
+    w = DEATHRATTLE_WIDTH * KS
+    h = round(w * pixels.shape[0] / pixels.shape[1])
+    pad = 3  # room for the edge
+    image = to_image(pixels).convert("RGBa").resize((w - 2 * pad, h - 2 * pad), Image.LANCZOS)
+    canvas = Image.new("RGBa", (w, h))
+    canvas.paste(image, (pad, pad))
+    out = outline(np.asarray(canvas).astype(np.float64) / 255, 2, strength=0.95)
+    save("deathrattle.png", to_image(unpremultiply(out)))
+    height = DEATHRATTLE_WIDTH * h / w
+    print(f"Deathrattle: X {DEATHRATTLE_AT[0] - DEATHRATTLE_WIDTH / 2:.2f}, Y {DEATHRATTLE_AT[1] - height / 2:.2f}, W {DEATHRATTLE_WIDTH:.2f}, H {height:.2f}")
+
+
 def main():
     global OUT
     if sys.argv[1] == "--true-up-frame":
         true_up_cut_frame()
+        return
+
+    if sys.argv[1] == "--masks":
+        masks()
+        return
+
+    if sys.argv[1] == "--deathrattle":
+        deathrattle(Path(sys.argv[2]))
         return
 
     folder = Path(sys.argv[1])
@@ -456,6 +575,7 @@ def main():
     reborn(folder)
     stealth(folder)
     poison(folder)
+    deathrattle(folder)
 
 
 if __name__ == "__main__":
