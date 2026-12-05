@@ -121,7 +121,7 @@ internal static partial class OffscreenRenderer
         IReadOnlyList<BgMinion> faces =
         [
             M("BGS_071", 574, 527, 3), Printed("BG25_034", 7, golden: true), Printed("BG28_583", 4) with { Keywords = ["TAUNT", "DIVINE_SHIELD"] },
-            Printed("BG25_009", 5) with { Keywords = ["WINDFURY"] }, Printed("BG19_010", 4), M("BG20_104", 1_383, 7, 4), Printed("BG22_403", 6),
+            Printed("BG35_431", 6) with { Keywords = ["WINDFURY"] }, Printed("BG19_010", 4), M("BG20_104", 1_383, 7, 4), Printed("BG22_403", 6),
         ];
         yield return ("tokens", 5, With(5, o => o with { LastBoard = faces, LastBoardTurn = o.LastBoardTurn + 1 }));
     }

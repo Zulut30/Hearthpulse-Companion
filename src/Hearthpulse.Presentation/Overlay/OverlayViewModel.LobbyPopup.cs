@@ -35,6 +35,9 @@ public sealed partial class OverlayViewModel
     /// <summary>The leaderboard <see cref="_lobbyPopups"/> was last checked against: a hover on it only looks the popup up.</summary>
     private BattlegroundsView? _lobbyPopupsOf;
 
+    /// <summary>The card data <see cref="_lobbyPopups"/> were built with: data that comes in later builds them again.</summary>
+    private CardDb? _lobbyPopupsCards;
+
     private LobbyPopup? _lobbyContent;
 
     /// <summary>The "lobby-popup" panel shows: the mouse is on an opponent's tile.</summary>
@@ -109,7 +112,7 @@ public sealed partial class OverlayViewModel
             return;
         }
 
-        if (ReferenceEquals(bg, _lobbyPopupsOf))
+        if (ReferenceEquals(bg, _lobbyPopupsOf) && ReferenceEquals(_cards, _lobbyPopupsCards))
         {
             return;
         }
@@ -130,6 +133,7 @@ public sealed partial class OverlayViewModel
         }
 
         _lobbyPopupsOf = bg;
+        _lobbyPopupsCards = _cards;
         if (Lobby is null && largest is not null && (LobbyContent is null || LobbyContent.Board.Count < largest.Board.Count))
         {
             LobbyContent = largest;
@@ -143,7 +147,7 @@ public sealed partial class OverlayViewModel
     private LobbyPopup PopupFor(BgOpponent opponent, BattlegroundsView bg)
     {
         // The overlay asks 30 times a second while the mouse rests on a tile: on the leaderboard already prepared it is a lookup.
-        if (ReferenceEquals(bg, _lobbyPopupsOf) && _lobbyPopups.TryGetValue(opponent.PlayerId, out var prepared))
+        if (ReferenceEquals(bg, _lobbyPopupsOf) && ReferenceEquals(_cards, _lobbyPopupsCards) && _lobbyPopups.TryGetValue(opponent.PlayerId, out var prepared))
         {
             return prepared.Popup;
         }

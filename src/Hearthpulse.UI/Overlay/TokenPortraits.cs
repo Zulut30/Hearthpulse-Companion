@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 
 namespace Hearthpulse.UI.Overlay;
 
@@ -26,6 +27,9 @@ internal static class TokenPortraits
     internal static int Builds { get; private set; }
 
     internal static int Count => Index.Count;
+
+    /// <summary>Evicted portraits disposed so far (tests).</summary>
+    internal static int Released { get; private set; }
 
     /// <summary>
     /// The slot's mask over <see cref="TokenGeometry.PortraitBox"/>: pushed as an opacity mask on that box while something
@@ -62,7 +66,14 @@ internal static class TokenPortraits
             var oldest = Used.Last!;
             Used.RemoveLast();
             Index.Remove(oldest.Value.Key);
-            // Not disposed: a token drawn this frame may still hold it; the collector frees it.
+            // Its Skia surface is native memory the collector does not see; the frames drawn with it hold their own
+            // reference, and the dispose waits until the render pass that asked for this portrait is over.
+            var gone = oldest.Value.Portrait;
+            Dispatcher.UIThread.Post(() =>
+            {
+                gone.Dispose();
+                Released++;
+            }, DispatcherPriority.Background);
         }
 
         return portrait;
@@ -73,6 +84,7 @@ internal static class TokenPortraits
         Index.Clear();
         Used.Clear();
         Builds = 0;
+        Released = 0;
     }
 
     private static RenderTargetBitmap Compose(Bitmap art, bool golden)

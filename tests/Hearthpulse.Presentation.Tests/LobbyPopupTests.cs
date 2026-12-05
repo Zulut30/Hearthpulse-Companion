@@ -239,6 +239,32 @@ public sealed class LobbyPopupTests
         Assert.Equal("New, 9/9", (string)board[1].Spoken);
     }
 
+    /// <summary>
+    /// Q3: card data that comes in after the popup was built on the same turn rebuilds it: the tokens' base stats and
+    /// printed Deathrattle come from the data, so the popup's cache knows which data it was built from.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_popup_built_before_the_card_data_takes_it_when_it_arrives(bool wpf)
+    {
+        var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            [{"id":"BG_DR","dbfId":31,"name":"Rattler","attack":2,"health":3,"type":"MINION","mechanics":["DEATHRATTLE"]}]
+            """)));
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var snapshot = Live(View([Bob with { LastBoard = [new BgMinion("BG_DR", "Rattler", 5, 3, false, 2, [])] }]));
+        model.Update(snapshot, CardDb.Empty, new AppSettings(), null);
+        model.HoverLeaderboard(4);
+        MinionFace before = model.Lobby.Board[0].Face;
+        Assert.Equal((-1, FaceMarks.None), (before.BaseAttack, before.Marks));
+
+        model.Update(snapshot, cards, new AppSettings(), null);
+        model.HoverLeaderboard(4);
+        MinionFace after = model.Lobby.Board[0].Face;
+        Assert.Equal((2, FaceMarks.Deathrattle, StatTone.Buffed), (after.BaseAttack, after.Marks, after.AttackTone));
+    }
+
     /// <summary>Twelve made-up minions, the first two elementals: none, each keyword alone, Windfury with Mega-Windfury, both poisons, three at once (golden), one unknown keyword.</summary>
     private static List<BgMinion> KeywordBoard() =>
     [

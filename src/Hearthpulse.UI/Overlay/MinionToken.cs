@@ -34,6 +34,12 @@ public sealed class MinionToken : Control
     /// <summary>The card whose art this token waits for, so a redraw meanwhile does not ask again.</summary>
     private string? _awaiting;
 
+    /// <summary>The art CardArt holds in memory for a card; a test may stand in for it.</summary>
+    internal static Func<string, Bitmap?> ArtInMemory { get; set; } = static cardId => CardArt.TryGetCached(ArtKind.Portrait, cardId, out var art) ? art : null;
+
+    /// <summary>The card's art once CardArt has loaded it; a test may stand in for it.</summary>
+    internal static Func<string, Task<Bitmap?>> ArtArrival { get; set; } = static cardId => CardArt.GetAsync(ArtKind.Portrait, cardId);
+
     static MinionToken()
     {
         AffectsRender<MinionToken>(FaceProperty);
@@ -134,7 +140,7 @@ public sealed class MinionToken : Control
     {
         var box = TokenGeometry.PortraitBox(face.Golden);
         var rect = new Rect(box.X, box.Y, box.Width, box.Height);
-        if (!TokenPortraits.TryGet(face.CardId, face.Golden, out var portrait) && CardArt.TryGetCached(ArtKind.Portrait, face.CardId, out var art))
+        if (!TokenPortraits.TryGet(face.CardId, face.Golden, out var portrait) && ArtInMemory(face.CardId) is { } art)
         {
             portrait = TokenPortraits.For(face.CardId, face.Golden, art);
         }
@@ -159,7 +165,7 @@ public sealed class MinionToken : Control
 
     private async Task AwaitArtAsync(string cardId)
     {
-        var art = await CardArt.GetAsync(ArtKind.Portrait, cardId);
+        var art = await ArtArrival(cardId);
         if (_awaiting == cardId)
         {
             _awaiting = null;
