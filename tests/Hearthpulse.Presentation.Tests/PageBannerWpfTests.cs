@@ -62,12 +62,6 @@ public sealed class PageBannerWpfTests
             var under = subtitle.TranslatePoint(new Point(0, subtitle.ActualHeight), banner).Y;
             Assert.True(narrow ? corner.Y >= under && Math.Abs(corner.X - 17) < 1 : corner.X >= boxLeft && corner.Y < under,
                 $"{width}: actions at {corner}, subtitle ends at {under:0.0}");
-
-            var height = banner.ActualHeight;
-            PageBanner.SetHero(host, null);
-            Layout(host, width);
-            Assert.Equal(Visibility.Collapsed, art.Visibility);
-            Assert.Equal(height, banner.ActualHeight, 1);
         }
     });
 
@@ -123,6 +117,105 @@ public sealed class PageBannerWpfTests
         Assert.Equal(Visibility.Collapsed, line.Visibility);
         Assert.Equal(Visibility.Collapsed, content.Visibility);
     });
+
+    /// <summary>A shared source, not an inherited value: inheriting walked the whole window on every brightness step (AC13).</summary>
+    [Fact]
+    public void Wpf_hero_and_its_strength_are_not_inherited()
+    {
+        Assert.False(((FrameworkPropertyMetadata)PageBanner.HeroProperty.GetMetadata(typeof(Grid))).Inherits);
+        Assert.False(((FrameworkPropertyMetadata)PageBanner.HeroStrengthProperty.GetMetadata(typeof(Grid))).Inherits);
+    }
+
+    /// <summary>
+    /// A banner templated and taken out before it was ever loaded (no Unloaded comes) leaves its host (QA Q1 of P2): the
+    /// host's changes no longer reach it; put back, it joins again and takes the current hero, once however often.
+    /// </summary>
+    [Fact]
+    public void Wpf_banner_taken_out_before_loading_leaves_its_host_and_comes_back() => OnSta(() =>
+    {
+        var (first, second) = (Hero(), Hero());
+        var (host, banner, _) = Banner();
+        PageBanner.SetHero(host, first);
+        Layout(host, 928);
+        Assert.Equal((first, 1), (banner.Swap?.Hero, PageBanner.Hosted(host)));
+
+        var slot = (ContentControl)banner.Parent;
+        slot.Content = null;
+        Assert.Equal(0, PageBanner.Hosted(host));
+        PageBanner.SetHero(host, second);
+        Assert.Equal(first, PageBanner.GetHero(banner));
+
+        for (var i = 0; i < 3; i++)
+        {
+            slot.Content = banner;
+            Layout(host, 928);
+            slot.Content = null;
+        }
+
+        slot.Content = banner;
+        Layout(host, 928);
+        Assert.Equal((second, second, 1), (PageBanner.GetHero(banner), banner.Swap?.Hero, PageBanner.Hosted(host)));
+    });
+
+    /// <summary>
+    /// The window raises PageShown, which changes the hero, before PageSwitch shows the new page and takes input from
+    /// the old one, in one call (AC2): the leaving page's banner keeps its hero while it fades out, the banner coming
+    /// in shows the new hero as it comes into view, and a hero that changes on a page that stays (Standard to Wild)
+    /// reaches its banner after that call.
+    /// </summary>
+    [Fact]
+    public void Wpf_leaving_page_keeps_its_hero_and_the_page_coming_in_shows_the_new_one() => OnSta(() =>
+    {
+        var (battlegrounds, standard, wild) = (Hero(), Hero(), Hero());
+        var (host, leaving, _) = Banner();
+        var coming = new PageBanner { Title = "Standard" };
+        var pageA = (UIElement)host.Children[0];
+        var pageB = new ContentControl { Content = coming };
+        host.Children.Add(pageB);
+        PageBanner.SetHero(host, battlegrounds);
+        var window = new Window
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, Width = 1010, Height = 400,
+            ShowActivated = false, ShowInTaskbar = false, Content = host,
+        };
+        window.Show();
+        Pump();
+        pageB.Visibility = Visibility.Collapsed;
+        Pump();
+        Assert.Equal(battlegrounds, leaving.Swap?.Hero);
+
+        PageBanner.SetHero(host, standard);
+        pageA.IsHitTestVisible = false;
+        pageB.Visibility = Visibility.Visible;
+        Assert.Equal(standard, coming.Swap?.Hero);
+        Pump();
+        Assert.Equal(battlegrounds, leaving.Swap?.Hero);
+        pageA.Visibility = Visibility.Collapsed;
+
+        PageBanner.SetHero(host, wild);
+        Assert.Equal(standard, coming.Swap?.Hero);
+        Pump();
+        Assert.Equal((wild, battlegrounds), (coming.Swap?.Hero, leaving.Swap?.Hero));
+
+        pageA.IsHitTestVisible = true;
+        pageA.Visibility = Visibility.Visible;
+        Assert.Equal(wild, leaving.Swap?.Hero);
+
+        // No hero (Settings: no hero): the art box goes, the banner keeps its height
+        var height = leaving.ActualHeight;
+        PageBanner.SetHero(host, null);
+        Pump();
+        Assert.Equal(Visibility.Collapsed, Part<Grid>(leaving, "PART_Art").Visibility);
+        Assert.Equal(height, leaving.ActualHeight, 1);
+        window.Close();
+    });
+
+    private static void Pump()
+    {
+        var frame = new DispatcherFrame();
+        _ = Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.SystemIdle, () => frame.Continue = false);
+        Dispatcher.PushFrame(frame);
+    }
 
     private static (Grid Host, PageBanner Banner, Border Actions) Banner()
     {

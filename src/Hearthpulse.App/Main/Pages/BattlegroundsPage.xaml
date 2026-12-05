@@ -41,9 +41,9 @@
                     </c:PageBanner.Actions>
                 </c:PageBanner>
                 <!-- Highest MMR, average placement, games, time played -->
-                <Border x:Name="TilesOverlap" Grid.Row="1" Style="{StaticResource BannerOverlap}" i:ContentMotion.Lit="{Binding IsChecked, ElementName=TabMine}">
+                <c:KpiRow x:Name="TilesOverlap" Grid.Row="1" Style="{StaticResource BannerOverlap}" i:ContentMotion.Lit="{Binding IsChecked, ElementName=TabMine}">
                     <ItemsControl x:Name="BgStatTiles" ItemsSource="{Binding BgStatTiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" Margin="0,0,-12,-12" />
-                </Border>
+                </c:KpiRow>
             </Grid>
 
             <!-- One tab row: My stats first (as Standard and Wild), then the community tier lists; on its right the period

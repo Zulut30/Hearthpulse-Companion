@@ -96,8 +96,7 @@
     </UserControl.Styles>
     <ScrollViewer Name="Scroller" Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <!-- 4 under the banner: the "working out" line below keeps its room (20 and 4) before the hero card -->
-            <c:PageBanner Name="Banner" Title="{i:Loc Wrapped.Title}" Subtitle="{i:Loc Banner.Wrapped.Subtitle}" Margin="0,0,0,4">
+            <c:PageBanner Name="Banner" Title="{i:Loc Wrapped.Title}" Subtitle="{i:Loc Banner.Wrapped.Subtitle}" Margin="0,0,0,24">
                 <!-- Month or year: top right; under the subtitle in a narrow banner -->
                 <c:PageBanner.Actions>
                     <Border Classes="segmentBar banner" ToolTip.Tip="{i:Loc Wrapped.Span.Tip}">
@@ -109,14 +108,14 @@
                         </StackPanel>
                     </Border>
                 </c:PageBanner.Actions>
+                <!-- "Working out your recap…" under the subtitle: keeps its room inside the banner (which does not grow for
+                     it), lit only while a request is being worked out -->
+                <StackPanel Name="Computing" Orientation="Horizontal" Height="20" IsHitTestVisible="False"
+                            i:ContentMotion.Lit="{Binding WrappedComputing}" AutomationProperties.LiveSetting="Polite">
+                    <TextBlock Text="&#xF04E6;" Classes="icon" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Accent2}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                    <TextBlock Text="{i:Loc Wrapped.Computing}" Classes="caption" VerticalAlignment="Center" />
+                </StackPanel>
             </c:PageBanner>
-
-            <!-- "Working out your recap…": keeps its room, lit only while a request is being worked out -->
-            <StackPanel Orientation="Horizontal" Height="20" Margin="0,0,0,4" IsHitTestVisible="False"
-                        i:ContentMotion.Lit="{Binding WrappedComputing}" AutomationProperties.LiveSetting="Polite">
-                <TextBlock Text="&#xF04E6;" Classes="icon" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Accent2}" VerticalAlignment="Center" Margin="0,0,4,0" />
-                <TextBlock Text="{i:Loc Wrapped.Computing}" Classes="caption" VerticalAlignment="Center" />
-            </StackPanel>
 
             <!-- The hero card: the period with its arrows, one big number over a glow, the comparison, then three numbers -->
             <Border Name="HeroCard" Classes="card" Padding="32,24" Margin="0,0,0,24" ClipToBounds="True">

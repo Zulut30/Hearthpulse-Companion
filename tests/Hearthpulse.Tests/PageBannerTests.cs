@@ -43,7 +43,7 @@ public sealed class PageBannerTests
     public void Each_banner_swaps_its_hero_on_its_own_template_parts(string code, string theme)
     {
         var source = Read(code);
-        Assert.Matches(new Regex(@"""PART_GlowA"".*_artA.*""PART_GlowB"".*_artB.*new HeroSwap\(glowA, _artA, glowB, _artB\)", RegexOptions.Singleline), source);
+        Assert.Matches(new Regex(@"""PART_GlowA"".*_artA.*""PART_GlowB"".*_artB.*new HeroSwap\(glowA, _artA, glowB, _artB[,)]", RegexOptions.Singleline), source);
         Assert.Contains("_swap?.Show(hero)", source, StringComparison.Ordinal);
 
         var template = Template(theme);

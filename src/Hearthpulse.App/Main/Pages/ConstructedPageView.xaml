@@ -31,9 +31,9 @@
                 </Grid.RowDefinitions>
                 <c:PageBanner x:Name="Banner" Title="{Binding ConstructedTitle}" Subtitle="{i:Loc Banner.Constructed.Subtitle}" />
                 <!-- The four headline numbers of the page's format -->
-                <Border x:Name="TilesOverlap" Grid.Row="1" Style="{StaticResource BannerOverlap}" i:ContentMotion.Lit="{Binding IsChecked, ElementName=TabMyDecks}">
+                <c:KpiRow x:Name="TilesOverlap" Grid.Row="1" Style="{StaticResource BannerOverlap}" i:ContentMotion.Lit="{Binding IsChecked, ElementName=TabMyDecks}">
                     <ItemsControl x:Name="CtStatTiles" ItemsSource="{Binding CtStatTiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" Margin="0,0,-12,-12" />
-                </Border>
+                </c:KpiRow>
             </Grid>
 
             <!-- The tabs and, on their right, the period (TabRowPanel: a line of its own when the window is too narrow, d1) -->

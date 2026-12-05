@@ -69,9 +69,9 @@
             <Grid Name="BannerHead" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
                 <c:PageBanner Name="Banner" Title="{Binding ConstructedTitle}" Subtitle="{i:Loc Banner.Constructed.Subtitle}" />
                 <!-- The four headline numbers of the page's format -->
-                <Border Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap" i:ContentMotion.Lit="{Binding #TabMyDecks.IsChecked}">
+                <c:KpiRow Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap" i:ContentMotion.Lit="{Binding #TabMyDecks.IsChecked}">
                     <ItemsControl Name="CtStatTiles" ItemsSource="{Binding CtStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,-12" />
-                </Border>
+                </c:KpiRow>
             </Grid>
 
             <!-- The tabs, then the period of My stats (one filter row for the page; the window shows it with My stats) -->

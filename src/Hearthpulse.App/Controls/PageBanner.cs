@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using Hearthpulse.App.Infrastructure;
 
 namespace Hearthpulse.App.Controls;
@@ -70,6 +71,12 @@ public sealed class PageBanner : ContentControl
 
     private DependencyObject? _host;
     private HeroSwap? _swap;
+
+    /// <summary>Whether the swap may move for the hero asked for last: only a change on a shown banner that stays shown.</summary>
+    private bool _moving;
+
+    /// <summary>Each hero change on a shown banner; a later one supersedes a check still waiting.</summary>
+    private int _heroTurn;
     private Border? _plate;
     private FrameworkElement? _layers;
     private Grid? _art;
@@ -87,6 +94,14 @@ public sealed class PageBanner : ContentControl
         SizeChanged += (_, _) => Fit();
         Loaded += (_, _) => Join();
         Unloaded += (_, _) => Leave();
+        // A banner coming into view shows the page's hero at once: the page's own fade (PageSwitch) is the motion.
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true)
+            {
+                Present(animate: false);
+            }
+        };
     }
 
     /// <summary>The page title (Display, a level 1 heading for UI Automation).</summary>
@@ -103,6 +118,12 @@ public sealed class PageBanner : ContentControl
 
     /// <summary>Whether the banner is narrower than <see cref="NarrowWidth"/>.</summary>
     public bool IsNarrow => (bool)GetValue(IsNarrowProperty);
+
+    /// <summary>The banner's own hero swap, built on its template parts (for tests).</summary>
+    internal HeroSwap? Swap => _swap;
+
+    /// <summary>How many banners the host's changes reach now (for tests).</summary>
+    internal static int Hosted(DependencyObject host) => Banners.TryGetValue(host, out var banners) ? banners.Count : 0;
 
     public static string? GetHero(DependencyObject element) => (string?)element.GetValue(HeroProperty);
 
@@ -138,19 +159,36 @@ public sealed class PageBanner : ContentControl
 
         _swap = GetTemplateChild("PART_GlowA") is Border glowA && _artA is not null
                 && GetTemplateChild("PART_GlowB") is Border glowB && _artB is not null
-            ? new HeroSwap(glowA, _artA, glowB, _artB)
+            ? new HeroSwap(glowA, _artA, glowB, _artB, () => _moving && CardArt.Moves(glowA))
             : null;
         Join();
-        ShowHero(GetHero(this));
+        Present(animate: false);
         ShowSubtitle();
         Fit();
+    }
+
+    /// <summary>
+    /// Taken out of the tree, loaded or not (no Unloaded comes for a banner never loaded): the host no longer reaches it.
+    /// Put back in: it joins the host it finds then.
+    /// </summary>
+    protected override void OnVisualParentChanged(DependencyObject oldParent)
+    {
+        base.OnVisualParentChanged(oldParent);
+        if (VisualParent is null)
+        {
+            Leave();
+        }
+        else if (_swap is not null)
+        {
+            Join();
+        }
     }
 
     private static void OnHeroChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is PageBanner banner)
         {
-            banner.ShowHero((string?)e.NewValue);
+            banner.HeroChanged();
         }
         else
         {
@@ -166,7 +204,7 @@ public sealed class PageBanner : ContentControl
         }
     }
 
-    /// <summary>A change on a host goes to the banners loaded under it, hidden pages' too (their swap shows it without motion).</summary>
+    /// <summary>A change on a host goes to the banners under it, hidden pages' too (they show it when they come into view).</summary>
     private static void Share(DependencyObject host, DependencyProperty property, object? value)
     {
         if (Banners.TryGetValue(host, out var banners))
@@ -216,14 +254,39 @@ public sealed class PageBanner : ContentControl
         _host = null;
     }
 
-    /// <summary>The hero in the art box (null: the box is gone and the banner is a plain card with a dark floor).</summary>
-    private void ShowHero(string? hero)
+    /// <summary>
+    /// The page's hero changed. A hidden banner keeps its art and shows the new hero when it comes into view. A shown one
+    /// waits for the page switch that follows in the same call (the window raises PageShown, which changes the hero,
+    /// before PageSwitch shows the page): the page that leaves takes no input from then on and keeps its hero while it
+    /// fades out; a page that stays (Standard to Wild) cross-fades to the new one.
+    /// </summary>
+    private void HeroChanged()
     {
+        if (_swap is null || !IsVisible)
+        {
+            return;
+        }
+
+        var turn = ++_heroTurn;
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (turn == _heroTurn && IsVisible && IsHitTestVisible)
+            {
+                Present(animate: true);
+            }
+        });
+    }
+
+    /// <summary>The page's hero in the art box (null: the box is gone and the banner is a plain card with a dark floor).</summary>
+    private void Present(bool animate)
+    {
+        var hero = GetHero(this);
         if (_art is not null)
         {
             _art.Visibility = hero is null ? Visibility.Collapsed : Visibility.Visible;
         }
 
+        _moving = animate;
         _swap?.Show(hero);
     }
 

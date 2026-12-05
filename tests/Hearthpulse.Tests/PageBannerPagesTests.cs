@@ -54,6 +54,15 @@ public sealed class PageBannerPagesTests
             Assert.Single(root.Descendants(), e => e.Name.LocalName == "PageBanner");
             Assert.False(string.IsNullOrEmpty((string?)first.Attribute("Title")), $"{page}: a banner without its title");
 
+            // 24 under the banner (design.md), on the banner or on the grid it shares with the tiles
+            var gap = (string?)first.Attribute("Margin") ?? (first.Parent!.Name.LocalName == "Grid" ? (string?)first.Parent.Attribute("Margin") : null);
+            Assert.True(gap == "0,0,0,24", $"{page}: {gap} under the banner");
+            if (page == "WrappedPage")
+            {
+                // Recap's "working out" line keeps its room inside the banner, not under it (review m4 of P2)
+                Assert.Contains(root.Descendants().Single(e => Named(e) == "Computing").Ancestors(), a => a == first);
+            }
+
             // The subtitle is a Loc key of banner.json, in both languages
             var key = Assert.Single(Regex.Matches((string?)first.Attribute("Subtitle") ?? string.Empty, @"^\{i:Loc (Banner\.\w+\.Subtitle)\}$")).Groups[1].Value;
             Assert.All(subtitles, strings => Assert.False(string.IsNullOrWhiteSpace(strings.GetValueOrDefault(key)), $"{page}: {key}"));
@@ -102,13 +111,14 @@ public sealed class PageBannerPagesTests
         Assert.Equal("Auto,Auto", rows);
         Assert.Null(banner.Attribute("Grid.Row"));
 
+        var tabbed = page is "BattlegroundsPage" or "ConstructedPageView";
         var overlap = banner.ElementsAfterSelf().First();
-        Assert.Equal(("Border", "1"), (overlap.Name.LocalName, (string?)overlap.Attribute("Grid.Row")));
+        // A row a tab darkens reads nothing to UI Automation while dark (KpiRow); the others collapse
+        Assert.Equal((tabbed ? "KpiRow" : "Border", "1"), (overlap.Name.LocalName, (string?)overlap.Attribute("Grid.Row")));
         Assert.Equal(wpf ? "{StaticResource BannerOverlap}" : "bannerOverlap", wpf ? (string?)overlap.Attribute("Style") : (string?)overlap.Attribute("Classes"));
         var list = Assert.Single(overlap.Elements());
         Assert.Equal(("ItemsControl", "{Binding " + tiles + "}"), (list.Name.LocalName, (string?)list.Attribute("ItemsSource")));
 
-        var tabbed = page is "BattlegroundsPage" or "ConstructedPageView";
         var bound = tabbed
             ? overlap.Attributes().SingleOrDefault(a => a.Name.LocalName == "ContentMotion.Lit")
             : overlap.Attribute(wpf ? "Visibility" : "IsVisible");
