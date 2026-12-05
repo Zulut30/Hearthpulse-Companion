@@ -114,6 +114,7 @@ class VisualBaselineTests(unittest.TestCase):
         self.assertIn("ava/Tavern-overlay-counters-16x9: changed 100.00% - pending a redesign", printed)
         self.assertTrue((out / "diff/ava/Tavern-main-overview.png").is_file())
 
+    @patch.object(visual, "PENDING", {})  # none under way: a redesign in progress must not hide these
     def test_identical_frames_pass_and_a_missing_baseline_or_render_fails(self):
         grey = Image.new("RGB", (40, 40), (90, 90, 90))
         self.assertEqual(0, self.compare({"Frost-main-settings": (grey, grey.copy())})[0])
@@ -192,7 +193,8 @@ class VisualBaselineTests(unittest.TestCase):
         (out / "ava").mkdir()
         grey.save(out / "ava/Frost-main-overview.png")
         with patch.object(visual, "BASELINES", baselines), patch.object(visual, "uis", lambda which: [which]), \
-                patch.object(visual, "frames", lambda: ["Tavern-main-overview", "Frost-main-overview"]), redirect_stdout(printed):
+                patch.object(visual, "frames", lambda: ["Tavern-main-overview", "Frost-main-overview"]), \
+                patch.object(visual, "PENDING", {}), redirect_stdout(printed):
             # Tavern is neither rendered nor stored here: only a Frost run passes.
             self.assertEqual(0, visual.compare(out, "ava", ["Frost"]))
             self.assertEqual(1, visual.compare(out, "ava"))

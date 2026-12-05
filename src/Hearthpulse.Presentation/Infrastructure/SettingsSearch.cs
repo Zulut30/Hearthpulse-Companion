@@ -33,7 +33,7 @@ public static class SettingsSearch
         ["Settings.App.ReduceMotion"] = "анимация движение animation motion",
         ["Settings.Gallery.Title"] = "тема цвет оформление цвета theme colour color skin",
         ["Settings.Accent.Title"] = "цвет акцент цвета colour color accent",
-        ["Settings.Background.Title"] = "фон герой арт картинка персонаж background hero art picture",
+        ["Settings.Background.Title"] = "фон герой арт картинка персонаж шапка баннер background hero art picture header banner",
         ["Settings.Shape.Corners"] = "углы скругление закругление corners rounded radius",
         ["Settings.Shape.Density"] = "плотность отступы компактно density spacing compact",
         ["Settings.Shape.Scale"] = "шрифт текст размер масштаб font text size scale zoom",

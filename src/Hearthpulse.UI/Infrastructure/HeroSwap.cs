@@ -6,13 +6,14 @@ using Hearthpulse.Core.Cards;
 namespace Hearthpulse.UI.Infrastructure;
 
 /// <summary>
-/// The hero behind the main view's pages (<c>MainViewModel.PageHero</c>), cross-faded when a page changes it, as the
-/// WPF app does. Two slots take turns, each the hero's colour wash (<see cref="CardArt"/> Glow) and its picture
-/// (Splash). The new hero goes on the slot out of sight once its art is in memory, so the slot draws it whole at once,
-/// and the slots cross-fade over <see cref="Motion.Enter"/>, started after the layout queued now, as the page's own fade
-/// is (<see cref="Motion.AfterLayout"/>). Art not ready within <see cref="ArtMotion.HeroWait"/> (a download) lets the
-/// old hero go to the stone meanwhile; the new one fades in when its art comes. Every change has a turn, so however
-/// fast the pages change, the slots settle on the last hero. With motion off, or off screen, the hero changes at once.
+/// The hero in a page's banner (<c>PageBanner</c>, from <c>MainViewModel.PageHero</c>), cross-faded when a page changes
+/// it, as the WPF app does. Two slots take turns, each the hero's colour wash (<see cref="CardArt"/> Glow) and its
+/// picture (Splash). The new hero goes on the slot out of sight once its art is in memory, so the slot draws it whole
+/// at once, and the slots cross-fade over <see cref="Motion.Enter"/>, started after the layout queued now, as the
+/// page's own fade is (<see cref="Motion.AfterLayout"/>). Art not ready within <see cref="ArtMotion.HeroWait"/> (a
+/// download) lets the old hero go to the plain banner meanwhile; the new one fades in when its art comes. Every change
+/// has a turn, so however fast the pages change, the slots settle on the last hero. With motion off, or off screen, the
+/// hero changes at once.
 /// </summary>
 public sealed class HeroSwap
 {
@@ -39,7 +40,7 @@ public sealed class HeroSwap
     /// <summary>The hero of each slot and its wash's opacity now (for tests).</summary>
     internal IReadOnlyList<(string? Hero, double Opacity)> Slots => [.. _slots.Select(s => (s.Hero, s.Glow.Opacity))];
 
-    /// <summary>Shows <paramref name="hero"/> behind the page (null: none).</summary>
+    /// <summary>Shows <paramref name="hero"/> in the banner (null: none).</summary>
     public void Show(string? hero)
     {
         if (_asked && hero == Hero)
@@ -66,7 +67,7 @@ public sealed class HeroSwap
             var load = CardArt.GetAsync(ArtKind.Splash, hero);
             if (await Task.WhenAny(load, Task.Delay(ArtMotion.HeroWait)) != load)
             {
-                // Slow art (a download): the old hero goes to the stone meanwhile.
+                // Slow art (a download): the old hero goes meanwhile, leaving the plain banner.
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (turn == _turn)
