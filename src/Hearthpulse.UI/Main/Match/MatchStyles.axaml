@@ -13,13 +13,6 @@
     <Style Selector="TextBlock.replaced">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
     </Style>
-    <Style Selector="Border.art.taunt">
-        <Setter Property="BorderBrush" Value="{StaticResource Muted}" />
-        <Setter Property="BorderThickness" Value="4" />
-    </Style>
-    <Style Selector="Border.art.golden">
-        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-    </Style>
     <Style Selector="TextBlock.hp.damaged">
         <Setter Property="Foreground" Value="{StaticResource Negative}" />
     </Style>
@@ -104,43 +97,52 @@
         <Setter Property="FontWeight" Value="Bold" />
         <Setter Property="Foreground" Value="{StaticResource Accent}" />
     </Style>
-    <!-- A Battlegrounds minion's rim: later styles win - the step's state over golden over taunt -->
-    <Style Selector="Border.oval">
-        <Setter Property="CornerRadius" Value="32" />
+    <!-- A Battlegrounds table minion's halo under its token: later styles win - frozen, the step's actor, the defender,
+         the attacker. Its badge (Border.bgBadge) shows the same state by a glyph. -->
+    <Style Selector="Ellipse.bgHalo">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Ellipse.bgHalo.frozen">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="Stroke" Value="{StaticResource Info}" />
+        <Setter Property="StrokeThickness" Value="2" />
+    </Style>
+    <Style Selector="Ellipse.bgHalo.acting">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="Fill" Value="{StaticResource AccentSoft}" />
+        <Setter Property="Stroke" Value="{StaticResource AccentLine}" />
+        <Setter Property="StrokeThickness" Value="2" />
+    </Style>
+    <Style Selector="Ellipse.bgHalo.defending">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="Fill" Value="{StaticResource NegativeSoft}" />
+        <Setter Property="Stroke" Value="{StaticResource Negative}" />
+        <Setter Property="StrokeThickness" Value="2.5" />
+    </Style>
+    <Style Selector="Ellipse.bgHalo.attacking">
+        <Setter Property="IsVisible" Value="True" />
+        <Setter Property="Fill" Value="{StaticResource AccentSoft}" />
+        <Setter Property="Stroke" Value="{StaticResource Accent}" />
+        <Setter Property="StrokeThickness" Value="2.5" />
+    </Style>
+    <Style Selector="Border.bgSpell">
         <Setter Property="Background" Value="{StaticResource Surface4}" />
         <Setter Property="BorderBrush" Value="{StaticResource Border}" />
         <Setter Property="BorderThickness" Value="2" />
         <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
     </Style>
-    <Style Selector="Border.oval.taunt">
-        <Setter Property="BorderBrush" Value="{StaticResource Muted}" />
-        <Setter Property="BorderThickness" Value="4" />
-    </Style>
-    <Style Selector="Border.oval.golden">
-        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-        <Setter Property="BorderThickness" Value="2.5" />
-    </Style>
-    <Style Selector="Border.oval.golden.taunt">
-        <Setter Property="BorderThickness" Value="4" />
-    </Style>
-    <Style Selector="Border.oval.frozen">
-        <Setter Property="BorderBrush" Value="{StaticResource Info}" />
-        <Setter Property="BorderThickness" Value="2" />
-    </Style>
-    <Style Selector="Border.oval.acting">
-        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
-        <Setter Property="BorderThickness" Value="2" />
-    </Style>
-    <Style Selector="Border.oval.defending">
-        <Setter Property="BorderBrush" Value="{StaticResource Negative}" />
-        <Setter Property="BorderThickness" Value="3" />
-    </Style>
-    <Style Selector="Border.oval.attacking">
-        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-        <Setter Property="BorderThickness" Value="3" />
-    </Style>
-    <Style Selector="Panel.bgCell.dying">
+    <Style Selector="Panel.bgArt.dying">
         <Setter Property="Opacity" Value="0.4" />
+    </Style>
+    <Style Selector="Border.bgBadge">
+        <Setter Property="Width" Value="20" />
+        <Setter Property="Height" Value="20" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Background" Value="{StaticResource Surface3}" />
+        <Setter Property="BorderThickness" Value="1.5" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Top" />
     </Style>
     <Style Selector="Border.portrait">
         <Setter Property="BorderBrush" Value="{StaticResource GoldTrim}" />

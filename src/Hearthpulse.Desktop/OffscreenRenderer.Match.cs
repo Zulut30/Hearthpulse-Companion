@@ -164,6 +164,91 @@ internal static partial class OffscreenRenderer
         }
     }
 
+    /// <summary>
+    /// The Battlegrounds table on minion tokens (<c>history</c> group, after <c>main-match-bg-table</c>): a tavern step
+    /// late in the game, an attack in which a minion dies, a Duos step with the partner's board, each as the table card;
+    /// the full card risen over a token; the Rounds tab's fullest round. The window is tall (the table is below the fold).
+    /// </summary>
+    private static async Task RenderMatchBgStepsAsync(Window main, MainView view, UI.Main.Match.MatchViewModel page, string folder)
+    {
+        foreach (var (name, frame) in BgStepScenes(page))
+        {
+            if (frame < 0)
+            {
+                Console.WriteLine($"{name}: skipped, the game has no such step");
+                continue;
+            }
+
+            page.Frame = frame;
+            await Save(main, Path.Combine(folder, name + "-full.png"));
+            File.Delete(Path.Combine(folder, name + "-full.png"));
+            if (view.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "BattlegroundsStepCard" && c.IsEffectivelyVisible) is not { } table)
+            {
+                continue;
+            }
+
+            SaveCrop(main, (table.Parent as Control) ?? table, Path.Combine(folder, name + ".png"));
+            if (name == "main-match-bg-tavern" && UI.Controls.CardPreviewHost.For(main) is { } preview && preview.ShowFirst(table, UI.Controls.CardPreview.GetRise))
+            {
+                // The card rises over Motion.Enter: a frame taken at once would catch it transparent at its start.
+                await Task.Delay(UI.Infrastructure.Motion.Enter + TimeSpan.FromMilliseconds(400));
+                await Save(main, Path.Combine(folder, "main-match-bg-rise.png"));
+                preview.Hide();
+            }
+        }
+
+        if (page.Rounds.Count > 0)
+        {
+            page.ShowRounds = true;
+            await Save(main, Path.Combine(folder, "main-match-bg-rounds-full.png"));
+            File.Delete(Path.Combine(folder, "main-match-bg-rounds-full.png"));
+            var fullest = page.Rounds[page.Rounds.Select((r, i) => (Count: r.Board.Count + r.OpponentBoard.Count + r.Shop.Count, i)).Max().i];
+            if (view.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().FirstOrDefault(c => ReferenceEquals(c.Content, fullest) && c.IsEffectivelyVisible) is { } round)
+            {
+                round.BringIntoView();
+                await Save(main, Path.Combine(folder, "main-match-bg-rounds-page.png"));
+                File.Delete(Path.Combine(folder, "main-match-bg-rounds-page.png"));
+                SaveCrop(main, round, Path.Combine(folder, "main-match-bg-rounds.png"));
+            }
+
+            page.ShowReplay = true;
+        }
+    }
+
+    /// <summary>The Battlegrounds steps the token scenes show, -1 when the game has none such.</summary>
+    private static (string Name, int Frame)[] BgStepScenes(UI.Main.Match.MatchViewModel page)
+    {
+        int tavern = -1, attack = -1, partner = -1, fullest = 0;
+        for (var frame = 0; frame <= page.FrameMax; frame++)
+        {
+            page.Frame = frame;
+            if (page.BattlegroundsStep is not { } step)
+            {
+                continue;
+            }
+
+            if (step.Shop.Count >= 3 && step.Board.Count >= 4 && frame <= page.FrameMax * 4 / 5)
+            {
+                tavern = frame;
+            }
+
+            // An attack with the most minions on both sides, one in which a minion dies before any other.
+            var fighting = step.Board.Concat(step.OpponentBoard).ToList();
+            var score = fighting.Count + (fighting.Exists(c => c.Dying) ? 100 : 0);
+            if (fighting.Exists(c => c.Attacking) && score >= fullest)
+            {
+                (attack, fullest) = (frame, score);
+            }
+
+            if (partner < 0 && step.PartnerFighting)
+            {
+                partner = frame;
+            }
+        }
+
+        return [("main-match-bg-tavern", tavern), ("main-match-bg-attack", attack), ("main-match-bg-duos", partner)];
+    }
+
     private static async Task SaveMatch(Window main, string folder, string name)
     {
         await Save(main, Path.Combine(folder, name + ".png"));

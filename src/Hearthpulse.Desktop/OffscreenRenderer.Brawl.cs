@@ -318,6 +318,8 @@ internal static partial class OffscreenRenderer
                     File.Delete(Path.Combine(folder, "main-match-bg-full.png"));
                 }
 
+                await RenderMatchBgStepsAsync(main, view, host.Main.MatchPage, folder);
+
                 main.Height = height;
                 host.Main.MatchPage.Back.Execute(null);
             }

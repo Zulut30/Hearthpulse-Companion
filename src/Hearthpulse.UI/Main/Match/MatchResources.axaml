@@ -4,6 +4,7 @@
                     xmlns:i="using:Hearthpulse.UI.Infrastructure"
                     xmlns:r="using:Hearthpulse.Core.Replay"
                     xmlns:m="using:Hearthpulse.UI.Main"
+                    xmlns:o="using:Hearthpulse.UI.Overlay"
                     xmlns:mt="using:Hearthpulse.UI.Main.Match">
     <!-- Templates and converters of the match page (MatchView.axaml includes this dictionary; its styles are in
          MatchStyles.axaml). Theme tokens only; the WPF twin is Main/Match/MatchResources.xaml. -->
@@ -338,18 +339,14 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- A Battlegrounds minion (round art with stats) -->
+    <!-- A Battlegrounds minion of a round: the token as the game draws it (MinionToken, design.md section 5); a spell
+         offered in the round is its round portrait. The full card rises out of it on hover. -->
     <DataTemplate x:Key="BgMinion" x:DataType="r:MatchCardView">
-        <Panel Width="52" Height="60" Margin="2,0" ToolTip.Tip="{Binding Tooltip}">
-            <Border Classes="art" Classes.golden="{Binding Golden}" Width="48" Height="56" CornerRadius="24" Background="{StaticResource Surface4}"
-                    BorderBrush="{StaticResource Border}" BorderThickness="2" ClipToBounds="True" HorizontalAlignment="Center" VerticalAlignment="Top"
-                    i:CardArt.Portrait="{Binding CardId}" />
-            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsVisible="{Binding ShowStats}">
-                <TextBlock Text="{Binding Attack}" FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsVisible="{Binding ShowStats}">
-                <TextBlock Text="{Binding Health}" FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+        <Panel Width="56" Height="76" ToolTip.Tip="{Binding Tooltip}" Background="Transparent"
+               c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
+            <o:MinionToken Face="{Binding Face}" Height="76" HorizontalAlignment="Center" />
+            <Border Name="Spell" Classes="bgSpell" Width="46" Height="60" CornerRadius="23" VerticalAlignment="Center"
+                    IsVisible="{Binding Face, Converter={x:Static ObjectConverters.IsNull}}" i:CardArt.Portrait="{Binding, Converter={x:Static mt:SpellCard.Id}}" />
         </Panel>
     </DataTemplate>
 
@@ -357,48 +354,34 @@
         <StackPanel Orientation="Horizontal" />
     </ItemsPanelTemplate>
 
-    <!-- A minion of the Battlegrounds table (our board, Bob's offer, the combat opponent's board): the round art
-         with a rim for its state (styles Border.oval.*), the offer's tier and the step's badge on top, attack and
-         health, keyword glyphs under it. The card the step is about glows; one dying in the step fades under a skull. -->
+    <!-- A minion of the Battlegrounds table (our board, Bob's offer, the combat opponent's board, the partner's): the
+         token as the game draws it (MinionToken: art, effects, stats, the offer's tier), a halo under it (styles
+         Ellipse.bgHalo.*) and the step's badge on top for its state (design.md section 4.2); one dying in the step fades
+         under a skull (Panel.bgArt.dying). A spell in Bob's offer is its round portrait (Border.bgSpell). The full card
+         rises out of the cell on hover. -->
     <DataTemplate x:Key="BgBoardMinion" x:DataType="mt:MatchBgCardItem">
-        <Panel Classes="bgCell" Classes.dying="{Binding Dying}" Width="70" Height="96" Margin="2,0" ToolTip.Tip="{Binding Tooltip}" Background="Transparent"
-               c:CardPreview.CardId="{Binding CardId}">
-            <Panel Width="64" Height="76" VerticalAlignment="Top" Margin="0,2,0,0">
-                <Ellipse Margin="-3,-4" Fill="{StaticResource Glow}" IsVisible="{Binding Acting}" />
-                <Border Margin="-3" CornerRadius="35" BorderBrush="{StaticResource Info}" BorderThickness="2.5" Opacity="0.85" IsVisible="{Binding DivineShield}" />
-                <Border Classes="oval" Classes.taunt="{Binding Taunt}" Classes.golden="{Binding Golden}" Classes.frozen="{Binding Frozen}" Classes.acting="{Binding Acting}"
-                        Classes.defending="{Binding Defending}" Classes.attacking="{Binding Attacking}" i:CardArt.Portrait="{Binding CardId}" />
-                <TextBlock Text="&#xF0BC8;" Classes="icon" FontSize="{StaticResource FontSizeHeadline}" Foreground="{StaticResource Negative}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           IsVisible="{Binding Dying}" />
+        <Panel Classes="bgCell" Width="72" Height="96" Margin="1,0" ToolTip.Tip="{Binding Tooltip}" Background="Transparent"
+               c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
+            <Panel Classes="bgArt" Classes.dying="{Binding Dying}">
+                <Ellipse Classes="bgHalo" Classes.frozen="{Binding Frozen}" Classes.acting="{Binding Acting}" Classes.defending="{Binding Defending}"
+                         Classes.attacking="{Binding Attacking}" Width="66" Height="86" Margin="0,7,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" />
+                <o:MinionToken Face="{Binding Face}" Height="96" HorizontalAlignment="Center" />
+                <Border Name="Spell" Classes="bgSpell" Width="58" Height="76" CornerRadius="29" Margin="0,10,0,0" VerticalAlignment="Top"
+                        IsVisible="{Binding Face, Converter={x:Static ObjectConverters.IsNull}}" i:CardArt.Portrait="{Binding, Converter={x:Static mt:SpellCard.Id}}" />
             </Panel>
-            <Border Width="18" Height="18" CornerRadius="9" Background="{StaticResource Surface3}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                    IsVisible="{Binding Tier, Converter={StaticResource Truthy}}">
-                <TextBlock Text="{Binding Tier}" FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border Width="32" Height="32" CornerRadius="16" Margin="0,34,0,0" Background="{StaticResource OverlayBadgeShade}" HorizontalAlignment="Center" VerticalAlignment="Top"
+                    IsVisible="{Binding Dying}">
+                <TextBlock Text="&#xF0BC8;" Classes="icon" FontSize="{StaticResource FontSizeHeadline}" Foreground="{StaticResource Negative}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
-            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding Frozen}">
+            <Border Classes="bgBadge" BorderBrush="{StaticResource Info}" IsVisible="{Binding Frozen}">
                 <TextBlock Text="&#xF0717;" Classes="icon" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Info}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
-            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource NegativeSoft}" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding Defending}">
+            <Border Classes="bgBadge" BorderBrush="{StaticResource Negative}" IsVisible="{Binding Defending}">
                 <TextBlock Text="&#xF04FE;" Classes="icon" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Negative}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
-            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource AccentContainer}" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding Attacking}">
+            <Border Classes="bgBadge" BorderBrush="{StaticResource Accent}" IsVisible="{Binding Attacking}">
                 <TextBlock Text="&#xF04E5;" Classes="icon" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
-            <Border Width="22" Height="22" CornerRadius="11" Background="{StaticResource Surface3}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1.5"
-                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,58,0,0" IsVisible="{Binding ShowStats}">
-                <TextBlock Text="{Binding Attack}" FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeLabel}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border Width="22" Height="22" CornerRadius="11" Background="{StaticResource Surface3}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1.5"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,58,0,0" IsVisible="{Binding ShowStats}">
-                <TextBlock Classes="hp" Classes.damaged="{Binding Damaged}" Text="{Binding Health}" FontFamily="{DynamicResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeLabel}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <StackPanel Orientation="Horizontal" Height="14" HorizontalAlignment="Center" VerticalAlignment="Bottom">
-                <TextBlock Text="&#xF006A;" Classes="icon" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" IsVisible="{Binding Reborn}" />
-                <TextBlock Text="&#xF1133;" Classes="icon" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" IsVisible="{Binding Venomous}" />
-                <TextBlock Text="&#xF059D;" Classes="icon" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" IsVisible="{Binding Windfury}" />
-                <TextBlock Text="&#xF06D1;" Classes="icon" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" IsVisible="{Binding Stealth}" />
-            </StackPanel>
         </Panel>
     </DataTemplate>
 

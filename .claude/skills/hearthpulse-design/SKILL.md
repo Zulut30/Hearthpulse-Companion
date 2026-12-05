@@ -166,7 +166,10 @@ Buttons are rounded rectangles (r8), never stretched ovals; icon buttons stay ci
   CornerRadius.
 - `CardPreview` - attached `CardPreview.CardId` / `Caption` / `Placement` shows a full card render on hover through
   the window's `CardPreviewHost` (one preview per window, swapped in place). Inside the overlay the element also
-  needs `OverlayHit.Interactive`.
+  needs `OverlayHit.Interactive`. `CardPreview.Rise="True"` (only the match page's Battlegrounds tokens) makes the card
+  rise out of its element (`CardPreviewLayout.RiseFrom`, `Motion.Enter`) and leave toward it on a second layer while
+  the next one rises (`Motion.Fast`); without `Motion.On` it swaps at once. A render that calls `ShowFirst` on such an
+  element waits out `Motion.Enter` before taking the frame, or it catches the card transparent.
 
 ## Page layout
 

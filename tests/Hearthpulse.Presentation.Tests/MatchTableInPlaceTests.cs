@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Hearthpulse.App.Infrastructure;
 using Hearthpulse.App.Main.Match;
+using Hearthpulse.App.Overlay;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
@@ -155,6 +156,8 @@ public sealed class MatchTableInPlaceTests
             var kept = 0;
             var inPlace = 0;
             var bgTable = model.BgTable;
+            var tokens = new Dictionary<MatchBgCardItem, (MinionToken Token, Core.Battlegrounds.MinionFace? Face)>();
+            var redrawn = 0;
             for (var frame = 0; frame <= model.FrameMax; frame++)
             {
                 model.GoFrame.Execute(frame);
@@ -195,16 +198,41 @@ public sealed class MatchTableInPlaceTests
                     shown[list] = (items, rows);
                 }
 
-                // What the cards show is the step's: the health on a minion's badge among them.
-                foreach (var card in bgTable.Board.Where(c => c.ShowStats))
+                // What the cards show is the step's: a minion's token draws the step's face (its health among it); a card
+                // that stayed in its row keeps its token, which takes the new face and draws it again (AffectsRender).
+                foreach (var card in bgTable.Board.Concat(bgTable.Shop).Concat(bgTable.OpponentBoard))
                 {
-                    var row = Descendants(table).OfType<FrameworkElement>().First(e => e.Name == "Cell" && ReferenceEquals(e.DataContext, card) && e.IsVisible);
-                    Assert.Contains(Descendants(row).OfType<TextBlock>(), t => t.Name == "Hp" && t.Text == card.Health.ToString(System.Globalization.CultureInfo.CurrentCulture));
+                    var row = Descendants(table).OfType<FrameworkElement>().FirstOrDefault(e => e.Name == "Cell" && ReferenceEquals(e.DataContext, card) && e.IsVisible);
+                    if (row is null)
+                    {
+                        continue;
+                    }
+
+                    var token = Descendants(row).OfType<MinionToken>().Single();
+                    Assert.Equal(card.Face, token.Face);
+                    Assert.Equal(card.ShowStats, card.Face is not null);
+                    if (card.Face is { } face)
+                    {
+                        Assert.Equal((card.CardId, card.Attack, card.Health, card.Golden, card.Damaged), (face.CardId, face.Attack, face.Health, face.Golden, face.Damaged));
+                    }
+
+                    if (tokens.TryGetValue(card, out var before))
+                    {
+                        Assert.Same(before.Token, token);
+                        if (!Equals(before.Face, card.Face))
+                        {
+                            redrawn++;
+                        }
+                    }
+
+                    tokens[card] = (token, card.Face);
                 }
             }
 
             Assert.True(kept > 0, "no row was kept from one step to the next");
             Assert.True(inPlace > 0, "no card or event row stayed the same object from one step to the next");
+            Assert.True(redrawn > 0, "no token took a new face in place");
+            Assert.True(((FrameworkPropertyMetadata)MinionToken.FaceProperty.GetMetadata(typeof(MinionToken))).AffectsRender);
         }
         finally
         {
