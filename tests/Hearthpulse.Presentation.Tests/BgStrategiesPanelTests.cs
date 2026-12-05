@@ -166,11 +166,14 @@ public sealed class BgStrategiesPanelTests
         model.Update(PageGame(Apm, Menagerie, Undead), PageCards(), settings, null);
         Assert.True((bool)model.StrategiesNoteShown);
 
-        // The page hides the list without rebuilding it: it comes back as it was, scrolled where it was.
+        // The page hides the list without rebuilding it, on the next snapshots too: it comes back as it was, scrolled
+        // where it was.
         object groups = model.StrategyGroups;
         model.OpenStrategy.Execute("apm");
+        model.Update(PageGame(Apm, Menagerie, Undead), PageCards(), settings, null);
         Assert.Same(groups, (object)model.StrategyGroups);
         model.CloseStrategy.Execute(null);
+        model.Update(PageGame(Apm, Menagerie, Undead), PageCards(), settings, null);
         Assert.Same(groups, (object)model.StrategyGroups);
 
         model.OpenStrategy.Execute("apm");
