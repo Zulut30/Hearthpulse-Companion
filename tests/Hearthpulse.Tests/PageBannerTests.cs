@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -21,6 +23,8 @@ namespace Hearthpulse.Tests;
 /// </summary>
 public sealed class PageBannerTests
 {
+    private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
+
     private const string WpfTheme = "src/Hearthpulse.App/Themes/Theme.xaml";
 
     /// <summary>The WPF banner's style and the KPI row's shadow: the theme is parsed without the app's types and draws no effect.</summary>
@@ -174,6 +178,11 @@ public sealed class PageBannerTests
             Assert.Equal(0.25, Assert.Single(box.Children).Opacity);
             Assert.Contains(hero, new[] { CardArt.GetSplash(Named<Border>(banner, "PART_ArtA")), CardArt.GetSplash(Named<Border>(banner, "PART_ArtB")) });
 
+            // The brightness slider moves while the banner is shown: the art follows.
+            PageBanner.SetHeroStrength(grid, 0.5);
+            PageRowsPanelAvaloniaTests.Settle(window);
+            Assert.Equal(0.5, Assert.Single(box.Children).Opacity);
+
             var height = banner.Bounds.Height;
             PageBanner.SetHero(grid, null);
             PageRowsPanelAvaloniaTests.Settle(window);
@@ -199,6 +208,8 @@ public sealed class PageBannerTests
     [InlineData(1500)]
     [InlineData(1010)]
     [InlineData(708)]
+    [InlineData(640)]
+    [InlineData(639)]
     [InlineData(500)]
     public void The_text_stays_clear_of_the_art_and_narrows_under_640(double width) => LocBindingTests.Headless.Run(() =>
     {
@@ -215,12 +226,9 @@ public sealed class PageBannerTests
             var narrow = width < PageBanner.NarrowWidth;
             Assert.Equal(narrow, banner.IsNarrow);
             Assert.True(banner.Bounds.Height >= 200);
-            var text = Named<StackPanel>(banner, "PART_Text");
-            var box = Named<Panel>(banner, "PART_ArtBox");
-            var textRight = text.TranslatePoint(new Point(text.Bounds.Width, 0), banner)!.Value.X;
-            var boxLeft = box.TranslatePoint(default, banner)!.Value.X;
+            var (textRight, boxLeft) = Gap(banner);
             Assert.True(textRight <= boxLeft - 8 + 0.5, $"text ends at {textRight:0.0}, the art box starts at {boxLeft:0.0}");
-            Assert.True(box.Bounds.Width <= 640 + 0.5);
+            Assert.True(Named<Panel>(banner, "PART_ArtBox").Bounds.Width <= 640 + 0.5);
 
             var title = Named<TextBlock>(banner, "PART_Title");
             Assert.Equal(narrow ? 24 : 32, title.FontSize);
@@ -287,6 +295,158 @@ public sealed class PageBannerTests
             Assert.DoesNotContain("+ 48", source, StringComparison.Ordinal);
         }
     });
+
+    /// <summary>
+    /// The dense look is a class switched on the window at run time: the padding changes at the same size (the banner's
+    /// 200 minimum holds it), and the text column follows, 8 before the art box, both ways.
+    /// </summary>
+    [Fact]
+    public void The_text_column_follows_the_dense_look_switched_on_the_fly() => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = PageRowsPanelAvaloniaTests.Theme();
+        try
+        {
+            var banner = new PageBanner { Title = "Поля сражений", Subtitle = "Ваши результаты и тир-листы" };
+            PageBanner.SetHero(banner, Hero());
+            var window = new Window { Width = 1010, Height = 600, Content = new StackPanel { Children = { banner } } };
+            window.Show();
+            PageRowsPanelAvaloniaTests.Settle(window);
+            var size = banner.Bounds.Size;
+            foreach (var dense in new[] { true, false })
+            {
+                window.Classes.Set("dense", dense);
+                PageRowsPanelAvaloniaTests.Settle(window);
+                Assert.Equal(dense ? 16 : 24, banner.Padding.Left);
+                Assert.Equal(size, banner.Bounds.Size);
+                var (textRight, boxLeft) = Gap(banner);
+                Assert.InRange(boxLeft - textRight, 7.5, 9.5);
+            }
+
+            window.Close();
+        }
+        finally
+        {
+            Application.Current!.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>
+    /// The subtitle is a string (the muted line) or a control (shown as it is), and it can change after the template is
+    /// applied: string -> control -> none shows the matching part only.
+    /// </summary>
+    [Fact]
+    public void The_subtitle_shows_a_string_or_a_control_and_follows_changes() => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = PageRowsPanelAvaloniaTests.Theme();
+        try
+        {
+            var banner = new PageBanner { Title = "Колода", Subtitle = "Маг" };
+            var window = new Window { Width = 1010, Height = 600, Content = banner };
+            window.Show();
+            PageRowsPanelAvaloniaTests.Settle(window);
+            var line = Named<TextBlock>(banner, "PART_Subtitle");
+            var content = banner.GetVisualDescendants().OfType<ContentPresenter>().Single(c => c.Name == "PART_SubtitleContent");
+            Assert.True(line.IsVisible);
+            Assert.Equal("Маг", line.Text);
+            Assert.False(content.IsVisible);
+
+            var element = new TextBlock { Text = "Маг · 30 карт" };
+            banner.Subtitle = element;
+            PageRowsPanelAvaloniaTests.Settle(window);
+            Assert.False(line.IsVisible);
+            Assert.True(content.IsVisible);
+            Assert.Same(element, content.Content);
+            Assert.True(element.IsEffectivelyVisible);
+
+            banner.Subtitle = null;
+            PageRowsPanelAvaloniaTests.Settle(window);
+            Assert.False(line.IsVisible);
+            Assert.False(content.IsVisible);
+            window.Close();
+        }
+        finally
+        {
+            Application.Current!.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>
+    /// The banner is the page's level 1 heading for UI Automation, named by its title and in the control view; the title
+    /// drawn in its template stays out of the tree (no second heading).
+    /// </summary>
+    [Fact]
+    public void The_banner_is_the_page_heading_for_ui_automation() => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = PageRowsPanelAvaloniaTests.Theme();
+        try
+        {
+            var banner = new PageBanner { Title = "Поля сражений" };
+            var window = new Window { Width = 1010, Height = 600, Content = banner };
+            window.Show();
+            PageRowsPanelAvaloniaTests.Settle(window);
+
+            var peer = ControlAutomationPeer.CreatePeerForElement(banner);
+            Assert.Equal(1, peer.GetHeadingLevel());
+            Assert.True(peer.IsControlElement());
+            Assert.Equal("Поля сражений", peer.GetName());
+            var title = ControlAutomationPeer.CreatePeerForElement(Named<TextBlock>(banner, "PART_Title"));
+            Assert.False(title.IsControlElement());
+            Assert.False(title.IsContentElement());
+            window.Close();
+        }
+        finally
+        {
+            Application.Current!.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>
+    /// Popups and the share pictures keep the gold rim (PopupEdge, CardEdge as it was before the banner): their edge is
+    /// their only border. CardEdge, the Border tone, is for the main window's cards only.
+    /// </summary>
+    [Fact]
+    public void Popups_and_share_pictures_keep_their_gold_edge()
+    {
+        foreach (var theme in new[] { WpfTheme, AvaloniaTheme })
+        {
+            var edge = Keyed(Load(theme), "PopupEdge");
+            Assert.Equal("LinearGradientBrush", edge.Name.LocalName);
+            Assert.Equal(["#A88146", "#765834", "#58412C"], edge.Elements().Select(s => (string)s.Attribute("Color")!));
+        }
+
+        var wpf = Load(WpfTheme).Elements().ToList();
+        foreach (var target in new[] { "ToolTip", "ContextMenu", "ComboBox" })
+        {
+            var style = wpf.Single(e => e.Name.LocalName == "Style" && (string?)e.Attribute("TargetType") == target && e.Attribute(X + "Key") is null);
+            Assert.Contains(style.Descendants(), e => (string?)e.Attribute("BorderBrush") == "{StaticResource PopupEdge}");
+        }
+
+        var avalonia = Load(AvaloniaTheme).Elements().ToList();
+        foreach (var selector in new[] { "ToolTip", "FlyoutPresenter.deckBuild" })
+        {
+            Assert.Equal("{StaticResource PopupEdge}", Setter(avalonia.Single(e => (string?)e.Attribute("Selector") == selector), "BorderBrush"));
+        }
+
+        foreach (var file in new[] { "src/Hearthpulse.App/Main/Share/ShareLook.xaml", "src/Hearthpulse.UI/Main/Share/ShareStyles.axaml", "src/Hearthpulse.App/Main/Match/MatchResources.xaml" })
+        {
+            var text = Read(file);
+            Assert.DoesNotContain("CardEdge", text, StringComparison.Ordinal);
+            Assert.Contains("PopupEdge", text, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("FindResource(\"PopupEdge\")", Read("src/Hearthpulse.App/DevRender.cs"), StringComparison.Ordinal);
+    }
+
+    /// <summary>The right edge of the text column and the left edge of the art box, in the banner's coordinates.</summary>
+    private static (double TextRight, double BoxLeft) Gap(PageBanner banner)
+    {
+        var text = Named<StackPanel>(banner, "PART_Text");
+        return (text.TranslatePoint(new Point(text.Bounds.Width, 0), banner)!.Value.X,
+            Named<Panel>(banner, "PART_ArtBox").TranslatePoint(default, banner)!.Value.X);
+    }
 
     /// <summary>A test hero with its splash and wash on disk, so nothing is downloaded.</summary>
     private static string Hero()

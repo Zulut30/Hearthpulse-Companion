@@ -3,7 +3,7 @@
     <!-- Classes of the share pictures (ShareLook.axaml templates and the Main/Share views); WPF sets the same in triggers. -->
     <Style Selector="Border.shareTile">
         <Setter Property="Background" Value="{StaticResource GrooveFill}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CardEdge}" />
+        <Setter Property="BorderBrush" Value="{StaticResource PopupEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
     </Style>
@@ -18,7 +18,7 @@
     <Style Selector="Border.placeChip">
         <Setter Property="CornerRadius" Value="{StaticResource RadiusPill}" />
         <Setter Property="Background" Value="{StaticResource GrooveFill}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CardEdge}" />
+        <Setter Property="BorderBrush" Value="{StaticResource PopupEdge}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
     <Style Selector="Border.placeChip TextBlock.place">

@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
@@ -78,6 +79,12 @@ public sealed class PageBanner : ContentControl
 
     public static void SetHeroStrength(Control element, double value) => element.SetValue(HeroStrengthProperty, value);
 
+    /// <summary>
+    /// The page's title is drawn inside the template: the banner itself is the page's level 1 heading for UI Automation,
+    /// named by its title (as <see cref="Ornament"/> is a card's heading).
+    /// </summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new PageBannerAutomationPeer(this);
+
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
@@ -107,6 +114,11 @@ public sealed class PageBanner : ContentControl
         else if (change.Property == SubtitleProperty)
         {
             ShowSubtitle();
+        }
+        else if (change.Property == PaddingProperty || change.Property == BorderThicknessProperty)
+        {
+            // The dense look changes the padding on the fly at the same size: the text column follows it.
+            Fit(Bounds.Size);
         }
     }
 
@@ -163,7 +175,8 @@ public sealed class PageBanner : ContentControl
         var box = Math.Min(grid.ColumnDefinitions[1].MaxWidth, inner * art / (text + art));
         if (_text is not null)
         {
-            _text.Width = Math.Max(0, inner - box - ArtGap - Padding.Left);
+            // Whole pixels down: layout rounding must not eat into the gap.
+            _text.Width = Math.Max(0, Math.Floor(inner - box - ArtGap - Padding.Left));
         }
 
         var height = size.Height - BorderThickness.Top - BorderThickness.Bottom;
@@ -177,5 +190,21 @@ public sealed class PageBanner : ContentControl
                 Canvas.SetTop(square, -0.3 * (side - height));
             }
         }
+    }
+
+    private sealed class PageBannerAutomationPeer(PageBanner owner) : ControlAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
+
+        protected override string GetClassNameCore() => nameof(PageBanner);
+
+        protected override string? GetNameCore() =>
+            base.GetNameCore() is { Length: > 0 } name ? name : owner.Title;
+
+        protected override int GetHeadingLevelCore() => base.GetHeadingLevelCore() is > 0 and var level ? level : 1;
+
+        protected override bool IsContentElementCore() => true;
+
+        protected override bool IsControlElementCore() => true;
     }
 }

@@ -58,7 +58,7 @@
 
     <!-- A number: label, value (coloured by its sign), a line under it -->
     <DataTemplate x:Key="ShareStatTile" DataType="{x:Type s:ShareStat}">
-        <Border Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource CardEdge}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}"
+        <Border Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource PopupEdge}" BorderThickness="1" CornerRadius="{StaticResource RadiusMedium}"
                 Padding="16,12" Margin="0,0,8,8">
             <StackPanel>
                 <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextWrapping="Wrap" />
@@ -81,7 +81,7 @@
     <!-- A Battlegrounds place: gold-edged in the top half -->
     <DataTemplate x:Key="SharePlaceChip" DataType="{x:Type s:SharePlace}">
         <Border x:Name="Chip" MinWidth="28" Height="28" c:RoundClip.Pill="True" Padding="8,0" Margin="0,0,4,0"
-                Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource CardEdge}" BorderThickness="1">
+                Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource PopupEdge}" BorderThickness="1">
             <TextBlock x:Name="Place" Text="{Binding Text}" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeLead}"
                        Foreground="{StaticResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
         </Border>
