@@ -41,6 +41,7 @@
   "Match.Keyword.LIFESTEAL": "Похищение жизни",
   "Match.Keyword.DORMANT": "Спячка",
   "Match.Keyword.IMMUNE": "Неуязвимость",
+  "Match.Keyword.DEATHRATTLE": "Предсмертный хрип",
   "Match.Action.YourTurn": "Ваш ход",
   "Match.Action.TheirTurn": "Ход соперника",
   "Match.Action.YouPlayed": "Вы сыграли: {0}",

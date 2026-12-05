@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Localization;
 
 namespace Hearthpulse.Core.Replay;
@@ -103,6 +104,9 @@ public sealed record MatchBgCardView(string CardId, string Name) : IImmutableVie
     public bool Acting { get; init; }
 
     public string Tooltip { get; init; } = string.Empty;
+
+    /// <summary>The minion as its token draws it; null for a hero power, trinket or other card without stats.</summary>
+    public MinionFace? Face { get; init; }
 }
 
 /// <summary>A hero on a Battlegrounds step: portrait, health and armor, tavern tier, hero powers and trinkets.</summary>

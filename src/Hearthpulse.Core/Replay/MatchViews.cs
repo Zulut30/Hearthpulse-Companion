@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Data;
@@ -89,6 +90,9 @@ public sealed record MatchCardView(string? CardId, string Name, bool CardBack) :
     public string ChangeText => ChangeOf(Change);
 
     public string ChangeTip => Change == 0 ? string.Empty : Loc.F("Match.Mark.Change", ChangeText);
+
+    /// <summary>A Battlegrounds round minion or offer as its token draws it; null in Constructed.</summary>
+    public MinionFace? Face { get; init; }
 
     internal static string ChangeOf(int change) =>
         change < 0 ? "\u2212" + (-change).ToString(CultureInfo.CurrentCulture)

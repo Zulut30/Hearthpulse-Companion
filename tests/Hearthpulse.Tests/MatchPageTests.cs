@@ -1,3 +1,4 @@
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Replay;
@@ -66,6 +67,8 @@ public sealed class MatchPageTests : IDisposable
         var mine = page.Step(last, ReplayPlayer.Local)!;
         Assert.True(mine.Bottom.IsLocal);
         Assert.Equal("BE_012", Assert.Single(mine.Bottom.Board).CardId);
+        // The Battlegrounds token's face is not for Constructed minions.
+        Assert.Null(mine.Bottom.Board[0].Face);
         var back = Assert.Single(mine.Top.Hand);
         Assert.True(back.CardBack);
         Assert.Null(back.CardId);
@@ -201,5 +204,48 @@ public sealed class MatchPageTests : IDisposable
         Assert.Equal(("Lost · 6 damage", "Loss"), (round.Result, round.ResultKey));
         Assert.Equal(4, Assert.Single(round.Board).Attack);
         Assert.Equal(["3rd", "1st"], page.Lobby.Select(l => l.Place));
+    }
+
+    [Fact]
+    public void Battlegrounds_round_minions_and_offers_carry_token_faces()
+    {
+        var data = new BattlegroundsReplayData
+        {
+            Rounds =
+            [
+                new BattlegroundsRound
+                {
+                    Turn = 6, Tier = 4, Health = 25,
+                    Board = [new ReplayMinion("BGS_071", 574, 527, false), new ReplayMinion("BGS_071", 6, 4, true), new ReplayMinion("BG99_NEW", 9, 9, false)],
+                    OpponentHero = "TB_BaconShop_HERO_01",
+                    OpponentBoard = [new ReplayMinion("BG19_010", 3, 3, false)],
+                    Shop = ["BG19_010", "BG28_810"],
+                    Result = "Win", DamageDealt = 4,
+                },
+            ],
+        };
+        var game = Game(null, "Battlegrounds") with { Placement = 2, HeroCardId = "TB_BaconShop_HERO_08" };
+        var name = _store.Save(game.Key, ReplayFile.WriteBattlegrounds(new ReplayHeader(), data));
+        var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            [
+              {"id":"BGS_071","dbfId":1001,"name":"Deflect-o-Bot","attack":3,"health":2,"type":"MINION","techLevel":3,"battlegroundsPremiumDbfId":1002},
+              {"id":"TB_BaconUps_123","dbfId":1002,"name":"Deflect-o-Bot","attack":6,"health":4,"type":"MINION","techLevel":3,"battlegroundsNormalDbfId":1001},
+              {"id":"BG19_010","dbfId":1003,"name":"Sinrunner Blanchy","attack":3,"health":3,"type":"MINION","techLevel":4,"mechanics":["DEATHRATTLE"]},
+              {"id":"BG28_810","dbfId":1004,"name":"Tavern Spell","type":"BATTLEGROUND_SPELL","techLevel":1}
+            ]
+            """)));
+        var page = MatchPage.Load(game with { Replay = name }, _store, cards, null);
+
+        var round = Assert.Single(page.Rounds);
+        Assert.Equal(
+            [("BGS_071", false, StatTone.Buffed, StatTone.Buffed), ("BGS_071", true, StatTone.Plain, StatTone.Plain), ("BG99_NEW", false, StatTone.Plain, StatTone.Plain)],
+            round.Board.Select(c => (c.Face!.CardId, c.Face.Golden, c.Face.AttackTone, c.Face.HealthTone)));
+        var theirs = Assert.Single(round.OpponentBoard).Face!;
+        Assert.Equal((3, 3, FaceMarks.Deathrattle), (theirs.Attack, theirs.Health, theirs.Marks));
+        // Offers: printed stats, no tier on the token; a spell has no face.
+        var offer = round.Shop[0].Face!;
+        Assert.Equal((3, 3, 0, StatTone.Plain, true), (offer.Attack, offer.Health, offer.Tier, offer.AttackTone, offer.Has(FaceMarks.Deathrattle)));
+        Assert.Null(round.Shop[1].Face);
+        Assert.False(round.Shop[1].ShowStats);
     }
 }

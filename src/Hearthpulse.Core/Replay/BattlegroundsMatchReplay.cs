@@ -25,8 +25,14 @@ public sealed record BgReplayCard(int Id, char Side, string Zone, int Position, 
     /// <summary>POISONOUS or VENOMOUS.</summary>
     public bool Venomous { get; init; }
 
+    /// <summary>POISONOUS itself (the token draws it over Venomous).</summary>
+    public bool Poisonous { get; init; }
+
     /// <summary>WINDFURY or MEGA_WINDFURY.</summary>
     public bool Windfury { get; init; }
+
+    /// <summary>MEGA_WINDFURY itself (the token draws it over Windfury).</summary>
+    public bool MegaWindfury { get; init; }
 
     public bool Stealth { get; init; }
 
@@ -380,7 +386,9 @@ public sealed class BattlegroundsMatchReplay
                 DivineShield = Int("DIVINE_SHIELD") > 0,
                 Reborn = Int("REBORN") > 0,
                 Venomous = Int("POISONOUS") > 0 || Int("VENOMOUS") > 0,
+                Poisonous = Int("POISONOUS") > 0,
                 Windfury = Int("WINDFURY") > 0 || Int("MEGA_WINDFURY") > 0,
+                MegaWindfury = Int("MEGA_WINDFURY") > 0,
                 Stealth = Int("STEALTH") > 0,
                 Frozen = Int("FROZEN") > 0,
                 Tier = Int("TECH_LEVEL"),

@@ -41,6 +41,7 @@
   "Match.Keyword.LIFESTEAL": "Lifesteal",
   "Match.Keyword.DORMANT": "Dormant",
   "Match.Keyword.IMMUNE": "Immune",
+  "Match.Keyword.DEATHRATTLE": "Deathrattle",
   "Match.Action.YourTurn": "Your turn begins",
   "Match.Action.TheirTurn": "Opponent's turn begins",
   "Match.Action.YouPlayed": "You played {0}",

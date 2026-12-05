@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
 
@@ -238,6 +239,8 @@ public sealed partial class MatchPage
         if (c.Venomous) parts.Add(Loc.T("Match.Bg.Keyword.Venomous"));
         if (c.Windfury) parts.Add(Loc.T("Match.Keyword.WINDFURY"));
         if (c.Stealth) parts.Add(Loc.T("Match.Keyword.STEALTH"));
+        var face = minion ? MinionFaces.Build(_cards, c.CardId, c.Attack, c.Health, c.Golden, MarksOf(c), c.Damaged, tier) : null;
+        if (face?.Has(FaceMarks.Deathrattle) == true) parts.Add(Loc.T("Match.Keyword.DEATHRATTLE"));
         if (tier > 0) parts.Add(Loc.F("Match.Bg.Card.Tier", tier));
         if (c.Frozen) parts.Add(Loc.T("Match.Keyword.FROZEN"));
         if (attacking) parts.Add(Loc.T("Match.Bg.Card.Attacking"));
@@ -263,8 +266,17 @@ public sealed partial class MatchPage
             Dying = c.Dying,
             Acting = acting,
             Tooltip = string.Join(" · ", parts),
+            Face = face,
         };
     }
+
+    private static FaceMarks MarksOf(BgReplayCard c) =>
+        (c.Taunt ? FaceMarks.Taunt : FaceMarks.None)
+        | (c.DivineShield ? FaceMarks.DivineShield : FaceMarks.None)
+        | (c.MegaWindfury ? FaceMarks.MegaWindfury : c.Windfury ? FaceMarks.Windfury : FaceMarks.None)
+        | (c.Reborn ? FaceMarks.Reborn : FaceMarks.None)
+        | (c.Poisonous ? FaceMarks.Poisonous : c.Venomous ? FaceMarks.Venomous : FaceMarks.None)
+        | (c.Stealth ? FaceMarks.Stealth : FaceMarks.None);
 
     /// <summary>The step's cards of one side and zone (and card types), left to right.</summary>
     private static IEnumerable<BgReplayCard> Of(BgReplayFrame f, char side, string? zone = null, params string[] types) =>

@@ -1,4 +1,6 @@
 using System.Reflection;
+using System.Text;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Replay;
@@ -37,11 +39,13 @@ public sealed class MatchPageBattlegroundsTests : IDisposable
         Turns = 2,
     };
 
-    private MatchPage Page()
+    private MatchPage Page() => Page(Game5th(), CardDb.Empty);
+
+    private MatchPage Page(string[] lines, CardDb cards)
     {
-        var (game, recorder, tracker) = Play(Game5th());
+        var (game, recorder, tracker) = Play(lines);
         var saved = ReplayCapture.Attach(Record, game, recorder, tracker, _store);
-        return MatchPage.Load(saved, _store, CardDb.Empty, null);
+        return MatchPage.Load(saved, _store, cards, null);
     }
 
     [Fact]
@@ -186,6 +190,74 @@ public sealed class MatchPageBattlegroundsTests : IDisposable
         ], spans.Select(s => (s.FirstFrame, s.LastFrame, s.Phase, s.Label, s.Tooltip)));
         // The timeline colours a combat by the result on its last step.
         Assert.All(spans.Where(s => s.Phase == MatchPhase.Combat), s => Assert.NotNull(page.BattlegroundsStep(s.LastFrame)!.ResultKey));
+    }
+
+    [Fact]
+    public void Minions_on_each_board_carry_a_token_face_and_other_cards_do_not()
+    {
+        var cards = CardDb.Parse("enUS", new MemoryStream(Encoding.UTF8.GetBytes("""
+            [
+              {"id":"BGS_004","dbfId":2001,"name":"Wrath Weaver","attack":1,"health":1,"type":"MINION","techLevel":1},
+              {"id":"BGS_039","dbfId":2002,"name":"Dragonspawn Lieutenant","attack":2,"health":1,"type":"MINION","techLevel":1},
+              {"id":"BG28_810","dbfId":2003,"name":"Tavern Spell","type":"BATTLEGROUND_SPELL","techLevel":1},
+              {"id":"BG26_801","dbfId":2004,"name":"Our Minion","attack":4,"health":6,"type":"MINION","techLevel":2},
+              {"id":"BGS_119","dbfId":2005,"name":"Marked","attack":1,"health":2,"type":"MINION","techLevel":2,"mechanics":["DEATHRATTLE"]},
+              {"id":"BGS_061","dbfId":2006,"name":"Venomous","attack":1,"health":3,"type":"MINION","techLevel":2}
+            ]
+            """)));
+        string[] game =
+        [
+            .. Setup,
+            Start("PLAY", 40), Player("RESOURCES_USED", 3), Tag(40, "CARD_TARGET", 51),
+            Tag(51, "CONTROLLER", Me), Tag(51, "ZONE_POSITION", 0), Tag(51, "ZONE", "HAND"), Tag(51, "ZONE_POSITION", 1), End,
+            .. Entity(101, "BG26_801", Me, "PLAY", "MINION", "ATK=4", "HEALTH=6", "ZONE_POSITION=1"),
+            Game("TURN", 2),
+            Game("BOARD_VISUAL_STATE", 2),
+            Tag(50, "ZONE", "REMOVEDFROMGAME"), Tag(52, "ZONE", "REMOVEDFROMGAME"),
+            Game("BACON_IN_COMBAT_PHASE", 1),
+            Game("STEP", "MAIN_READY"),
+            Start("TRIGGER", 46),
+            Tag(30, "ZONE", "SETASIDE"),
+            .. Entity(110, "BG20_HERO_102", Bob, "PLAY", "HERO", "HEALTH=30"),
+            Tag(110, "PLAYER_ID", 4),
+            .. Entity(111, "BGS_119", Bob, "PLAY", "MINION", "ATK=1", "HEALTH=2", "ZONE_POSITION=1", "TAUNT=1", "DIVINE_SHIELD=1",
+                "WINDFURY=1", "MEGA_WINDFURY=1", "REBORN=1", "POISONOUS=1", "VENOMOUS=1", "STEALTH=1"),
+            .. Entity(112, "BGS_061", Bob, "PLAY", "MINION", "ATK=2", "HEALTH=3", "ZONE_POSITION=2", "WINDFURY=1", "VENOMOUS=1"),
+            End,
+            Game("STEP", "MAIN_START"),
+            Start("ATTACK", 101), Game("PROPOSED_DEFENDER", 112), Tag(112, "DEFENDING", 1),
+            Tag(112, "DAMAGE", 2), Tag(101, "DAMAGE", 1), Tag(112, "DEFENDING", 0), End,
+        ];
+        var page = Page(game, cards);
+        var steps = Enumerable.Range(0, page.FrameCount).Select(i => page.BattlegroundsStep(i)!).ToList();
+
+        // Bob's offer: the tier on the token's shield; a spell and the hero power have no face.
+        var tavern = steps.First(s => s.Kind == MatchStepKind.TurnStart);
+        Assert.Equal(["BGS_004", "BGS_039", "BG28_810"], tavern.Shop.Select(c => c.CardId));
+        Assert.Equal(("BGS_004", 1, 1, 1), (tavern.Shop[0].Face!.CardId, tavern.Shop[0].Face!.Attack, tavern.Shop[0].Face!.Health, tavern.Shop[0].Face!.Tier));
+        Assert.Null(tavern.Shop[2].Face);
+        Assert.All(tavern.Hero!.HeroPowers, p => Assert.Null(p.Face));
+        // In our hand the tier is not shown, as on the game's own table.
+        Assert.Equal(0, Assert.Single(steps.First(s => s.Kind == MatchStepKind.Buy).Hand).Face!.Tier);
+
+        var start = steps.First(s => s.Kind == MatchStepKind.CombatStart);
+        var marked = start.OpponentBoard[0];
+        Assert.Equal(
+            FaceMarks.Taunt | FaceMarks.DivineShield | FaceMarks.MegaWindfury | FaceMarks.Reborn | FaceMarks.Poisonous | FaceMarks.Stealth | FaceMarks.Deathrattle,
+            marked.Face!.Marks);
+        Assert.Equal(0, marked.Face.Tier);
+        Assert.EndsWith("Stealth · Deathrattle", marked.Tooltip, StringComparison.Ordinal);
+        // The booleans the table already binds stay as they were.
+        Assert.True(marked.Windfury && marked.Venomous);
+        var venomous = start.OpponentBoard[1];
+        Assert.Equal(FaceMarks.Windfury | FaceMarks.Venomous, venomous.Face!.Marks);
+        Assert.Equal((StatTone.Buffed, StatTone.Plain), (venomous.Face.AttackTone, venomous.Face.HealthTone));
+        Assert.DoesNotContain("Deathrattle", venomous.Tooltip, StringComparison.Ordinal);
+
+        var attack = steps.First(s => s.Kind == MatchStepKind.Attack);
+        Assert.Equal((1, StatTone.Damaged), (attack.OpponentBoard[1].Face!.Health, attack.OpponentBoard[1].Face!.HealthTone));
+        Assert.Equal((5, StatTone.Damaged), (attack.Board[0].Face!.Health, attack.Board[0].Face!.HealthTone));
+        Assert.False(attack.Board[0].Face!.Has(FaceMarks.Deathrattle));
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Data;
@@ -287,13 +288,22 @@ public sealed partial class MatchPage
             round.OpponentHero is { } h ? cards.NameOf(h) : string.Empty,
             round.Board.Select(m => Minion(m, cards)).ToList(),
             round.OpponentBoard.Select(m => Minion(m, cards)).ToList(),
-            round.Shop.Select(id => new MatchCardView(id, cards.NameOf(id), false)
-            {
-                Attack = cards.Get(id)?.Attack ?? 0,
-                Health = cards.Get(id)?.Health ?? 0,
-                ShowStats = cards.Get(id)?.Type == "MINION",
-                Tooltip = cards.NameOf(id),
-            }).ToList());
+            round.Shop.Select(id => Offer(id, cards)).ToList());
+    }
+
+    private static MatchCardView Offer(string id, CardDb cards)
+    {
+        var card = cards.Get(id);
+        var minion = card?.Type == "MINION";
+        var (attack, health) = (card?.Attack ?? 0, card?.Health ?? 0);
+        return new MatchCardView(id, cards.NameOf(id), false)
+        {
+            Attack = attack,
+            Health = health,
+            ShowStats = minion,
+            Tooltip = cards.NameOf(id),
+            Face = minion ? MinionFaces.Build(cards, id, attack, health, false, FaceMarks.None) : null,
+        };
     }
 
     private static MatchCardView Minion(ReplayMinion m, CardDb cards) => new(m.CardId, cards.NameOf(m.CardId), false)
@@ -303,5 +313,6 @@ public sealed partial class MatchPage
         ShowStats = true,
         Golden = m.Golden,
         Tooltip = m.Golden ? Loc.F("Match.Round.Golden", cards.NameOf(m.CardId)) : cards.NameOf(m.CardId),
+        Face = MinionFaces.Build(cards, m.CardId, m.Attack, m.Health, m.Golden, FaceMarks.None),
     };
 }
