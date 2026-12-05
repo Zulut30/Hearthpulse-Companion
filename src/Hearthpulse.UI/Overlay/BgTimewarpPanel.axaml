@@ -118,7 +118,7 @@
         </Style>
     </UserControl.Styles>
 
-    <Border Name="TimewarpCard" Width="340" Padding="{StaticResource Space12}" Background="Transparent" o:OverlayHit.Interactive="True">
+    <Border Name="TimewarpCard" Padding="{StaticResource Space12}" Background="Transparent" o:OverlayHit.Interactive="True">
         <DockPanel>
             <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding TimewarpTiers}" ItemTemplate="{StaticResource TimewarpTierTemplate}" ItemsPanel="{StaticResource HRow}"
                           Margin="0,0,0,8" Focusable="False" />
@@ -137,7 +137,7 @@
             </Border>
             <TextBlock DockPanel.Dock="Bottom" Text="{Binding TimewarpSource}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="0,4,0,0"
                        IsVisible="{Binding TimewarpSource, Converter={StaticResource Truthy}}" />
-            <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <ItemsControl ItemsSource="{Binding TimewarpGroups}" ItemTemplate="{StaticResource TimewarpGroupTemplate}" Focusable="False" />
             </ScrollViewer>
         </DockPanel>

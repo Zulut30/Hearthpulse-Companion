@@ -1,7 +1,7 @@
 {
   "Overlay.BgPool.YourTier": "Уровень {0} — ваш",
   "Overlay.BgPool.LockedTier": "Уровень {0} в этом лобби пока не открыт — существа для справки",
-  "Overlay.BgPool.EmptyFilter": "На уровне {0} нет существ этой расы",
+  "Overlay.BgPool.EmptyChoice": "На выбранных уровнях нет существ выбранных рас",
   "Overlay.Timewarp.Title": "Хрономальные карты",
   "Overlay.Timewarp.BoardTribe": "Тиры под ваш стол: {0}",
   "Overlay.Timewarp.MixedBoard": "Тиры под смешанный стол",

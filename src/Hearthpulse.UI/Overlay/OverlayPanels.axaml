@@ -208,20 +208,6 @@
         </Border>
     </DataTemplate>
 
-    <!-- A tavern tier tab of the minion pool (the hub "bg-hub" on its Library tab): filled = the tier on show, a gold ring = the player's own
-         tier while another shows, faded = a tier this lobby does not have (styles: OverlayPanelStyles.axaml) -->
-    <DataTemplate x:Key="TierTemplate" x:DataType="o:TierButton">
-        <Button Classes="bare tierChip" Classes.current="{Binding IsCurrent}" Classes.selected="{Binding IsSelected}" Classes.locked="{Binding Locked}"
-                Command="{Binding $parent[o:OverlayView].((o:OverlayViewModel)DataContext).SelectTier}" CommandParameter="{Binding Tier}"
-                IsEnabled="{Binding !Locked}" Margin="0,0,4,0" Focusable="False" Cursor="Hand" AutomationProperties.Name="{Binding Name}"
-                ToolTip.Tip="{Binding Tip}" ToolTip.ServiceEnabled="{Binding Tip, Converter={StaticResource Truthy}}" ToolTip.ShowOnDisabled="True">
-            <Border Name="Chip" CornerRadius="16" BorderThickness="2">
-                <TextBlock Name="Num" Text="{Binding Tier}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeBody}" FontWeight="Bold"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-        </Button>
-    </DataTemplate>
-
     <DataTemplate x:Key="CombatTemplate" x:DataType="o:CombatDot">
         <Border Width="10" Height="10" CornerRadius="5" Margin="0,0,4,0" Background="{Binding Result, Converter={StaticResource KeyBrush}}" />
     </DataTemplate>

@@ -75,8 +75,6 @@
   "Overlay.BgCounter.HideTip": "Скрыть счётчик (вернуть: Настройки → Счётчики)",
   "Overlay.Counter.HideName": "Скрыть счётчик",
 
-  "Overlay.Bar.Turn": "Ход",
-  "Overlay.Bar.TurnTip": "Текущий ход",
   "Overlay.Bar.ReadingLobby": "Лобби считывается…",
   "Overlay.Bar.LobbyReadingOff": "Чтение клиента выключено",
   "Overlay.Phase.HeroSelection": "Выбор героя",

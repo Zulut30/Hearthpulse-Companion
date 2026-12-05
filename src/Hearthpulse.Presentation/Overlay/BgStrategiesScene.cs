@@ -14,7 +14,7 @@ namespace Hearthpulse.UI.Overlay;
 /// undead, mech, pirate, dragon and aberration comps drop out; and a tavern with the elemental strategy's minions next to
 /// a triple. The core cards are taken from the loaded card data's tavern pool by tribe: fixed ids of one patch are out
 /// of the pool after the next, and every comp then hides as unbuildable. The elemental strategy also has a description,
-/// a moment to commit and two supporting cards, for the frame that opens it.
+/// a moment to commit and two supporting cards, for the frame of its page.
 /// </summary>
 public static class BgStrategiesScene
 {

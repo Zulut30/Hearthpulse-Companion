@@ -1,5 +1,6 @@
 using System.Globalization;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
 
 #if HEARTHPULSE_WPF
@@ -28,6 +29,7 @@ public sealed partial class OverlayViewModel
     private bool _showBgHub;
     private string _hubTab = string.Empty;
     private string _hubTierHint = string.Empty;
+    private string _hubTurnTip = string.Empty;
     private AppSettings? _hubSettings;
     private RelayCommand? _showHubTier;
 
@@ -68,16 +70,32 @@ public sealed partial class OverlayViewModel
     /// <summary>"Choose a tavern tier…" while the open "Library" has no tier on show; empty otherwise.</summary>
     public string HubTierHint { get => _hubTierHint; private set => Set(ref _hubTierHint, value); }
 
+    /// <summary>"Turn 7": the strip's turn glyph and number in words, for its tooltip and UI Automation.</summary>
+    public string HubTurnTip { get => _hubTurnTip; private set => Set(ref _hubTurnTip, value); }
+
     /// <summary>
-    /// A tier shield of the "Library" tab: shows that tier (its number as parameter). Unlike <see cref="SelectTier"/> the
-    /// tier on show stays on a second press, so exactly one shield is chosen.
+    /// A tier shield of the "Library" tab (its number as parameter): adds the tier to the list or takes it off. The last
+    /// tier on show stays, so the list always has one; <see cref="SelectTier"/> shows exactly one tier instead.
     /// </summary>
     public RelayCommand ShowHubTier => _showHubTier ??= new RelayCommand(p =>
     {
-        if (Convert.ToInt32(p, CultureInfo.InvariantCulture) != SelectedTier)
+        var tier = Convert.ToInt32(p, CultureInfo.InvariantCulture);
+        if (!SelectedTiers.Contains(tier))
         {
-            SelectTier.Execute(p);
+            SelectedTiers = [.. SelectedTiers.Append(tier).Order()];
         }
+        else if (SelectedTiers.Count > 1)
+        {
+            SelectedTiers = [.. SelectedTiers.Where(t => t != tier)];
+        }
+        else
+        {
+            return;
+        }
+
+        RebuildTiers();
+        RebuildBrowser();
+        RefreshPool();
     });
 
     /// <summary>Every snapshot: whether the strip shows and its open tab from the settings (the tabs write it there).</summary>
@@ -87,6 +105,7 @@ public sealed partial class OverlayViewModel
         HubTab = settings.BgHubTab is HubLibrary or HubStrategies or HubTimewarp ? settings.BgHubTab : string.Empty;
 
         ShowBgHub = view is { IsHeroSelection: false } && settings.ShowBgHub;
+        HubTurnTip = Loc.F("Overlay.BgHub.TurnTip", Turn);
         if (view is not null)
         {
             ShowOwnTierIfNone();
@@ -130,9 +149,9 @@ public sealed partial class OverlayViewModel
     /// </summary>
     private void ShowOwnTierIfNone()
     {
-        if (SelectedTier == 0 && ShowBgHub && HubOnLibrary && _bg is { IsHeroSelection: false } bg)
+        if (SelectedTiers.Count == 0 && ShowBgHub && HubOnLibrary && _bg is { IsHeroSelection: false } bg)
         {
-            SelectedTier = Math.Max(1, bg.TechLevel);
+            SelectedTiers = [Math.Max(1, bg.TechLevel)];
             RebuildTiers();
             RebuildBrowser();
         }

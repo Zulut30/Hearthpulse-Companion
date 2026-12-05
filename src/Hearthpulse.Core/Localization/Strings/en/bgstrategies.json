@@ -15,9 +15,6 @@
   "Overlay.Strategies.Place": "place {0}",
   "Overlay.Strategies.BlockedTribes": "Cannot be built in this lobby: its tribe is out",
   "Overlay.Strategies.BlockedPool": "Cannot be built in this lobby: its core cards are not in the pool",
-  "Overlay.Strategies.When": "When to commit: {0}",
-  "Overlay.Strategies.Core": "Core: {0}",
-  "Overlay.Strategies.Addons": "Support: {0}",
   "Overlay.Strategies.PinnedTip": "Pinned: its minions are marked in the tavern",
   "Overlay.Strategies.Pin": "Pin strategy “{0}”",
   "Overlay.Strategies.Unpin": "Unpin strategy “{0}”",
@@ -25,9 +22,13 @@
   "Overlay.BgPicks.StrategyTip": "Part of a pinned strategy",
   "Overlay.Strategies.AddonCard": "Supports the strategy",
   "Overlay.Strategies.Open": "Open strategy “{0}”",
-  "Overlay.Strategies.Close": "Close strategy “{0}”",
-  "Overlay.Strategies.OpenHint": "Click to open the whole strategy",
-  "Overlay.Strategies.CoreCards": "Core cards",
-  "Overlay.Strategies.AddonCards": "Support cards",
-  "Overlay.Strategies.Term.APM": "APM (actions per minute): many plays every turn — buy, play and sell fast, before the timer runs out"
+  "Overlay.Strategies.Term.APM": "APM (actions per minute): many plays every turn — buy, play and sell fast, before the timer runs out",
+  "Overlay.Strategies.Back": "All strategies",
+  "Overlay.Strategies.Section.HowTo": "How to play",
+  "Overlay.Strategies.Section.When": "When to commit",
+  "Overlay.Strategies.Section.Cards": "Cards",
+  "Overlay.Strategies.Tag.Core": "Core",
+  "Overlay.Strategies.Tag.Support": "Support",
+  "Overlay.Strategies.TierUnknown": "Unknown tier",
+  "Overlay.Strategies.NoDetails": "No details for this strategy yet"
 }

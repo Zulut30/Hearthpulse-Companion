@@ -15,9 +15,9 @@ public sealed record DeckTile(string CardId, string Name, int Cost, string Count
 public sealed record PlayedTile(string CardId, string Name, int Cost, string Count, string Turn, bool Created) : IImmutableView;
 
 /// <summary>
-/// A tavern tier tab of the minion pool (the hub "bg-hub" on its Library tab): <see cref="IsSelected"/> is the tier on show (filled),
-/// <see cref="IsCurrent"/> the player's own ("yours" under it), <see cref="Locked"/> a tier this lobby does not reach (tier 7
-/// without it): faded, its minions still browsable.
+/// A tavern tier shield of the minion pool (the hub "bg-hub" on its Library tab), a toggle: <see cref="IsSelected"/> while the
+/// list shows the tier (any number are), <see cref="IsCurrent"/> the player's own ("yours" under it), <see cref="Locked"/> a
+/// tier this lobby does not reach (tier 7 without it): faded, its minions still browsable.
 /// </summary>
 public sealed record TierButton(int Tier, bool IsCurrent, bool IsSelected, bool Locked) : IImmutableView
 {
@@ -94,7 +94,7 @@ public sealed record BrowserCard(string CardId, string Name) : IImmutableView
     /// <summary>The player pinned it: listed on top of the Library and marked in the tavern.</summary>
     public bool Pinned { get; init; }
 
-    /// <summary>Its tavern tier, shown in the pinned group (which mixes tiers); 0 elsewhere.</summary>
+    /// <summary>Its tavern tier, shown in the pinned group and while several tiers are listed; 0 otherwise.</summary>
     public int Tier { get; init; }
 
     /// <summary><see cref="Tier"/> is shown.</summary>
@@ -160,7 +160,8 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 
 /// <summary>
 /// A chip of the minion pool's tribe filter: a lobby tribe with its glyph and plural name ("Beasts"), or "All tribes"
-/// with an empty <see cref="Key"/>; <see cref="Selected"/> when the pool shows that.
+/// with an empty <see cref="Key"/>; a toggle, <see cref="Selected"/> while the pool's filter has the tribe (any number of
+/// them), or for "All tribes" while it has none.
 /// </summary>
 public sealed record TribeChip(string Key, string Name, bool Selected) : IImmutableView;
 

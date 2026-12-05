@@ -447,12 +447,12 @@ public sealed class ViewModelContractTests
         Assert.Equal(new[] { string.Empty, "BEAST", "DRAGON" }, ((IEnumerable<dynamic>)model.TribeChips).Select(c => (string)c.Key));
         model.SelectTribe.Execute("BEAST");
         Assert.Equal("BEAST", ((IEnumerable<dynamic>)model.TribeChips).Single(c => (bool)c.Selected).Key);
-        Assert.Equal(4, (int)model.SelectedTier);
+        Assert.Equal([4], (IEnumerable<int>)model.SelectedTiers);
         Assert.Equal(new[] { 4 }, ((IEnumerable<dynamic>)model.Tiers).Where(t => (bool)t.IsSelected).Select(t => (int)t.Tier));
         model.SelectTribe.Execute("BEAST");
         Assert.Equal(string.Empty, ((IEnumerable<dynamic>)model.TribeChips).Single(c => (bool)c.Selected).Key);
         model.CloseBrowser.Execute(null);
-        Assert.Equal(0, (int)model.SelectedTier);
+        Assert.Empty((IEnumerable<int>)model.SelectedTiers);
 
         model.HoverLeaderboard(4);
         var popup = model.Lobby;

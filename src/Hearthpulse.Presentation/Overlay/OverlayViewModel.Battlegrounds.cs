@@ -114,7 +114,7 @@ public sealed partial class OverlayViewModel
         // "Mark the best" badges the best buy and other strong ones; "Stats only" shows what is known about every minion.
         UpdateBgShop(view, highlight, mode);
 
-        if (SelectedTier > 0 && _fingerprints.GetValueOrDefault("BrowserRaces") != string.Join(',', view.Races))
+        if (SelectedTiers.Count > 0 && _fingerprints.GetValueOrDefault("BrowserRaces") != string.Join(',', view.Races))
         {
             RebuildBrowser();
         }

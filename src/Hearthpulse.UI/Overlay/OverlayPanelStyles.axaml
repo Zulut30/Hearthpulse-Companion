@@ -82,42 +82,6 @@
         <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
 
-    <!-- Tier tabs of the minion pool (32) and of the Timewarped cards (small, 28) -->
-    <Style Selector="Button.tierChip Border#Chip">
-        <Setter Property="Width" Value="32" />
-        <Setter Property="Height" Value="32" />
-        <Setter Property="Background" Value="{StaticResource Surface3}" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-    </Style>
-    <Style Selector="Button.tierChip.small Border#Chip">
-        <Setter Property="Width" Value="28" />
-        <Setter Property="Height" Value="28" />
-        <Setter Property="CornerRadius" Value="14" />
-    </Style>
-    <Style Selector="Button.tierChip TextBlock#Num">
-        <Setter Property="Foreground" Value="{StaticResource Muted}" />
-    </Style>
-    <Style Selector="Button.tierChip:pointerover Border#Chip">
-        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
-    </Style>
-    <Style Selector="Button.tierChip:pointerover TextBlock#Num">
-        <Setter Property="Foreground" Value="{StaticResource Text}" />
-    </Style>
-    <Style Selector="Button.tierChip.current Border#Chip">
-        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-    </Style>
-    <Style Selector="Button.tierChip.selected Border#Chip">
-        <Setter Property="Background" Value="{StaticResource Accent}" />
-        <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
-    </Style>
-    <Style Selector="Button.tierChip.selected TextBlock#Num">
-        <Setter Property="Foreground" Value="{StaticResource OnAccent}" />
-    </Style>
-    <Style Selector="Button.tierChip.locked Border#Chip">
-        <Setter Property="Opacity" Value="0.4" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-    </Style>
-
     <!-- Pick badges: hero, trinket, discover. Only "Mark the best" (Grid#Surface.marking) singles one out:
          BEST PICK tag, gold edge, gold rank cookie, other options dimmed. "Stats only" draws every option alike. -->
     <Style Selector="Panel.pick Border.bestTag">

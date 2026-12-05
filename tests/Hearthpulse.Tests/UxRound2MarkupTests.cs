@@ -324,12 +324,13 @@ public sealed class UxRound2MarkupTests
         var ava = Markup("src/Hearthpulse.UI/Overlay/OverlayLook.axaml").Elements().Single(e => (string?)e.Attribute("Selector") == "TextBlock.headerNote");
         Assert.Equal("11", FontSize(ava));
 
-        // The strips without a header (the Battlegrounds tab strip's turn, the session, the turn timers) label their figures alike.
+        // The strips without a header (the session, the turn timers) label their figures alike; the Battlegrounds tab strip shows
+        // its turn as a glyph and a number since 2026-12-05.
         foreach (var (file, text) in new[]
                  {
-                     ("src/Hearthpulse.App/Overlay/BgHubPanel.xaml", "{i:Loc Overlay.Bar.Turn}"), ("src/Hearthpulse.App/Overlay/SessionPanel.xaml", "{i:Loc Overlay.Session.Title}"),
+                     ("src/Hearthpulse.App/Overlay/SessionPanel.xaml", "{i:Loc Overlay.Session.Title}"),
                      ("src/Hearthpulse.App/Overlay/TurnTimerPanel.xaml", "{Binding Label}"),
-                     ("src/Hearthpulse.UI/Overlay/BgHubPanel.axaml", "{i:Loc Overlay.Bar.Turn}"), ("src/Hearthpulse.UI/Overlay/SessionPanel.axaml", "{i:Loc Overlay.Session.Title}"),
+                     ("src/Hearthpulse.UI/Overlay/SessionPanel.axaml", "{i:Loc Overlay.Session.Title}"),
                      ("src/Hearthpulse.UI/Overlay/TurnTimerPanel.axaml", "{Binding Label}"),
                  })
         {

@@ -149,7 +149,7 @@ public sealed partial class OverlayViewModel : Observable
     private string _oddsKill = string.Empty;
     private bool _lethalDanger;
     private string _usageNote = string.Empty;
-    private int _selectedTier;
+    private IReadOnlyList<int> _selectedTiers = [];
     private IReadOnlyList<BrowserGroup> _browser = Array.Empty<BrowserGroup>();
     private LobbyPopup? _lobby;
 
@@ -198,7 +198,11 @@ public sealed partial class OverlayViewModel : Observable
 
     /// <summary>What the open choice comes from ("Hero power · …") and whether there is a clear best pick.</summary>
     public string DiscoverTitle { get => _discoverTitle; private set => Set(ref _discoverTitle, value); }
-    public int SelectedTier { get => _selectedTier; private set => Set(ref _selectedTier, value); }
+    /// <summary>
+    /// The tavern tiers the "Library" lists, in ascending order; empty while it shows none (outside a Battlegrounds game,
+    /// before it first opens). The shields add and remove tiers (<see cref="ShowHubTier"/>), the last one stays.
+    /// </summary>
+    public IReadOnlyList<int> SelectedTiers { get => _selectedTiers; private set => Set(ref _selectedTiers, value); }
     public IReadOnlyList<BrowserGroup> Browser { get => _browser; private set => Set(ref _browser, value); }
     /// <summary>
     /// The opponent under the mouse on the leaderboard ("lobby-popup"); null when none. The odds share its spot at the
@@ -255,23 +259,17 @@ public sealed partial class OverlayViewModel : Observable
         Loc.Instance.LanguageChanged += OnLanguageChanged;
         SelectTier = new RelayCommand(p =>
         {
-            var tier = Convert.ToInt32(p, CultureInfo.InvariantCulture);
-            SelectedTier = SelectedTier == tier ? 0 : tier;
+            SelectedTiers = [Convert.ToInt32(p, CultureInfo.InvariantCulture)];
             RebuildBrowser();
             RebuildTiers();
-            if (SelectedTier > 0)
-            {
-                OpenHub(HubLibrary);
-            }
-
-            RefreshPool();
+            OpenHub(HubLibrary);
         });
         FinishLayout = new RelayCommand(() => LayoutEditing = false);
         ResetLayout = new RelayCommand(() => ResetLayoutRequested?.Invoke());
         CloseBrowser = new RelayCommand(() =>
         {
-            SelectedTier = 0;
-            _selectedTribe = string.Empty;
+            SelectedTiers = [];
+            SelectedTribes = [];
             RebuildTribeChips();
             RebuildBrowser();
             RebuildTiers();
@@ -372,10 +370,10 @@ public sealed partial class OverlayViewModel : Observable
             UpdateBattlegrounds(bg);
             UpdateLobbyAndSession(bg, snapshot);
         }
-        else if (SelectedTier != 0)
+        else if (SelectedTiers.Count != 0)
         {
-            SelectedTier = 0;
-            Browser = Array.Empty<BrowserGroup>();
+            SelectedTiers = [];
+            ShowBrowser([]);
         }
 
         UpdateBgPools(bg, overlayBg, snapshot, settings);

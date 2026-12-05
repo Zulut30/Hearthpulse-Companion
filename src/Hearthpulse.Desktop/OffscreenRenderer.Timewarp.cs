@@ -40,9 +40,10 @@ internal static partial class OffscreenRenderer
 
                 foreach (var factor in TimewarpScales)
                 {
+                    // The hub's inner width (272 less its 1 px side borders): the tab has no width of its own.
                     var card = new Border
                     {
-                        Child = new LayoutTransformControl { LayoutTransform = new ScaleTransform(factor, factor), Child = new BgTimewarpPanel { DataContext = host.Overlay } },
+                        Child = new LayoutTransformControl { LayoutTransform = new ScaleTransform(factor, factor), Child = new BgTimewarpPanel { DataContext = host.Overlay, Width = 270 } },
                         Margin = new Thickness(16),
                         Background = ThemeBrushes.Get("OverlayPanelSolid"),
                         BorderBrush = ThemeBrushes.Get("OverlayEdge"),

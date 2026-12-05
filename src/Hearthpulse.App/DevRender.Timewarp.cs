@@ -38,7 +38,8 @@ public partial class App
                 }
 
                 var scale = new ScaleTransform();
-                var card = new Border { Child = new BgTimewarpPanel { DataContext = _overlayViewModel }, LayoutTransform = scale, Margin = new Thickness(16) };
+                // The hub's inner width (272 less its 1 px side borders): the tab has no width of its own.
+                var card = new Border { Child = new BgTimewarpPanel { DataContext = _overlayViewModel, Width = 270 }, LayoutTransform = scale, Margin = new Thickness(16) };
                 card.SetResourceReference(FrameworkElement.StyleProperty, "OverlayCardSolid");
                 var root = new Border { Child = card };
                 root.SetResourceReference(Border.BackgroundProperty, "Bg");
