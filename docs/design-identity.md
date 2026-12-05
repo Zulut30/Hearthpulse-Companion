@@ -5,17 +5,22 @@ control; the owner's decision of 2026-10-27, `LEGAL-HeartLens-claude-mana-assets
 of the mockups. Direction A "Hearth" was rejected earlier and reverted. The language: a thin bright gold panel edge, a
 header without a plate over a gold hairline, card rows as capsules with the gem in the left end and a rarity-lit edge
 (`Rarity*Edge` brushes through `KeyBrush` "edge"), counts on dark pills, legendary names in their rarity colour.
-Behind the pages, direction A "Portrait" (the owner's choice of 2026-11-05, then "brighter and larger"): each page's
-hero, large at the top right and dissolving over stone, lights the page in its own colours (`CardArt.Glow`); a light
-vignette, cards 90 % opaque, a thin gold frame and a glowing sidebar item (`MainViewModel.PageHero`, the "Background
-characters" switch in Settings > General > Theme, on by default; art from the HearthstoneJSON cache). Icons I1: own
-game-icons.net glyphs (CC BY 3.0, credited per glyph) in engraved gold (`GoldGlyph`) in the sidebar and page titles.
+The page's hero, direction B "Hero banner" (the owner's choice of 2026-12-05, TASK-2026-12-05-main-window-banner; it
+replaced direction A "Portrait" of 2026-11-05, the hero behind the whole page): the hero lives in one card at the top
+of each page, `PageBanner` - title, subtitle and actions on the left and top right, the hero in a box on the right
+that fades in from the left (`BannerArtFade`, its own colours under the art through `CardArt.Glow`), the page colour
+rising from the bottom (`BannerShade`), where the KPI tiles overlap the card (`BannerOverlap`, `KpiTile`). Below the
+banner the page has no art: opaque cards with an edge in the Border tone, one frame round the content plate
+(`ContentEdge`), no stone and no inner gold frame; section headings without a rule after the title, sidebar groups
+without one (`MainViewModel.PageHero`, the "Heroes in page headers" switch, Settings > Appearance > "Hero in page
+headers", on by default; art from the HearthstoneJSON cache). Icons I1: own game-icons.net glyphs (CC BY 3.0,
+credited per glyph) in engraved gold (`GoldGlyph`) in the sidebar.
 
 | Done (both UIs) | Not yet |
 |---|---|
 | Overlay panel frame and header; every overlay card list (deck, played, pool, graveyard, likely deck, archetype, Secrets, Arena deck) as capsules; one frame for every panel (D5: one card with a solid fill, `OverlayCardSolid`, section captions over a gold rule, `OverlaySectionRule`, a header only on lists) | Gold glyphs beyond the sidebar and page titles (section headings keep the MDI ornament) |
-| Main window: deck page card list as capsules, brighter `CardEdge` on every card; home: recent games with the hero's art and result pills, deck banners | Other main-window lists (match page, meta decks, Arena page) |
-| Section headings as icon + title + trailing gold rule in both UIs (Avalonia since Nov 2026); page backdrop A (hero per page, its colour glow, stone, frame, nav glow); icons I1 in the sidebar and page titles; setup wizard (D4: logs, moving from HDT/Firestone, overlay panels, look, done; opens once for a new player and from empty pages and Settings); the UX round (D3: places where no game ended are dimmed, the opponent panel folds older played cards into "Played earlier: N") | |
+| Main window: deck page card list as capsules, `CardEdge` in the Border tone on every card; home: recent games with the hero's art and result pills, deck banners | Other main-window lists (match page, meta decks, Arena page) |
+| Section headings as icon + title in both UIs (the trailing gold rule went with the banner, Dec 2026); the page banner B (hero per page in a card at the top, one content frame, opaque cards; replaced backdrop A); nav glow; icons I1 in the sidebar and page titles; setup wizard (D4: logs, moving from HDT/Firestone, overlay panels, look, done; opens once for a new player and from empty pages and Settings); the UX round (D3: places where no game ended are dimmed, the opponent panel folds older played cards into "Played earlier: N") | |
 
 Task card with the render audit, all mockups and their sources:
 `../reference/tasks/TASK-2026-11-04-design-identity/` (`directions/` for A-C, `directions-v2/` for V1-V3, `directions-v3/`

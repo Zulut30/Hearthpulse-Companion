@@ -8,8 +8,8 @@ using Hearthpulse.App.Infrastructure;
 namespace Hearthpulse.App.Controls;
 
 /// <summary>
-/// Section heading: an optional gold icon inside a bronze-edged cookie shape and a bold title. The centered
-/// variant keeps the gold rules on both sides.
+/// Section heading: an optional gold icon inside a cookie shape and a bold title, no rule after it. The centered
+/// variant (the share pictures) keeps the gold rules on both sides.
 /// </summary>
 public sealed class Ornament : FrameworkElement
 {
@@ -81,7 +81,7 @@ public sealed class Ornament : FrameworkElement
     {
         var text = Format();
         var iconWidth = Icon.Length > 0 ? IconSize + 10 : 0;
-        var width = double.IsInfinity(availableSize.Width) ? iconWidth + text.Width + 48 : availableSize.Width;
+        var width = double.IsInfinity(availableSize.Width) ? iconWidth + text.Width : availableSize.Width;
         return new Size(width, Math.Max(Math.Ceiling(text.Height) + 4, Icon.Length > 0 ? IconSize : 0));
     }
 
@@ -111,11 +111,11 @@ public sealed class Ornament : FrameworkElement
         var text = Format();
         var w = ActualWidth;
         var mid = ActualHeight / 2;
-        var trim = TryFindResource("GoldTrim") as Brush ?? Brushes.DarkGoldenrod;
         var gold = TryFindResource("Accent") as Brush ?? Brushes.Goldenrod;
 
         if (Centered)
         {
+            var trim = TryFindResource("GoldTrim") as Brush ?? Brushes.DarkGoldenrod;
             var left = (w - text.Width) / 2;
             dc.DrawText(text, new Point(left, mid - (text.Height / 2)));
 
@@ -134,9 +134,7 @@ public sealed class Ornament : FrameworkElement
             var d = IconSize;
             var cookie = Scallop.Build(d, d, 9, 0.09, 0);
             dc.PushTransform(new TranslateTransform(0, mid - (d / 2)));
-            var edge = new Pen(trim, 1);
-            edge.Freeze();
-            dc.DrawGeometry(TryFindResource("Surface3") as Brush ?? Brushes.DimGray, edge, cookie);
+            dc.DrawGeometry(TryFindResource("Surface3") as Brush ?? Brushes.DimGray, null, cookie);
             dc.Pop();
             var glyph = new FormattedText(Icon, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                 new Typeface((TryFindResource("IconFont") as FontFamily) ?? FallbackFont, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
@@ -154,8 +152,6 @@ public sealed class Ornament : FrameworkElement
         }
 
         dc.DrawText(text, new Point(x, mid - (text.Height / 2)));
-        // The rule runs on after the title, as in Avalonia (Etalon Q6, B7).
-        Wave.Draw(dc, trim, gold, x + text.Width + 12, w, mid + 1);
     }
 
     private sealed class OrnamentAutomationPeer(Ornament owner) : FrameworkElementAutomationPeer(owner)

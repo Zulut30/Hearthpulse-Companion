@@ -22,18 +22,12 @@
         <Setter Property="IsHitTestVisible" Value="False" />
     </Style>
 
-    <!-- A layer of the page backdrop (MainView): fills the content plate inside its 1 px edge, rounded corners included -->
-    <Style Selector="Border.pageLayer">
-        <Setter Property="CornerRadius" Value="15" />
-        <Setter Property="IsHitTestVisible" Value="False" />
-    </Style>
-
-    <!-- The lighter GhostFill raises stat tiles above ordinary cards; CardEdge lights the top rim. -->
+    <!-- The lighter GhostFill raises stat tiles above ordinary cards; the edge lifts to Outline under the pointer, no gold. -->
     <Style Selector="Border.card.tile">
         <Setter Property="Background" Value="{StaticResource GhostFill}" />
     </Style>
     <Style Selector="Border.card.tile:pointerover">
-        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
     </Style>
 
     <!-- Settings cards: one muted line under the card's Ornament heading says what the card is for -->
