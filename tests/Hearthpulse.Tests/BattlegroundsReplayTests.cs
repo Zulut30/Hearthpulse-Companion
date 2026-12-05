@@ -587,6 +587,20 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
         Assert.Contains("\"truncated\":true", recorder.Battlegrounds.Text(new ReplayHeader(), new BattlegroundsReplayData()));
     }
 
+    [Fact]
+    public void A_step_takes_the_time_of_its_tavern_or_combat_so_time_never_goes_back()
+    {
+        var frames = Frames(
+        [
+            "C HERO - BG22_HERO_305,TB_BaconShop_HERO_01", "c TB_BaconShop_HERO_01",
+            "T 1 10", "M BUY -", "M BUY -", "M PLAY - -",
+            "F 1 40", "M ATTACK - -", "M DEATHS -", "f WIN 0 3",
+            "T 2 70", "M REFRESH -", "C DISCOVER - BG25_001,BG29_611", "c BG29_611", "M PLAY - -", "R 2",
+        ]);
+
+        Assert.Equal([0, 10, 10, 10, 10, 40, 40, 40, 40, 70, 70, 70, 70, 70], frames.Select(f => f.Seconds));
+    }
+
     /// <summary>
     /// Every card line follows the rule: Bob's offer only outside combat, the combat opponent's cards only in combat,
     /// nothing set aside, no hand but ours, no enchantment; tag lines only for cards shown.

@@ -67,7 +67,7 @@ public sealed class BgFramesGoldenTests : IDisposable
         Assert.Contains(freezes, f => f.Cards.Any(c => c.Side == 'B') && f.Cards.All(c => !c.Frozen));
         Assert.Contains(frames, f => f is { Kind: MatchStepKind.Trigger, Phase: MatchPhase.Shop });
         Assert.Contains(frames, f => f is { Kind: MatchStepKind.Trigger, Phase: MatchPhase.Combat, Actor: { } actor }
-                                     && actor.Attack > Before(frames, f, actor.Id)!.Attack);
+                                     && Before(frames, f, actor.Id) is { } was && actor.Attack > was.Attack);
         Assert.Contains(frames, f => f.Kind == MatchStepKind.Attack
                                      && f.Cards.Any(c => !c.DivineShield && Before(frames, f, c.Id) is { DivineShield: true })
                                      && f.Cards.Any(c => Before(frames, f, c.Id) is { } was && c.Health < was.Health));
@@ -77,6 +77,32 @@ public sealed class BgFramesGoldenTests : IDisposable
         Assert.Equal(["LOSS", "WIN"], frames.Where(f => f.Kind == MatchStepKind.CombatEnd).Select(f => f.Result));
         Assert.Contains(text.Split('\n'), line => line.StartsWith("L ", StringComparison.Ordinal));
         Assert.Equal((MatchStepKind.End, 3), (frames[^1].Kind, frames[^1].Place));
+        Assert.Equal([1, 2, 3], frames[^1].Leaderboard.Select(l => l.Place).Order());
+    }
+
+    /// <summary>Every field of a frame takes a value other than its default somewhere, so the parity check compares it.</summary>
+    [Fact]
+    public void The_steps_game_sets_every_field_of_a_frame()
+    {
+        var frames = BattlegroundsMatchReplay.Parse(GoldenReplayTests.Record(GoldenReplayTests.Folder(), "battlegrounds-steps", _dir))!.Frames;
+        var cards = frames.SelectMany(f => f.Cards).ToList();
+
+        Assert.Contains(cards, c => c.Reborn);
+        Assert.Contains(cards, c => c is { Poisonous: true, Venomous: true });
+        Assert.Contains(cards, c => c is { Venomous: true, Poisonous: false });
+        Assert.Contains(cards, c => c is { MegaWindfury: true, Windfury: true });
+        Assert.Contains(cards, c => c is { Windfury: true, MegaWindfury: false });
+        Assert.Contains(cards, c => c.Stealth);
+        Assert.Contains(cards, c => c is { Type: "HERO", Side: 'L', Armor: > 0 });
+        Assert.Contains(cards, c => c is { Side: 'L', Zone: "HAND", Type: "SPELL" });
+        Assert.Contains(frames, f => f.Leaderboard.Any(l => l is { Local: true, Armor: > 0 }));
+        Assert.Contains(frames, f => f.Gold > f.MaxGold);
+
+        // Steps take the time of their tavern or combat (the T or F line), which only goes forward.
+        Assert.Equal(frames.Select(f => f.Seconds).Order(), frames.Select(f => f.Seconds));
+        Assert.All(frames.Where(f => f.Kind is not (MatchStepKind.TurnStart or MatchStepKind.CombatStart) && f.Index > 0),
+            f => Assert.Equal(frames[f.Index - 1].Seconds, f.Seconds));
+        Assert.True(frames.Select(f => f.Seconds).Distinct().Count() > 3);
     }
 
     /// <summary>

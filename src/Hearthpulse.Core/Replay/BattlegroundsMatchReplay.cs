@@ -134,6 +134,9 @@ public sealed class BattlegroundsMatchReplay
         private MatchPhase _phase = MatchPhase.Start;
         private int _turn;
 
+        // Only T and F lines carry a time: every other step takes that of its tavern or combat.
+        private int _seconds;
+
         public void Run(IEnumerable<string> lines)
         {
             foreach (var line in lines)
@@ -159,17 +162,19 @@ public sealed class BattlegroundsMatchReplay
                 case "T":
                     _phase = MatchPhase.Shop;
                     _turn = Int(t[1]);
-                    Step(new StepInfo(_phase, MatchStepKind.TurnStart, _turn, Int(t[2])));
+                    _seconds = Int(t[2]);
+                    Step(new StepInfo(_phase, MatchStepKind.TurnStart, _turn, _seconds));
                     break;
                 case "F":
                     _phase = MatchPhase.Combat;
                     _turn = Int(t[1]);
-                    Step(new StepInfo(_phase, MatchStepKind.CombatStart, _turn, Int(t[2])));
+                    _seconds = Int(t[2]);
+                    Step(new StepInfo(_phase, MatchStepKind.CombatStart, _turn, _seconds));
                     break;
                 case "f":
                     // The combat's end shows the boards as the fight left them; what the game clears up after it shows
                     // with the next step.
-                    Step(new StepInfo(MatchPhase.Combat, MatchStepKind.CombatEnd, _turn, Seconds)
+                    Step(new StepInfo(MatchPhase.Combat, MatchStepKind.CombatEnd, _turn, _seconds)
                     {
                         Result = t[1], Taken = Int(t[2]), Dealt = Int(t[3]),
                     });
@@ -179,7 +184,7 @@ public sealed class BattlegroundsMatchReplay
                 case "M":
                     var kind = KindOf(t[1]);
                     var actor = Id(t, 2);
-                    Step(new StepInfo(_phase, kind, _turn, Seconds)
+                    Step(new StepInfo(_phase, kind, _turn, _seconds)
                     {
                         ActorId = actor,
                         TargetId = Id(t, 3),
@@ -196,14 +201,14 @@ public sealed class BattlegroundsMatchReplay
                         break;
                     }
 
-                    Step(new StepInfo(_phase, MatchStepKind.Choice, _turn, Seconds) { Choice = choice });
+                    Step(new StepInfo(_phase, MatchStepKind.Choice, _turn, _seconds) { Choice = choice });
                     break;
                 case "c":
                     Pick(t[1]);
                     break;
                 case "R":
                     _phase = MatchPhase.End;
-                    Step(new StepInfo(MatchPhase.End, MatchStepKind.End, _turn, Seconds) { Place = Int(t[1]) });
+                    Step(new StepInfo(MatchPhase.End, MatchStepKind.End, _turn, _seconds) { Place = Int(t[1]) });
                     break;
                 case "E":
                     var id = Int(t[1]);
@@ -250,8 +255,6 @@ public sealed class BattlegroundsMatchReplay
                     break;
             }
         }
-
-        private int Seconds => _frames.Count > 0 ? _frames[^1].Seconds : 0;
 
         /// <summary>A pick goes to the open choice, else to the last one (picked after other lines).</summary>
         private void Pick(string cardId)
