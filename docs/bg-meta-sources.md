@@ -126,6 +126,10 @@ heroes and trinkets, the lobby's tribes); nothing about other players is read or
   the hero has 40 games or more there; else by a stand-in from the source's tier letter (S = 3.6, 0.3 a tier). The
   stand-in only orders comps and is never shown. One external comp per tribe, two comps in all.
 - **Shown.** The names on the hero badge; in its tooltip the tier letter, the difficulty and the advice.
+- **Title words** (`BgStrategyNames`, the hub's Strategies tab). The titles name cards in English ("Драконы - Nether
+  Drake"): with Russian card data, a whole name of a Battlegrounds card (hsbg.cards English name -> the card data's
+  name) or a part of the name of exactly one of the comp's own cards ("Tidecaller") becomes that card's name; an
+  ambiguous part ("Magicfin" of two cards) stays. Abbreviations ("APM") stay and are explained in the open strategy.
 
 ### 4.2. Trinkets
 

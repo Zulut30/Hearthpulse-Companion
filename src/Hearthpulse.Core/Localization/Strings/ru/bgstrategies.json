@@ -22,5 +22,12 @@
   "Overlay.Strategies.Pin": "Закрепить стратегию «{0}»",
   "Overlay.Strategies.Unpin": "Открепить стратегию «{0}»",
   "Overlay.Tag.Strategy": "Стратегия",
-  "Overlay.BgPicks.StrategyTip": "Из закреплённой стратегии"
+  "Overlay.BgPicks.StrategyTip": "Из закреплённой стратегии",
+  "Overlay.Strategies.AddonCard": "Поддержка стратегии",
+  "Overlay.Strategies.Open": "Открыть стратегию «{0}»",
+  "Overlay.Strategies.Close": "Свернуть стратегию «{0}»",
+  "Overlay.Strategies.OpenHint": "Нажмите, чтобы открыть стратегию целиком",
+  "Overlay.Strategies.CoreCards": "Основные карты",
+  "Overlay.Strategies.AddonCards": "Поддержка",
+  "Overlay.Strategies.Term.APM": "APM (действия в минуту): много розыгрышей за ход — покупайте, разыгрывайте и продавайте быстро, пока не истёк таймер"
 }

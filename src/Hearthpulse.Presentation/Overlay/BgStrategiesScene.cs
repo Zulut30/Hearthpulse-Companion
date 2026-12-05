@@ -13,7 +13,8 @@ namespace Hearthpulse.UI.Overlay;
 /// renderers): comps shaped like the site's list in a lobby of demons, beasts, murlocs, quilboar and elementals, so the
 /// undead, mech, pirate, dragon and aberration comps drop out; and a tavern with the elemental strategy's minions next to
 /// a triple. The core cards are taken from the loaded card data's tavern pool by tribe: fixed ids of one patch are out
-/// of the pool after the next, and every comp then hides as unbuildable.
+/// of the pool after the next, and every comp then hides as unbuildable. The elemental strategy also has a description,
+/// a moment to commit and two supporting cards, for the frame that opens it.
 /// </summary>
 public static class BgStrategiesScene
 {
@@ -24,6 +25,10 @@ public static class BgStrategiesScene
     public const string Undead = "hsreplay-3";
 
     private static readonly string[] Lobby = ["DEMON", "BEAST", "MURLOC", "QUILBOAR", "ELEMENTAL"];
+
+    private const string ElementalsTip = "Усиливайте элементалей таверны и разыгрывайте их, пока они растут, — к 7-му ходу стол сильнее, чем у соперников.";
+
+    private const string ElementalsWhen = "к 6-му ходу, если в таверне два элементаля 4-го уровня";
 
     /// <summary>The comps; <c>Skip</c> starts a second comp of a tribe further down its pool, so the two differ.</summary>
     private static readonly (string Id, string Name, string Tier, string Difficulty, string Tribe, int Skip)[] Comps =
@@ -46,8 +51,12 @@ public static class BgStrategiesScene
     /// <summary>The meta's comps as <c>BattlegroundsMeta.WithExternal</c> makes them: external, a tier letter, no place.</summary>
     public static IReadOnlyList<MetaComp> MetaComps(CardDb cards) =>
     [
-        .. Comps.Select(c => new MetaComp(c.Id, c.Name, c.Tier, c.Difficulty, [c.Tribe], [.. Core(cards, c.Tribe, c.Skip).Select(id => new MetaCompCard(id, "CORE"))],
-            null, null, 0, new Dictionary<int, double>(), new Dictionary<string, (int, double)>(StringComparer.Ordinal))
+        .. Comps.Select(c => new MetaComp(c.Id, c.Name, c.Tier, c.Difficulty, [c.Tribe],
+            [
+                .. Core(cards, c.Tribe, c.Skip).Select(id => new MetaCompCard(id, "CORE")),
+                .. Core(cards, c.Tribe, 4).Take(c.Id == Elementals ? 2 : 0).Select(id => new MetaCompCard(id, "ADDON")),
+            ],
+            c.Id == Elementals ? ElementalsWhen : null, c.Id == Elementals ? ElementalsTip : null, 0, new Dictionary<int, double>(), new Dictionary<string, (int, double)>(StringComparer.Ordinal))
         {
             External = true,
         }),

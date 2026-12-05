@@ -13,7 +13,8 @@ namespace Hearthpulse.App;
 /// Render group <c>bgstrategies</c> on a made-up lobby (<see cref="BgStrategiesScene"/>), each at overlay scale 0.7, 1.0
 /// and 1.6 (suffix <c>-07</c>, <c>-10</c>, <c>-16</c>): <c>overlay-strategies</c> (the strategy tier list alone, as the
 /// hub's tab holds it, comps this lobby cannot build left out), <c>-strategies-pinned</c> (an elemental strategy and an
-/// undead one this lobby cannot build pinned), <c>-strategies-empty</c> / <c>-strategies-duos</c> (no list: not loaded,
+/// undead one this lobby cannot build pinned), <c>-strategies-open</c> (the elemental strategy opened under its line:
+/// description, when to commit, every card), <c>-strategies-empty</c> / <c>-strategies-duos</c> (no list: not loaded,
 /// Duos) and <c>overlay-shop-strategy</c> (the tavern row with the pinned strategy's
 /// minions in corner brackets next to the triples' gold frames). Same frames as the Avalonia renderer.
 /// </summary>
@@ -45,6 +46,12 @@ public partial class App
                     _overlayViewModel.Update(snapshot, _cards, _settings, null);
                     await SaveStrategiesAsync(zoom, Path.Combine(folder, name + suffix + ".png"));
                 }
+
+                _settings.PinnedBgStrategies = [];
+                _overlayViewModel.Update(snapshot, _cards, _settings, null);
+                _overlayViewModel.ToggleStrategyDetails.Execute(BgStrategiesScene.Elementals);
+                await SaveStrategiesAsync(zoom, Path.Combine(folder, "overlay-strategies-open" + suffix + ".png"));
+                _overlayViewModel.ToggleStrategyDetails.Execute(BgStrategiesScene.Elementals);
 
                 foreach (var (name, duos) in new[] { ("overlay-strategies-empty", false), ("overlay-strategies-duos", true) })
                 {

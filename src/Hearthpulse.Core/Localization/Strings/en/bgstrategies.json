@@ -22,5 +22,12 @@
   "Overlay.Strategies.Pin": "Pin strategy “{0}”",
   "Overlay.Strategies.Unpin": "Unpin strategy “{0}”",
   "Overlay.Tag.Strategy": "Strategy",
-  "Overlay.BgPicks.StrategyTip": "Part of a pinned strategy"
+  "Overlay.BgPicks.StrategyTip": "Part of a pinned strategy",
+  "Overlay.Strategies.AddonCard": "Supports the strategy",
+  "Overlay.Strategies.Open": "Open strategy “{0}”",
+  "Overlay.Strategies.Close": "Close strategy “{0}”",
+  "Overlay.Strategies.OpenHint": "Click to open the whole strategy",
+  "Overlay.Strategies.CoreCards": "Core cards",
+  "Overlay.Strategies.AddonCards": "Support cards",
+  "Overlay.Strategies.Term.APM": "APM (actions per minute): many plays every turn — buy, play and sell fast, before the timer runs out"
 }
