@@ -34,43 +34,42 @@
         <ContentControl Classes="emptyState" Tag="&#xF051F;" Content="{i:Loc Match.View.Loading}" Margin="0,48,0,0" IsVisible="{Binding Loading}" i:Motion.RevealOnShow="True" />
 
         <StackPanel IsVisible="{Binding !Loading}" i:Motion.RevealOnShow="True">
-            <!-- Header: you, the result, the opponent; then the game's facts -->
-            <DockPanel>
-                <!-- The header's actions on one framed bar, so they read as buttons over the hero art: the step as a picture, the
-                     deck as a picture, then the library card's star, Share and View in browser. Gone when none applies. -->
-                <Border Classes="headerActions">
-                    <Border.IsVisible>
-                        <MultiBinding Converter="{x:Static BoolConverters.Or}">
-                            <Binding Path="CanExportStep" />
-                            <Binding Path="CanShareDeck" />
-                            <Binding Path="ShowHeaderActions" />
-                        </MultiBinding>
-                    </Border.IsVisible>
-                    <StackPanel Orientation="Horizontal">
-                        <!-- The step on screen as a PNG picture (plan R4): either mode's table card, as the page shows it -->
-                        <Button Classes="icon" Content="&#xF0100;" Click="OnExportStep"
-                                ToolTip.Tip="{i:Loc Match.Export.Tip}" AutomationProperties.Name="{i:Loc Match.Export.Tip}" IsVisible="{Binding CanExportStep}" />
-                        <!-- The player's deck of the game as a picture (proposal C1): a list or a 16:9 cover -->
-                        <Button Name="DeckImageButton" Classes="icon" Content="&#xF0638;" Click="OnDeckImage"
-                                ToolTip.Tip="{i:Loc Growth.Deck.ButtonTip}" AutomationProperties.Name="{i:Loc Growth.Deck.Button}" IsVisible="{Binding CanShareDeck}" />
-                        <!-- The same star and Share as the game's library card; only with a replay file -->
-                        <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowHeaderActions}">
-                            <Button Classes="icon headerStar" Classes.starred="{Binding HeaderCard.Starred, FallbackValue=False}" Content="{Binding HeaderCard.StarGlyph}"
-                                    Command="{Binding ToggleHeaderStar}" ToolTip.Tip="{Binding HeaderCard.StarTip}" AutomationProperties.Name="{Binding HeaderCard.StarTip}" />
-                            <Button Classes="icon" Content="&#xF0497;" Command="{Binding ShareHeader}" ToolTip.Tip="{i:Loc Library.Share}"
-                                    AutomationProperties.Name="{i:Loc Library.Share}" />
-                            <!-- View in browser: the game's page on hearthpulse.net, uploaded first after the question below (docs/web-replays.md) -->
-                            <Button Classes="icon" Content="{Binding HeaderBrowserGlyph}" Command="{Binding ViewHeaderInBrowser}"
-                                    ToolTip.Tip="{Binding HeaderBrowserTip}" AutomationProperties.Name="{Binding HeaderBrowserTip}" IsVisible="{Binding ShowHeaderBrowser}" />
+            <!-- Header: the banner (the game's title and line, the page's hero), its status; you, the result, the opponent; then
+                 the game's facts -->
+            <c:PageBanner Name="MatchBanner" Title="{Binding Header.Title}" Subtitle="{Binding Header.Subtitle}" Margin="0,0,0,24">
+                <c:PageBanner.Actions>
+                    <!-- The header's actions on one opaque framed bar, so they read as buttons beside the hero art: the step as a
+                         picture, the deck as a picture, then the library card's star, Share and View in browser. Gone when none
+                         applies. -->
+                    <Border Classes="headerActions">
+                        <Border.IsVisible>
+                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                <Binding Path="CanExportStep" />
+                                <Binding Path="CanShareDeck" />
+                                <Binding Path="ShowHeaderActions" />
+                            </MultiBinding>
+                        </Border.IsVisible>
+                        <StackPanel Orientation="Horizontal">
+                            <!-- The step on screen as a PNG picture (plan R4): either mode's table card, as the page shows it -->
+                            <Button Classes="icon" Content="&#xF0100;" Click="OnExportStep"
+                                    ToolTip.Tip="{i:Loc Match.Export.Tip}" AutomationProperties.Name="{i:Loc Match.Export.Tip}" IsVisible="{Binding CanExportStep}" />
+                            <!-- The player's deck of the game as a picture (proposal C1): a list or a 16:9 cover -->
+                            <Button Name="DeckImageButton" Classes="icon" Content="&#xF0638;" Click="OnDeckImage"
+                                    ToolTip.Tip="{i:Loc Growth.Deck.ButtonTip}" AutomationProperties.Name="{i:Loc Growth.Deck.Button}" IsVisible="{Binding CanShareDeck}" />
+                            <!-- The same star and Share as the game's library card; only with a replay file -->
+                            <StackPanel Orientation="Horizontal" IsVisible="{Binding ShowHeaderActions}">
+                                <Button Classes="icon headerStar" Classes.starred="{Binding HeaderCard.Starred, FallbackValue=False}" Content="{Binding HeaderCard.StarGlyph}"
+                                        Command="{Binding ToggleHeaderStar}" ToolTip.Tip="{Binding HeaderCard.StarTip}" AutomationProperties.Name="{Binding HeaderCard.StarTip}" />
+                                <Button Classes="icon" Content="&#xF0497;" Command="{Binding ShareHeader}" ToolTip.Tip="{i:Loc Library.Share}"
+                                        AutomationProperties.Name="{i:Loc Library.Share}" />
+                                <!-- View in browser: the game's page on hearthpulse.net, uploaded first after the question below (docs/web-replays.md) -->
+                                <Button Classes="icon" Content="{Binding HeaderBrowserGlyph}" Command="{Binding ViewHeaderInBrowser}"
+                                        ToolTip.Tip="{Binding HeaderBrowserTip}" AutomationProperties.Name="{Binding HeaderBrowserTip}" IsVisible="{Binding ShowHeaderBrowser}" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
-                </Border>
-                <StackPanel>
-                    <TextBlock Text="{Binding Header.Title}" Classes="display pageTitle" FontSize="30" TextWrapping="Wrap" />
-                    <c:Wave Classes="pageRule" Margin="2,0,0,10" />
-                </StackPanel>
-            </DockPanel>
-            <TextBlock Text="{Binding Header.Subtitle}" Classes="caption" FontSize="{StaticResource FontSizeLead}" Margin="2,0,0,18" TextWrapping="Wrap" />
+                    </Border>
+                </c:PageBanner.Actions>
+            </c:PageBanner>
             <!-- The header's status (star, Share, bookmark) or the "only copy" question: one slot, nothing when empty -->
             <DockPanel Margin="2,0,0,12" IsVisible="{Binding HeaderStatus, Converter={StaticResource Truthy}}">
                 <TextBlock DockPanel.Dock="Left" Text="{Binding HeaderStatusGlyph}" Classes="icon" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center"

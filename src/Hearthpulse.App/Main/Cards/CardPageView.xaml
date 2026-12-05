@@ -13,12 +13,11 @@
                 <ResourceDictionary Source="/Hearthpulse;component/Main/Stats/StatsResources.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- A number of the card: label, gold rule, value, what it is counted from. The texts wrap: nothing is cut. -->
+            <!-- A number of the card: label, value, what it is counted from, on the KPI tile. The texts wrap: nothing is cut. -->
             <DataTemplate x:Key="CardTile" DataType="{x:Type m:StatTile}">
-                <Border Style="{DynamicResource TileCard}" Padding="16,12,16,12" Margin="0,0,12,12">
+                <Border Style="{DynamicResource KpiTile}" Margin="0,0,12,12">
                     <StackPanel>
                         <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextWrapping="Wrap" />
-                        <Border Width="22" Height="2" CornerRadius="1" Background="{StaticResource AccentLine}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                         <TextBlock x:Name="Value" Text="{Binding Value}" Style="{StaticResource Stat}" FontSize="{StaticResource FontSizeHeadline}" Margin="0,4,0,2" />
                         <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     </StackPanel>
@@ -49,7 +48,8 @@
     </UserControl.Resources>
 
     <StackPanel>
-        <!-- Header: back, the card as the game draws it, name, cost / class / set / format, text -->
+        <!-- Header: back; the banner with the card's name and its cost / class / set / format; the card as the game draws it
+             beside its text -->
         <Button x:Name="BackButton" Style="{StaticResource GhostButton}" Command="{Binding Back}" HorizontalAlignment="Left" Margin="0,0,0,16" Padding="12,8"
                 ToolTip="{i:Loc Card.BackTip}">
             <StackPanel Orientation="Horizontal">
@@ -57,34 +57,35 @@
                 <TextBlock Text="{i:Loc Card.Back}" VerticalAlignment="Center" />
             </StackPanel>
         </Button>
+        <c:PageBanner x:Name="CardBanner" Title="{Binding Name}" Margin="0,0,0,24">
+            <ItemsControl ItemsSource="{Binding Facts}" Focusable="False">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource Pill}" Background="{StaticResource Surface4}" Padding="8,2" Margin="0,0,8,8">
+                            <TextBlock Text="{Binding}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </c:PageBanner>
         <Grid Margin="0,0,0,24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
-            <!-- The frame keeps the card's room while its art loads (or is missing), so the name does not jump -->
+            <!-- The frame keeps the card's room while its art loads (or is missing), so the text does not jump -->
             <Grid x:Name="CardFrame" Width="200" Height="290" VerticalAlignment="Top">
                 <Image x:Name="CardImage" Stretch="Uniform" i:CardArt.Card="{Binding CardId}" AutomationProperties.Name="{Binding Name}" />
             </Grid>
             <StackPanel Grid.Column="1" Margin="24,0,0,0" VerticalAlignment="Center">
-                <TextBlock x:Name="CardName" Text="{Binding Name}" Style="{StaticResource Display}" FontSize="{StaticResource FontSizeDisplay}" TextWrapping="Wrap" />
-                <ItemsControl ItemsSource="{Binding Facts}" Focusable="False" Margin="0,8,0,0">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource Pill}" Background="{StaticResource Surface4}" Padding="8,2" Margin="0,0,8,8">
-                                <TextBlock Text="{Binding}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" />
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock x:Name="CardText" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left" Margin="0,4,0,0"
+                <TextBlock x:Name="CardText" Text="{Binding Text}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"
                            Visibility="{Binding Text, Converter={StaticResource Vis}}" />
-                <!-- Keeps its room when off, so the name and text beside the card do not move when it goes -->
+                <!-- Keeps its room when off, so the text beside the card does not move when it goes -->
                 <TextBlock Text="{i:Loc Card.Loading}" Style="{StaticResource Caption}" Margin="0,12,0,0"
                            i:ContentMotion.Lit="{Binding Loading}" />
             </StackPanel>

@@ -130,14 +130,17 @@ public sealed class CardPageLayoutTests
             var (nameTop, rateTop) = (name.TranslatePoint(default, page)!.Value.Y, rate.TranslatePoint(default, page)!.Value.Y);
             Assert.Equal(compact, rateTop >= nameTop + name.Bounds.Height - 0.5);
 
-            // The card's name and text: beside the card, or under it in compact.
+            // The card's name heads the banner above the card; its text stands beside the card, or under it in compact.
             var image = Named<Image>("CardImage");
-            var title = Named<TextBlock>("CardName");
+            var banner = Named<PageBanner>("CardBanner");
+            var text = Named<TextBlock>("CardText");
             var frame = Named<Panel>("CardFrame");
+            Assert.Equal(vm.Name, banner.Title);
             Assert.Equal(new Size(200, 290), frame.Bounds.Size);
-            var (titleAt, frameAt) = (title.TranslatePoint(default, page)!.Value, frame.TranslatePoint(default, page)!.Value);
-            Assert.True(compact == titleAt.Y >= frameAt.Y + frame.Bounds.Height - 0.5, $"{language} {width}: title {titleAt}, card {frameAt}");
-            Assert.True(compact || titleAt.X >= frameAt.X + frame.Bounds.Width, $"{language} {width}: title {titleAt}, card {frameAt}");
+            var (bannerAt, textAt, frameAt) = (banner.TranslatePoint(default, page)!.Value, text.TranslatePoint(default, page)!.Value, frame.TranslatePoint(default, page)!.Value);
+            Assert.True(frameAt.Y >= bannerAt.Y + banner.Bounds.Height - 0.5, $"{language} {width}: banner {bannerAt}, card {frameAt}");
+            Assert.True(compact == textAt.Y >= frameAt.Y + frame.Bounds.Height - 0.5, $"{language} {width}: text {textAt}, card {frameAt}");
+            Assert.True(compact || textAt.X >= frameAt.X + frame.Bounds.Width, $"{language} {width}: text {textAt}, card {frameAt}");
             Assert.Equal("T_LONG", Hearthpulse.UI.Infrastructure.CardArt.GetCard(image));
 
             // Back: the page under the card returns.

@@ -114,10 +114,10 @@
         <UniformGrid Columns="3" />
     </ItemsPanelTemplate>
 
-    <!-- A KPI card: label, a short gold rule, big value (green or red with its sign), caption. The page's tile look
-         (Main/MainLook TileCard), tighter. Placed in a row with 12 between cards. -->
+    <!-- A KPI card (KpiTile, Themes/Theme.xaml): label, big value (green or red with its sign), caption; no rule under the
+         label. Placed in a row with 12 between cards; over the banner its row goes into BannerOverlap, which casts the shadow. -->
     <DataTemplate x:Key="StatsTile" DataType="{x:Type m:StatTile}">
-        <Border Style="{DynamicResource TileCard}" Padding="16,12,16,12" Margin="0,0,12,12">
+        <Border Style="{DynamicResource KpiTile}" Margin="0,0,12,12">
             <Border.ToolTip>
                 <!-- The whole tile: a value scaled down or a trimmed detail stays readable here -->
                 <StackPanel MaxWidth="320">
@@ -128,7 +128,6 @@
             </Border.ToolTip>
             <StackPanel>
                 <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" />
-                <Border Width="22" Height="2" CornerRadius="1" Background="{StaticResource AccentLine}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                 <!-- The value scales down (never up) to the tile's width instead of being cut; the hidden copy keeps its line's height -->
                 <Grid Margin="0,4,0,2">
                     <TextBlock Text="0" Style="{StaticResource Stat}" FontSize="{StaticResource FontSizeHeadline}" Visibility="Hidden" />
@@ -184,13 +183,13 @@
         </Setter>
     </Style>
 
-    <!-- A share as a flat rounded bar (0..1) on a dark track; Foreground is the bar. Track and bar are capsules at any
+    <!-- A share as a flat rounded bar (0..1) on a track that shows on a card (Surface4); Foreground is the bar. Track and bar are capsules at any
          height (3..10): a fixed CornerRadius 5 drew blunt elliptic ends on the thinner bars in WPF -->
     <Style x:Key="ShareBar" TargetType="ProgressBar">
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="1" />
         <Setter Property="Height" Value="10" />
-        <Setter Property="Background" Value="{StaticResource Surface3}" />
+        <Setter Property="Background" Value="{StaticResource Surface4}" />
         <Setter Property="Foreground" Value="{StaticResource Positive}" />
         <Setter Property="Focusable" Value="False" />
         <Setter Property="Template">
@@ -207,20 +206,25 @@
 
     <!-- A final place in "Where you finish": place, a bar against the most common place (green in the top), share -->
     <DataTemplate x:Key="BgPlaceRowTemplate" DataType="{x:Type m:BgPlaceRow}">
-        <!-- A place nobody finished on sinks back, with no "0 %" -->
-        <Grid Margin="0,0,0,8" Background="Transparent" ToolTip="{Binding Tip}" Opacity="{Binding Dim}">
+        <!-- A place nobody finished on keeps its empty track and says "—" in Muted instead of "0 %" -->
+        <Grid Margin="0,0,0,8" Background="Transparent" ToolTip="{Binding Tip}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="44" />
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="52" />
             </Grid.ColumnDefinitions>
-            <TextBlock Text="{Binding Place}" FontWeight="SemiBold" VerticalAlignment="Center" />
+            <TextBlock x:Name="Place" Text="{Binding Place}" FontWeight="SemiBold" VerticalAlignment="Center" />
             <ProgressBar x:Name="Bar" Grid.Column="1" Style="{StaticResource ShareBar}" Value="{Binding Fraction, Mode=OneWay}" Foreground="{StaticResource Negative}"
                          Opacity="0.75" VerticalAlignment="Center" />
             <TextBlock Grid.Column="2" Text="{Binding Share}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center"
                        Visibility="{Binding Empty, Converter={StaticResource Vis}, ConverterParameter=!}" />
+            <TextBlock Grid.Column="2" Text="—" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"
+                       Visibility="{Binding Empty, Converter={StaticResource Vis}}" />
         </Grid>
         <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding Empty}" Value="True">
+                <Setter TargetName="Place" Property="Foreground" Value="{StaticResource Muted}" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding Top}" Value="True">
                 <Setter TargetName="Bar" Property="Foreground" Value="{StaticResource Positive}" />
                 <Setter TargetName="Bar" Property="Opacity" Value="1" />

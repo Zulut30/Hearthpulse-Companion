@@ -7,7 +7,7 @@ using Hearthpulse.Core.Localization;
 
 namespace Hearthpulse.App.Controls;
 
-/// <summary>Rating over time: a smooth gold curve with a soft glow and area, min/max guides and the latest value.</summary>
+/// <summary>Rating over time: a smooth gold curve with a soft glow and area, grid lines on round ratings and the latest value.</summary>
 public sealed class RatingChart : FrameworkElement
 {
     public static readonly DependencyProperty PointsProperty = DependencyProperty.Register(
@@ -55,7 +55,7 @@ public sealed class RatingChart : FrameworkElement
         var accent = (Brush)FindResource("Accent");
         var faint = (Brush)FindResource("Faint");
         var muted = (Brush)FindResource("Muted");
-        var grid = new Pen((Brush)FindResource("Border"), 1) { DashStyle = new DashStyle([3, 4], 0) };
+        var grid = new Pen((Brush)FindResource("Border"), 1);
         var typeface = new Typeface(TextFont.Family, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
 
@@ -75,12 +75,11 @@ public sealed class RatingChart : FrameworkElement
         const double right = ChartGeometry.RatingRight;
         const double bottom = ChartGeometry.RatingBottom;
         var plot = ChartGeometry.Rating(points, w, h);
-        foreach (var (value, guideY) in new[] { (plot.Max, plot.MaxY), (plot.Min, plot.MinY) })
+        foreach (var gridLine in plot.Grid)
         {
-            var y = Math.Round(guideY) + 0.5;
+            var y = Math.Round(gridLine.Y) + 0.5;
             dc.DrawLine(grid, new Point(left, y), new Point(w - right, y));
-            var label = new FormattedText(value.ToString("N0", CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight, typeface, 11, muted, dpi);
+            var label = new FormattedText(gridLine.Label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 11, muted, dpi);
             dc.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
         }
 

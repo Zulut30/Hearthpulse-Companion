@@ -24,52 +24,51 @@
         <ContentControl Style="{StaticResource EmptyState}" Tag="&#xF051F;" Content="{i:Loc Match.View.Loading}" Margin="0,48,0,0" i:Motion.RevealOnShow="True"
                         Visibility="{Binding Loading, Converter={StaticResource Vis}}" />
 
-        <!-- Header: you, the result, the opponent; then the game's facts -->
+        <!-- Header: the banner (the game's title and line, the page's hero), its status; you, the result, the opponent; then the
+             game's facts -->
         <StackPanel i:Motion.RevealOnShow="True" Visibility="{Binding Loading, Converter={StaticResource Vis}, ConverterParameter=!}">
-            <DockPanel>
-                <!-- The header's actions on one framed bar, so they read as buttons over the hero art: the step as a picture, the
-                     deck as a picture, then the library card's star, Share and View in browser. Gone when none applies. -->
-                <Border DockPanel.Dock="Right" Style="{StaticResource HeaderActions}">
-                    <StackPanel Orientation="Horizontal">
-                        <!-- The step on screen as a PNG picture (plan R4): either mode's table card, as the page shows it -->
-                        <Button Style="{StaticResource IconButton}" Content="&#xF0100;" Click="OnExportStep"
-                                ToolTip="{i:Loc Match.Export.Tip}" AutomationProperties.Name="{i:Loc Match.Export.Tip}"
-                                Visibility="{Binding CanExportStep, Converter={StaticResource Vis}}" />
-                        <!-- The player's deck of the game as a picture (proposal C1): a list or a 16:9 cover -->
-                        <Button x:Name="DeckImageButton" Style="{StaticResource IconButton}" Content="&#xF0638;"
-                                Click="OnDeckImage" ToolTip="{i:Loc Growth.Deck.ButtonTip}" AutomationProperties.Name="{i:Loc Growth.Deck.Button}"
-                                Visibility="{Binding CanShareDeck, Converter={StaticResource Vis}}" />
-                        <!-- The same star and Share as the game's library card; only with a replay file -->
-                        <StackPanel Orientation="Horizontal"
-                                    Visibility="{Binding ShowHeaderActions, Converter={StaticResource Vis}}">
-                            <Button Command="{Binding ToggleHeaderStar}" ToolTip="{Binding HeaderCard.StarTip}" AutomationProperties.Name="{Binding HeaderCard.StarTip}">
-                                <Button.Style>
-                                    <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
-                                        <Setter Property="Content" Value="&#xF04D2;" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HeaderCard.Starred}" Value="True">
-                                                <Setter Property="Content" Value="&#xF04CE;" />
-                                                <Setter Property="Foreground" Value="{StaticResource Accent}" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Button.Style>
-                            </Button>
-                            <Button Style="{StaticResource IconButton}" Content="&#xF0497;" Command="{Binding ShareHeader}" ToolTip="{i:Loc Library.Share}"
-                                    AutomationProperties.Name="{i:Loc Library.Share}" />
-                            <!-- View in browser: the game's page on hearthpulse.net, uploaded first after the question below (docs/web-replays.md) -->
-                            <Button Style="{StaticResource IconButton}" Content="{Binding HeaderBrowserGlyph}" Command="{Binding ViewHeaderInBrowser}"
-                                    ToolTip="{Binding HeaderBrowserTip}" AutomationProperties.Name="{Binding HeaderBrowserTip}"
-                                    Visibility="{Binding ShowHeaderBrowser, Converter={StaticResource Vis}}" />
+            <c:PageBanner x:Name="MatchBanner" Title="{Binding Header.Title}" Subtitle="{Binding Header.Subtitle}" Margin="0,0,0,24">
+                <c:PageBanner.Actions>
+                    <!-- The header's actions on one opaque framed bar, so they read as buttons beside the hero art: the step as a
+                         picture, the deck as a picture, then the library card's star, Share and View in browser. Gone when none
+                         applies. -->
+                    <Border Style="{StaticResource HeaderActions}">
+                        <StackPanel Orientation="Horizontal">
+                            <!-- The step on screen as a PNG picture (plan R4): either mode's table card, as the page shows it -->
+                            <Button Style="{StaticResource IconButton}" Content="&#xF0100;" Click="OnExportStep"
+                                    ToolTip="{i:Loc Match.Export.Tip}" AutomationProperties.Name="{i:Loc Match.Export.Tip}"
+                                    Visibility="{Binding CanExportStep, Converter={StaticResource Vis}}" />
+                            <!-- The player's deck of the game as a picture (proposal C1): a list or a 16:9 cover -->
+                            <Button x:Name="DeckImageButton" Style="{StaticResource IconButton}" Content="&#xF0638;"
+                                    Click="OnDeckImage" ToolTip="{i:Loc Growth.Deck.ButtonTip}" AutomationProperties.Name="{i:Loc Growth.Deck.Button}"
+                                    Visibility="{Binding CanShareDeck, Converter={StaticResource Vis}}" />
+                            <!-- The same star and Share as the game's library card; only with a replay file -->
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{Binding ShowHeaderActions, Converter={StaticResource Vis}}">
+                                <Button Command="{Binding ToggleHeaderStar}" ToolTip="{Binding HeaderCard.StarTip}" AutomationProperties.Name="{Binding HeaderCard.StarTip}">
+                                    <Button.Style>
+                                        <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
+                                            <Setter Property="Content" Value="&#xF04D2;" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HeaderCard.Starred}" Value="True">
+                                                    <Setter Property="Content" Value="&#xF04CE;" />
+                                                    <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Button.Style>
+                                </Button>
+                                <Button Style="{StaticResource IconButton}" Content="&#xF0497;" Command="{Binding ShareHeader}" ToolTip="{i:Loc Library.Share}"
+                                        AutomationProperties.Name="{i:Loc Library.Share}" />
+                                <!-- View in browser: the game's page on hearthpulse.net, uploaded first after the question below (docs/web-replays.md) -->
+                                <Button Style="{StaticResource IconButton}" Content="{Binding HeaderBrowserGlyph}" Command="{Binding ViewHeaderInBrowser}"
+                                        ToolTip="{Binding HeaderBrowserTip}" AutomationProperties.Name="{Binding HeaderBrowserTip}"
+                                        Visibility="{Binding ShowHeaderBrowser, Converter={StaticResource Vis}}" />
+                            </StackPanel>
                         </StackPanel>
-                    </StackPanel>
-                </Border>
-                <StackPanel>
-                    <TextBlock Text="{Binding Header.Title}" Style="{StaticResource PageTitle}" FontSize="30" TextWrapping="Wrap" />
-                    <c:Wave Style="{StaticResource PageRule}" Margin="2,0,0,10" />
-                </StackPanel>
-            </DockPanel>
-            <TextBlock Text="{Binding Header.Subtitle}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLead}" Margin="2,0,0,18" />
+                    </Border>
+                </c:PageBanner.Actions>
+            </c:PageBanner>
             <!-- The header's status (star, Share, bookmark) or the "only copy" question: one slot, nothing when empty -->
             <DockPanel Margin="2,0,0,12" Visibility="{Binding HeaderStatus, Converter={StaticResource Vis}}">
                 <TextBlock DockPanel.Dock="Left" Text="{Binding HeaderStatusGlyph}" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center"

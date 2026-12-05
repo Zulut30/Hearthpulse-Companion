@@ -32,6 +32,10 @@ public sealed class StatsLineChart : FrameworkElement
         nameof(EmptyText), typeof(string), typeof(StatsLineChart),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    public static readonly DependencyProperty AxisProperty = DependencyProperty.Register(
+        nameof(Axis), typeof(ChartAxis), typeof(StatsLineChart),
+        new FrameworkPropertyMetadata(ChartAxis.Labels, FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((StatsLineChart)d)._layout.Points = null));
+
     private const double Right = ChartGeometry.LineRight;
     private const double Top = ChartGeometry.LineTop;
     private const double Bottom = ChartGeometry.LineBottom;
@@ -79,6 +83,13 @@ public sealed class StatsLineChart : FrameworkElement
     {
         get => (string?)GetValue(EmptyTextProperty);
         set => SetValue(EmptyTextProperty, value);
+    }
+
+    /// <summary>What the y axis says: the points' own labels (ranks, the default) or round numbers or percentages.</summary>
+    public ChartAxis Axis
+    {
+        get => (ChartAxis)GetValue(AxisProperty);
+        set => SetValue(AxisProperty, value);
     }
 
     protected override int VisualChildrenCount => 1;
@@ -156,16 +167,19 @@ public sealed class StatsLineChart : FrameworkElement
 
         var at = Layout(points, w, h);
         var left = _layout.Plot.Left;
-        var grid = new Pen(Brush("Border"), 1) { DashStyle = new DashStyle([3, 4], 0) };
-        var (lowest, highest) = (_layout.Plot.Lowest, _layout.Plot.Highest);
         DrawFrame(dc, points, at, left, w, h, dpi);
-        foreach (var index in points[highest].ChartValue == points[lowest].ChartValue ? new[] { highest } : new[] { highest, lowest })
+        if (_layout.Plot.Grid.Count == 0)
         {
-            var guide = points[index];
-            var y = Math.Round(at[index].Y) + 0.5;
-            dc.DrawLine(grid, new Point(left, y), new Point(w - Right, y));
-            var label = Text(guide.ChartLabel, 11, muted, dpi);
-            dc.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
+            // An axis of the points' own labels (ranks): dashed guides at the lowest and highest point.
+            var guides = new Pen(Brush("Border"), 1) { DashStyle = new DashStyle([3, 4], 0) };
+            var (lowest, highest) = (_layout.Plot.Lowest, _layout.Plot.Highest);
+            foreach (var index in points[highest].ChartValue == points[lowest].ChartValue ? new[] { highest } : new[] { highest, lowest })
+            {
+                var y = Math.Round(at[index].Y) + 0.5;
+                dc.DrawLine(guides, new Point(left, y), new Point(w - Right, y));
+                var label = Text(points[index].ChartLabel, 11, muted, dpi);
+                dc.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
+            }
         }
 
         var gold = accent is SolidColorBrush solid ? solid.Color : Colors.Goldenrod;
@@ -244,33 +258,49 @@ public sealed class StatsLineChart : FrameworkElement
         }
 
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var plot = ChartGeometry.Line(points, w, h, label => Text(label, 11, Brushes.Transparent, dpi).Width);
+        var plot = ChartGeometry.Line(points, w, h, label => Text(label, 11, Brushes.Transparent, dpi).Width, Axis);
         var at = Array.ConvertAll(plot.At, p => new Point(p.X, p.Y));
         _layout = (points, w, h, at, plot);
         return at;
     }
 
     /// <summary>
-    /// The plot's frame: faint grid lines in quarters, the y axis, the x axis and the game numbers under it (first,
-    /// middle and last game).
+    /// The plot's frame: on a numeric axis solid grid lines on round values with their labels on the left, else faint
+    /// quarters; the y axis, the x axis and the game numbers under it (<see cref="ChartGeometry.Ticks"/>).
     /// </summary>
     private void DrawFrame(DrawingContext dc, IReadOnlyList<IChartValue> points, Point[] at, double left, double w, double h, double dpi)
     {
         var bottom = Math.Round(h - Bottom) + 0.5;
         var faint = new Pen(Brush("Border"), 1);
-        dc.PushOpacity(0.35);
-        for (var q = 0; q < 4; q++)
+        if (_layout.Plot.Grid.Count > 0)
         {
-            var y = Math.Round(Top + ((bottom - Top) * q / 4)) + 0.5;
-            dc.DrawLine(faint, new Point(left, y), new Point(w - Right, y));
+            var muted = Brush("Muted");
+            foreach (var line in _layout.Plot.Grid)
+            {
+                var y = Math.Round(line.Y) + 0.5;
+                dc.DrawLine(faint, new Point(left, y), new Point(w - Right, y));
+                var label = Text(line.Label, 11, muted, dpi);
+                dc.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
+            }
+        }
+        else
+        {
+            dc.PushOpacity(0.35);
+            for (var q = 0; q < 4; q++)
+            {
+                var y = Math.Round(Top + ((bottom - Top) * q / 4)) + 0.5;
+                dc.DrawLine(faint, new Point(left, y), new Point(w - Right, y));
+            }
+
+            dc.Pop();
         }
 
-        dc.Pop();
         var axis = new Pen(Brush("Outline"), 1);
         dc.DrawLine(axis, new Point(Math.Round(left) + 0.5, Top), new Point(Math.Round(left) + 0.5, bottom));
         dc.DrawLine(axis, new Point(left, bottom), new Point(w - Right, bottom));
         var faintText = Brush("Faint");
-        foreach (var i in ChartGeometry.Ticks(points.Count))
+        var widest = Text(points.Count.ToString("N0", CultureInfo.CurrentCulture), 10.5, faintText, dpi).Width;
+        foreach (var i in ChartGeometry.Ticks(_layout.Plot.At, widest))
         {
             var x = Math.Round(at[i].X) + 0.5;
             dc.DrawLine(axis, new Point(x, bottom), new Point(x, bottom + 4));

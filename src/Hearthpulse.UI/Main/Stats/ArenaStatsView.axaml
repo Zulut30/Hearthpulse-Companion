@@ -148,8 +148,8 @@
             </Border>
         </Grid>
 
-        <!-- Four headline numbers; time played and the rewards' total wait under «Подробнее» -->
-        <ItemsControl ItemsSource="{Binding ArenaStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,4" />
+        <!-- The four headline numbers (ArenaStatTiles) sit over the page's banner (PageArena, MainView); time played and the
+             rewards' total wait under «Подробнее» -->
 
         <!-- The runs (and «Подробнее» under them) beside the latest run's deck score and the community class win rates -->
         <Grid Classes="statsPair" i:Tight.Below="760" Margin="0,0,0,16" RowDefinitions="Auto,Auto">

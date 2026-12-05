@@ -163,14 +163,8 @@ public sealed record StatGroupRow(string Label, string CardId, string Games, str
 /// </summary>
 public sealed record BgPlaceRow(string Place, string Share, double Fraction, bool Top, string Tip) : IImmutableView
 {
-    /// <summary>No game ended on this place: the row sinks back and shows no "0 %" (D3, A06).</summary>
+    /// <summary>No game ended on this place: the row keeps its empty track and shows "—" instead of "0 %".</summary>
     public bool Empty => Fraction <= 0;
-
-    /// <summary>How far an empty place's row sinks back.</summary>
-    public const double EmptyRowOpacity = 0.4;
-
-    /// <summary>The row's opacity: an empty place sinks back.</summary>
-    public double Dim => Empty ? EmptyRowOpacity : 1;
 }
 
 /// <summary>One Arena run.</summary>

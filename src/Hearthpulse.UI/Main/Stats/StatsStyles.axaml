@@ -88,7 +88,7 @@
         <Setter Property="Margin" Value="4,0,0,0" />
     </Style>
 
-    <!-- A share as a flat rounded bar (0..1) on a dark track: red, green for a top finish -->
+    <!-- A share as a flat rounded bar (0..1) on a track that shows on a card (Surface4): red, green for a top finish -->
     <Style Selector="ProgressBar.shareBar">
         <Setter Property="Minimum" Value="0" />
         <Setter Property="Maximum" Value="1" />
@@ -96,13 +96,17 @@
         <Setter Property="MinHeight" Value="10" />
         <Setter Property="MinWidth" Value="0" />
         <Setter Property="CornerRadius" Value="4" />
-        <Setter Property="Background" Value="{StaticResource Surface3}" />
+        <Setter Property="Background" Value="{StaticResource Surface4}" />
         <Setter Property="Foreground" Value="{StaticResource Negative}" />
         <Setter Property="Opacity" Value="0.75" />
     </Style>
     <Style Selector="ProgressBar.shareBar.top">
         <Setter Property="Foreground" Value="{StaticResource Positive}" />
         <Setter Property="Opacity" Value="1" />
+    </Style>
+    <!-- The place of "Where you finish" nobody finished on (BgPlaceRowTemplate) -->
+    <Style Selector="TextBlock.placeEmpty">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
     </Style>
     <!-- A share with a thin bar under it (the keep rate) -->
     <Style Selector="ProgressBar.shareBar.under">

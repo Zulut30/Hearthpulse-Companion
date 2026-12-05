@@ -9,9 +9,7 @@
         <ResourceDictionary Source="StatsResources.xaml" />
     </UserControl.Resources>
     <StackPanel>
-        <!-- The period bar sits in the page's tab row (BattlegroundsPage) -->
-        <!-- Highest MMR, average placement, games, time played -->
-        <ItemsControl ItemsSource="{Binding BgStatTiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" />
+        <!-- The period bar sits in the page's tab row, the headline numbers (BgStatTiles) over the banner (BattlegroundsPage) -->
 
         <!-- Rating over time beside where you finish; the places card keeps room for its Russian title at the minimum
              window width (1040), the chart gives it up. Without a rating the places card takes the row, unless reading the game
@@ -33,7 +31,7 @@
                     <!-- No games in the period: one line instead of a tall empty chart, so the tier lists stay in view -->
                     <ContentControl DockPanel.Dock="Top" Style="{DynamicResource EmptyState}" Tag="&#xF012A;" Content="{Binding BgRatingEmpty}"
                                     Visibility="{Binding BgRatingChart, Converter={StaticResource Vis}, ConverterParameter=!}" />
-                    <c:StatsLineChart x:Name="RatingChart" Height="250" Points="{Binding BgRatingChart}" HoverTemplate="{StaticResource BgHoverCard}"
+                    <c:StatsLineChart x:Name="RatingChart" Height="250" Axis="Number" Points="{Binding BgRatingChart}" HoverTemplate="{StaticResource BgHoverCard}"
                                       EmptyText="{Binding BgRatingEmpty}" Visibility="{Binding BgRatingChart, Converter={StaticResource Vis}}" />
                 </DockPanel>
             </Border>

@@ -48,6 +48,13 @@ public sealed partial class LocBindingTests
                 Assert.True(tag.Bottom < last.Y, $"{width}px: the tag sits above the latest point");
             }
 
+            // Solid grid lines on round ratings (6500, 7000, 7500), where ChartGeometry puts them; no dashed min/max guides.
+            var plot = ChartGeometry.Rating(series, 400, 120);
+            Assert.Equal([6500, 7000, 7500], plot.Grid.Select(g => g.Value));
+            var lines = Drawn(Arranged(series, 400)).Where(d => d.Brush is null && d.Pen is { Thickness: 1 }).ToList();
+            Assert.Equal(plot.Grid.Select(g => Math.Round(g.Y) + 0.5), lines.Select(d => d.Geometry!.Bounds.Y));
+            Assert.All(lines, d => Assert.Null(d.Pen!.DashStyle));
+
             var single = Drawn(Arranged([new(new DateTime(2026, 10, 1), 6400)], 400));
             Assert.DoesNotContain(single, d => ReferenceEquals(d.Brush, ThemeBrushes.Get("PrimaryFill")) || d.Pen is { Thickness: 7 });
         }
@@ -56,6 +63,92 @@ public sealed partial class LocBindingTests
             app.Styles.Remove(theme);
         }
     });
+
+    /// <summary>
+    /// The MMR chart of "My stats" (a StatsLineChart on a number axis), the owner's two games 966 then 1180 (AC9): solid
+    /// 1 px Border lines at 1000, 1100 and 1200, where ChartGeometry.Line puts them, labelled in Muted on the left, no
+    /// dashed min/max guide. The same points on the default axis of labels (the rank chart) still draw those guides, so
+    /// the chart draws what its Axis says. The WPF twin is StatsLineChartRenderTests in Hearthpulse.Presentation.Tests.
+    /// </summary>
+    [Fact]
+    public void The_avalonia_mmr_chart_draws_its_grid_on_round_values() => Headless.Run(() =>
+    {
+        var theme = new StyleInclude(new Uri("avares://Hearthpulse.UI/"))
+        {
+            Source = new Uri("avares://Hearthpulse.UI/Themes/Theme.axaml"),
+        };
+        var app = Application.Current!;
+        app.Styles.Add(theme);
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            IReadOnlyList<IChartValue> points = [new MmrPoint(966, "966"), new MmrPoint(1180, "1,180")];
+            var chart = new StatsLineChart { Points = points, Axis = ChartAxis.Number };
+            chart.Measure(new Size(400, 250));
+            chart.Arrange(new Rect(0, 0, 400, 250));
+            var (shapes, texts) = Recorded(chart);
+
+            var plot = ChartGeometry.Line(points, 400, 250, label => label.Length * 6, ChartAxis.Number);
+            Assert.Equal([1000, 1100, 1200], plot.Grid.Select(g => g.Value));
+            var border = ((ISolidColorBrush)ThemeBrushes.Get("Border")).Color;
+            var grid = shapes.Where(d => d.Brush is null && d.Pen is { Thickness: 1, Brush: ISolidColorBrush b } && b.Color == border
+                && d.Geometry!.Bounds.Height == 0).ToList();
+            Assert.Equal(plot.Grid.Select(g => Math.Round(g.Y) + 0.5), grid.Select(d => d.Geometry!.Bounds.Y));
+            Assert.DoesNotContain(shapes, d => d.Pen?.DashStyle is not null);
+
+            var muted = ((ISolidColorBrush)ThemeBrushes.Get("Muted")).Color;
+            Assert.Equal(["1,000", "1,100", "1,200"], texts.Where(t => t.Foreground is ISolidColorBrush f && f.Color == muted)
+                .Select(t => t.GlyphRun!.Characters.ToString()));
+
+            // The rank chart's axis of labels keeps its dashed guides at the lowest and highest point.
+            var ranks = new StatsLineChart { Points = points };
+            ranks.Measure(new Size(400, 250));
+            ranks.Arrange(new Rect(0, 0, 400, 250));
+            Assert.Equal(2, Recorded(ranks).Shapes.Count(d => d.Pen?.DashStyle is not null));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            app.Styles.Remove(theme);
+        }
+    });
+
+    private sealed record MmrPoint(double ChartValue, string ChartLabel) : IChartValue;
+
+    /// <summary>What <paramref name="visual"/> draws: its shapes and its texts, in order.</summary>
+    private static (List<GeometryDrawing> Shapes, List<GlyphRunDrawing> Texts) Recorded(Visual visual)
+    {
+        var group = new DrawingGroup();
+        using (var context = group.Open())
+        {
+            visual.Render(context);
+        }
+
+        var shapes = new List<GeometryDrawing>();
+        var texts = new List<GlyphRunDrawing>();
+        void Walk(DrawingGroup g)
+        {
+            foreach (var child in g.Children)
+            {
+                switch (child)
+                {
+                    case GeometryDrawing geometry:
+                        shapes.Add(geometry);
+                        break;
+                    case GlyphRunDrawing text:
+                        texts.Add(text);
+                        break;
+                    case DrawingGroup inner:
+                        Walk(inner);
+                        break;
+                }
+            }
+        }
+
+        Walk(group);
+        return (shapes, texts);
+    }
 
     private static RatingChart Arranged(IReadOnlyList<RatingPoint> points, int width)
     {

@@ -8,7 +8,7 @@ using Hearthpulse.UI.Infrastructure;
 
 namespace Hearthpulse.UI.Controls;
 
-/// <summary>Rating over time: a smooth gold curve with a soft glow and area, min/max guides and the latest value.</summary>
+/// <summary>Rating over time: a smooth gold curve with a soft glow and area, grid lines on round ratings and the latest value.</summary>
 public sealed class RatingChart : Control
 {
     public static readonly StyledProperty<IReadOnlyList<RatingPoint>?> PointsProperty =
@@ -52,7 +52,7 @@ public sealed class RatingChart : Control
         var accent = ThemeBrushes.Get("Accent");
         var faint = ThemeBrushes.Get("Faint");
         var muted = ThemeBrushes.Get("Muted");
-        var grid = new Pen(ThemeBrushes.Get("Border"), 1, new DashStyle([3, 4], 0));
+        var grid = new Pen(ThemeBrushes.Get("Border"), 1);
         var family = this.TryFindResource("UiFont", ActualThemeVariant, out var font) && font is FontFamily f ? f : FontFamily.Default;
         var typeface = new Typeface(family);
 
@@ -72,12 +72,11 @@ public sealed class RatingChart : Control
         const double right = ChartGeometry.RatingRight;
         const double bottom = ChartGeometry.RatingBottom;
         var plot = ChartGeometry.Rating(points, w, h);
-        foreach (var (value, guideY) in new[] { (plot.Max, plot.MaxY), (plot.Min, plot.MinY) })
+        foreach (var gridLine in plot.Grid)
         {
-            var y = Math.Round(guideY) + 0.5;
+            var y = Math.Round(gridLine.Y) + 0.5;
             context.DrawLine(grid, new Point(left, y), new Point(w - right, y));
-            var label = new FormattedText(value.ToString("N0", CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight, typeface, 11, muted);
+            var label = new FormattedText(gridLine.Label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, 11, muted);
             context.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
         }
 
