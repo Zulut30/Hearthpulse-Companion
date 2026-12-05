@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -35,12 +36,13 @@ public sealed class PageBanner : ContentControl
         nameof(Subtitle), typeof(object), typeof(PageBanner), new FrameworkPropertyMetadata(null, (d, e) =>
         {
             var banner = (PageBanner)d;
+            banner.Adopt(e.OldValue, e.NewValue);
             banner.ShowSubtitle();
             banner.Announce(AutomationElementIdentifiers.HelpTextProperty, e);
         }));
 
     public static readonly DependencyProperty ActionsProperty = DependencyProperty.Register(
-        nameof(Actions), typeof(object), typeof(PageBanner), new FrameworkPropertyMetadata(null));
+        nameof(Actions), typeof(object), typeof(PageBanner), new FrameworkPropertyMetadata(null, (d, e) => ((PageBanner)d).Adopt(e.OldValue, e.NewValue)));
 
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(
         nameof(Glyph), typeof(string), typeof(PageBanner), new FrameworkPropertyMetadata(string.Empty));
@@ -231,6 +233,38 @@ public sealed class PageBanner : ContentControl
     /// </summary>
     private void Announce(AutomationProperty property, DependencyPropertyChangedEventArgs e) =>
         UIElementAutomationPeer.FromElement(this)?.RaisePropertyChangedEvent(property, e.OldValue as string ?? string.Empty, e.NewValue as string ?? string.Empty);
+
+    /// <summary>
+    /// The page's controls in the actions (Solo / Duos, the deck's buttons) and an element subtitle are the banner's
+    /// logical children, as a header is a HeaderedContentControl's: the window and tests find them by the logical tree.
+    /// </summary>
+    protected override IEnumerator LogicalChildren
+    {
+        get
+        {
+            var children = new List<object>();
+            for (var content = base.LogicalChildren; content?.MoveNext() == true;)
+            {
+                children.Add(content.Current);
+            }
+
+            children.AddRange(new[] { Actions, Subtitle }.OfType<DependencyObject>());
+            return children.GetEnumerator();
+        }
+    }
+
+    private void Adopt(object? old, object? value)
+    {
+        if (old is DependencyObject gone)
+        {
+            RemoveLogicalChild(gone);
+        }
+
+        if (value is DependencyObject child)
+        {
+            AddLogicalChild(child);
+        }
+    }
 
     private void ShowSubtitle()
     {
