@@ -14,12 +14,11 @@
                 <ResourceInclude Source="avares://Hearthpulse.UI/Main/Stats/StatsResources.axaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- A number of the card: label, gold rule, value, what it is counted from. The texts wrap: nothing is cut. -->
+            <!-- A number of the card: label, value, what it is counted from, on the KPI tile. The texts wrap: nothing is cut. -->
             <DataTemplate x:Key="CardTile" x:DataType="m:StatTile">
-                <Border Classes="card tile" Padding="16,12,16,12" Margin="0,0,12,12">
+                <Border Classes="kpiTile" Margin="0,0,12,12">
                     <StackPanel>
                         <TextBlock Text="{Binding Label}" Classes="label" TextWrapping="Wrap" />
-                        <Border Width="22" Height="2" CornerRadius="1" Background="{StaticResource AccentLine}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                         <TextBlock Text="{Binding Value}" Classes="stat statsValue" Margin="0,4,0,2"
                                    Foreground="{Binding Sign, Converter={StaticResource SignBrush}, ConverterParameter=text}" />
                         <TextBlock Text="{Binding Detail}" Classes="caption" TextWrapping="Wrap" />

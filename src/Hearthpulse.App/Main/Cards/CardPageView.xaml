@@ -13,12 +13,11 @@
                 <ResourceDictionary Source="/Hearthpulse;component/Main/Stats/StatsResources.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- A number of the card: label, gold rule, value, what it is counted from. The texts wrap: nothing is cut. -->
+            <!-- A number of the card: label, value, what it is counted from, on the KPI tile. The texts wrap: nothing is cut. -->
             <DataTemplate x:Key="CardTile" DataType="{x:Type m:StatTile}">
-                <Border Style="{DynamicResource TileCard}" Padding="16,12,16,12" Margin="0,0,12,12">
+                <Border Style="{DynamicResource KpiTile}" Margin="0,0,12,12">
                     <StackPanel>
                         <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextWrapping="Wrap" />
-                        <Border Width="22" Height="2" CornerRadius="1" Background="{StaticResource AccentLine}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                         <TextBlock x:Name="Value" Text="{Binding Value}" Style="{StaticResource Stat}" FontSize="{StaticResource FontSizeHeadline}" Margin="0,4,0,2" />
                         <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     </StackPanel>
