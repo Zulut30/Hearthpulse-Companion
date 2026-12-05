@@ -1,6 +1,6 @@
 {
   "Overlay.BgPool.YourTier": "Tier {0}, yours",
-  "Overlay.BgPool.LockedTier": "Tier {0} isn't in this lobby",
+  "Overlay.BgPool.LockedTier": "Tier {0} isn't open in this lobby yet: its minions for reference",
   "Overlay.BgPool.EmptyFilter": "No minions of this tribe on tier {0}",
   "Overlay.Timewarp.Title": "Timewarped cards",
   "Overlay.Timewarp.BoardTribe": "Tiers for your board: {0}",
@@ -26,5 +26,10 @@
   "Overlay.Timewarp.Group.Fit": "For your board",
   "Overlay.Timewarp.Group.Rest": "Other cards",
   "Overlay.Timewarp.Group.All": "All cards",
-  "Overlay.Timewarp.GroupName": "{1}: {0} card|{1}: {0} cards"
+  "Overlay.Timewarp.GroupName": "{1}: {0} card|{1}: {0} cards",
+  "Overlay.BgPool.Pinned": "Pinned",
+  "Overlay.BgPool.Pin": "Pin “{0}”",
+  "Overlay.BgPool.Unpin": "Unpin “{0}”",
+  "Overlay.BgPicks.PinnedMinionTip": "Pinned in the Library",
+  "Overlay.Tag.PinnedMinion": "Pinned"
 }

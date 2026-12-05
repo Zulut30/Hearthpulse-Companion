@@ -75,6 +75,7 @@ public sealed class AppSettingsTests : IDisposable
             OverlayDensityVersion = 1,
             MetaDefaultsVersion = 1,
             PinnedBgStrategies = ["murloc_mrrgl", "beast_goldrinn"],
+            PinnedBgMinions = ["BG_A"],
             BgHubTab = "Strategies",
             BgLobbyCollapsed = true,
         };
@@ -453,5 +454,24 @@ public sealed class AppSettingsTests : IDisposable
         Assert.Equal(["b", "c"], AppSettings.Load(FilePath).PinnedBgStrategies);
         File.WriteAllText(FilePath, """{"PinnedBgStrategies":null}""");
         Assert.Empty(AppSettings.Load(FilePath).PinnedBgStrategies);
+    }
+
+    [Fact]
+    public void Pinned_bg_minions_survive_a_restart_and_load_cleaned()
+    {
+        var settings = AppSettings.Load(FilePath);
+        settings.PinnedBgMinions = ["BG_A", "BG_B"];
+        settings.Save(FilePath);
+
+        Assert.Equal(["BG_A", "BG_B"], AppSettings.Load(FilePath).PinnedBgMinions);
+
+        File.WriteAllText(FilePath, """{"PinnedBgMinions":["a"," ",null,"b","a","c"]}""");
+        Assert.Equal(["a", "b", "c"], AppSettings.Load(FilePath).PinnedBgMinions);
+        var many = string.Join(',', Enumerable.Range(0, AppSettings.MaxPinnedBgMinions + 2).Select(i => $"\"m{i}\""));
+        File.WriteAllText(FilePath, $$"""{"PinnedBgMinions":[{{many}}]}""");
+        Assert.Equal($"m{AppSettings.MaxPinnedBgMinions + 1}", AppSettings.Load(FilePath).PinnedBgMinions[^1]);
+        Assert.Equal(AppSettings.MaxPinnedBgMinions, AppSettings.Load(FilePath).PinnedBgMinions.Count);
+        File.WriteAllText(FilePath, """{"PinnedBgMinions":null}""");
+        Assert.Empty(AppSettings.Load(FilePath).PinnedBgMinions);
     }
 }

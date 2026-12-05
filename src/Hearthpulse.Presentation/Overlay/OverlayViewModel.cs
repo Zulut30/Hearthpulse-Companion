@@ -351,6 +351,7 @@ public sealed partial class OverlayViewModel : Observable
         _bg = bg;
         UpdateBgCounters(overlayBg, settings);
         UpdateBgStrategies(overlayBg, settings);
+        UpdateMinionPins(settings);
         UpdateArena(snapshot.ArenaDraft, settings);
         ShowBattlegrounds = bg is { IsHeroSelection: false };
         ApplyPickSettings(settings);

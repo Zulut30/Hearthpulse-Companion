@@ -93,11 +93,14 @@ public sealed partial class OverlayViewModel
         var tribe = BattlegroundsAdvisor.BoardTribe(view.Board, _cards);
         // The minions of the strategies the player pinned (BgStrategiesPanel): a pin on the capsule and corner brackets.
         var pinned = timewarp ? new HashSet<int>() : BgStrategies.PinnedShopSlots(view.Shop, view.Strategies, _pinnedStrategies, _cards);
-        Replace(nameof(ShopBadges), advice, s => $"{mode}{shopSize}{tribe}{s.Slot}{s.Score}{s.Best}{s.Reason}{s.Placement:0.000}{pinned.Contains(s.Slot)}", () => ShopBadges =
-            [.. advice.Select(s => Capsule(s, shopSize, tribe, highlight, pinned.Contains(s.Slot))).OfType<ShopBadge>()]);
-        IReadOnlyList<ShopPick> framed = [.. advice.Where(s => pinned.Contains(s.Slot) || (_tripleGlow && IsTriple(s)))];
-        Replace(nameof(ShopGlows), framed, s => $"{shopSize}{s.Slot}{_tripleGlow && IsTriple(s)}{pinned.Contains(s.Slot)}", () => ShopGlows =
-            [.. framed.Select(s => new ShopGlow(ShopSlotLeft(s.Slot, shopSize, TripleGlowWidth), _tripleGlow && IsTriple(s), pinned.Contains(s.Slot)))]);
+        // The minions pinned in the Library: the same pin and brackets, their own line in the tooltip.
+        var minionPins = timewarp ? new HashSet<int>() : BgMinionPins.ShopSlots(view.Shop, _pinnedMinions, _cards);
+        Replace(nameof(ShopBadges), advice, s => $"{mode}{shopSize}{tribe}{s.Slot}{s.Score}{s.Best}{s.Reason}{s.Placement:0.000}{pinned.Contains(s.Slot)}{minionPins.Contains(s.Slot)}", () => ShopBadges =
+            [.. advice.Select(s => Capsule(s, shopSize, tribe, highlight, pinned.Contains(s.Slot), minionPins.Contains(s.Slot))).OfType<ShopBadge>()]);
+        bool Bracketed(int slot) => pinned.Contains(slot) || minionPins.Contains(slot);
+        IReadOnlyList<ShopPick> framed = [.. advice.Where(s => Bracketed(s.Slot) || (_tripleGlow && IsTriple(s)))];
+        Replace(nameof(ShopGlows), framed, s => $"{shopSize}{s.Slot}{_tripleGlow && IsTriple(s)}{Bracketed(s.Slot)}", () => ShopGlows =
+            [.. framed.Select(s => new ShopGlow(ShopSlotLeft(s.Slot, shopSize, TripleGlowWidth), _tripleGlow && IsTriple(s), Bracketed(s.Slot)))]);
         UpdateTimewarpMarks(view, timewarp, highlight, mode);
     }
 
@@ -105,18 +108,19 @@ public sealed partial class OverlayViewModel
 
     /// <summary>
     /// The capsule of one minion: its copies as dots, the board's tribe for a synergy, the flexed arm for the best stats,
-    /// the pin of a pinned strategy, the buyers' place, the star of the best buy. Null when there is nothing to show, or in
-    /// "Mark the best" when it is neither the best buy nor a strong one nor a pinned strategy's.
+    /// the pin of a pinned strategy or minion, the buyers' place, the star of the best buy. Null when there is nothing to
+    /// show, or in "Mark the best" when it is neither the best buy nor a strong one nor pinned.
     /// </summary>
-    private static ShopBadge? Capsule(ShopPick pick, int shopSize, string? tribe, bool highlight, bool strategy)
+    private static ShopBadge? Capsule(ShopPick pick, int shopSize, string? tribe, bool highlight, bool strategy, bool minionPin)
     {
+        var pin = strategy || minionPin;
         var tags = pick.Reason.Split(" · ");
         var copies = tags.Contains("Triple") ? 2 : tags.Contains("Pair") ? 1 : 0;
         var synergy = tags.Contains("Board synergy") && BgIconSet.Tribe(tribe) is not null ? tribe! : string.Empty;
         var bestStats = highlight && tags.Contains("Best stats available");
         var best = highlight && pick.Best;
         var place = pick.Placement is { } p ? p.ToString("0.00", CultureInfo.CurrentCulture) : string.Empty;
-        if (!strategy && ((copies == 0 && synergy.Length == 0 && !bestStats && !best && place.Length == 0) || (highlight && !pick.Best && pick.Score < StrongPick)))
+        if (!pin && ((copies == 0 && synergy.Length == 0 && !bestStats && !best && place.Length == 0) || (highlight && !pick.Best && pick.Score < StrongPick)))
         {
             return null;
         }
@@ -152,6 +156,12 @@ public sealed partial class OverlayViewModel
             words.Add(Loc.T("Overlay.Tag.Strategy"));
         }
 
+        if (minionPin)
+        {
+            tip.Add(Loc.T("Overlay.BgPicks.PinnedMinionTip"));
+            words.Add(Loc.T("Overlay.Tag.PinnedMinion"));
+        }
+
         if (best)
         {
             tip.Add(Loc.T("Overlay.BgPicks.BestTip"));
@@ -165,7 +175,7 @@ public sealed partial class OverlayViewModel
 
         return new ShopBadge(ShopSlotLeft(pick.Slot, shopSize, ShopMinionPitch), copies, synergy, bestStats, best, place)
         {
-            Strategy = strategy,
+            Strategy = pin,
             Tip = string.Join('\n', tip),
             Label = string.Join(" · ", words),
         };

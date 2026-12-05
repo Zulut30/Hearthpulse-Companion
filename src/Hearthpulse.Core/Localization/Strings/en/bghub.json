@@ -2,9 +2,9 @@
   "Overlay.BgHub.Title": "Battlegrounds tabs",
   "Overlay.BgHub.Tab.Library": "Library",
   "Overlay.BgHub.Tab.Strategies": "Strategies",
-  "Overlay.BgHub.Tab.Timewarp": "Timewarped cards",
+  "Overlay.BgHub.Tab.Timewarp": "Timewarped",
   "Overlay.BgHub.PickTier": "Choose a tavern tier to see this lobby's minions",
-  "Overlay.BgHub.TierNow": "now",
+  "Overlay.BgHub.TierNow": "yours",
   "Overlay.BgHub.AllTribes": "All",
   "Overlay.BgHub.Ratings": "Leaderboard ratings",
   "Overlay.BgHub.RatingsSource": "From Blizzard's public leaderboard, 8000 and up",
@@ -23,6 +23,6 @@
   "Overlay.BgHub.Change": "MMR",
   "Overlay.BgHub.NoGames": "No games played yet",
   "Settings.Overlay.BgHub": "Battlegrounds tabs at the top",
-  "Settings.Overlay.BgHubTip": "At the top edge on the right: the turn and the tabs Library (this lobby's minions by tavern tier), Strategies and Timewarped cards. A tab opens its panel; clicking it again folds it.",
+  "Settings.Overlay.BgHubTip": "At the top edge on the right: the turn and the tabs Library (this lobby's minions by tavern tier), Strategies and Timewarped. A tab opens its panel; clicking it again folds it.",
   "Main.Live.Panel.BgHub": "Battlegrounds tabs"
 }
