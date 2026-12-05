@@ -56,12 +56,13 @@ The theme already models light on every raised surface:
 
 | Effect | Token or style |
 | --- | --- |
-| Lit top rim on a card | `CardEdge` |
+| Card edge (main window: a plain `Border`-tone hairline, no gold) | `CardEdge` |
+| Lit gold rim on a popup, tooltip, menu or share picture | `PopupEdge` |
 | Raised plate (selected deck tile, a pressed plate) | `EdgeLight` hairline + `SelectedFill` |
 | Soft halo behind a highlighted element | `Glow`, `Accent2Glow`, `BestHalo` (gradients, overlay-safe) |
 | Content backdrop with the theme motif | `ContentFill` |
 
-Use them before anything new. A border that exists only to suggest depth is better as `CardEdge`. Keep real borders on
+Use them before anything new. A main-window card takes the plain `CardEdge` (depth comes from the opaque `CardFill` and the spacing, not a gold rim); a surface that floats over others (popup, tooltip, menu) takes `PopupEdge`. Keep real borders on
 inputs (their edge needs 3:1, `better-accessibility`), separators, table cells and selected states.
 
 The main window has a few `DropShadowEffect`s (`MainLook.xaml`, `MainWindow.xaml`; Avalonia `BoxShadow`); they are the convention there. In the overlay,

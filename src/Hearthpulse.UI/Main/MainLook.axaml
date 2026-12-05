@@ -4,24 +4,6 @@
     <!-- Main-window look on top of the theme: page headers, tiles with depth, empty states. Theme tokens only;
          the WPF twin is Main/MainLook.xaml. -->
 
-    <!-- Page header: the title, then a gold rule under it -->
-    <Style Selector="TextBlock.display.pageTitle">
-        <Setter Property="Margin" Value="0,0,0,8" />
-    </Style>
-    <!-- The page's engraved gold glyph left of its title (V3 icons I1), as large as the title's capitals -->
-    <Style Selector="c|GoldGlyph.pageGlyph">
-        <Setter Property="Width" Value="32" />
-        <Setter Property="Height" Value="32" />
-        <Setter Property="Margin" Value="0,0,12,8" />
-        <Setter Property="VerticalAlignment" Value="Center" />
-    </Style>
-    <Style Selector="c|Wave.pageRule">
-        <Setter Property="Width" Value="168" />
-        <Setter Property="HorizontalAlignment" Value="Left" />
-        <Setter Property="Margin" Value="2,0,0,22" />
-        <Setter Property="IsHitTestVisible" Value="False" />
-    </Style>
-
     <!-- The lighter GhostFill raises stat tiles above ordinary cards; the edge lifts to Outline under the pointer, no gold. -->
     <Style Selector="Border.card.tile">
         <Setter Property="Background" Value="{StaticResource GhostFill}" />

@@ -291,19 +291,8 @@
             <Setter Property="Grid.Row" Value="1" />
             <Setter Property="Margin" Value="0,14,0,0" />
         </Style>
-        <!-- A page's header filter sits top right; narrow, it drops under the title instead of covering it. -->
-        <Style Selector="Grid.pageHead Border.headFilter">
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-            <Setter Property="Margin" Value="0,8,0,0" />
-        </Style>
         <Style Selector="Grid.historyPage">
             <Setter Property="Margin" Value="40,0,40,110" />
-        </Style>
-        <Style Selector="m|MainView.compact Grid.pageHead Border.headFilter">
-            <Setter Property="Grid.Row" Value="1" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Margin" Value="0,0,0,16" />
         </Style>
         <!-- A card's title row with buttons (Home, recent games): the buttons sit right of the title; narrow, under it. -->
         <Style Selector="Grid.cardHead > :is(Control).headActions">

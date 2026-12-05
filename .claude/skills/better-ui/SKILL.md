@@ -60,7 +60,7 @@ its point, an asymmetric MDI glyph moved by one DIP inside its `Scallop`. Recipe
 
 ## Depth from the theme, not new effects
 
-Depth comes from the theme's fills and edges: `CardFill` / `CardEdge` with the lit top, `EdgeLight` on a raised plate,
+Depth comes from the theme's fills and edges: opaque `CardFill` with the plain `CardEdge` on main-window cards, `PopupEdge` (lit gold rim) on popups and menus, `EdgeLight` on a raised plate,
 `Glow` and `BestHalo` gradients behind a highlight. Do not add a `DropShadowEffect`, `BlurEffect` or Avalonia
 `BoxShadow` for depth; on the dark themes it barely shows, and the overlay draws over the game, where bitmap effects
 cost frame time. The few shadows the main window already has (`MainLook.xaml`, `MainWindow.xaml`) are the convention. Recipes are in

@@ -161,8 +161,10 @@ Buttons are rounded rectangles (r8), never stretched ovals; icon buttons stay ci
   on 2026-10-27. Do not put the gem behind the paywall.
 - `Wave` - gold rule: diamond + fading hairline (`Stroke` defaults to `GoldTrim`), 9 px high; `Ornament` draws it
   only when centered (the share pictures).
-- `RatingChart` - rating curve (`Points`), min/max guides, latest value tag.
-- `StatsLineChart` - line of `IChartValue` points with a hover card (`HoverTemplate`, `HoverIndex`); `Sparkline` (You vs
+- `RatingChart` - rating curve (`Points`), solid grid lines on round values (1/2/5 x 10^n, 3-5 lines, `ChartGeometry.GridValues`), latest value tag.
+- `StatsLineChart` - line of `IChartValue` points with a hover card (`HoverTemplate`, `HoverIndex`); `Axis` picks the
+  value axis: `Number` (MMR: grid on round values) or `Percent` (deck win rate: the same, at least 10 points wide inside
+  0..100), unset keeps the dashed min/max guides (the Standard rank chart); `Sparkline` (You vs
   a dashed comparison), `MiniBars` (shares with comparison ticks, marker, 1..N labels). Used by the My Stats views in
   `Main/Stats/` (`BattlegroundsStatsView`, `ConstructedStatsView`, `ArenaStatsView` + `StatsResources`) of both UIs.
 - `ResultBars` - wins/losses stacked per group with "W–L" and labels (deck page "Results by length",
