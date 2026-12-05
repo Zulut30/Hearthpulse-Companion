@@ -60,7 +60,7 @@ goes with them. `Faint` is below AA: separators, glyphs, an empty box's placehol
 Both engines (WPF and Avalonia `ThemeEngine`) map the theme file's colours through `ThemePalette.Map`: gold-range hues become the preset's accent,
 patina teal becomes its second accent, wood and parchment follow its surface. A colour that carries meaning (win,
 loss, tier, rarity, mana, pool stat, Battlegrounds keyword, neutral info) lives under a key starting with `Positive`,
-`Negative`, `Info`, `Rarity`, `Tier`, `ManaGem`, `PoolStat` or `Keyword`, which the engine skips. A new meaning colour outside those prefixes turns
+`Negative`, `Info`, `Rarity`, `Tier`, `ManaGem`, `PoolStat`, `Keyword` or `Tribe`, which the engine skips. A new meaning colour outside those prefixes turns
 purple under Arcane. The WPF engine checks the key line by line, so a `GradientStop` (no `x:Key` of its own) inside a
 meaning gradient is recoloured unless it references a prefixed colour key. See
 [palette-and-tokens.md](palette-and-tokens.md#what-the-engine-recolours).

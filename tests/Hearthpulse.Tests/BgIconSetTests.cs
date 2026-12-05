@@ -24,15 +24,19 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// The Battlegrounds icons (task TASK-2026-12-02, AC15): every tribe but ALL, MIXED, every keyword the tracker reads plus
-/// Mega-Windfury, and tavern tiers 1 to 7 have a vector shape, a name in both languages and a theme colour; an unknown key
-/// has none. The game's tribe pictures and tier shield (TASK-2026-12-03 P1) are in both UIs. The Avalonia controls build
-/// every icon (the WPF ones: Presentation.Tests BgIconTests), and the Avalonia theme engine leaves the keyword colours
+/// Mega-Windfury, and tavern tiers 1 to 7 have a shape, a name in both languages and a theme colour; an unknown key has
+/// none. Tribes are emblems of one construction (TASK-2026-12-05 P1, AC1-AC5): a HearthstoneJSON card-portrait crop for every tribe,
+/// Aberration included, on one centre with the rim, the cross and the symbol. The Avalonia controls build and draw every
+/// icon (the WPF ones: Presentation.Tests BgIconTests), and the Avalonia theme engine leaves the keyword and tribe colours
 /// alone in every preset.
 /// </summary>
 [Collection(nameof(GlobalLanguage))]
 public sealed class BgIconSetTests
 {
     private static readonly int[] Sizes = [12, 16, 24, 32];
+
+    /// <summary>Every size a tribe's emblem is drawn at (design section 1), 26 between and 40 the top.</summary>
+    private static readonly double[] EmblemSizes = [14, 16, 20, 24, 26, 28, 32, 40];
 
     public static TheoryData<string> Languages() => new(Loc.English, Loc.Russian);
 
@@ -55,17 +59,15 @@ public sealed class BgIconSetTests
 
     [Theory]
     [MemberData(nameof(Languages))]
-    public void Every_icon_has_one_vector_shape_a_theme_brush_and_a_name(string language)
+    public void Every_icon_has_a_shape_a_theme_brush_and_a_name(string language)
     {
         Loc.Instance.SetLanguage(language);
         try
         {
-            foreach (var (kind, key, shape) in BgIconSet.Tribes.Select(k => ("tribe", k, BgIconSet.Tribe(k)))
-                         .Concat(BgIconSet.Keywords.Select(k => ("keyword", k, BgIconSet.Keyword(k)))))
+            foreach (var (kind, key, brush) in BgIconSet.Tribes.Select(k => ("tribe", k, BgIconSet.Tribe(k)?.DiscKey))
+                         .Concat(BgIconSet.Keywords.Select(k => ("keyword", k, BgIconSet.Keyword(k)?.BrushKey))))
             {
-                Assert.NotNull(shape);
-                Assert.True((shape.PathData is null) != (shape.MdiGlyph is null), $"{key}: exactly one of a path and a glyph");
-                Assert.False(string.IsNullOrEmpty(shape.BrushKey), key);
+                Assert.False(string.IsNullOrEmpty(brush), key);
                 var name = BgIconSet.Name(kind, key);
                 Assert.False(string.IsNullOrWhiteSpace(name), $"{kind} {key} has no name in {language}");
                 Assert.NotEqual(key, name);
@@ -86,38 +88,47 @@ public sealed class BgIconSetTests
         }
     }
 
+    /// <summary>
+    /// AC2 (instead of the old "Aberration keeps its vector"): every tribe the tracker knows has an emblem picture; its
+    /// game-icons.net silhouette on the tribe's own colour stays the fallback symbol (credited in the notices, review m3).
+    /// MIXED and ALL draw the all-inclusive symbol on the neutral disc.
+    /// </summary>
     [Fact]
-    public void Tribes_are_game_icons_glyphs_and_keywords_stay_in_their_24_unit_box()
+    public void Every_tribe_has_an_emblem_and_keywords_stay_in_their_24_unit_box()
     {
         foreach (var tribe in BgIconSet.Tribes.Where(t => t != BgIconSet.Mixed))
         {
             var shape = BgIconSet.Tribe(tribe)!;
-            Assert.Equal(BgIconSet.Gold, shape.BrushKey);
-            // A GameIconData glyph (credited in the notices): game-icons.net's 512 x 512 box.
-            Assert.Contains(typeof(GameIconData).GetFields(BindingFlags.Public | BindingFlags.Static), f => Equals(f.GetValue(null), shape.PathData));
+            Assert.Equal(("tribe-" + tribe.ToLowerInvariant(), "Tribe" + tribe[0] + tribe[1..].ToLowerInvariant()), (shape.Picture, shape.DiscKey));
+            Assert.Contains(typeof(GameIconData).GetFields(BindingFlags.Public | BindingFlags.Static), f => Equals(f.GetValue(null), shape.Symbol));
         }
 
-        // Told apart by shape: no two tribes, no two keywords draw the same thing.
-        Assert.Equal(BgIconSet.Tribes.Count, BgIconSet.Tribes.Select(t => BgIconSet.Tribe(t)!.PathData ?? BgIconSet.Tribe(t)!.MdiGlyph).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(new TribeEmblemShape(null, BgIconSet.MixedSymbol, "TribeNeutral"), BgIconSet.Tribe(BgIconSet.Mixed));
+        Assert.NotNull(BgIconSet.Tribe("ABERRATION")!.Picture);
+
+        // Told apart: no two tribes show the same picture or symbol, no two keywords draw the same thing.
+        Assert.Equal(BgIconSet.Tribes.Count, BgIconSet.Tribes.Select(t => BgIconSet.Tribe(t)!.Picture ?? BgIconSet.Tribe(t)!.Symbol).Distinct(StringComparer.Ordinal).Count());
         Assert.Equal(BgIconSet.Keywords.Count, BgIconSet.Keywords.Select(k => BgIconSet.Keyword(k)!.PathData).Distinct(StringComparer.Ordinal).Count());
         foreach (var keyword in BgIconSet.Keywords)
         {
-            var numbers = Regex.Matches(BgIconSet.Keyword(keyword)!.PathData!, "-?[0-9.]+").Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture));
+            var numbers = Regex.Matches(BgIconSet.Keyword(keyword)!.PathData, "-?[0-9.]+").Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture));
             Assert.All(numbers, n => Assert.InRange(n, 0, 24));
             Assert.StartsWith("Keyword", BgIconSet.Keyword(keyword)!.BrushKey, StringComparison.Ordinal);
         }
     }
 
     /// <summary>
-    /// TASK-2026-12-03 P1: every tribe of the game has its picture, the same file in both UIs, a disc of 96 px (two pixels
-    /// a unit for a 28-unit medallion at scale 1.6); Aberration, MIXED and ALL keep their vectors. The tier shield's aspect
-    /// is the one the views lay it out with. The WPF app embeds the folder, and each picture is credited in the notices.
+    /// AC2: every tribe of the game, Aberration included, has its emblem, the same file in both UIs: 128 px RGBA, the disc
+    /// the whole square (centred by fetch_tribe_emblems.py), transparent outside it. MIXED and ALL are the only vectors.
+    /// The tier shield's aspect is the one the views lay it out with. The WPF app embeds the folder, and each picture is
+    /// credited in the notices.
     /// </summary>
     [Fact]
-    public void Tribes_have_the_games_pictures_and_the_tier_its_shield_in_both_uis()
+    public void Every_tribe_has_its_emblem_picture_and_the_tier_its_shield_in_both_uis()
     {
         var pictured = BgIconSet.Tribes.Where(t => BgIconSet.Tribe(t)!.Picture is not null).ToList();
-        Assert.Equal(["BEAST", "DEMON", "DRAGON", "ELEMENTAL", "MECHANICAL", "MURLOC", "NAGA", "PIRATE", "QUILBOAR", "UNDEAD"], pictured.Order(StringComparer.Ordinal));
+        Assert.Equal(Races.ById.Values.Where(r => r != "ALL").Order(StringComparer.Ordinal), pictured.Order(StringComparer.Ordinal));
+        Assert.Contains("ABERRATION", pictured);
         var notices = File.ReadAllText(System.IO.Path.Combine(RepoFiles.Root, "THIRD-PARTY-NOTICES.txt"));
         foreach (var picture in pictured.Select(t => BgIconSet.Tribe(t)!.Picture!).Append(BgIconSet.TierPicture))
         {
@@ -132,13 +143,17 @@ public sealed class BgIconSetTests
             }
             else
             {
-                Assert.Equal((96, 96), (width, height));
+                Assert.Equal((128, 128), (width, height));
+                var alpha = PngAlpha(wpf);
+                byte Alpha(int x, int y) => alpha[(y * 128) + x];
+                Assert.Equal((0, 0, 0, 0), (Alpha(0, 0), Alpha(127, 0), Alpha(0, 127), Alpha(127, 127)));
+                Assert.Equal((255, 255, 255, 255, 255), (Alpha(64, 64), Alpha(64, 2), Alpha(64, 125), Alpha(2, 64), Alpha(125, 64)));
             }
 
             Assert.Contains(picture + ".png", notices, StringComparison.Ordinal);
         }
 
-        Assert.All(new[] { "ABERRATION", BgIconSet.Mixed, "ALL" }, t => Assert.Null(BgIconSet.Tribe(t)!.Picture));
+        Assert.All(new[] { BgIconSet.Mixed, "ALL" }, t => Assert.Null(BgIconSet.Tribe(t)!.Picture));
         Assert.Contains("Assets\\BgIcons\\*.png", File.ReadAllText(System.IO.Path.Combine(RepoFiles.Root, "src/Hearthpulse.App/Hearthpulse.App.csproj")), StringComparison.Ordinal);
     }
 
@@ -177,24 +192,12 @@ public sealed class BgIconSetTests
                     var icon = Laid(new BgIcon { Tribe = tribe, Size = size });
                     Assert.Equal(new Size(size, size), icon.DesiredSize);
                     Assert.Equal(BgIconSet.Name("tribe", tribe), AutomationProperties.GetName(icon));
-                    var shape = BgIconSet.Tribe(tribe)!;
-                    if (shape.Picture is not null)
-                    {
-                        Assert.Same(BgIcons.Picture(shape.Picture), Assert.IsType<TribePicture>(icon.Child).Source);
-                    }
-                    else if (shape.PathData is not null)
-                    {
-                        Assert.NotNull(Assert.IsType<GoldGlyph>(icon.Child).Glyph);
-                    }
-                    else
-                    {
-                        Assert.Same(ThemeBrushes.Get("Muted"), Assert.IsType<TextBlock>(icon.Child).Foreground);
-                    }
+                    // AC4: a tribe's icon is the emblem itself, the medallion of the same size; Muted is its "not in the lobby".
+                    var emblem = Assert.IsType<TribeMedallion>(icon.Child);
+                    Assert.Equal((tribe, (double)size, false, false), (emblem.Tribe, emblem.Size, emblem.Missing, emblem.Guessed));
 
                     var muted = Laid(new BgIcon { Tribe = tribe, Size = size, Muted = true });
-                    var struck = Assert.IsType<Grid>(muted.Child);
-                    Assert.Equal(BgIconSet.MutedOpacity, struck.Children[0].Opacity);
-                    Assert.Same(ThemeBrushes.Get("Muted"), Assert.IsType<Line>(struck.Children[1]).Stroke);
+                    Assert.True(Assert.IsType<TribeMedallion>(muted.Child).Missing);
                     Assert.Equal(new Size(size, size), muted.DesiredSize);
                 }
 
@@ -247,30 +250,14 @@ public sealed class BgIconSetTests
         Application.Current!.Styles.Add(theme);
         try
         {
-            // A picture is drawn by the plate itself, with its rim around one centre, so layout rounding cannot shift it off
-            // the rim; a glyph (Aberration) is the child, with its margin.
-            foreach (var (tribe, size, inner) in new[] { ("DRAGON", 24.0, 16.0), ("DRAGON", 28.0, 18.0), ("ABERRATION", 24.0, 16.0), ("ABERRATION", 28.0, 18.0) })
+            foreach (var tribe in BgIconSet.Tribes)
             {
-                var medallion = Laid(new TribeMedallion { Tribe = tribe, Size = size });
-                Assert.Equal(new Size(size, size), medallion.DesiredSize);
-                var icon = Assert.IsType<Panel>(medallion.Child).Children.OfType<BgIcon>().Single();
-                var pictured = BgIconSet.Tribe(tribe)!.Picture;
-                Assert.Equal(pictured is null ? tribe : null, icon.Tribe);
-                Assert.Same(pictured is null ? null : BgIcons.Picture(pictured), medallion.Picture);
-                Assert.Equal(inner, icon.Size);
-                Assert.Equal(1, icon.Opacity);
-                Assert.All(Assert.IsType<Panel>(medallion.Child).Children.OfType<Path>(), p => Assert.False(p.IsVisible));
+                var medallion = Laid(new TribeMedallion { Tribe = tribe, Size = 28 });
+                Assert.Equal(new Size(28, 28), medallion.DesiredSize);
                 Assert.Equal(BgIconSet.Name("tribe", tribe), AutomationProperties.GetName(medallion));
             }
 
-            // Not in the lobby (task 2026-12-04): the picture faded under a red cross on a dark stroke, no slash.
             var missing = Laid(new TribeMedallion { Tribe = "DRAGON", Missing = true });
-            var plate = Assert.IsType<Panel>(missing.Child);
-            var faded = Assert.IsType<Panel>(Laid(new TribeMedallion { Tribe = "ABERRATION", Missing = true }).Child).Children.OfType<BgIcon>().Single();
-            Assert.Equal((BgIconSet.AbsentOpacity, false), (faded.Opacity, faded.Muted));
-            var cross = plate.Children.OfType<Path>().ToList();
-            Assert.All(cross, p => Assert.True(p.IsVisible));
-            Assert.Equal([ThemeBrushes.Get("Bg"), ThemeBrushes.Get("Negative")], cross.Select(p => p.Stroke));
             Assert.Equal(Loc.F("Overlay.BgIcon.Missing", BgIconSet.Name("tribe", "DRAGON")), AutomationProperties.GetName(missing));
             var guessed = Laid(new TribeMedallion { Tribe = "DRAGON", Guessed = true });
             Assert.Equal(Loc.F("Overlay.BgIcon.Guessed", BgIconSet.Name("tribe", "DRAGON")), AutomationProperties.GetName(guessed));
@@ -303,6 +290,120 @@ public sealed class BgIconSetTests
             Dispatcher.UIThread.RunJobs();
         }
     });
+
+    /// <summary>
+    /// AC1, AC3 (design section 1): every emblem, at every size it is drawn at and in a cell wider and taller than itself,
+    /// draws plate, face and rim around the centre of its box (0.5 at most off), the rim as thick as its size asks, the
+    /// picture cut to the disc, a symbol's bounds within 3 % of the diameter of the centre; not in the lobby the emblem
+    /// fades under the red cross on a dark stroke crossing at the same centre; guessed, the rim is dashed. The emblem a
+    /// tribe's BgIcon shows is the same drawing (AC4).
+    /// </summary>
+    [Fact]
+    public void Avalonia_emblems_are_drawn_around_the_centre_at_every_size() => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = new StyleInclude(new Uri("avares://Hearthpulse.UI/")) { Source = new Uri("avares://Hearthpulse.UI/Themes/Theme.axaml") };
+        Application.Current!.Styles.Add(theme);
+        try
+        {
+            foreach (var size in EmblemSizes)
+            {
+                var metrics = BgIconSet.Emblem(size);
+                Assert.Equal(size < 24 ? 1 : size < 40 ? 1.5 : 2, metrics.Rim);
+                foreach (var tribe in BgIconSet.Tribes.Append("ALL"))
+                {
+                    var shape = BgIconSet.Tribe(tribe)!;
+                    foreach (var box in new[] { new Size(size, size), new Size(size + 7, size + 3) })
+                    {
+                        var centre = new Point(box.Width / 2, box.Height / 2);
+                        var marks = Drawn(new TribeMedallion { Tribe = tribe, Size = size }, box);
+                        // QA Q1: the tribe's BgIcon draws the same emblem at the same place in its own box.
+                        var icon = new BgIcon { Tribe = tribe, Size = size };
+                        var inIcon = Drawn(icon, box, own => ((BgIcon)own).Child!);
+                        var offset = icon.Child!.Bounds.Position;
+                        Assert.Equal(marks.Select(m => (m.Kind, m.Bounds)), inIcon.Select(m => (m.Kind, m.Bounds.Translate(new Vector(offset.X, offset.Y)))));
+                        var disc = marks.Single(m => m.Kind == "ellipse" && m.Pen is null);
+                        var rim = marks.Single(m => m.Kind == "ellipse" && m.Pen is not null);
+                        Assert.Same(ThemeBrushes.Get(shape.Picture is null ? shape.DiscKey : BgIconSet.PlateKey), disc.Fill);
+                        Assert.Same(ThemeBrushes.Get(BgIconSet.RimKey), rim.Pen!.Brush);
+                        Assert.Equal(metrics.Rim, rim.Pen.Thickness);
+                        Assert.False(Dashed(rim.Pen));
+                        foreach (var round in new[] { disc, rim })
+                        {
+                            Near(centre, round.Bounds.Center, 0.5, $"{tribe} {size} {box}");
+                            Assert.Equal(size - metrics.Rim, round.Bounds.Width, 6);
+                        }
+
+                        if (shape.Picture is not null)
+                        {
+                            var face = marks.Single(m => m.Kind == "picture");
+                            var brush = Assert.IsType<ImageBrush>(face.Fill);
+                            Assert.Same(BgIcons.Picture(shape.Picture), brush.Source);
+                            Assert.Equal(Stretch.Fill, brush.Stretch);
+                            Near(centre, face.Bounds.Center, 0.5, $"{tribe} {size} picture");
+                            Assert.Equal(disc.Bounds, face.Bounds);
+                            Assert.DoesNotContain(marks, m => m.Kind == "symbol");
+                        }
+                        else
+                        {
+                            var symbol = marks.Single(m => m.Kind == "symbol");
+                            Assert.Same(ThemeBrushes.Get(BgIconSet.SymbolKey), symbol.Fill);
+                            Near(centre, symbol.Bounds.Center, 0.03 * size, $"{tribe} {size} symbol");
+                            Assert.Equal(metrics.SymbolSide, Math.Max(symbol.Bounds.Width, symbol.Bounds.Height), 3);
+                            Assert.DoesNotContain(marks, m => m.Kind == "picture");
+                        }
+
+                        Assert.DoesNotContain(marks, m => m.Kind == "line");
+                        Assert.All(marks, m => Assert.Equal(1, m.Opacity));
+
+                        // Not in the lobby: the same emblem at AbsentOpacity, the cross over it at full strength.
+                        var absent = Drawn(new TribeMedallion { Tribe = tribe, Size = size, Missing = true }, box);
+                        Assert.All(absent.Where(m => m.Kind != "line"), m => Assert.Equal(BgIconSet.AbsentOpacity, m.Opacity));
+                        var cross = absent.Where(m => m.Kind == "line").ToList();
+                        Assert.Equal([ThemeBrushes.Get("Bg"), ThemeBrushes.Get("Bg"), ThemeBrushes.Get("Negative"), ThemeBrushes.Get("Negative")], cross.Select(m => m.Pen!.Brush));
+                        Assert.Equal(BgIconSet.AbsentCrossStroke(size) + 2, cross[0].Pen!.Thickness);
+                        Assert.Equal(BgIconSet.AbsentCrossStroke(size), cross[3].Pen!.Thickness);
+                        foreach (var line in cross)
+                        {
+                            Assert.Equal(1, line.Opacity);
+                            Near(centre, new Point((line.Start.X + line.End.X) / 2, (line.Start.Y + line.End.Y) / 2), 0.5, $"{tribe} {size} cross");
+                            Assert.Equal(BgIconSet.AbsentCrossReach(size), Math.Abs(line.End.X - centre.X), 6);
+                            Assert.Equal(BgIconSet.AbsentCrossReach(size), Math.Abs(line.End.Y - centre.Y), 6);
+                        }
+
+                        var dashed = Drawn(new TribeMedallion { Tribe = tribe, Size = size, Guessed = true }, box).Single(m => m.Kind == "ellipse" && m.Pen is not null);
+                        Assert.Equal(new[] { 2.0, 2.0 }, dashed.Pen!.DashStyle!.Dashes!);
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Application.Current.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>
+    /// AC1 for the symbols: each one (a tribe's fallback silhouette, all-inclusive) is fitted by its own bounds, not by its
+    /// box, so its middle lands on the centre and its larger side on <see cref="BgIconSet.SymbolShare"/> of the disc.
+    /// </summary>
+    [Fact]
+    public void Every_symbol_is_fitted_by_its_bounds()
+    {
+        foreach (var symbol in BgIconSet.Tribes.Select(t => BgIconSet.Tribe(t)!.Symbol))
+        {
+            var bounds = BgIcons.Parse(symbol).Bounds;
+            foreach (var size in EmblemSizes)
+            {
+                var side = BgIconSet.Emblem(size).SymbolSide;
+                Assert.Equal(2 * BgIconSet.Emblem(size).Radius * BgIconSet.SymbolShare, side, 6);
+                var (scale, x, y) = BgIconSet.PlaceSymbol(bounds.X, bounds.Y, bounds.Width, bounds.Height, side, size / 2, size / 2);
+                var placed = bounds.TransformToAABB(new Matrix(scale, 0, 0, scale, x, y));
+                Near(new Point(size / 2, size / 2), placed.Center, 1e-6, symbol[..12]);
+                Assert.Equal(side, Math.Max(placed.Width, placed.Height), 6);
+            }
+        }
+    }
 
     /// <summary>
     /// Review U0 m3-m4, QA U0 Q3-Q4: the words follow a language switch while the icon is in a window and stop once it
@@ -366,7 +467,10 @@ public sealed class BgIconSetTests
         }
     });
 
-    /// <summary>The keyword colours are the game's: no preset of the Avalonia theme engine moves them, nor the triple glow.</summary>
+    /// <summary>
+    /// The keyword colours are the game's and a tribe's emblem means the tribe (AC5): no preset of the Avalonia theme engine
+    /// moves them, nor the triple glow.
+    /// </summary>
     [Fact]
     public void Avalonia_theme_engine_leaves_the_keyword_and_triple_colours_in_every_preset() => LocBindingTests.Headless.Run(() =>
     {
@@ -376,9 +480,11 @@ public sealed class BgIconSetTests
         try
         {
             var resources = ((Styles)theme.Loaded).Resources;
-            var keys = resources.Keys.OfType<string>().Where(k => k.StartsWith("Keyword", StringComparison.Ordinal) || k.StartsWith("TierTriple", StringComparison.Ordinal)).ToList();
+            var keys = resources.Keys.OfType<string>().Where(k => k.StartsWith("Keyword", StringComparison.Ordinal) || k.StartsWith("TierTriple", StringComparison.Ordinal)
+                || k.StartsWith("Tribe", StringComparison.Ordinal)).ToList();
             Assert.Contains("KeywordShield", keys);
             Assert.Contains("TierTripleGlow", keys);
+            Assert.Superset(new HashSet<string>(["TribePlate", "TribeRim", "TribeSymbol", "TribeNeutral", "TribeAberration", "TribeUndead"]), keys.ToHashSet());
             var before = keys.ToDictionary(k => k, k => Colours(resources[k]));
             foreach (var preset in ThemePalette.Presets)
             {
@@ -399,6 +505,43 @@ public sealed class BgIconSetTests
         }
     });
 
+    /// <summary>
+    /// AC5: the emblem's colours are the same tokens in every theme, the symbol reads at 3:1 and more on every disc (MIXED's
+    /// and each tribe's fallback colour),
+    /// and the rim at 3:1 and more on the overlay panel and Surface2 of every preset (they follow the theme, the rim does not).
+    /// </summary>
+    [Fact]
+    public void Avalonia_emblem_colours_keep_their_contrast_in_every_preset() => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = new StyleInclude(new Uri("avares://Hearthpulse.UI/")) { Source = new Uri("avares://Hearthpulse.UI/Themes/Theme.axaml") };
+        Application.Current!.Styles.Add(theme);
+        try
+        {
+            var resources = ((Styles)theme.Loaded).Resources;
+            Color Solid(string key) => Assert.IsAssignableFrom<ISolidColorBrush>(resources[key]).Color;
+            foreach (var disc in BgIconSet.Tribes.Select(t => BgIconSet.Tribe(t)!.DiscKey).Distinct())
+            {
+                Assert.True(Contrast(Solid("TribeSymbol"), Solid(disc)) >= 3, $"TribeSymbol on {disc}");
+            }
+
+            foreach (var preset in ThemePalette.Presets)
+            {
+                ThemeEngine.Apply(resources, preset);
+                foreach (var surface in new[] { "OverlayPanel", "Surface2" })
+                {
+                    var ratio = Contrast(Solid("TribeRim"), Solid(surface));
+                    Assert.True(ratio >= 3, $"TribeRim on {surface} in {preset.Name}: {ratio:0.00}");
+                }
+            }
+        }
+        finally
+        {
+            ThemeEngine.Apply(((Styles)theme.Loaded).Resources, ThemePalette.Presets[0]);
+            Application.Current.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
     [Fact]
     public void Avalonia_overlay_panels_carry_the_tier_shield_geometry() => LocBindingTests.Headless.Run(() =>
     {
@@ -407,11 +550,135 @@ public sealed class BgIconSetTests
         Assert.Equal(BgIcons.Parse(BgIconSet.ShieldPath).Bounds, Assert.IsAssignableFrom<Geometry>(shield).Bounds);
     });
 
+    private sealed record Mark(string Kind, Rect Bounds, IBrush? Fill, IPen? Pen, double Opacity, Point Start, Point End);
+
+    private static bool Dashed(IPen pen) => pen.DashStyle?.Dashes is { Count: > 0 };
+
+    /// <summary>What <paramref name="control"/> draws laid out in <paramref name="box"/>, flattened into its box's units.</summary>
+    private static List<Mark> Drawn(Control control, Size box, Func<Control, Control>? part = null)
+    {
+        control.Measure(box);
+        control.Arrange(new Rect(box));
+        var group = new DrawingGroup();
+        using (var context = group.Open())
+        {
+            (part?.Invoke(control) ?? control).Render(context);
+        }
+
+        var marks = new List<Mark>();
+        Walk(group, Matrix.Identity, 1, marks);
+        return marks;
+    }
+
+    private static void Walk(DrawingGroup group, Matrix outer, double opacity, List<Mark> marks)
+    {
+        var matrix = (group.Transform?.Value ?? Matrix.Identity) * outer;
+        opacity *= group.Opacity;
+        foreach (var drawing in group.Children)
+        {
+            switch (drawing)
+            {
+                case DrawingGroup nested:
+                    Walk(nested, matrix, opacity, marks);
+                    break;
+                case GeometryDrawing { Geometry: { } geometry } shaped:
+                    // A recorded ellipse or line is an opaque platform geometry: the part is told by its brush, a line's
+                    // ends by its bounds (the cross's strokes run corner to corner).
+                    var bounds = geometry.Bounds.TransformToAABB(matrix);
+                    marks.Add(new(Kind(shaped.Brush, shaped.Pen), bounds, shaped.Brush, shaped.Pen, opacity, bounds.TopLeft, bounds.BottomRight));
+                    break;
+            }
+        }
+    }
+
+    private static string Kind(IBrush? fill, IPen? pen) =>
+        fill is ImageBrush ? "picture"
+        : ReferenceEquals(fill, ThemeBrushes.Get(BgIconSet.SymbolKey)) ? "symbol"
+        : pen is not null && !ReferenceEquals(pen.Brush, ThemeBrushes.Get(BgIconSet.RimKey)) ? "line"
+        : "ellipse";
+
+    private static void Near(Point expected, Point actual, double tolerance, string what) =>
+        Assert.True(Math.Abs(expected.X - actual.X) <= tolerance && Math.Abs(expected.Y - actual.Y) <= tolerance, $"{what}: {actual}, expected {expected} ±{tolerance}");
+
+    /// <summary>The alpha of every pixel of an 8-bit RGBA PNG without interlace, row by row (PNG spec, filters 0 to 4).</summary>
+    private static byte[] PngAlpha(byte[] png)
+    {
+        var width = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16));
+        var height = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20));
+        Assert.Equal((8, 6, 0), (png[24], png[25], png[28]));
+        using var data = new MemoryStream();
+        for (var at = 8; at < png.Length;)
+        {
+            var length = System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(at));
+            if (png.AsSpan(at + 4, 4).SequenceEqual("IDAT"u8))
+            {
+                data.Write(png, at + 8, length);
+            }
+
+            at += length + 12;
+        }
+
+        data.Position = 0;
+        using var inflate = new System.IO.Compression.ZLibStream(data, System.IO.Compression.CompressionMode.Decompress);
+        using var raw = new MemoryStream();
+        inflate.CopyTo(raw);
+        var bytes = raw.ToArray();
+        const int Bpp = 4;
+        var stride = width * Bpp;
+        var previous = new byte[stride];
+        var alpha = new byte[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            var filter = bytes[y * (stride + 1)];
+            var row = bytes.AsSpan((y * (stride + 1)) + 1, stride).ToArray();
+            for (var i = 0; i < stride; i++)
+            {
+                int a = i >= Bpp ? row[i - Bpp] : 0, b = previous[i], c = i >= Bpp ? previous[i - Bpp] : 0;
+                int p = a + b - c, pa = Math.Abs(p - a), pb = Math.Abs(p - b), pc = Math.Abs(p - c);
+                row[i] += (byte)(filter switch
+                {
+                    1 => a,
+                    2 => b,
+                    3 => (a + b) / 2,
+                    4 => pa <= pb && pa <= pc ? a : pb <= pc ? b : c,
+                    _ => 0,
+                });
+            }
+
+            for (var x = 0; x < width; x++)
+            {
+                alpha[(y * width) + x] = row[(x * Bpp) + 3];
+            }
+
+            previous = row;
+        }
+
+        return alpha;
+    }
+
     private static T Laid<T>(T control) where T : Control
     {
         control.Measure(Size.Infinity);
         control.Arrange(new Rect(control.DesiredSize));
         return control;
+    }
+
+    /// <summary>The WCAG contrast of two colours; a translucent one counts as laid over white, the game at its lightest.</summary>
+    private static double Contrast(Color a, Color b)
+    {
+        static double Luminance(Color c)
+        {
+            static double Channel(byte v, byte alpha)
+            {
+                var x = ((v * alpha) + (255 * (255 - alpha))) / 255.0 / 255.0;
+                return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+            }
+
+            return (0.2126 * Channel(c.R, c.A)) + (0.7152 * Channel(c.G, c.A)) + (0.0722 * Channel(c.B, c.A));
+        }
+
+        double la = Luminance(a), lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
     }
 
     private static string Colours(object? value) => value switch

@@ -14,14 +14,16 @@ Montserrat (font)
   Licence: OFL-1.1
   https://github.com/JulietaUla/Montserrat
 
-game-icons.net icons (the navigation and page-title glyphs, the Battlegrounds tribe icons)
+game-icons.net icons (the navigation and page-title glyphs; the Battlegrounds tribe silhouettes, kept as the fallback
+symbols of the tribe emblems)
   "house", "trophy-cup", "present" and "pirate-hat" by Delapouite; "beer-stein", "poker-hand",
   "vine-leaf", "crossed-swords", "fist", "hourglass", "open-book", "cog", "wolf-head", "imp",
   "dragon-head", "small-fire", "robot-golem", "angler-fish", "sea-serpent", "boar-tusks",
   "skull-crack" and "eyeball" by Lorc
   Licence: CC-BY-3.0 (https://creativecommons.org/licenses/by/3.0/)
   https://game-icons.net (https://game-icons.net/1x1/<author>/<name>.html)
-  Changed: drawn in engraved gold (outline, bevel, gloss) instead of white on black.
+  Changed: the navigation and page-title glyphs are drawn in engraved gold (outline, bevel, gloss) instead of white on
+  black; a tribe silhouette would be drawn in parchment on the tribe's disc.
 
 Inter (font, Avalonia version)
   Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
@@ -159,19 +161,25 @@ Used by the owner's decision of 2026-12-03 against legal finding LEGAL-2026-12-0
 gems and tier shields by TASK-2026-12-04-bg-overlay-hsreplay-layout. The token's numbers use Montserrat (below), not the
 game's licensed font.
 
-Battlegrounds tribe and tavern tier pictures (Assets/BgIcons), the tribe icons and tier shields of the Battlegrounds
-overlay, are cut by tools/bgicons/cut_bg_icons.py from these files, (c) Blizzard Entertainment, via hearthstone.wiki.gg,
-downloaded 2026-12-03 (the tribe tiles again on 2026-12-04, recut centred on their subjects):
-  tribe-beast.png       https://hearthstone.wiki.gg/wiki/File:Beast_static.png
-  tribe-demon.png       https://hearthstone.wiki.gg/wiki/File:Demon_static.png
-  tribe-dragon.png      https://hearthstone.wiki.gg/wiki/File:Dragon_static.png
-  tribe-elemental.png   https://hearthstone.wiki.gg/wiki/File:Elemental_static.png
-  tribe-mechanical.png  https://hearthstone.wiki.gg/wiki/File:Mech_static.png
-  tribe-murloc.png      https://hearthstone.wiki.gg/wiki/File:Murloc_static.png
-  tribe-naga.png        https://hearthstone.wiki.gg/wiki/File:Naga_static.png
-  tribe-pirate.png      https://hearthstone.wiki.gg/wiki/File:Pirate_static.png
-  tribe-quilboar.png    https://hearthstone.wiki.gg/wiki/File:Quilboar_static.png
-  tribe-undead.png      https://hearthstone.wiki.gg/wiki/File:Undead_static.png
+Battlegrounds tribe and tavern tier pictures (Assets/BgIcons), the tribe emblems and tier shields of the Battlegrounds
+overlay. The tribe emblems are round crops of card portraits, (c) Blizzard Entertainment, via HearthstoneJSON
+(https://art.hearthstonejson.com/v1/256x/<card id>.jpg), cut on 2026-12-05 by tools/bgicons/fetch_tribe_emblems.py
+(each portrait pinned by its SHA-256 there):
+  tribe-aberration.png  BG36_101
+  tribe-beast.png       BGS_018
+  tribe-demon.png       BGS_004
+  tribe-dragon.png      BGS_019
+  tribe-elemental.png   BGS_116
+  tribe-mechanical.png  BG26_147
+  tribe-murloc.png      EX1_506
+  tribe-naga.png        BG23_000
+  tribe-pirate.png      BG26_814
+  tribe-quilboar.png    BG36_333
+  tribe-undead.png      BG25_022
+Used by the owner's decision of 2026-12-05 (task TASK-2026-12-05-bg-overlay-polish-2), which extends the decision of
+2026-12-03 on Blizzard artwork (above, LEGAL-2026-12-02 2a) to the tribe emblems.
+The tier shield is cut by tools/bgicons/cut_bg_icons.py from these files, (c) Blizzard Entertainment, via
+hearthstone.wiki.gg, downloaded 2026-12-03:
   tier-shield.png       the tier shield of these Battlegrounds card renders:
                         https://hearthstone.wiki.gg/wiki/File:BG20_100_Battlegrounds.png
                         https://hearthstone.wiki.gg/wiki/File:BG21_015_Battlegrounds.png
@@ -179,7 +187,7 @@ downloaded 2026-12-03 (the tribe tiles again on 2026-12-04, recut centred on the
                         https://hearthstone.wiki.gg/wiki/File:BG24_018_Battlegrounds.png
                         https://hearthstone.wiki.gg/wiki/File:BG21_004_Battlegrounds.png
 Used by the owner's decision of 2026-12-03 (task TASK-2026-12-03-bg-hub-icons-reconnect: the decision on the keyword
-effects, taken for the tribe and tier icons too).
+effects, taken for the tier icon too).
 
 ==============================================================================
 MIT License - Avalonia

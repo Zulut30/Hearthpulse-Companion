@@ -12,12 +12,14 @@ namespace Hearthpulse.Desktop;
 
 /// <summary>
 /// <c>overlay-bg-icons</c> (render group <c>bgicons</c>): every Battlegrounds icon (<see cref="BgIconSet"/>) on the overlay's
-/// solid card at 1x - tribes at 12 to 32 units, muted and as medallions in each state, keyword marks, tier shields 1 to 7
+/// solid card at 1x - tribe emblems at every size they are drawn at (14 to 40), muted, not in the lobby and guessed, keyword marks, tier shields 1 to 7
 /// at 19 and 31 units, the tier medal in its three sizes and states. Same sheet as the WPF one.
 /// </summary>
 internal static partial class OffscreenRenderer
 {
     private static readonly double[] BgIconSizes = [12, 16, 24, 32];
+
+    private static readonly double[] TribeEmblemSizes = [14, 16, 20, 24, 28, 32, 40];
 
     private static async Task RenderBgIconsAsync(string folder)
     {
@@ -25,13 +27,10 @@ internal static partial class OffscreenRenderer
         sheet.Children.Add(IconColumns(BgIconSet.Tribes, key => IconColumn(
             BgIconSet.Name("tribe", key),
             [
-                .. BgIconSizes.Select(size => new BgIcon { Tribe = key, Size = size }),
+                .. TribeEmblemSizes.Select(size => new BgIcon { Tribe = key, Size = size }),
                 new BgIcon { Tribe = key, Size = 16, Muted = true },
-                new BgIcon { Tribe = key, Size = 24, Muted = true },
-                new TribeMedallion { Tribe = key },
-                new TribeMedallion { Tribe = key, Missing = true },
-                new TribeMedallion { Tribe = key, Guessed = true },
-                new TribeMedallion { Tribe = key, Size = 28 },
+                new TribeMedallion { Tribe = key, Size = 32, Missing = true },
+                new TribeMedallion { Tribe = key, Size = 32, Guessed = true },
             ])));
         sheet.Children.Add(IconColumns(BgIconSet.Keywords, key => IconColumn(
             BgIconSet.Name("keyword", key), [.. BgIconSizes.Select(size => new BgIcon { Keyword = key, Size = size })])));

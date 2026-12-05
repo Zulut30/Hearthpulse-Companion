@@ -22,7 +22,7 @@ public static class ThemeEngine
     private const string Source = "Themes/Theme.axaml";
 
     /// <summary>Colours that carry meaning never change (same prefixes as the WPF engine).</summary>
-    private static readonly string[] FixedKeys = ["Positive", "Negative", "Info", "Rarity", "Tier", "ManaGem", "PoolStat", "Keyword"];
+    private static readonly string[] FixedKeys = ["Positive", "Negative", "Info", "Rarity", "Tier", "ManaGem", "PoolStat", "Keyword", "Tribe"];
 
     private static readonly ConditionalWeakTable<object, StrongBox<Color>> Originals = new();
     private static readonly ConditionalWeakTable<GeometryDrawing, Geometry> OriginalGeometry = new();

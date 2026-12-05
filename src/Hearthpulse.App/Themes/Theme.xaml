@@ -414,6 +414,25 @@
     <!-- The triple frame's halo: a wide stroke of it under the gold line (twice over, so its core is brighter) -->
     <SolidColorBrush x:Key="TierTripleGlow" Color="{StaticResource TierTripleColor}" Opacity="0.35" />
 
+    <!-- Battlegrounds tribe emblems (TASK-2026-12-05 P1, design section 1): the plate under a card portrait, the one rim,
+         the symbol, the disc of MIXED/ALL and each tribe's disc under its fallback symbol (dark, so the symbol reads at
+         3:1). The same in every theme: keys start with Tribe, which no theme recolours. Same as the Avalonia tokens. -->
+    <SolidColorBrush x:Key="TribePlate" Color="#140D08" />
+    <SolidColorBrush x:Key="TribeRim" Color="#A27839" />
+    <SolidColorBrush x:Key="TribeSymbol" Color="#F4E7C9" />
+    <SolidColorBrush x:Key="TribeNeutral" Color="#343434" />
+    <SolidColorBrush x:Key="TribeAberration" Color="#2D4F57" />
+    <SolidColorBrush x:Key="TribeBeast" Color="#35592A" />
+    <SolidColorBrush x:Key="TribeDemon" Color="#4E2B66" />
+    <SolidColorBrush x:Key="TribeDragon" Color="#6B2420" />
+    <SolidColorBrush x:Key="TribeElemental" Color="#6A3A1C" />
+    <SolidColorBrush x:Key="TribeMechanical" Color="#5C4A1E" />
+    <SolidColorBrush x:Key="TribeMurloc" Color="#1F4A6E" />
+    <SolidColorBrush x:Key="TribeNaga" Color="#1E5A52" />
+    <SolidColorBrush x:Key="TribePirate" Color="#3A3A3E" />
+    <SolidColorBrush x:Key="TribeQuilboar" Color="#5E4632" />
+    <SolidColorBrush x:Key="TribeUndead" Color="#4A4F45" />
+
     <!-- Gold trim for ornaments and frames; the sidebar's plain fill. -->
     <SolidColorBrush x:Key="GoldTrim" Color="#8A6533" />
     <SolidColorBrush x:Key="SidebarFill" Color="{StaticResource BgColor}" />

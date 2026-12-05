@@ -60,6 +60,7 @@ Theme.xaml through `ThemePalette.Map` (see SKILL.md), so never copy these hex va
 | KeywordReborn(Color) | #6FE6D6 | Reborn glyph |
 | KeywordPoison | #5BEB8B | Poisonous and Venomous glyphs (colder than `Positive`) |
 | KeywordStealth(Color) | #A99FC6 | Stealth glyph |
+| TribePlate / TribeRim / TribeSymbol / TribeNeutral / Tribe<Key> | #140D08 / #A27839 / #F4E7C9 / #343434 / dark tribe colours | Battlegrounds tribe emblem (fixed, like `Keyword*`): plate under the card portrait, the one rim, the symbol, the MIXED/ALL disc and each tribe's disc under its fallback symbol |
 
 The lobby popup's minion tokens draw the other effects (Taunt's stone shield, the Divine Shield bubble, Reborn's
 spectral oval, Stealth's smoke, the poison vial) as the game's own pictures at full strength, `Assets/BgKeywords` of both

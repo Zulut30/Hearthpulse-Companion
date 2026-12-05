@@ -1,18 +1,17 @@
-"""Cuts the Battlegrounds tribe and tavern-tier pictures out of hearthstone.wiki.gg files into Assets/BgIcons of both UIs.
+"""Cuts the Battlegrounds tavern-tier shield out of hearthstone.wiki.gg files into Assets/BgIcons of both UIs.
 
-The pictures are Blizzard artwork taken from the wiki: the owner's decision of 2026-12-03 (task
+The picture is Blizzard artwork taken from the wiki: the owner's decision of 2026-12-03 (task
 TASK-2026-12-03-bg-hub-icons-reconnect, the same decision as the keyword effects of tools/bgtokens). Sources and dates:
-THIRD-PARTY-NOTICES.txt ("Battlegrounds tribe and tavern tier pictures").
+THIRD-PARTY-NOTICES.txt ("Battlegrounds tribe and tavern tier pictures"). The tribe emblems come from
+fetch_tribe_emblems.py.
 
-- tribe-<key>.png: the wiki's minion-type tiles (<Tribe>_static.png, 215 x 305) cut to a disc round the creature's head,
-  96 px across: a medallion of 28 units at overlay scale 1.6 still has two pixels a unit.
 - tier-shield.png: the tavern tier shield of a Battlegrounds card (stone frame, magenta plate), 120 px high, its stars
   removed: the views write the tier's number on it. The renders of five cards of tiers 1-5 lie on one grid, so the
   shield is where they agree; the card frame round it agrees too, so the outline is the shield's left half (it borders
   the transparent margin) mirrored, and the plate takes, pixel by pixel, the render that shows plate there and not a star.
 
 Run (needs Pillow and numpy):
-    python -I tools/bgicons/cut_bg_icons.py <folder with the downloaded wiki files> [<output folder>]
+    python -I tools/bgicons/cut_bg_icons.py <folder with the downloaded card renders> [<output folder>]
 """
 
 import sys
@@ -24,23 +23,6 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]
 OUT = [ROOT / "src/Hearthpulse.App/Assets/BgIcons", ROOT / "src/Hearthpulse.UI/Assets/BgIcons"]
 
-# Key (a Races.ById name, lower case) -> wiki tile, and the disc on it: centre x, y and radius in the tile's pixels.
-# Each disc is centred on the tile's subject (the head, the fel orb, the whole skull and bones), so the picture sits
-# centred in its medallion (task 2026-12-04: the owner found the old crops "crooked").
-TRIBES = {
-    "beast": ("Beast_static.png", 124, 122, 60),
-    "demon": ("Demon_static.png", 134, 156, 52),
-    "dragon": ("Dragon_static.png", 88, 116, 60),
-    "elemental": ("Elemental_static.png", 104, 124, 66),
-    "mechanical": ("Mech_static.png", 90, 100, 56),
-    "murloc": ("Murloc_static.png", 106, 110, 62),
-    "naga": ("Naga_static.png", 100, 80, 54),
-    "pirate": ("Pirate_static.png", 108, 142, 80),
-    "quilboar": ("Quilboar_static.png", 108, 100, 50),
-    "undead": ("Undead_static.png", 96, 74, 50),
-}
-TRIBE_PX = 96
-
 # Card renders of tiers 1 to 5, 1359 x 1767: their stars sit in different places, the shield on the same pixels.
 SHIELD_CARDS = ["BG20_100", "BG21_015", "BG23_004", "BG24_018", "BG21_004"]
 SHIELD_PX = 120
@@ -50,16 +32,6 @@ def save(name, image):
     for folder in OUT:
         folder.mkdir(parents=True, exist_ok=True)
         image.save(folder / name, optimize=True)
-
-
-def tribe(folder, key, source, cx, cy, r):
-    ss = 4
-    tile = Image.open(folder / source).convert("RGBA")
-    disc = tile.crop((cx - r, cy - r, cx + r, cy + r)).resize((TRIBE_PX, TRIBE_PX), Image.LANCZOS)
-    mask = Image.new("L", (TRIBE_PX * ss, TRIBE_PX * ss), 0)
-    ImageDraw.Draw(mask).ellipse((0, 0, TRIBE_PX * ss - 1, TRIBE_PX * ss - 1), fill=255)
-    disc.putalpha(mask.resize((TRIBE_PX, TRIBE_PX), Image.LANCZOS))
-    save(f"tribe-{key}.png", disc)
 
 
 def inpaint(rgb, mask, rounds=300):
@@ -124,11 +96,7 @@ def main():
     folder = Path(sys.argv[1])
     if len(sys.argv) > 2:
         OUT = [Path(sys.argv[2])]
-    for key, spec in TRIBES.items():
-        tribe(folder, key, *spec)
-    # The shield needs the five card renders; a folder with the tribe tiles alone recuts only the tribes.
-    if all((folder / f"{c}_Battlegrounds.png").exists() for c in SHIELD_CARDS):
-        shield(folder)
+    shield(folder)
 
 
 if __name__ == "__main__":

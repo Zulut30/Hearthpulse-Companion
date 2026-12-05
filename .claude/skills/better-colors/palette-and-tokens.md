@@ -18,7 +18,7 @@ The key list and values live in `hearthpulse-design` (`reference/tokens.md`).
 | Edges | `Border`, `Outline`, `GoldTrim`, `SelectedEdge`, `OverlayBorder`, `AccentLine`, `EdgeLight` | Hairlines, strong edges, trim, selection |
 | Accent | `Accent`, `AccentDeep`, `AccentSoft`, `AccentContainer`, `PrimaryFill` | The one thing that matters, the primary action, selection |
 | Second accent | `Accent2`, `Accent2Soft`, `Accent2Line`, `Accent2Glow` | Decoration only |
-| Meaning (fixed) | `Positive(Soft)`, `Negative(Soft)`, `Info`, `Tier*`, `Rarity*`, `ManaGem`, `PoolStat*`, `Keyword*` | Results, tiers, rarity, mana, pool stats, Battlegrounds keywords |
+| Meaning (fixed) | `Positive(Soft)`, `Negative(Soft)`, `Info`, `Tier*`, `Rarity*`, `ManaGem`, `PoolStat*`, `Keyword*`, `Tribe*` | Results, tiers, rarity, mana, pool stats, Battlegrounds keywords and tribe emblems |
 | States | `Hover`, `Pressed`, `SelectedFill` | Interaction layers |
 
 A role with no token gets a new key in both theme files, named for the job (`OverlayBadgeShade`), never for a look
@@ -38,7 +38,7 @@ brush by brush.
 | 15-60°, chroma ≥ 0.3 (gold) | The preset's accent, lightened by `AccentLift` |
 | 15-60°, dull, dark or light (wood, parchment) | The preset's base hue, tinted by `BaseTint`, lifted by `SurfaceLift` |
 | Any other hue | Unchanged |
-| A line whose `x:Key` starts `Positive`, `Negative`, `Info`, `Rarity`, `Tier`, `ManaGem`, `PoolStat` or `Keyword` | Never touched |
+| A line whose `x:Key` starts `Positive`, `Negative`, `Info`, `Rarity`, `Tier`, `ManaGem`, `PoolStat`, `Keyword` or `Tribe` | Never touched |
 
 So a decorative gold that should follow the theme sits in 15-60°, and a meaning colour sits under a fixed-prefix key,
 whatever its hue. In WPF the check is per line: a `GradientStop` line has no `x:Key`, so a hex stop inside a meaning

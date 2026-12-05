@@ -21,10 +21,11 @@ public static class BgIcons
 {
     private static readonly ConcurrentDictionary<string, Geometry> Parsed = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, Bitmap> Pictures = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<string, ImageBrush> Faces = new(StringComparer.Ordinal);
 
     public static Geometry Parse(string data) => Parsed.GetOrAdd(data, static d => StreamGeometry.Parse(d));
 
-    /// <summary>A picture of Assets/BgIcons (<see cref="BgIconShape.Picture"/>, <see cref="BgIconSet.TierPicture"/>), decoded once.</summary>
+    /// <summary>A picture of Assets/BgIcons (<see cref="TribeEmblemShape.Picture"/>, <see cref="BgIconSet.TierPicture"/>), decoded once.</summary>
     public static Bitmap Picture(string name) =>
         Pictures.GetOrAdd(name, static n => new Bitmap(AssetLoader.Open(new Uri($"avares://Hearthpulse.UI/Assets/BgIcons/{n}.png"))));
 
@@ -35,15 +36,50 @@ public static class BgIcons
     internal static double FontSize(string key) => Resource<double>(key) is var size and > 0 ? size : 12;
 
     /// <summary>
-    /// A tribe's picture cut to the circle of <paramref name="radius"/> around <paramref name="centre"/>, drawn
-    /// <see cref="BgIconSet.PictureOverscan"/> wider so its own soft edge stays outside the cut.
+    /// The one way a tribe's emblem is drawn (<see cref="TribeMedallion"/>, the child of a tribe's <see cref="BgIcon"/> too):
+    /// around <paramref name="centre"/>, <paramref name="size"/> across - the disc, the face (the picture filling the disc,
+    /// or the symbol fitted by its bounds), the rim over the picture's edge, dashed when <paramref name="dashed"/>.
+    /// Same as the WPF BgIcons.DrawEmblem.
     /// </summary>
-    internal static void DrawTribePicture(DrawingContext context, IImage picture, Point centre, double radius)
+    internal static void DrawEmblem(DrawingContext context, TribeEmblemShape shape, Point centre, double size, bool dashed = false)
     {
-        var side = 2 * radius * BgIconSet.PictureOverscan;
-        using (context.PushGeometryClip(new EllipseGeometry(new Rect(centre.X - radius, centre.Y - radius, 2 * radius, 2 * radius))))
+        var emblem = BgIconSet.Emblem(size);
+        context.DrawEllipse(ThemeBrushes.Get(shape.Picture is null ? shape.DiscKey : BgIconSet.PlateKey), null, centre, emblem.Radius, emblem.Radius);
+        if (shape.Picture is { } picture)
         {
-            context.DrawImage(picture, new Rect(centre.X - (side / 2), centre.Y - (side / 2), side, side));
+            context.DrawEllipse(Face(picture), null, centre, emblem.Radius, emblem.Radius);
+        }
+        else
+        {
+            var symbol = Parse(shape.Symbol);
+            var bounds = symbol.Bounds;
+            var (scale, x, y) = BgIconSet.PlaceSymbol(bounds.X, bounds.Y, bounds.Width, bounds.Height, emblem.SymbolSide, centre.X, centre.Y);
+            using (context.PushTransform(new Matrix(scale, 0, 0, scale, x, y)))
+            {
+                context.DrawGeometry(ThemeBrushes.Get(BgIconSet.SymbolKey), null, symbol);
+            }
+        }
+
+        var rim = new Pen(ThemeBrushes.Get(BgIconSet.RimKey), emblem.Rim, dashed ? new DashStyle([2, 2], 0) : null);
+        context.DrawEllipse(null, rim, centre, emblem.Radius, emblem.Radius);
+    }
+
+    /// <summary>An emblem picture stretched over the disc it fills, one brush per picture (UI thread).</summary>
+    internal static ImageBrush Face(string picture) => Faces.GetOrAdd(picture, static n => new ImageBrush(Picture(n)) { Stretch = Stretch.Fill });
+
+    /// <summary>
+    /// The red cross over a tribe the lobby lacks, corner to corner (<see cref="BgIconSet.AbsentCrossReach"/>) around the
+    /// emblem's <paramref name="centre"/>, on a dark stroke 2 units wider.
+    /// </summary>
+    internal static void DrawAbsentCross(DrawingContext context, Point centre, double size)
+    {
+        var width = BgIconSet.AbsentCrossStroke(size);
+        var reach = BgIconSet.AbsentCrossReach(size);
+        foreach (var (key, stroke) in new[] { ("Bg", width + 2), ("Negative", width) })
+        {
+            var pen = new Pen(ThemeBrushes.Get(key), stroke, lineCap: PenLineCap.Round);
+            context.DrawLine(pen, new Point(centre.X - reach, centre.Y - reach), new Point(centre.X + reach, centre.Y + reach));
+            context.DrawLine(pen, new Point(centre.X + reach, centre.Y - reach), new Point(centre.X - reach, centre.Y + reach));
         }
     }
 
@@ -80,11 +116,11 @@ public static class BgIcons
 }
 
 /// <summary>
-/// A Battlegrounds icon (task K6): a tribe's picture from the game (a tribe without one in the theme's gold,
-/// <see cref="GoldGlyph"/>), a keyword's mark in the game's colour, or the tavern tier's shield with its number
+/// A Battlegrounds icon (task K6): a tribe's emblem (<see cref="TribeMedallion"/>), a keyword's mark in the game's colour,
+/// or the tavern tier's shield with its number
 /// (<see cref="TavernTierShield"/>). Set exactly one of <see cref="Tribe"/>, <see cref="Keyword"/> and
 /// <see cref="Tier"/>; an unknown key draws nothing and takes no room. <see cref="Muted"/> is a tribe missing from the
-/// lobby: the icon at 45 % under a stroke. The icon names itself for UI Automation. Same as the WPF BgIcon.
+/// lobby, drawn as <see cref="TribeMedallion.Missing"/>. The icon names itself for UI Automation. Same as the WPF BgIcon.
 /// </summary>
 public sealed class BgIcon : Decorator
 {
@@ -112,7 +148,7 @@ public sealed class BgIcon : Decorator
     /// <summary>The icon's side in units (the shield's height; <see cref="BgIconSet.TierWidth"/> is its width).</summary>
     public double Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
 
-    /// <summary>A tribe missing from the lobby.</summary>
+    /// <summary>A tribe missing from the lobby: the emblem faded under the red cross, as <see cref="TribeMedallion.Missing"/>.</summary>
     public bool Muted { get => GetValue(MutedProperty); set => SetValue(MutedProperty, value); }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
@@ -155,19 +191,14 @@ public sealed class BgIcon : Decorator
         var size = Size > 0 ? Size : 18;
         Control? icon = null;
         var name = string.Empty;
-        if (BgIconSet.Tribe(Tribe) is { } tribe)
+        if (BgIconSet.Tribe(Tribe) is not null)
         {
-            icon = tribe switch
-            {
-                { Picture: { } picture } => Pictured(picture, size),
-                { PathData: { } glyph } => new GoldGlyph { Glyph = BgIcons.Parse(glyph), Width = size, Height = size },
-                _ => Mdi(tribe, size),
-            };
+            icon = new TribeMedallion { Tribe = Tribe, Size = size, Missing = Muted };
             name = BgIconSet.Name("tribe", Tribe!);
         }
-        else if (BgIconSet.Keyword(Keyword) is { PathData: { } mark } keyword)
+        else if (BgIconSet.Keyword(Keyword) is { } keyword)
         {
-            var path = new Path { Data = BgIcons.Parse(mark), Width = 24, Height = 24, Fill = ThemeBrushes.Get(keyword.BrushKey) };
+            var path = new Path { Data = BgIcons.Parse(keyword.PathData), Width = 24, Height = 24, Fill = ThemeBrushes.Get(keyword.BrushKey) };
             icon = new Viewbox { Width = size, Height = size, Child = path };
             name = BgIconSet.Name("keyword", Keyword!);
         }
@@ -177,39 +208,9 @@ public sealed class BgIcon : Decorator
             name = BgIconSet.Name("tier", Tier.ToString(CultureInfo.InvariantCulture));
         }
 
-        Child = icon is not null && Muted ? Struck(icon) : icon;
+        Child = icon;
         InvalidateVisual();
         BgIcons.Label(this, ref _ownName, name);
-    }
-
-    private static TribePicture Pictured(string picture, double size) =>
-        new() { Source = BgIcons.Picture(picture), Width = size, Height = size };
-
-    private static TextBlock Mdi(BgIconShape shape, double size) => new()
-    {
-        Text = shape.MdiGlyph,
-        FontFamily = BgIcons.Resource<FontFamily>("IconFont") ?? FontFamily.Default,
-        FontSize = size,
-        Width = size,
-        Height = size,
-        LineHeight = size,
-        TextAlignment = TextAlignment.Center,
-        Foreground = ThemeBrushes.Get(shape.BrushKey),
-    };
-
-    /// <summary>The icon at 45 % with a stroke from its top right to its bottom left corner.</summary>
-    private static Grid Struck(Control icon)
-    {
-        icon.Opacity = BgIconSet.MutedOpacity;
-        var stroke = new Line
-        {
-            StartPoint = new Point(icon.Width, 0),
-            EndPoint = new Point(0, icon.Height),
-            StrokeThickness = 1.5,
-            StrokeLineCap = PenLineCap.Round,
-            Stroke = ThemeBrushes.Get("Muted"),
-        };
-        return new Grid { Width = icon.Width, Height = icon.Height, Children = { icon, stroke } };
     }
 }
 
