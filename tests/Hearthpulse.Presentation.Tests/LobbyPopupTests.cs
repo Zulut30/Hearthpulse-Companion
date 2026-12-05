@@ -461,6 +461,37 @@ public sealed class LobbyPopupTests
         Assert.Equal(0.45, Part<System.Windows.Controls.StackPanel>("Board").Opacity);
     });
 
+    /// <summary>
+    /// The WPF board row stands in the middle of its plate for any number of minions, golden or not: as far from the left edge
+    /// as from the right, and 2 below the plate's padding (a token keeps 14 under its frame for the vial and Taunt's point).
+    /// </summary>
+    [Fact]
+    public void Wpf_popup_lines_the_board_up_in_the_middle_of_its_plate() => WpfThread.RunThemed(() =>
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var model = new WpfOverlay();
+        var panel = new Hearthpulse.App.Overlay.LobbyPopupPanel { DataContext = model };
+        for (var count = 1; count <= 7; count++)
+        {
+            var board = Enumerable.Range(0, count).Select(i => M("BG_NEUTRAL", tier: 1 + (i % 7), golden: i % 2 == 1)).ToList();
+            model.Update(Live(View([Bob with { LastBoard = board }])), Cards, new AppSettings(), null);
+            model.HoverLeaderboard(4);
+            panel.Measure(new System.Windows.Size(1920, 1080));
+            panel.Arrange(new System.Windows.Rect(panel.DesiredSize));
+            panel.UpdateLayout();
+
+            var row = Descendants<System.Windows.Controls.StackPanel>(panel).Single(e => e.Name == "Board");
+            var plate = (System.Windows.Controls.Border)System.Windows.Media.VisualTreeHelper.GetParent(System.Windows.Media.VisualTreeHelper.GetParent(row));
+            var tokens = Descendants<System.Windows.Controls.Grid>(row).Where(g => g.Name == "Token" && Shown(g, row)).ToList();
+            Assert.Equal(count, tokens.Count);
+            var first = tokens[0].TranslatePoint(default, plate);
+            var right = plate.ActualWidth - tokens[^1].TranslatePoint(new System.Windows.Point(88, 0), plate).X;
+            Assert.Equal(first.X, right, 0.5);
+            Assert.All(tokens, t => Assert.Equal(plate.BorderThickness.Top + plate.Padding.Top + 2, t.TranslatePoint(default, plate).Y, 0.5));
+            Assert.Equal(plate.BorderThickness.Top + plate.Padding.Top + 120 + plate.Padding.Bottom + plate.BorderThickness.Bottom, plate.ActualHeight, 0.5);
+        }
+    });
+
     /// <summary>Seven golden minions with every effect, the busiest token, and the widest badges: "9999", "999K", "2.1B".</summary>
     private static List<BgMinion> HugeBoard() =>
         new (int Attack, int Health)[] { (1_234_567, int.MaxValue), (9_999, 9_999), (99_999, 999_999), (int.MaxValue, 1_000_000), (9_999, 999_999), (1, 1), (99, 99) }

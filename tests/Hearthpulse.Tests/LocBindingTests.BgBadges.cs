@@ -117,6 +117,54 @@ public sealed partial class LocBindingTests
     }
 
     /// <summary>The tokens the popup draws: its seven slots less the empty ones.</summary>
+    /// <summary>
+    /// The Avalonia board row stands in the middle of its plate for one to seven minions, golden or not: as far from the left
+    /// edge as from the right, and 2 below the plate's padding (a token keeps 14 under its frame for the vial and Taunt's point).
+    /// </summary>
+    [Fact]
+    public void Lobby_popup_lines_the_board_up_in_the_middle_of_its_plate() => Headless.Run(LobbyPopupBoardInTheMiddle);
+
+    private static void LobbyPopupBoardInTheMiddle()
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var app = Application.Current!;
+        var theme = Theme();
+        var window = new Window { Width = 1920, Height = 1080 };
+        try
+        {
+            var model = new OverlayViewModel();
+            var panel = new LobbyPopupPanel { DataContext = model, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top };
+            window.Content = panel;
+            window.Show();
+            for (var count = 1; count <= 7; count++)
+            {
+                var board = Enumerable.Range(0, count).Select(i => new BgMinion("BG_MURLOC", "M" + i, 3, 5, i % 2 == 1, 1 + (i % 7), [])).ToList();
+                var bob = new BgOpponent(5, "HERO_BOB", "Bob", 30, 0, 4, 1, false, 0, board, 8, null, 0, IsNextOpponent: true);
+                var view = new BattlegroundsView(9, 4, 6, "HERO_ME", 20, 0, 2, false, false, false, [], ["MURLOC"], true, [bob], [], [], [], null, 0, [], []);
+                model.Update(LiveSnapshot.Empty with { Battlegrounds = view, InGame = true, HearthstoneRunning = true }, BadgeCards, new AppSettings(), null);
+                model.HoverLeaderboard(1);
+                Dispatcher.UIThread.RunJobs();
+                panel.UpdateLayout();
+
+                var row = panel.GetVisualDescendants().OfType<StackPanel>().Single(p => p.Name == "Board");
+                var plate = row.GetVisualAncestors().OfType<Border>().First();
+                var tokens = Tokens(row);
+                Assert.Equal(count, tokens.Count);
+                var left = tokens[0].TranslatePoint(default, plate)!.Value.X;
+                var right = plate.Bounds.Width - tokens[^1].TranslatePoint(new Point(88, 0), plate)!.Value.X;
+                Assert.Equal(left, right, 0.5);
+                Assert.All(tokens, t => Assert.Equal(plate.BorderThickness.Top + plate.Padding.Top + 2, t.TranslatePoint(default, plate)!.Value.Y, 0.5));
+                Assert.Equal(plate.BorderThickness.Top + plate.Padding.Top + 120 + plate.Padding.Bottom + plate.BorderThickness.Bottom, plate.Bounds.Height, 0.5);
+            }
+        }
+        finally
+        {
+            window.Close();
+            app.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
     private static List<Panel> Tokens(Control panel) => panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token" && p.IsVisible).ToList();
 
     /// <summary>What every token draws whatever its keywords (a golden one its gold frame instead).</summary>

@@ -12,8 +12,9 @@ shields) are cut to their own outline at 4 pixels a unit and placed by TokenGeom
 script prints.
 
 - frame.png: the in-play frame of Dormant_ss.png (a dormant minion: a frame without gems), keyed off the board, the
-  trigger mark at its bottom painted out from the ring on either side; frame-golden.png the same metal turned gold, as
-  the game's golden minion wears it.
+  trigger mark at its bottom painted out from the ring on either side, then trued up (true_up: the left half mirrored
+  over the right, the mount at the left and the board shadow gone); frame-golden.png the same metal turned gold, as the
+  game's golden minion wears it.
 - attack.png, health.png: the attack gem with its sword and the health drop (Attack_icon_large.png,
   Health_icon_large.png), their own pixels; the gem 18 units across (the game's is 15.5 at this frame: a little larger,
   so the number reads at overlay scale 0.7).
@@ -31,6 +32,8 @@ The poison vial (Poison.png, for Poisonous and Venomous) keeps its own pixels, t
 
 Run (needs Pillow and numpy):
     python -I tools/bgtokens/cut_keyword_effects.py <folder with the downloaded wiki files> [<output folder>]
+The frames committed on 2026-12-05 were trued up from the earlier cut, once (each pass resamples the picture):
+    python -I tools/bgtokens/cut_keyword_effects.py --true-up-frame
 """
 
 import sys
@@ -197,9 +200,36 @@ def frame(folder):
     out, u, v = onto_box(pixels, (cx, cy, ao, bo), MINION)
     # The trigger mark over the bottom of the ring, and the disc it sits on, go: the ring on either side closes over them.
     out = fill_sector(out, u, v, 64, 116)
-    golden = gild(out)
+    save_frames(true_up(out, u, v))
+
+
+def true_up(out, u, v):
+    """Makes the cut ring the game's: even on both sides and round the portrait. The screenshot's ring is lit warm on the
+    right, so the key took its outer half there (2.7 units of ring against 5 on the left) and the art looked shifted right;
+    the left half is mirrored over it. The mount at the ring's left (170 degrees) poked out above the attack gem, and the
+    board shadow under the ring turned into a smear of gold on the golden frame: both go."""
+    out = fill_sector(out, u, v, 158, 180)
+    x, y, _, _ = grid()
+    mirrored = sample(out, (2 * CENTRE[0] - x) * K * SS - 0.5, y * K * SS - 0.5)
+    right = np.clip((x - CENTRE[0]) / 1.5 + 0.5, 0, 1)[..., None]
+    out = out * (1 - right) + mirrored * right
+    r = np.sqrt(u * u + v * v)
+    return out * np.clip((1.03 - r) / 0.03, 0, 1)[..., None]
+
+
+def save_frames(out):
     save("frame.png", box_image(out))
-    save("frame-golden.png", box_image(golden))
+    save("frame-golden.png", box_image(gild(out)))
+
+
+def true_up_cut_frame():
+    """Applies true_up to the frame.png already cut (hearthstone.wiki.gg refuses scripted downloads, so the source may be
+    out of reach): the picture is read back at the supersampled size and saved with its golden twin."""
+    cut = Image.open(OUT[0] / "frame.png").convert("RGBA")
+    big = cut.resize((cut.width * SS, cut.height * SS), Image.BILINEAR)
+    pixels = premultiply(np.asarray(big).astype(np.float64) / 255)
+    _, _, u, v = grid()
+    save_frames(true_up(pixels, u, v))
 
 
 def gild(premultiplied):
@@ -411,6 +441,10 @@ def poison(folder):
 
 def main():
     global OUT
+    if sys.argv[1] == "--true-up-frame":
+        true_up_cut_frame()
+        return
+
     folder = Path(sys.argv[1])
     if len(sys.argv) > 2:
         OUT = [Path(sys.argv[2])]
