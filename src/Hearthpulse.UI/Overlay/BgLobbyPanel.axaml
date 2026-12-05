@@ -96,6 +96,18 @@
                         </ItemsControl>
                     </StackPanel>
 
+                    <!-- The opponents' MMR setting is off (its default): the block says so, with a button that turns it on -->
+                    <StackPanel Margin="0,0,0,8" IsVisible="{Binding ShowLobbyRatingsOff}">
+                        <ContentControl Classes="sectionBand" Content="{i:Loc Overlay.BgHub.Ratings}" ToolTip.Tip="{i:Loc Overlay.BgHub.RatingsSource}" />
+                        <DockPanel Margin="8,6,8,0">
+                            <Button Name="TurnOnRatings" DockPanel.Dock="Right" Classes="ghost" Padding="8,2" FontSize="{StaticResource FontSizeLabel}"
+                                    Content="{i:Loc Overlay.BgHub.RatingsTurnOn}" Command="{Binding TurnOnLobbyRatings}" Focusable="False" Margin="8,0,0,0"
+                                    VerticalAlignment="Center" ToolTip.Tip="{i:Loc Overlay.BgHub.RatingsTurnOnTip}" />
+                            <TextBlock Text="{i:Loc Overlay.BgHub.RatingsOff}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
+                        </DockPanel>
+                    </StackPanel>
+
                     <!-- Minion types: the lobby's first, then the season's tribes it lacks under the red cross -->
                     <ContentControl Classes="sectionBand" Content="{i:Loc Overlay.BgHub.Tribes}" />
                     <StackPanel Margin="8,4,8,8">
@@ -134,26 +146,28 @@
 
                     <!-- The latest games of the mode in play, from the history: a table with its column heads -->
                     <ContentControl Classes="sectionBand" Content="{i:Loc Overlay.BgHub.Games}" Margin="0,12,0,0" />
-                    <Grid Margin="8,4,8,2" ColumnDefinitions="*,40,40" IsVisible="{Binding LobbyGames, Converter={StaticResource Truthy}}">
+                    <Grid Margin="8,4,8,2" ColumnDefinitions="*,40,Auto" IsVisible="{Binding LobbyGames, Converter={StaticResource Truthy}}">
                         <TextBlock Text="{i:Loc Overlay.BgHub.Hero}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}" />
                         <TextBlock Grid.Column="1" Text="{i:Loc Overlay.BgHub.Place}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
                                    HorizontalAlignment="Right" />
+                        <!-- Only while some listed game knows its rating change -->
                         <TextBlock Grid.Column="2" Text="{i:Loc Overlay.BgHub.Change}" FontSize="{StaticResource FontSizeSmall}" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
-                                   HorizontalAlignment="Right" />
+                                   MinWidth="40" TextAlignment="Right" IsVisible="{Binding LobbyGamesHaveMmr}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding LobbyGames}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="o:LobbyGame">
                                 <Border Classes="lobbyRow" Classes.shaded="{Binding Shaded}" Height="24" Padding="8,0">
-                                    <Grid ColumnDefinitions="24,*,40,40">
+                                    <Grid ColumnDefinitions="24,*,40,Auto">
                                         <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Left"
                                                 i:CardArt.Portrait="{Binding HeroCardId}" />
                                         <TextBlock Grid.Column="1" Text="{Binding HeroName}" ToolTip.Tip="{Binding HeroName}" FontSize="{StaticResource FontSizeLabel}"
                                                    Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="2" Text="{Binding Place}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" HorizontalAlignment="Right"
                                                    VerticalAlignment="Center" Foreground="{Binding PlaceSign, Converter={StaticResource SignBrush}}" />
-                                        <TextBlock Grid.Column="3" Classes="tnum" Text="{Binding Delta}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" HorizontalAlignment="Right"
-                                                   VerticalAlignment="Center" Foreground="{Binding DeltaValue, Converter={StaticResource SignBrush}}" />
+                                        <TextBlock Grid.Column="3" Classes="tnum" Text="{Binding Delta}" FontSize="{StaticResource FontSizeLabel}" FontWeight="Bold" MinWidth="40"
+                                                   TextAlignment="Right" VerticalAlignment="Center" Foreground="{Binding DeltaValue, Converter={StaticResource SignBrush}}"
+                                                   IsVisible="{Binding ShowsMmr}" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>

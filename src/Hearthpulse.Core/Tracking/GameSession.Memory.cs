@@ -179,6 +179,8 @@ public sealed partial class GameSession
             return;
         }
 
+        TakeStartRatingInGame(game, request);
+
         ApplyLobbyMemory(reading);
         if (request.WantRaces && !_racesRead)
         {
@@ -211,6 +213,24 @@ public sealed partial class GameSession
                 _dirty = true;
             }
         }
+    }
+
+    /// <summary>
+    /// A Battlegrounds game that started before any rating was read (the client had not reported one yet, or the app came
+    /// in mid-game) takes the first one read while the game is still on for the player: the client changes the rating only
+    /// after the game, so that is the rating it started with. Without it the game had no rating before, no rating after
+    /// was waited for, and its change stayed unknown ("—" in the lobby panel's latest games).
+    /// </summary>
+    private void TakeStartRatingInGame(GameState game, MemoryRequest request)
+    {
+        if (_ratingAtGameStart is not null || _rating is null || !request.ReadRating || !game.IsBattlegrounds || game.IsComplete
+            || _localFinishedAt is not null || _recorded)
+        {
+            return;
+        }
+
+        _ratingAtGameStart = _rating;
+        Diag.Info("Battlegrounds rating read during the game: kept as the rating it started with");
     }
 
     private void ApplyPostGameRating(int? postGameRating, BattlegroundsRating? current)

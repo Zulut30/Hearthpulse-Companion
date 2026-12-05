@@ -48,6 +48,9 @@ public sealed partial class OverlayViewModel
     private AppSettings? _lobbySettings;
     private SyncList<LobbyRating> _lobbyRatings = new();
     private bool _showLobbyRatings;
+    private bool _showLobbyRatingsOff;
+    private RelayCommand? _turnOnLobbyRatings;
+    private bool _lobbyGamesHaveMmr;
     private IReadOnlyList<LobbyTribe> _lobbyTribes = [];
     private IReadOnlyList<LobbyTribe> _lobbyMissingTribes = [];
     private bool _lobbyTribesGuessed;
@@ -109,6 +112,22 @@ public sealed partial class OverlayViewModel
     /// <summary>The ratings block shows: the opponents' MMR setting is on and the lobby has opponents.</summary>
     public bool ShowLobbyRatings { get => _showLobbyRatings; private set => Set(ref _showLobbyRatings, value); }
 
+    /// <summary>
+    /// In place of the ratings: the opponents' MMR setting is off (its default, docs/bg-opponent-mmr.md) and the lobby has
+    /// opponents, so the block says so with a button that turns it on.
+    /// </summary>
+    public bool ShowLobbyRatingsOff { get => _showLobbyRatingsOff; private set => Set(ref _showLobbyRatingsOff, value); }
+
+    /// <summary>Turns the opponents' MMR setting on from the panel; Settings -> Overlay turns it off again.</summary>
+    public RelayCommand TurnOnLobbyRatings => _turnOnLobbyRatings ??= new RelayCommand(_ =>
+    {
+        if (_lobbySettings is { ShowBgOpponentMmr: false } settings)
+        {
+            settings.ShowBgOpponentMmr = true;
+            BgHubChanged?.Invoke();
+        }
+    });
+
     /// <summary>This lobby's tribes, in the game's order.</summary>
     public IReadOnlyList<LobbyTribe> LobbyTribes { get => _lobbyTribes; private set => Set(ref _lobbyTribes, value); }
 
@@ -132,6 +151,9 @@ public sealed partial class OverlayViewModel
 
     /// <summary>The session has a start of its own (Solo): the "Start" cell shows. Duos has none.</summary>
     public bool LobbyHasStart { get => _lobbyHasStart; private set => Set(ref _lobbyHasStart, value); }
+
+    /// <summary>At least one of <see cref="LobbyGames"/> knows its rating change: the MMR column shows only then.</summary>
+    public bool LobbyGamesHaveMmr { get => _lobbyGamesHaveMmr; private set => Set(ref _lobbyGamesHaveMmr, value); }
 
     /// <summary>The latest <see cref="LobbyGameCount"/> games of the mode in play (Solo or Duos), newest first.</summary>
     public IReadOnlyList<LobbyGame> LobbyGames { get => _lobbyGames; private set => Set(ref _lobbyGames, value); }
@@ -210,6 +232,7 @@ public sealed partial class OverlayViewModel
         var ordered = rows.OrderBy(r => Places.SortKey(r.Place)).Select((r, i) => r with { Shaded = i % 2 == 1 }).ToList();
         Replace(nameof(LobbyRatings), ordered, r => $"{r.Place}{r.Name}{r.Value}{r.Tip}{r.Dead}", () => Sync(ref _lobbyRatings, nameof(LobbyRatings), ordered));
         ShowLobbyRatings = ordered.Count > 0;
+        ShowLobbyRatingsOff = !settings.ShowBgOpponentMmr && view.Opponents.Count > 0;
     }
 
     /// <summary>A rating that is no number (yet): still loading, or no single leaderboard row to take it from.</summary>
@@ -278,8 +301,9 @@ public sealed partial class OverlayViewModel
         Replace(nameof(LobbyGames), inputs, k => k, () =>
         {
             var cut = duos ? 2 : 4;
+            LobbyGamesHaveMmr = games.Exists(g => g.RatingDelta is not null);
             LobbyGames = games.Select((g, i) => new LobbyGame(g.HeroCardId, g.HeroCardId.Length > 0 ? _cards.NameOf(g.HeroCardId) : "—", g.Placement, Ordinal(g.Placement),
-                g.Placement <= cut, g.RatingDelta is { } d ? Signed(d) is { Length: > 0 } text ? text : "0" : "—", g.RatingDelta ?? 0) { Shaded = i % 2 == 1 }).ToList();
+                g.Placement <= cut, g.RatingDelta is { } d ? Signed(d) is { Length: > 0 } text ? text : "0" : "—", g.RatingDelta ?? 0) { Shaded = i % 2 == 1, ShowsMmr = LobbyGamesHaveMmr }).ToList();
         });
     }
 

@@ -5,6 +5,11 @@ Blizzard's public Battlegrounds leaderboard of the player's region. Firestone ha
 opponents"); no code or data is taken from it. Setting `AppSettings.ShowBgOpponentMmr`, **off by default**.
 Task card: `reference/tasks/TASK-2026-10-29-bg-lobby-panel/task.md` (P3 data, P4 UI).
 
+Where the player switches it (owner, 2026-12-05: the lobby panel showed no ratings and nothing said why): the switch
+"Opponents' ratings" in Settings -> Overlay of both apps, with the source and the local matching in its tooltip, and,
+while it is off, the lobby panel's ratings band says so with a "Turn on" button (`OverlayViewModel.TurnOnLobbyRatings`).
+The default stays off.
+
 ## Why this is allowed (exception to the hidden-information rule)
 
 The client does not show opponents' ratings, so this is an exception to "during a game only what the player sees"
