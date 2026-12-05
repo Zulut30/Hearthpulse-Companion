@@ -17,7 +17,8 @@ namespace Hearthpulse.UI.Overlay;
 /// <summary>
 /// The strategy tier list of the Battlegrounds hub (<c>BgStrategiesPanel</c>): the comps this lobby can build, by tier,
 /// with the pinned ones on top. A pin stays in the settings across games and restarts until unpinned; the tavern row
-/// marks the pinned strategies' minions (<see cref="UpdateBgShop"/>).
+/// marks the pinned strategies' minions (<see cref="UpdateBgShop"/>). A press on a strategy opens it in place, one at a
+/// time, for the rest of the session.
 /// </summary>
 public sealed partial class OverlayViewModel
 {
@@ -32,6 +33,8 @@ public sealed partial class OverlayViewModel
     private AppSettings? _strategySettings;
     private BattlegroundsView? _strategyView;
     private RelayCommand? _toggleStrategyPin;
+    private RelayCommand? _toggleStrategyDetails;
+    private string? _openStrategy;
 
     /// <summary>The player pinned or unpinned a strategy: the pins are in the settings, which the host saves.</summary>
     public event Action? StrategyPinChanged;
@@ -62,6 +65,16 @@ public sealed partial class OverlayViewModel
         StrategyPinChanged?.Invoke();
     });
 
+    /// <summary>Opens the whole strategy whose id is the parameter under its line, or closes it; another open one closes.</summary>
+    public RelayCommand ToggleStrategyDetails => _toggleStrategyDetails ??= new RelayCommand(p =>
+    {
+        if (p is string id)
+        {
+            _openStrategy = _openStrategy == id ? null : id;
+            RebuildStrategies();
+        }
+    });
+
     private void UpdateBgStrategies(BattlegroundsView? view, AppSettings settings)
     {
         _strategySettings = settings;
@@ -75,7 +88,8 @@ public sealed partial class OverlayViewModel
         var all = _strategyView?.Strategies ?? [];
         var pinned = _pinnedStrategies;
         var lobbyKnown = _strategyView is { Races.Count: >= 4 };
-        Replace(nameof(StrategyGroups), all, s => $"{string.Join(',', pinned)}{lobbyKnown}{s.Id}{s.Tier}{s.Blocked}{s.Placement:0.000}{string.Join(',', s.CoreCardIds)}", () =>
+        var open = _openStrategy;
+        Replace(nameof(StrategyGroups), all, s => $"{string.Join(',', pinned)}{lobbyKnown}{open}{s.Id}{s.Name}{s.Tier}{s.Blocked}{s.Placement:0.000}{string.Join(',', s.CoreCardIds)}{string.Join(',', s.AddonCardIds)}", () =>
         {
             var groups = new List<StrategyGroup>();
             var pinnedRows = pinned.Select(id => all.FirstOrDefault(s => s.Id == id)).OfType<BgStrategy>().Select(s => Row(s, true)).ToList();
@@ -84,8 +98,8 @@ public sealed partial class OverlayViewModel
                 groups.Add(new StrategyGroup(string.Empty, Loc.T("Overlay.Strategies.Pinned"), true, pinnedRows));
             }
 
-            var open = all.Where(s => s.Blocked == BgStrategyBlock.None && !pinned.Contains(s.Id)).ToList();
-            foreach (var tier in open.GroupBy(s => s.Tier))
+            var buildable = all.Where(s => s.Blocked == BgStrategyBlock.None && !pinned.Contains(s.Id)).ToList();
+            foreach (var tier in buildable.GroupBy(s => s.Tier))
             {
                 groups.Add(new StrategyGroup(
                     tier.Key,
@@ -98,7 +112,7 @@ public sealed partial class OverlayViewModel
             HasStrategies = groups.Count > 0;
             var hidden = all.Count(s => s.Blocked != BgStrategyBlock.None && !pinned.Contains(s.Id));
             StrategiesNote = all.Count == 0 ? string.Empty
-                : open.Count == 0 && pinnedRows.Count == 0 ? Loc.T("Overlay.Strategies.NoneInLobby")
+                : buildable.Count == 0 && pinnedRows.Count == 0 ? Loc.T("Overlay.Strategies.NoneInLobby")
                 : hidden > 0 ? Loc.P("Overlay.Strategies.Hidden", hidden)
                 : !lobbyKnown ? Loc.T("Overlay.Strategies.LobbyUnknown")
                 : string.Empty;
@@ -119,6 +133,7 @@ public sealed partial class OverlayViewModel
     private StrategyRow Row(BgStrategy strategy, bool pinned)
     {
         var core = strategy.CoreCardIds.Select(id => new StrategyCard(id, _cards.NameOf(id), Loc.T("Overlay.Strategies.CoreCard"))).ToList();
+        var addons = strategy.AddonCardIds.Select(id => new StrategyCard(id, _cards.NameOf(id), Loc.T("Overlay.Strategies.AddonCard"))).ToList();
         var difficulty = strategy.Difficulty switch
         {
             "easy" => Loc.T("Overlay.Strategies.Easy"),
@@ -133,20 +148,36 @@ public sealed partial class OverlayViewModel
             BgStrategyBlock.Pool => Loc.T("Overlay.Strategies.BlockedPool"),
             _ => string.Empty,
         };
+        var tribes = strategy.Tribes.Where(t => BgIconSet.Tribe(t) is not null).ToList();
+        var tribeNames = string.Join(", ", tribes.Select(t => BgIconSet.Name("tribe", t)).Where(n => n.Length > 0));
+        var when = strategy.WhenToCommit is { Length: > 0 } w ? Loc.F("Overlay.Strategies.When", w) : string.Empty;
+        var terms = BgStrategyNames.TermsIn(strategy.Name).Select(t => Loc.T("Overlay.Strategies.Term." + t)).ToList();
+        var expanded = _openStrategy == strategy.Id;
         var tip = new[]
         {
             strategy.Name,
             string.Join(" · ", new[] { difficulty, place }.Where(t => t.Length > 0)),
-            strategy.WhenToCommit is { Length: > 0 } when ? Loc.F("Overlay.Strategies.When", when) : string.Empty,
+            when,
             strategy.Tip ?? string.Empty,
+            string.Join('\n', terms),
             core.Count > 0 ? Loc.F("Overlay.Strategies.Core", string.Join(", ", core.Select(c => c.Name))) : string.Empty,
-            strategy.AddonCardIds.Count > 0 ? Loc.F("Overlay.Strategies.Addons", string.Join(", ", strategy.AddonCardIds.Select(_cards.NameOf))) : string.Empty,
+            addons.Count > 0 ? Loc.F("Overlay.Strategies.Addons", string.Join(", ", addons.Select(c => c.Name))) : string.Empty,
             pinned ? Loc.T("Overlay.Strategies.PinnedTip") : string.Empty,
+            Loc.T("Overlay.Strategies.OpenHint"),
         };
         return new StrategyRow(strategy.Id, strategy.Tier, strategy.Name, [.. core.Take(StrategyCardsShown)], pinned, blocked)
         {
-            Tip = string.Join('\n', tip.Where(t => t.Length > 0)),
+            Tip = expanded ? null : string.Join('\n', tip.Where(t => t.Length > 0)),
             PinTip = Loc.F(pinned ? "Overlay.Strategies.Unpin" : "Overlay.Strategies.Pin", strategy.Name),
+            Tribes = tribes.Count > 0 ? tribes : [BgIconSet.Mixed],
+            Expanded = expanded,
+            ToggleName = Loc.F(expanded ? "Overlay.Strategies.Close" : "Overlay.Strategies.Open", strategy.Name),
+            Summary = string.Join(" · ", new[] { difficulty, place, tribeNames }.Where(t => t.Length > 0)),
+            Description = strategy.Tip ?? string.Empty,
+            When = when,
+            Terms = terms,
+            CoreCards = core,
+            AddonCards = addons,
         };
     }
 }

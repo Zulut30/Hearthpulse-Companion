@@ -95,6 +95,66 @@ public sealed class BgStrategiesPanelTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public void A_press_on_a_strategy_opens_all_of_it_under_its_line_one_at_a_time(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var settings = new AppSettings();
+        var game = Game();
+        var view = game with
+        {
+            Battlegrounds = game.Battlegrounds! with
+            {
+                Strategies =
+                [
+                    new("apm", "Pirates - APM gold", "S", "easy", ["PIRATE"], ["C1", "C2", "C3", "C4", "C5"], ["A1"], 4.12, "Turn 6", "Buy pirates", BgStrategyBlock.None),
+                    new("menagerie", "Menagerie", "A", string.Empty, [], ["C1"], [], null, null, null, BgStrategyBlock.None),
+                ],
+            },
+        };
+        model.Update(view, CardDb.Empty, settings, null);
+        dynamic Row(string id) => ((IEnumerable<dynamic>)model.StrategyGroups).SelectMany(g => (IEnumerable<dynamic>)g.Rows).Single(r => (string)r.Id == id);
+
+        // Closed: three portraits, the tribe icon (the mixed one for a strategy of no one tribe), the abbreviation and the
+        // press in the tooltip.
+        var apm = Row("apm");
+        Assert.False((bool)apm.Expanded);
+        Assert.Equal(3, ((IEnumerable<dynamic>)apm.Cards).Count());
+        Assert.Equal(["PIRATE"], (IEnumerable<string>)apm.Tribes);
+        Assert.Equal(["MIXED"], (IEnumerable<string>)Row("menagerie").Tribes);
+        Assert.Contains("APM (actions per minute)", (string)apm.Tip, StringComparison.Ordinal);
+        Assert.EndsWith("Click to open the whole strategy", (string)apm.Tip, StringComparison.Ordinal);
+        Assert.Equal("Open strategy “Pirates - APM gold”", (string)apm.ToggleName);
+
+        // Open: every card, the description, when to commit, what APM means; the tooltip steps aside.
+        model.ToggleStrategyDetails.Execute("apm");
+        apm = Row("apm");
+        Assert.True((bool)apm.Expanded);
+        Assert.Null((string?)apm.Tip);
+        Assert.Equal("Close strategy “Pirates - APM gold”", (string)apm.ToggleName);
+        Assert.Equal(["C1", "C2", "C3", "C4", "C5"], ((IEnumerable<dynamic>)apm.CoreCards).Select(c => (string)c.CardId));
+        Assert.Equal(["A1"], ((IEnumerable<dynamic>)apm.AddonCards).Select(c => (string)c.CardId));
+        Assert.StartsWith("Easy · place ", (string)apm.Summary, StringComparison.Ordinal);
+        Assert.EndsWith(" · Pirate", (string)apm.Summary, StringComparison.Ordinal);
+        Assert.Equal("Buy pirates", (string)apm.Description);
+        Assert.Equal("When to commit: Turn 6", (string)apm.When);
+        Assert.StartsWith("APM (actions per minute)", ((IEnumerable<string>)apm.Terms).Single(), StringComparison.Ordinal);
+
+        // The pin works on an open strategy and keeps it open on top; another strategy opened closes it.
+        model.ToggleStrategyPin.Execute("apm");
+        Assert.Equal(["apm"], settings.PinnedBgStrategies);
+        Assert.True((bool)Row("apm").Expanded);
+        Assert.True((bool)Row("apm").Pinned);
+        model.ToggleStrategyDetails.Execute("menagerie");
+        Assert.False((bool)Row("apm").Expanded);
+        Assert.True((bool)Row("menagerie").Expanded);
+        model.ToggleStrategyDetails.Execute("menagerie");
+        Assert.False((bool)Row("menagerie").Expanded);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public void An_empty_list_says_why_in_one_line(bool wpf)
     {
         Loc.Instance.SetLanguage(Loc.English);

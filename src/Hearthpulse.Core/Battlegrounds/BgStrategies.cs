@@ -20,6 +20,7 @@ public enum BgStrategyBlock
 /// One Battlegrounds strategy (a comp of the site's service or the stats pool, docs/bg-meta-sources.md section 4) as the
 /// overlay's strategy tier list shows it: the tier letter, the main tribe, the core cards and the numbers the data has.
 /// </summary>
+/// <param name="Name">The source's title with the cards it names in the card data's language (<see cref="BgStrategyNames.Localize"/>).</param>
 /// <param name="Tier">S to D; empty when the source gives none.</param>
 /// <param name="Difficulty">The source's word ("easy", "medium", "hard"); empty without one.</param>
 /// <param name="Tribes">Race keys; the first is the main tribe. Empty when the comp has no clear tribe.</param>
@@ -121,7 +122,7 @@ public static class BgStrategies
             || (comp.Cards.Count > 0 && !comp.Cards.Any(c => Available(c.CardId, cards, duos)));
         return new BgStrategy(
             comp.Id,
-            comp.Name,
+            BgStrategyNames.Localize(comp.Name, comp.Cards.Select(c => c.CardId), cards),
             tier,
             comp.Difficulty,
             tribes,

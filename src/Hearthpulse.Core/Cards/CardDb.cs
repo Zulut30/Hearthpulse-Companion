@@ -149,6 +149,9 @@ public sealed partial class CardDb
 
     public static CardDb Parse(string locale, Stream json) => new(locale, ParseList(json));
 
+    /// <summary>The cards with the hsbg.cards supplement laid over them, as <see cref="LoadAsync"/> builds them (tests).</summary>
+    internal static CardDb Parse(string locale, Stream json, BgCardDb supplement) => new(locale, ApplySupplement(ParseList(json), supplement), supplement);
+
     /// <summary>Maps a hero skin to its base hero so stats aggregate across skins.</summary>
     public string BaseHeroId(string cardId)
     {

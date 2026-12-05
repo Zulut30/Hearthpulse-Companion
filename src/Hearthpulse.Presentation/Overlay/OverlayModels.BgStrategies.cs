@@ -10,15 +10,53 @@ namespace Hearthpulse.UI.Overlay;
 public sealed record StrategyCard(string CardId, string Name, string Caption) : IImmutableView;
 
 /// <summary>
-/// One strategy of the tier list, one line: tier letter, name, a few key cards and the pin. Difficulty, place, when to
-/// commit and every card are in <see cref="Tip"/>.
+/// One strategy of the tier list, one line: tier letter, tribe icons, name, a few key cards and the pin. A press on the
+/// line opens the whole strategy under it (<see cref="Expanded"/>): its description, when to commit, the abbreviations
+/// of its title, every core and supporting card.
 /// </summary>
 /// <param name="Letter">S to D; empty without a tier (the medal then shows a dash).</param>
 /// <param name="Blocked">Why a pinned strategy cannot be built in this lobby; empty when it can.</param>
 public sealed record StrategyRow(string Id, string Letter, string Name, IReadOnlyList<StrategyCard> Cards, bool Pinned, string Blocked) : IImmutableView
 {
-    /// <summary>Everything about it in words: difficulty and place, when to commit, the source's tip, the core and supporting cards.</summary>
-    public string Tip { get; init; } = string.Empty;
+    /// <summary>
+    /// Everything about it in words while it is closed: difficulty and place, when to commit, the source's tip, the cards,
+    /// and that a press opens it. Null while open: the line under it says it all.
+    /// </summary>
+    public string? Tip { get; init; }
+
+    /// <summary>The tribes it is built around, as race keys for the tribe icon; <c>MIXED</c> for a strategy of no one tribe.</summary>
+    public IReadOnlyList<string> Tribes { get; init; } = [];
+
+    /// <summary>The whole strategy is open under the line.</summary>
+    public bool Expanded { get; init; }
+
+    /// <summary>"Open strategy" or "Close strategy" with its name: the line's automation name.</summary>
+    public string ToggleName { get; init; } = string.Empty;
+
+    /// <summary>Difficulty, place and tribes in one line ("Easy · place 4.12 · Dragons"); empty without any.</summary>
+    public string Summary { get; init; } = string.Empty;
+
+    /// <summary>The source's description of how to play it; empty without one.</summary>
+    public string Description { get; init; } = string.Empty;
+
+    /// <summary>"When to commit: ..."; empty when the source does not say.</summary>
+    public string When { get; init; } = string.Empty;
+
+    /// <summary>What the abbreviations of the title mean ("APM: ..."), one line each.</summary>
+    public IReadOnlyList<string> Terms { get; init; } = [];
+
+    /// <summary>Every core card this game's pool has, lowest tavern tier first.</summary>
+    public IReadOnlyList<StrategyCard> CoreCards { get; init; } = [];
+
+    /// <summary>Every supporting card this game's pool has, lowest tavern tier first.</summary>
+    public IReadOnlyList<StrategyCard> AddonCards { get; init; } = [];
+
+    public bool HasCoreCards => CoreCards.Count > 0;
+
+    public bool HasAddonCards => AddonCards.Count > 0;
+
+    /// <summary>The chevron at the end of the line: down while closed, up while open.</summary>
+    public string ChevronGlyph => Expanded ? "\U000F0143" : "\U000F0140";
 
     /// <summary>"Pin strategy" or "Unpin strategy" with its name: the pin button's tooltip and automation name.</summary>
     public string PinTip { get; init; } = string.Empty;

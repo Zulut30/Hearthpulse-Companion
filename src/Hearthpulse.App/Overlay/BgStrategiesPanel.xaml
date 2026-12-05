@@ -6,8 +6,9 @@
              xmlns:c="clr-namespace:Hearthpulse.App.Controls"
              AutomationProperties.Name="{i:Loc Overlay.Strategies.Title}">
     <!-- The "Strategies" tab of the Battlegrounds hub: sections under title bands, the pinned first (blue bar, the colour
-         of their tavern marks; an unbuildable one dimmed with the reason), then one per tier. A row: medal, name, three key
-         cards, pin; the rest is in its tooltip. The hub gives card, header and margin. Same tree as the Avalonia BgStrategiesPanel.axaml. -->
+         of their tavern marks; an unbuildable one dimmed with the reason), then one per tier. A row: medal, tribe icons,
+         name, three key cards, chevron, pin; a press on it opens the whole strategy under it (description, when to commit,
+         abbreviations, every card). The hub gives card, header and margin. Same tree as the Avalonia BgStrategiesPanel.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -29,43 +30,125 @@
                 </Border>
             </DataTemplate>
 
-            <DataTemplate x:Key="StrategyRowTemplate" DataType="{x:Type o:StrategyRow}">
-                <Grid x:Name="RowRoot" MinHeight="36" Background="Transparent" ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="400"
-                      AutomationProperties.Name="{Binding Name}">
+            <!-- The line that opens and closes a strategy: no chrome, the row draws the hover and the open state -->
+            <Style x:Key="StrategyHead" TargetType="ToggleButton">
+                <Setter Property="Foreground" Value="{StaticResource Text}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Fill" Background="Transparent" CornerRadius="{StaticResource RadiusSmall}">
+                                <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Fill" Property="Background" Value="{StaticResource Hover}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- A card of the open strategy: portrait and name, the card on hover -->
+            <DataTemplate x:Key="StrategyCardLineTemplate" DataType="{x:Type o:StrategyCard}">
+                <Grid Background="Transparent" Margin="0,2" AutomationProperties.Name="{Binding Name}"
+                      c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Caption="{Binding Caption}" c:CardPreview.Placement="Adjacent">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="3" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Border Grid.RowSpan="2" Background="{StaticResource Info}" Margin="0,4"
-                            Visibility="{Binding Pinned, Converter={StaticResource Vis}}" />
-                    <o:TierMark x:Name="Letter" Grid.Column="1" Width="22" Size="Small" Letter="{Binding Letter}" Margin="8,0" VerticalAlignment="Center" />
-                    <TextBlock x:Name="Name" Grid.Column="2" Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight" LineHeight="16" MaxHeight="32"
-                               VerticalAlignment="Center" Margin="0,2" />
-                    <ItemsControl Grid.Column="3" ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StrategyCardTemplate}" ItemsPanel="{StaticResource HRow}"
-                                  Margin="4,0,0,0" VerticalAlignment="Center" Focusable="False" />
-                    <Button x:Name="Pin" Grid.Column="4" Style="{StaticResource IconButton}" Content="{Binding PinGlyph}" Margin="4,0,0,0" VerticalAlignment="Center"
-                            Command="{Binding DataContext.ToggleStrategyPin, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
-                            ToolTip="{Binding PinTip}" AutomationProperties.Name="{Binding PinTip}" Focusable="False" o:OverlayHit.Interactive="True" />
-                    <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Blocked}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}"
-                               TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding IsBlocked, Converter={StaticResource Vis}}" />
+                    <Border Width="28" Height="28" CornerRadius="14" c:RoundClip.Radius="14" Background="{StaticResource Surface3}">
+                        <Image i:CardArt.Portrait="{Binding CardId}" Stretch="UniformToFill" />
+                    </Border>
+                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis"
+                               Margin="8,0,0,0" VerticalAlignment="Center" />
                 </Grid>
+            </DataTemplate>
+
+            <DataTemplate x:Key="StrategyTribeTemplate">
+                <o:BgIcon Tribe="{Binding}" Size="20" Margin="0,0,2,0" VerticalAlignment="Center" />
+            </DataTemplate>
+
+            <DataTemplate x:Key="StrategyRowTemplate" DataType="{x:Type o:StrategyRow}">
+                <Border x:Name="RowRoot" Background="Transparent" CornerRadius="{StaticResource RadiusSmall}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="3" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Border Grid.RowSpan="3" Background="{StaticResource Info}" Margin="0,4"
+                                Visibility="{Binding Pinned, Converter={StaticResource Vis}}" />
+                        <ToggleButton x:Name="Head" Grid.Column="1" Style="{StaticResource StrategyHead}" IsChecked="{Binding Expanded, Mode=OneWay}"
+                                      Command="{Binding DataContext.ToggleStrategyDetails, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
+                                      ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="400" AutomationProperties.Name="{Binding ToggleName}" o:OverlayHit.Interactive="True">
+                            <Grid MinHeight="36">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <o:TierMark x:Name="Letter" Width="22" Size="Small" Letter="{Binding Letter}" Margin="8,0" VerticalAlignment="Center" />
+                                <ItemsControl x:Name="Tribes" Grid.Column="1" ItemsSource="{Binding Tribes}" ItemTemplate="{StaticResource StrategyTribeTemplate}" ItemsPanel="{StaticResource HRow}"
+                                              Margin="0,0,6,0" VerticalAlignment="Center" Focusable="False" />
+                                <TextBlock x:Name="Name" Grid.Column="2" Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" Foreground="{StaticResource Text}"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineStackingStrategy="BlockLineHeight" LineHeight="16" MaxHeight="32"
+                                           VerticalAlignment="Center" Margin="0,2" />
+                                <ItemsControl Grid.Column="3" ItemsSource="{Binding Cards}" ItemTemplate="{StaticResource StrategyCardTemplate}" ItemsPanel="{StaticResource HRow}"
+                                              Margin="4,0,0,0" VerticalAlignment="Center" Focusable="False" />
+                                <TextBlock Grid.Column="4" Text="{Binding ChevronGlyph}" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}"
+                                           Margin="4,0,0,0" VerticalAlignment="Center" />
+                            </Grid>
+                        </ToggleButton>
+                        <Button x:Name="Pin" Grid.Column="2" Style="{StaticResource IconButton}" Content="{Binding PinGlyph}" Margin="4,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding DataContext.ToggleStrategyPin, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding Id}"
+                                ToolTip="{Binding PinTip}" AutomationProperties.Name="{Binding PinTip}" Focusable="False" o:OverlayHit.Interactive="True" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding Blocked}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Text}"
+                                   TextWrapping="Wrap" Margin="38,0,0,4" Visibility="{Binding IsBlocked, Converter={StaticResource Vis}}" />
+                        <!-- The whole strategy, open under its line -->
+                        <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Margin="8,0,8,8" Visibility="{Binding Expanded, Converter={StaticResource Vis}}">
+                            <TextBlock Text="{Binding Summary}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
+                                       Visibility="{Binding Summary, Converter={StaticResource Vis}}" />
+                            <TextBlock Text="{Binding Description}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Text}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding Description, Converter={StaticResource Vis}}" />
+                            <TextBlock Text="{Binding When}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Text}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                       Visibility="{Binding When, Converter={StaticResource Vis}}" />
+                            <ItemsControl ItemsSource="{Binding Terms}" Focusable="False">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Text="{i:Loc Overlay.Strategies.CoreCards}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                       Margin="0,8,0,2" Visibility="{Binding HasCoreCards, Converter={StaticResource Vis}}" />
+                            <ItemsControl ItemsSource="{Binding CoreCards}" ItemTemplate="{StaticResource StrategyCardLineTemplate}" Focusable="False" />
+                            <TextBlock Text="{i:Loc Overlay.Strategies.AddonCards}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource Muted}"
+                                       Margin="0,8,0,2" Visibility="{Binding HasAddonCards, Converter={StaticResource Vis}}" />
+                            <ItemsControl ItemsSource="{Binding AddonCards}" ItemTemplate="{StaticResource StrategyCardLineTemplate}" Focusable="False" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
                 <DataTemplate.Triggers>
-                    <Trigger SourceName="RowRoot" Property="IsMouseOver" Value="True">
-                        <Setter TargetName="RowRoot" Property="Background" Value="{StaticResource Hover}" />
-                    </Trigger>
+                    <DataTrigger Binding="{Binding Expanded}" Value="True">
+                        <Setter TargetName="RowRoot" Property="Background" Value="{StaticResource Surface2}" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding Pinned}" Value="True">
                         <Setter TargetName="Pin" Property="Foreground" Value="{StaticResource Info}" />
                     </DataTrigger>
                     <DataTrigger Binding="{Binding IsBlocked}" Value="True">
                         <Setter TargetName="Letter" Property="Opacity" Value="0.55" />
+                        <Setter TargetName="Tribes" Property="Opacity" Value="0.55" />
                         <Setter TargetName="Name" Property="Foreground" Value="{StaticResource Muted}" />
                     </DataTrigger>
                 </DataTemplate.Triggers>
