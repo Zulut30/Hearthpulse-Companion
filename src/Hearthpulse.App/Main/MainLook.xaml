@@ -48,20 +48,128 @@
         <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
 
-    <!-- A layer of the page backdrop (MainWindow): fills the content plate inside its 1 px edge, rounded corners included -->
-    <Style x:Key="PageLayer" TargetType="Border">
-        <Setter Property="CornerRadius" Value="15" />
-        <Setter Property="IsHitTestVisible" Value="False" />
-    </Style>
-
-    <!-- The lighter GhostFill raises stat tiles above ordinary cards; CardEdge lights the top rim. -->
+    <!-- The lighter GhostFill raises stat tiles above ordinary cards; the edge lifts to Outline under the pointer, no gold. -->
     <Style x:Key="TileCard" TargetType="Border" BasedOn="{StaticResource Card}">
         <Setter Property="Background" Value="{StaticResource GhostFill}" />
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
+                <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
             </Trigger>
         </Style.Triggers>
+    </Style>
+
+    <!-- ===== Page banner (PageBanner, docs/design-identity.md): the first block of every main-window page. The title,
+         subtitle and actions on the left and top right; the page's hero in a box on the right (52 %, at most 640) that fades
+         in from the left; the page colour rising from the bottom, where the KPI tiles overlap the banner (BannerOverlap). The
+         control keeps the text column clear of the box, so the text reads in every theme. Same parts in Theme.axaml (Avalonia).
+         Here, not in Theme.xaml: the theme is parsed without the app's types (ThemeFileTests). ===== -->
+    <Style TargetType="c:PageBanner">
+        <Setter Property="Background" Value="{StaticResource CardFill}" />
+        <Setter Property="BorderBrush" Value="{StaticResource CardEdge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Padding" Value="{StaticResource CardPadding}" />
+        <Setter Property="MinHeight" Value="200" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="c:PageBanner">
+                    <Border x:Name="PART_Plate" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusLarge}">
+                        <Grid>
+                            <!-- Rounded like the plate (RoundClip from PageBanner); never takes the mouse -->
+                            <Grid x:Name="PART_Layers" IsHitTestVisible="False">
+                                <Grid x:Name="PART_Art">
+                                    <!-- Static while the page scrolls: cached as a bitmap instead of re-blending the masks on every frame -->
+                                    <Grid.CacheMode>
+                                        <BitmapCache SnapsToDevicePixels="True" />
+                                    </Grid.CacheMode>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="48*" />
+                                        <ColumnDefinition Width="52*" MaxWidth="640" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid x:Name="PART_ArtBox" Grid.Column="1" ClipToBounds="True" Opacity="0.9" OpacityMask="{StaticResource BannerArtFade}">
+                                        <Grid Opacity="{Binding Path=(c:PageBanner.HeroStrength), RelativeSource={RelativeSource TemplatedParent}}">
+                                            <!-- The hero's own colours where its art fades, under the art (CardArt.Glow) -->
+                                            <Grid Opacity="0.5">
+                                                <Border x:Name="PART_GlowA" />
+                                                <Border x:Name="PART_GlowB" />
+                                            </Grid>
+                                            <!-- A canvas: the art squares, taller than the banner, never make it taller -->
+                                            <Canvas>
+                                                <Border x:Name="PART_ArtA" Canvas.Right="0" RenderOptions.BitmapScalingMode="HighQuality" />
+                                                <Border x:Name="PART_ArtB" Canvas.Right="0" RenderOptions.BitmapScalingMode="HighQuality" />
+                                            </Canvas>
+                                        </Grid>
+                                    </Grid>
+                                </Grid>
+                                <Border Background="{StaticResource BannerShade}" />
+                            </Grid>
+                            <Grid Margin="{TemplateBinding Padding}">
+                                <!-- 48 kept free at the bottom: the overlapping KPI tiles never cover the text -->
+                                <Grid Margin="0,0,0,48">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <StackPanel x:Name="PART_Text" HorizontalAlignment="Left">
+                                        <DockPanel>
+                                            <TextBlock x:Name="PART_Glyph" Text="{TemplateBinding Glyph}" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeDisplay}"
+                                                       Foreground="{StaticResource Accent}" Margin="0,0,12,0" VerticalAlignment="Top" />
+                                            <TextBlock x:Name="PART_Title" Text="{TemplateBinding Title}" Style="{StaticResource Display}" Foreground="{StaticResource Text}"
+                                                       TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="PART_Subtitle" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLead}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                        <ContentPresenter x:Name="PART_SubtitleContent" Content="{x:Null}" Margin="0,4,0,0" />
+                                        <ContentPresenter x:Name="PART_Content" Margin="0,12,0,0" />
+                                    </StackPanel>
+                                    <ContentPresenter x:Name="PART_Actions" Grid.Column="1" Content="{TemplateBinding Actions}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8,4,0,0" />
+                                </Grid>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Glyph" Value="">
+                            <Setter TargetName="PART_Glyph" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Content" Value="{x:Null}">
+                            <Setter TargetName="PART_Content" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="Actions" Value="{x:Null}">
+                            <Setter TargetName="PART_Actions" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <!-- Narrow (own width under 640): a smaller title and line, the actions under the subtitle -->
+                        <Trigger Property="IsNarrow" Value="True">
+                            <Setter TargetName="PART_Title" Property="FontSize" Value="{StaticResource FontSizeHeadline}" />
+                            <Setter TargetName="PART_Subtitle" Property="FontSize" Value="{StaticResource FontSizeBody}" />
+                            <Setter TargetName="PART_Actions" Property="Grid.Row" Value="1" />
+                            <Setter TargetName="PART_Actions" Property="Grid.Column" Value="0" />
+                            <Setter TargetName="PART_Actions" Property="HorizontalAlignment" Value="Left" />
+                            <Setter TargetName="PART_Actions" Property="Margin" Value="0,12,0,0" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsNarrow" Value="True">
+                <Setter Property="Padding" Value="{StaticResource Space16}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+    <!-- One neutral black shadow (the effect's default colour) under the row of KPI tiles over the banner -->
+    <DropShadowEffect x:Key="KpiShadow" BlurRadius="24" ShadowDepth="8" Direction="270" Opacity="0.45" RenderingBias="Performance" />
+    <!-- The row of KPI tiles under a PageBanner rises 48 onto its dark floor, its sides in line with the title; one shadow for
+         the whole row (an effect per tile would cost a pass each) -->
+    <Style x:Key="BannerOverlap" TargetType="Border">
+        <Setter Property="Margin" Value="24,-48,24,0" />
+        <Setter Property="Panel.ZIndex" Value="1" />
+        <Setter Property="Effect" Value="{StaticResource KpiShadow}" />
     </Style>
 
     <!-- Settings cards: one muted line under the card's Ornament heading says what the card is for -->

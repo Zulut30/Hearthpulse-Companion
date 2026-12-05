@@ -117,18 +117,15 @@
         <GradientStop Color="#3A2919" Offset="0.35" />
         <GradientStop Color="#2A1C12" Offset="1" />
     </LinearGradientBrush>
-    <!-- Plates are lit on top: a lighter band fades into the body, and the rim catches the accent -->
-    <!-- 90 % opaque: the page's hero shows faintly through a card (ThemeContrastTests checks text over its brightest art) -->
+    <!-- Plates are lit on top: a lighter band fades into the body -->
+    <!-- Opaque: no hero lies under the cards any more (it lives in the PageBanner), a see-through card only blurred the motif -->
     <LinearGradientBrush x:Key="CardFill" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#E6352516" Offset="0" />
-        <GradientStop Color="#E62C1F13" Offset="0.45" />
-        <GradientStop Color="#E623180F" Offset="1" />
+        <GradientStop Color="#FF352516" Offset="0" />
+        <GradientStop Color="#FF2C1F13" Offset="0.45" />
+        <GradientStop Color="#FF23180F" Offset="1" />
     </LinearGradientBrush>
-    <LinearGradientBrush x:Key="CardEdge" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#A88146" Offset="0" />
-        <GradientStop Color="#765834" Offset="0.35" />
-        <GradientStop Color="#58412C" Offset="1" />
-    </LinearGradientBrush>
+    <!-- A card's edge in the Border tone, no gold -->
+    <SolidColorBrush x:Key="CardEdge" Color="{StaticResource BorderColor}" />
     <LinearGradientBrush x:Key="GhostFill" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#47321C" Offset="0" />
         <GradientStop Color="#34241A" Offset="1" />
@@ -296,58 +293,23 @@
         </DrawingBrush.Drawing>
     </DrawingBrush>
 
-    <!-- ===== V3 direction A: the page's material and its hero (MainWindow's backdrop, docs/design-identity.md) ===== -->
-    <!-- Stone: seams and flecks in one tile, lit on top and shaded under each seam -->
-    <DrawingBrush x:Key="PageStone" TileMode="Tile" Viewport="0,0,220,140" ViewportUnits="Absolute" Stretch="None" RenderOptions.CachingHint="Cache">
-        <DrawingBrush.Drawing>
-            <DrawingGroup>
-                <GeometryDrawing Brush="#00000000" Geometry="M0,0 H220 V140 H0 Z" />
-                <GeometryDrawing Geometry="M0,46 L74,44 L76,0 M74,44 L150,47 L148,0 M150,47 L220,45 M0,94 L36,92 L38,46 M36,92 L118,95 L116,46 M118,95 L190,93 L192,46 M190,93 L220,94 M60,140 L62,94 M146,140 L144,95">
-                    <GeometryDrawing.Pen>
-                        <Pen Brush="#0FF4E7C9" Thickness="1.2" />
-                    </GeometryDrawing.Pen>
-                </GeometryDrawing>
-                <GeometryDrawing Geometry="M0,47.5 L74,45.5 M150,48.5 L220,46.5 M36,93.5 L118,96.5 M190,94.5 L220,95.5">
-                    <GeometryDrawing.Pen>
-                        <Pen Brush="#26000000" Thickness="1.4" />
-                    </GeometryDrawing.Pen>
-                </GeometryDrawing>
-                <GeometryDrawing Brush="#0AF4E7C9" Geometry="M20,20 h2 v2 h-2 Z M96,18 h1.5 v1.5 h-1.5 Z M170,30 h2 v2 h-2 Z M58,70 h1.5 v1.5 h-1.5 Z M140,66 h2 v2 h-2 Z M14,118 h1.5 v1.5 h-1.5 Z M92,120 h2 v2 h-2 Z M200,112 h1.5 v1.5 h-1.5 Z" />
-            </DrawingGroup>
-        </DrawingBrush.Drawing>
-    </DrawingBrush>
-    <!-- The hero's art dissolves towards the text on the left (an opacity mask: only the alpha counts) -->
+    <!-- ===== Page banner (PageBanner, TASK-2026-12-05-main-window-banner): the page's hero lives in one card at the top of the page ===== -->
+    <!-- The hero's art fades in from the left edge of its box (an opacity mask: only the alpha counts) -->
+    <LinearGradientBrush x:Key="BannerArtFade" StartPoint="0,0" EndPoint="1,0">
+        <GradientStop Color="#00000000" Offset="0" />
+        <GradientStop Color="#80000000" Offset="0.25" />
+        <GradientStop Color="#FF000000" Offset="0.5" />
+    </LinearGradientBrush>
+    <!-- The banner's lower half sinks into the page colour (BgColor): the KPI tiles that overlap it stand on this -->
+    <LinearGradientBrush x:Key="BannerShade" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#00140D08" Offset="0.45" />
+        <GradientStop Color="#D9140D08" Offset="1" />
+    </LinearGradientBrush>
+    <!-- A hero's art dissolves towards the text on the left (an opacity mask: only the alpha counts; the theme previews in Settings) -->
     <LinearGradientBrush x:Key="PageHeroFade" StartPoint="0,0" EndPoint="1,0">
         <GradientStop Color="#00000000" Offset="0" />
         <GradientStop Color="#B3000000" Offset="0.3" />
         <GradientStop Color="#FF000000" Offset="0.6" />
-    </LinearGradientBrush>
-    <!-- ...and towards its bottom, so the square art never ends in an edge on a taller plate -->
-    <LinearGradientBrush x:Key="PageHeroFloor" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#FF000000" Offset="0.55" />
-        <GradientStop Color="#00000000" Offset="1" />
-    </LinearGradientBrush>
-    <!-- Over the art: a light vignette and floor in the plate's own colour; the hero's own colours light the page
-         (CardArt.Glow through PageGlowMask) -->
-    <RadialGradientBrush x:Key="PageVignette" Center="0.72,0.32" GradientOrigin="0.72,0.32" RadiusX="0.85" RadiusY="1.05">
-        <GradientStop Color="#001D140C" Offset="0.35" />
-        <GradientStop Color="#8C1D140C" Offset="0.85" />
-        <GradientStop Color="#CC1D140C" Offset="1" />
-    </RadialGradientBrush>
-    <LinearGradientBrush x:Key="PageShade" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#001D140C" Offset="0.55" />
-        <GradientStop Color="#B31D140C" Offset="1" />
-    </LinearGradientBrush>
-    <RadialGradientBrush x:Key="PageGlowMask" Center="0.72,0.3" GradientOrigin="0.72,0.3" RadiusX="0.75" RadiusY="0.9">
-        <GradientStop Color="#99000000" Offset="0" />
-        <GradientStop Color="#40000000" Offset="0.55" />
-        <GradientStop Color="#00000000" Offset="1" />
-    </RadialGradientBrush>
-    <!-- A thin gold frame inside the page plate, bright on top and fading down -->
-    <LinearGradientBrush x:Key="PageFrame" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#99E9B949" Offset="0" />
-        <GradientStop Color="#33E9B949" Offset="0.5" />
-        <GradientStop Color="#1AE9B949" Offset="1" />
     </LinearGradientBrush>
     <!-- The open page's sidebar item glows round its icon -->
     <RadialGradientBrush x:Key="NavSelectedGlow" Center="0.12,0.5" GradientOrigin="0.12,0.5" RadiusX="0.3" RadiusY="1.1">
@@ -607,6 +569,12 @@
         <Setter Property="CornerRadius" Value="{StaticResource RadiusLarge}" />
         <Setter Property="Padding" Value="{StaticResource CardPadding}" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
+    </Style>
+    <!-- A KPI tile: an opaque plate with a plain edge, label, number and line (the StatsTile template) -->
+    <Style x:Key="KpiTile" TargetType="Border" BasedOn="{StaticResource Card}">
+        <Setter Property="Background" Value="{StaticResource Surface2}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Border}" />
+        <Setter Property="Padding" Value="16,12" />
     </Style>
     <Style x:Key="OverlayCard" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource OverlayCardFill}" />
@@ -1131,6 +1099,14 @@
         <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
         <Setter Property="BorderThickness" Value="0,0,0,1" />
         <Setter Property="Padding" Value="0" />
+    </Style>
+    <!-- Segments and icons in a PageBanner's actions stand on an opaque groove, never on the art -->
+    <Style x:Key="BannerSegmentBar" TargetType="Border" BasedOn="{StaticResource SegmentBar}">
+        <Setter Property="Background" Value="{StaticResource GrooveFill}" />
+        <Setter Property="BorderBrush" Value="{StaticResource GrooveEdge}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
+        <Setter Property="Padding" Value="{StaticResource Space4}" />
     </Style>
 
     <!-- ===== Switch: a slim pill track (radius half its height: WPF draws a larger one as an oval), a round knob that slides;

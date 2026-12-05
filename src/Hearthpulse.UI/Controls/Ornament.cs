@@ -8,8 +8,8 @@ using Hearthpulse.UI.Infrastructure;
 namespace Hearthpulse.UI.Controls;
 
 /// <summary>
-/// Section heading: an optional gold icon inside a bronze-edged cookie shape, a bold title and the gold rule (diamond
-/// plus fading hairline) on the rest of the width, as in WPF; the centered variant keeps the gold rules on both sides.
+/// Section heading: an optional gold icon inside a cookie shape and a bold title, no rule after it, as in WPF; the
+/// centered variant (the share pictures) keeps the gold rules on both sides.
 /// A title longer than the width (compact) ends in an ellipsis, with the whole title as the tooltip.
 /// </summary>
 public sealed class Ornament : Control
@@ -102,7 +102,7 @@ public sealed class Ornament : Control
     {
         var text = Format();
         var iconWidth = Icon.Length > 0 ? IconSize + 10 : 0;
-        var width = double.IsInfinity(availableSize.Width) ? iconWidth + text.Width + 48 : availableSize.Width;
+        var width = double.IsInfinity(availableSize.Width) ? iconWidth + text.Width : availableSize.Width;
         return new Size(width, Math.Max(Math.Ceiling(text.Height) + 4, Icon.Length > 0 ? IconSize : 0));
     }
 
@@ -128,20 +128,9 @@ public sealed class Ornament : Control
     }
 
     /// <summary>
-    /// The room the title has: the width less the icon and the gap before the rule, or the rules' diamonds when centered.
-    /// A title that is whole only without the rule takes the gap too (no room is left for the rule anyway), rather than
-    /// end in an ellipsis a few pixels short (a long Russian title in a compact card).
+    /// The room the title has: the width less the icon, or the rules' diamonds when centered.
     /// </summary>
-    private double TitleRoom(double width)
-    {
-        if (Centered)
-        {
-            return width - 40;
-        }
-
-        var room = width - (Icon.Length > 0 ? IconSize + 10 : 0);
-        return Format().Width <= room - 12 ? room - 12 : room;
-    }
+    private double TitleRoom(double width) => Centered ? width - 40 : width - (Icon.Length > 0 ? IconSize + 10 : 0);
 
     protected override Size ArrangeOverride(Size finalSize)
     {
@@ -166,11 +155,11 @@ public sealed class Ornament : Control
         var w = Bounds.Width;
         var text = Format(TitleRoom(w));
         var mid = Bounds.Height / 2;
-        var trim = ThemeBrushes.Get("GoldTrim");
         var gold = ThemeBrushes.Get("Accent");
 
         if (Centered)
         {
+            var trim = ThemeBrushes.Get("GoldTrim");
             var left = (w - text.Width) / 2;
             context.DrawText(text, new Point(left, mid - (text.Height / 2)));
 
@@ -191,7 +180,7 @@ public sealed class Ornament : Control
             var d = IconSize;
             using (context.PushTransform(Matrix.CreateTranslation(0, mid - (d / 2))))
             {
-                context.DrawGeometry(ThemeBrushes.Get("Surface3"), new Pen(trim, 1), Scallop.Build(d, d, 9, 0.09, 0));
+                context.DrawGeometry(ThemeBrushes.Get("Surface3"), null, Scallop.Build(d, d, 9, 0.09, 0));
             }
 
             var glyph = new FormattedText(Icon, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
@@ -201,8 +190,6 @@ public sealed class Ornament : Control
         }
 
         context.DrawText(text, new Point(x, mid - (text.Height / 2)));
-        // The rule runs on after the title, as in WPF (icon + title + rule; bug-hunt d3).
-        Wave.Draw(context, trim, gold, x + text.Width + 12, w, mid + 1);
     }
 
     private sealed class OrnamentAutomationPeer(Ornament owner) : ControlAutomationPeer(owner)

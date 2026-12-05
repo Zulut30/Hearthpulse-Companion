@@ -16,9 +16,13 @@ public sealed class ThemeContrastTests
 
     private static readonly (string Text, string[] On, double Min)[] Pairs =
     [
-        ("Text", ["Bg", "Surface", "Surface2", "Surface3", "Surface4", "Row", "CardFill", "GhostFill", "SelectedFill", "OverlayCardFill", "OverlayPanelSolid", "OverlayBadgeShade"], 4.5),
-        ("Muted", ["Bg", "Surface", "Surface2", "Surface3", "Surface4", "Row", "CardFill", "OverlayCardFill", "OverlayPanelSolid", "OverlayBadgeShade"], 4.5),
-        ("Accent", ["Bg", "Surface", "Surface2", "CardFill", "SelectedFill", "OverlayCardFill", "OverlayPanelSolid", "OverlayBadgeShade"], 4.5),
+        // GrooveFill: the plate of the segments and icons in a PageBanner's actions (BannerSegmentBar), over the hero's art
+        ("Text", ["Bg", "Surface", "Surface2", "Surface3", "Surface4", "Row", "CardFill", "GhostFill", "SelectedFill", "GrooveFill", "OverlayCardFill", "OverlayPanelSolid", "OverlayBadgeShade"], 4.5),
+        ("Muted", ["Bg", "Surface", "Surface2", "Surface3", "Surface4", "Row", "CardFill", "GrooveFill", "OverlayCardFill", "OverlayPanelSolid", "OverlayBadgeShade"], 4.5),
+        ("Accent", ["Bg", "Surface", "Surface2", "CardFill", "SelectedFill", "GrooveFill", "OverlayCardFill", "OverlayPanelSolid", "OverlayBadgeShade"], 4.5),
+        // A KPI tile's result line (KpiTile on Surface2) in the colours no theme moves
+        ("Positive", ["Surface2"], 4.5),
+        ("Negative", ["Surface2"], 4.5),
         ("OnAccent", ["Accent", "PrimaryFill", "PrimaryFillHover"], 4.5),
         ("OnSecondaryContainer", ["SecondaryContainer", "GhostFill"], 4.5),
         ("OnAccentContainer", ["AccentContainer"], 4.5),
@@ -47,11 +51,12 @@ public sealed class ThemeContrastTests
         {
             foreach (var fg in colours[text])
             {
+                var ink = Fixed(text) ? fg : ThemePalette.Map(fg, theme);
                 foreach (var surface in surfaces)
                 {
                     foreach (var bg in colours[surface])
                     {
-                        var ratio = Contrast(ThemePalette.Map(fg, theme), ThemePalette.Map(bg, theme));
+                        var ratio = Contrast(ink, ThemePalette.Map(bg, theme));
                         if (ratio < min)
                         {
                             failures.Add($"{text} on {surface} #{ThemePalette.Map(bg, theme):X8}: {ratio:0.00}");
@@ -137,75 +142,63 @@ public sealed class ThemeContrastTests
     }
 
     /// <summary>
-    /// Cards are 90 % opaque over the page's hero (V3 backdrop A): text still reads where the brightest art, white at the
-    /// hero's opacity over the plate, shows through a card.
+    /// Cards are opaque now that no hero lies under them (the hero lives in the PageBanner); their edge is the Border tone.
     /// </summary>
-    [Theory]
-    [MemberData(nameof(Presets))]
-    public void Text_reads_on_cards_over_the_brightest_hero(string preset)
+    [Fact]
+    public void Cards_are_opaque_with_a_plain_edge()
     {
-        var (heroOpacity, _, _) = Hero();
-        var theme = Theme(preset);
         var colours = Colours();
-        var behind = Over(0xFFFFFFFF, ThemePalette.Map(colours["Bg"][0], theme), heroOpacity);
-        var failures = new List<string>();
-        foreach (var text in new[] { "Text", "Muted", "Accent" })
-        {
-            foreach (var stop in colours["CardFill"])
-            {
-                var card = ThemePalette.Map(stop, theme);
-                Assert.True(card >> 24 < 0xFF, "CardFill is meant to be translucent");
-                var ratio = Contrast(ThemePalette.Map(colours[text][0], theme), Over(card, behind, (card >> 24) / 255.0));
-                if (ratio < 4.5)
-                {
-                    failures.Add($"{text} on CardFill #{card:X8}: {ratio:0.00}");
-                }
-            }
-        }
-
-        Assert.Empty(failures);
+        Assert.All(colours["CardFill"], stop => Assert.Equal(0xFFu, stop >> 24));
+        Assert.Equal(colours["Border"], colours["CardEdge"]);
+        Assert.Equal(0xFFu, Assert.Single(colours["GrooveFill"]) >> 24);
+        Assert.Equal(0xFFu, Assert.Single(colours["Surface2"]) >> 24);
     }
 
     /// <summary>
-    /// Text outside the cards - the page titles, their rule and the tab bars in the left column - stays readable over
-    /// the page's hero at any width of the plate: the brightest art (white) at the hero's opacity, faded by
-    /// PageHeroFade across the hero's box (0.8 of the plate, at most 940 wide, at the right), then the plate-coloured
-    /// PageVignette and PageShade over it.
+    /// The title and the subtitle in a PageBanner's left column read at the window's narrowest plate (790), the default
+    /// (1010) and a wide one (1500): the brightest art (white) at the art box's opacity, faded by BannerArtFade across the
+    /// box (the right 52 % of the banner, at most 640; 44 % when the banner is narrower than 640), over every stop of
+    /// CardFill, then BannerShade rising from the bottom. The text column ends 8 before the box, so the art never lies under
+    /// it; this checks that the column and the box stay apart as PageBanner lays them out.
     /// </summary>
     [Theory]
     [MemberData(nameof(Presets))]
-    public void Text_beside_the_hero_reads_at_every_plate_width(string preset)
+    public void Text_in_the_banner_reads_beside_the_brightest_hero(string preset)
     {
-        var (opacity, share, max) = Hero();
+        var (opacity, textShare, artShare, max) = Hero();
         var theme = Theme(preset);
         var root = XDocument.Load(RepoFile("src/Hearthpulse.App/Themes/Theme.xaml")).Root!;
-        var fade = Stops(root, "PageHeroFade");
-        var vignette = Stops(root, "PageVignette");
-        var shade = Stops(root, "PageShade");
-        var (cx, cy, rx, ry) = Radial(root, "PageVignette");
+        var fade = Stops(root, "BannerArtFade");
+        var shade = Stops(root, "BannerShade");
         var colours = Colours();
-        var plate = ThemePalette.Map(colours["Bg"][0], theme);
         var failures = new List<string>();
-        // The window's narrowest plate (1040 wide), the default (1260) and a wide one; the title column is the left 45 %
-        foreach (var (width, height) in new[] { (790.0, 790.0), (1010.0, 790.0), (1500.0, 900.0) })
+        foreach (var plate in new[] { 790.0, 1010.0, 1500.0 })
         {
-            var heroWidth = Math.Min(max, share * width);
-            for (var x = 0.0; x <= 0.45; x += 0.05)
+            // The page's 40 margins either side, the banner's 1 px edge
+            var inner = plate - 80 - 2;
+            var narrow = plate - 80 < 640;
+            var share = narrow ? 44 / 100.0 : artShare / (textShare + artShare);
+            var box = Math.Min(max, inner * share);
+            var padding = narrow ? 16.0 : 24.0;
+            var column = inner - box - 8 - padding;
+            Assert.True(column > 200, $"a {plate} plate leaves the banner's text {column:0}");
+            for (var x = padding; x <= padding + column; x += column / 10)
             {
-                for (var y = 0.0; y <= 0.2; y += 0.05)
+                var inBox = x - (inner - box);
+                var art = inBox < 0 ? 0 : opacity * At(fade, inBox / box);
+                for (var y = 0.0; y <= 1.0; y += 0.05)
                 {
-                    var inHero = (x * width) - (width - heroWidth);
-                    var heroAlpha = inHero < 0 ? 0 : opacity * At(fade, inHero / heroWidth);
-                    var d = Math.Sqrt(Math.Pow((x - cx) / rx, 2) + Math.Pow((y - cy) / ry, 2));
-                    var back = Over(0xFFFFFFFF, plate, heroAlpha);
-                    back = Over(ThemePalette.Map(vignette[^1].Color, theme), back, At(vignette, d));
-                    back = Over(ThemePalette.Map(shade[^1].Color, theme), back, At(shade, y));
-                    foreach (var text in new[] { "Text", "Muted" })
+                    foreach (var stop in colours["CardFill"])
                     {
-                        var ratio = Contrast(ThemePalette.Map(colours[text][0], theme), back);
-                        if (ratio < 4.5)
+                        var back = Over(0xFFFFFFFF, ThemePalette.Map(stop, theme), art);
+                        back = Over(ThemePalette.Map(shade[^1].Color, theme), back, At(shade, y));
+                        foreach (var text in new[] { "Text", "Muted" })
                         {
-                            failures.Add($"{text} at {x:0.00},{y:0.00} of a {width} plate: {ratio:0.00}");
+                            var ratio = Contrast(ThemePalette.Map(colours[text][0], theme), back);
+                            if (ratio < 4.5)
+                            {
+                                failures.Add($"{text} at {x:0},{y:0.00} of a {plate} plate: {ratio:0.00}");
+                            }
                         }
                     }
                 }
@@ -216,39 +209,34 @@ public sealed class ThemeContrastTests
     }
 
     /// <summary>
-    /// The page hero's opacity, its share of the plate's width and its widest, read from MainWindow.xaml (the art under
-    /// PageHeroFade in a column of a star share, capped); MainView.axaml must say the same.
+    /// The PageBanner art box's opacity, the star shares of the text side and the box and the box's widest, read from the
+    /// banner's template in the WPF MainLook.xaml; the Avalonia Theme.axaml must say the same.
     /// </summary>
-    private static (double Opacity, double Share, double Max) Hero()
+    private static (double Opacity, double TextShare, double ArtShare, double Max) Hero()
     {
-        (double, double, double) Read(string path)
+        (double, double, double, double) Read(string path)
         {
-            var art = XDocument.Load(RepoFile(path)).Descendants().Single(e => (string?)e.Attribute("OpacityMask") == "{StaticResource PageHeroFade}");
-            var columns = art.Parent!.Descendants().Where(e => e.Name.LocalName == "ColumnDefinition").ToList();
-            double Star(XElement c) => double.Parse(((string)c.Attribute("Width")!).TrimEnd('*') is { Length: > 0 } s ? s : "1", CultureInfo.InvariantCulture);
-            return (double.Parse((string)art.Attribute("Opacity")!, CultureInfo.InvariantCulture),
-                Star(columns[1]) / (Star(columns[0]) + Star(columns[1])),
+            var box = XDocument.Load(RepoFile(path)).Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == "PART_ArtBox"));
+            var columns = box.Parent!.Descendants().Where(e => e.Name.LocalName == "ColumnDefinition").ToList();
+            double Star(XElement c) => double.Parse(((string)c.Attribute("Width")!).TrimEnd('*'), CultureInfo.InvariantCulture);
+            return (double.Parse((string)box.Attribute("Opacity")!, CultureInfo.InvariantCulture), Star(columns[0]), Star(columns[1]),
                 double.Parse((string)columns[1].Attribute("MaxWidth")!, CultureInfo.InvariantCulture));
         }
 
-        var wpf = Read("src/Hearthpulse.App/Main/MainWindow.xaml");
-        Assert.Equal(wpf, Read("src/Hearthpulse.UI/Main/MainView.axaml"));
+        var wpf = Read("src/Hearthpulse.App/Main/MainLook.xaml");
+        Assert.Equal(wpf, Read("src/Hearthpulse.UI/Themes/Theme.axaml"));
         return wpf;
     }
+
+    /// <summary>Colours whose key starts with a fixed prefix keep their meaning: no theme recolours them (ThemeEngine).</summary>
+    private static bool Fixed(string key) =>
+        new[] { "Positive", "Negative", "Info", "Rarity", "Tier", "ManaGem", "PoolStat", "Keyword" }.Any(p => key.StartsWith(p, StringComparison.Ordinal));
 
     /// <summary>A gradient's stops (offset, colour) by key.</summary>
     private static List<(double Offset, uint Color)> Stops(XElement root, string key) =>
         root.Elements().Single(e => (string?)e.Attribute(X + "Key") == key).Elements()
             .Select(s => (double.Parse((string)s.Attribute("Offset")!, CultureInfo.InvariantCulture), Parse((string)s.Attribute("Color")!)))
             .ToList();
-
-    /// <summary>A radial gradient's centre and radii, relative to the plate.</summary>
-    private static (double Cx, double Cy, double Rx, double Ry) Radial(XElement root, string key)
-    {
-        var e = root.Elements().Single(b => (string?)b.Attribute(X + "Key") == key);
-        var c = ((string)e.Attribute("Center")!).Split(',').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
-        return (c[0], c[1], double.Parse((string)e.Attribute("RadiusX")!, CultureInfo.InvariantCulture), double.Parse((string)e.Attribute("RadiusY")!, CultureInfo.InvariantCulture));
-    }
 
     /// <summary>The alpha of a gradient (0..1) at <paramref name="offset"/>, linear between its stops.</summary>
     private static double At(List<(double Offset, uint Color)> stops, double offset)

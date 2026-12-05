@@ -71,7 +71,7 @@ keyword's `BgIcon` mark on one dark pill (the cue that still names an effect at 
 thick `TierS` rim and a star on top, so Divine Shield's gold never stands for it.
 
 "Gilded Tavern" gradients (both files): `GildedText` (Display headings), `StatText` (Stat numbers), `WindowFill`,
-`ContentEdge`, `CardFill`, `CardEdge` (lit top, the rim catches the accent), `GhostFill`, `GhostEdge`, `PrimaryEdge`,
+`ContentEdge`, `CardFill` (opaque, lit top), `CardEdge` (solid `BorderColor`, no gold), `GhostFill`, `GhostEdge`, `PrimaryEdge`,
 `BestEdge`, `BestHalo` (gold glow behind the recommended option, a gradient not a bitmap effect), `Sheen`,
 `GrooveFill`, `GrooveEdge` (SegmentBar), `NavSelectedFill`, `NavSelectedEdge`, `OverlayCardFill`, `OverlayEdge`.
 `SidebarFill` (the sidebar's plain `Bg`, behind the beta badge). The unused aliases `GoldFill`, `PanelFill`, `OverlayFill`
@@ -90,19 +90,18 @@ Theme character (both files; `ThemeFileTests` keeps the colour, brush and geomet
 | `MotifBrush` | DrawingBrush, Uniform | the active theme's motif alone (lines in AccentLine, dots in Accent2) for a square decoration |
 | `ContentFill` | DrawingBrush, cached | content plate: lamplight top left, a second-accent wash and the motif carved faintly into the bottom right |
 
-Page backdrop (V3 direction A, both main windows, layers in this order over `ContentFill`; `Border.pageLayer` /
-`PageLayer` give them the plate's inner radius 15):
+Page banner (direction B, `PageBanner` in `Controls/` of both UIs, TASK-2026-12-05-main-window-banner): the page's hero
+lives in a card at the top of each page; the content plate has one frame (`ContentEdge`) and no art under the pages.
 
 | Key | Kind | Use |
 |---|---|---|
-| `PageStone` | tiled DrawingBrush 220x140 | stone seams and flecks, lit on top (#0FF4E7C9) and shaded under (#26000000) |
-| `PageGlowMask` | radial alpha mask | the hero's own colours light the page: `CardArt.Glow` magnifies a small patch of its splash into a soft wash (opacity 0.6) under this mask |
-| `PageHeroFade` | opacity mask | the page hero's splash (`CardArt.Splash` = `MainViewModel.PageHero`, square top right, half the plate wide and at most 640 - 1.25x HearthstoneJSON's largest art (512), smoothed - opacity 0.8) dissolves to the left, past the title column (`ThemeContrastTests`); WPF caches the whole backdrop as a bitmap |
-| `PageVignette` / `PageShade` | radial / vertical | light vignette and floor in the plate colour #1D140C over the hero; shown only with a hero |
-| `CardFill` | 90 % opaque | the hero shows faintly through cards; `ThemeContrastTests` checks text over the brightest art |
-| `PageFrame` | vertical gold | 1 px frame 8 inside the plate, bright on top |
+| `BannerArtFade` | opacity mask, horizontal | the hero's box (the banner's right 52 %, at most 640; 44 % under 640) fades in from its left edge: 0 -> 0.5 at 25 % -> 1 at 50 %; the art at 0.9 times `BackgroundIntensity`, its own colours (`CardArt.Glow`, 0.5) under it; WPF caches the art layer as a bitmap |
+| `BannerShade` | vertical, `BgColor` | transparent to 45 %, 0.85 at the bottom over the whole banner: the KPI tiles overlap this floor |
+| `KpiShadow` | WPF `DropShadowEffect` in `Main/MainLook.xaml` (the theme has no effects: the overlay) / Avalonia `BoxShadows` in the theme | neutral black shadow of the KPI row over the banner: one effect on `BannerOverlap` (WPF), a box shadow per `kpiTile` inside `bannerOverlap` (Avalonia) |
+| `PageHeroFade` | opacity mask | the hero previews in Settings > Appearance (`SettingsLook`) dissolve to the left |
+| `CardFill` | opaque | cards are solid: no hero lies under them |
 | `NavSelectedGlow` | radial gold | glow round the open page's sidebar icon (WPF `NavPill`, Avalonia `NavItem` "Selected") |
-| `GlyphGold`, `GlyphGoldFlat`, `GlyphGoldLit`, `GlyphGoldEdge`, `GlyphOutline`, `GlyphBevelLight`, `GlyphBevelDark`, `GlyphGloss` | gold | `Controls/GoldGlyph`: game-icons.net glyphs (`GameIcons`, path data in shared `GameIconData`) in engraved gold from 24 px, flat gold in a dark outline below; the sidebar (`Tag` = a `GameIcons` geometry) and page titles (`PageGlyph` / `GoldGlyph.pageGlyph`, 32 px) |
+| `GlyphGold`, `GlyphGoldFlat`, `GlyphGoldLit`, `GlyphGoldEdge`, `GlyphOutline`, `GlyphBevelLight`, `GlyphBevelDark`, `GlyphGloss` | gold | `Controls/GoldGlyph`: game-icons.net glyphs (`GameIcons`, path data in shared `GameIconData`) in engraved gold from 24 px, flat gold in a dark outline below; the sidebar (`Tag` = a `GameIcons` geometry) |
 
 `ThemeChoice` (WPF picker) also carries each preset's `Secondary` brush and `Motif` geometry.
 
@@ -167,6 +166,10 @@ scale; there is no token per side. `CardPadding` is not a `Space*` alias: densit
 | `OverlayCard` | `Border.overlayCard` | `RadiusMedium` 8, 1px edge, `OverlayCardFill`/`OverlayEdge` |
 | `Pill` | `Border.pill` | Surface4, `RadiusSmall` 4, padding 8,2 |
 | `SegmentBar` | `Border.segmentBar` | r8, padding 4, `GrooveFill`/`GrooveEdge` |
+| `BannerSegmentBar` (BasedOn SegmentBar) | `Border.segmentBar.banner` | opaque `GrooveFill`/`GrooveEdge` plate, 1 px all round, `RadiusMedium`, `Space4`: segments and icons in a `PageBanner`'s actions |
+| implicit `c:PageBanner` in `Main/MainLook.xaml` (the theme file is parsed without the app's types) | `ControlTheme` `c:PageBanner` | `CardFill`/`CardEdge`, `RadiusLarge` (sharp 2), `CardPadding` (dense or narrow 16), `MinHeight` 200, 48 free at the bottom; title `Display` in `Text`, subtitle 14 `Muted`; parts `PART_GlowA/ArtA/GlowB/ArtB` (its `HeroSwap`), `PART_Text`, `PART_ArtBox`, `PART_Actions` |
+| `BannerOverlap` (Border, `Main/MainLook.xaml`) | `Border.bannerOverlap` | margin 24,-48,24,0, ZIndex 1: the KPI row overlapping the banner's floor |
+| `KpiTile` (BasedOn Card) | `Border.kpiTile` | `Surface2`, edge `Border`, `RadiusLarge`, padding 16,12, no gold rule |
 | `GhostButton` | `Button.ghost` | padding 18,9, SemiBold 13, template r8, OnSecondaryContainer text |
 | `PrimaryButton` (BasedOn GhostButton) | `Button.ghost.primary` (use both classes) | PrimaryFill gold, OnAccent text, Bold, top sheen |
 | `IconButton` | `Button.icon` | 32x32 circle, IconFont 17, Muted |
