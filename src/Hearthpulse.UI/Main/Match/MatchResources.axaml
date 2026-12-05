@@ -342,7 +342,7 @@
     <!-- A Battlegrounds minion of a round: the token as the game draws it (MinionToken, design.md section 5); a spell
          offered in the round is its round portrait. The full card rises out of it on hover. -->
     <DataTemplate x:Key="BgMinion" x:DataType="r:MatchCardView">
-        <Panel Width="56" Height="76" ToolTip.Tip="{Binding Tooltip}" Background="Transparent"
+        <Panel Width="56" Height="76" ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}" Background="Transparent"
                c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
             <o:MinionToken Face="{Binding Face}" Height="76" HorizontalAlignment="Center" />
             <Border Name="Spell" Classes="bgSpell" Width="46" Height="60" CornerRadius="23" VerticalAlignment="Center"
@@ -357,17 +357,22 @@
     <!-- A minion of the Battlegrounds table (our board, Bob's offer, the combat opponent's board, the partner's): the
          token as the game draws it (MinionToken: art, effects, stats, the offer's tier), a halo under it (styles
          Ellipse.bgHalo.*) and the step's badge on top for its state (design.md section 4.2); one dying in the step fades
-         under a skull (Panel.bgArt.dying). A spell in Bob's offer is its round portrait (Border.bgSpell). The full card
-         rises out of the cell on hover. -->
+         under a skull (Panel.bgArt.dying). A spell in Bob's offer is its round portrait (Border.bgSpell) under the token's
+         tier shield. The full card rises out of the cell on hover; the cell is named by its tooltip for a screen reader
+         (the token's numbers are drawn, not text). -->
     <DataTemplate x:Key="BgBoardMinion" x:DataType="mt:MatchBgCardItem">
-        <Panel Classes="bgCell" Width="72" Height="96" Margin="1,0" ToolTip.Tip="{Binding Tooltip}" Background="Transparent"
+        <Panel Classes="bgCell" Width="72" Height="96" Margin="1,0" ToolTip.Tip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}" Background="Transparent"
                c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
             <Panel Classes="bgArt" Classes.dying="{Binding Dying}">
                 <Ellipse Classes="bgHalo" Classes.frozen="{Binding Frozen}" Classes.acting="{Binding Acting}" Classes.defending="{Binding Defending}"
                          Classes.attacking="{Binding Attacking}" Width="66" Height="86" Margin="0,7,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" />
                 <o:MinionToken Face="{Binding Face}" Height="96" HorizontalAlignment="Center" />
-                <Border Name="Spell" Classes="bgSpell" Width="58" Height="76" CornerRadius="29" Margin="0,10,0,0" VerticalAlignment="Top"
-                        IsVisible="{Binding Face, Converter={x:Static ObjectConverters.IsNull}}" i:CardArt.Portrait="{Binding, Converter={x:Static mt:SpellCard.Id}}" />
+                <Panel IsVisible="{Binding Face, Converter={x:Static ObjectConverters.IsNull}}">
+                    <Border Name="Spell" Classes="bgSpell" Width="58" Height="76" CornerRadius="29" Margin="0,10,0,0" VerticalAlignment="Top"
+                            i:CardArt.Portrait="{Binding, Converter={x:Static mt:SpellCard.Id}}" />
+                    <Image Name="SpellTier" Width="20" Height="24" HorizontalAlignment="Center" VerticalAlignment="Top"
+                           Source="{Binding, Converter={x:Static mt:SpellCard.Tier}}" />
+                </Panel>
             </Panel>
             <Border Width="32" Height="32" CornerRadius="16" Margin="0,34,0,0" Background="{StaticResource OverlayBadgeShade}" HorizontalAlignment="Center" VerticalAlignment="Top"
                     IsVisible="{Binding Dying}">

@@ -84,6 +84,10 @@ public sealed partial class LocBindingTests
                     Assert.Contains(caption, texts);
                     Assert.Contains(step.PartnerBoard, c => c.CardId == "BG25_011");
                     Assert.Equal(step.PartnerBoard, shown.PartnerBoard.Select(c => c.View));
+                    // Each of the partner's minions is a token on its face under the caption (AC8, Duos).
+                    var tokens = partnerPanel.GetVisualDescendants().OfType<UI.Overlay.MinionToken>().Where(t => t.IsEffectivelyVisible).ToList();
+                    Assert.Equal(shown.PartnerBoard.Count(c => c.Face is not null), tokens.Count(t => t.Face is not null));
+                    Assert.Equal(shown.PartnerBoard.Select(c => c.Face).Where(f => f is not null), tokens.Select(t => t.Face).Where(f => f is not null));
                 }
                 else
                 {

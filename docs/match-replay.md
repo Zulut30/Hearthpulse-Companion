@@ -283,7 +283,7 @@ History row (or a recent game on the Overview) -> match page (replaces the Histo
    shield, the combat opponent's, the Duos partner's) and on the Rounds tab is the token the game draws
    (`MinionToken` on `MinionFace`, [bg-minion-token.md](bg-minion-token.md)): 96 high in a 72 x 96 cell on the table,
    76 in a 56 x 76 cell on Rounds (seven fit half a round's width at the default window); a spell in Bob's offer keeps
-   its round portrait. The step's state is a halo under the token and a badge on its corner (frozen `Info` + snowflake, the step's
+   its round portrait, its tier on the token's shield. A cell is named by its tooltip for a screen reader. The step's state is a halo under the token and a badge on its corner (frozen `Info` + snowflake, the step's
    actor `AccentSoft`/`AccentLine`, the defender `Negative` + shield, the attacker `Accent` + sword); one dying fades to
    0.4 under a skull that stays opaque; damaged health is the token's red number. The full Battlegrounds card rises out
    of the token on hover (`CardPreview.Rise`). A step changes the face of the same item, the token draws it again in

@@ -599,7 +599,7 @@
     <!-- A Battlegrounds minion of a round: the token as the game draws it (MinionToken, design.md section 5); a spell
          offered in the round is its round portrait. The full card rises out of it on hover. -->
     <DataTemplate x:Key="BgMinion" DataType="{x:Type r:MatchCardView}">
-        <Grid Width="56" Height="76" ToolTip="{Binding Tooltip}" Background="Transparent"
+        <Grid Width="56" Height="76" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}" Background="Transparent"
               c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
             <o:MinionToken Face="{Binding Face}" Height="76" HorizontalAlignment="Center" />
             <Border x:Name="Spell" Width="46" Height="60" CornerRadius="23" Background="{StaticResource Surface4}" BorderBrush="{StaticResource Border}" BorderThickness="2"
@@ -621,18 +621,22 @@
         <StackPanel Orientation="Horizontal" />
     </ItemsPanelTemplate>
 
+    <mt:TierShield x:Key="TierShield" />
+
     <!-- A minion of the Battlegrounds table (our board, Bob's offer, the combat opponent's board, the partner's): the
          token as the game draws it (MinionToken: art, effects, stats, the offer's tier), a halo under it and the step's
          badge on top for its state (design.md section 4.2); one dying in the step fades under a skull. A spell in Bob's
-         offer is its round portrait. The full card rises out of the cell on hover. -->
+         offer is its round portrait under the token's tier shield. The full card rises out of the cell on hover; the
+         cell is named by its tooltip for a screen reader (the token's numbers are drawn, not text). -->
     <DataTemplate x:Key="BgBoardMinion" DataType="{x:Type mt:MatchBgCardItem}">
-        <Grid x:Name="Cell" Width="72" Height="96" Margin="1,0" ToolTip="{Binding Tooltip}" Background="Transparent"
+        <Grid x:Name="Cell" Width="72" Height="96" Margin="1,0" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}" Background="Transparent"
               c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
             <Grid x:Name="Art">
                 <Ellipse x:Name="Halo" Width="66" Height="86" Margin="0,7,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
                 <o:MinionToken x:Name="Token" Face="{Binding Face}" Height="96" HorizontalAlignment="Center" />
                 <Border x:Name="Spell" Width="58" Height="76" CornerRadius="29" Margin="0,10,0,0" Background="{StaticResource Surface4}" BorderBrush="{StaticResource Border}"
                         BorderThickness="2" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
+                <Image x:Name="SpellTier" Width="20" Height="24" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
             </Grid>
             <Border x:Name="Skull" Width="32" Height="32" CornerRadius="16" Margin="0,34,0,0" Background="{StaticResource OverlayBadgeShade}"
                     HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed">
@@ -649,6 +653,8 @@
             <DataTrigger Binding="{Binding Face}" Value="{x:Null}">
                 <Setter TargetName="Spell" Property="Visibility" Value="Visible" />
                 <Setter TargetName="Spell" Property="i:CardArt.Portrait" Value="{Binding CardId}" />
+                <Setter TargetName="SpellTier" Property="Visibility" Value="Visible" />
+                <Setter TargetName="SpellTier" Property="Source" Value="{Binding Tier, Converter={StaticResource TierShield}}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Frozen}" Value="True">
                 <Setter TargetName="Halo" Property="Visibility" Value="Visible" />

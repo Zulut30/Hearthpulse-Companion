@@ -35,6 +35,8 @@ public sealed class ThemeContrastTests
         ("Accent", ["Surface3"], 3.0),
         ("Negative", ["Surface3"], 3.0),
         ("Info", ["Surface3"], 3.0),
+        // The replay table's dying minion: the skull glyph on its OverlayBadgeShade disc over the faded token (3:1)
+        ("Negative", ["OverlayBadgeShade"], 3.0),
     ];
 
     /// <summary>Every preset on its own and with every accent swatch over its accent ("Frost+Rose").</summary>

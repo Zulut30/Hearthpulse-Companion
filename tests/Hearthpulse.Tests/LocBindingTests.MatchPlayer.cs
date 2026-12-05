@@ -322,34 +322,80 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
 
-            // AC8: each minion is a token on its face in a 72 x 96 cell the full card rises out of; the step's state is the
-            // halo under it (its style's stroke), the badge and, dying, the skull over the faded token, not the cell.
-            var cells = table.GetVisualDescendants().OfType<Panel>().Where(p => p.Classes.Contains("bgCell")).ToList();
-            Assert.Equal(3, cells.Count);
-            foreach (var cell in cells)
+            // AC8: each minion is a token on its face in a 72 x 96 cell the full card rises out of, named by its tooltip; the
+            // step's state is the halo under it (its style's stroke and fill), the badge and, dying, the skull over the faded
+            // token, not the cell; a spell in Bob's offer is its round portrait under its tier's shield (SpellCard).
+            void Cells(int count)
             {
-                var card = Assert.IsType<MatchBgCardItem>(cell.DataContext);
-                Assert.True(UI.Controls.CardPreview.GetRise(cell) && UI.Controls.CardPreview.GetBattlegrounds(cell));
-                Assert.Equal(new Size(72, 96), cell.Bounds.Size);
-                var token = cell.GetVisualDescendants().OfType<UI.Overlay.MinionToken>().Single();
-                Assert.Equal(card.Face, token.Face);
-                Assert.Equal(96, token.Bounds.Height, 0.5);
-                var halo = cell.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Single(e => e.Classes.Contains("bgHalo"));
-                var stroke = card.Attacking ? "Accent" : card.Defending ? "Negative" : null;
-                Assert.Equal(stroke is not null, halo.IsEffectivelyVisible);
-                if (stroke is not null)
+                var cells = table.GetVisualDescendants().OfType<Panel>().Where(p => p.Classes.Contains("bgCell") && p.IsEffectivelyVisible).ToList();
+                Assert.Equal(count, cells.Count);
+                foreach (var cell in cells)
                 {
-                    Assert.Same(cell.FindResource(stroke), halo.Stroke);
-                }
+                    var card = Assert.IsType<MatchBgCardItem>(cell.DataContext);
+                    Assert.True(UI.Controls.CardPreview.GetRise(cell) && UI.Controls.CardPreview.GetBattlegrounds(cell));
+                    Assert.Equal(card.Tooltip, Avalonia.Automation.AutomationProperties.GetName(cell));
+                    Assert.Equal(new Size(72, 96), cell.Bounds.Size);
+                    var token = cell.GetVisualDescendants().OfType<UI.Overlay.MinionToken>().Single();
+                    Assert.Equal(card.Face, token.Face);
+                    Assert.Equal(96, token.Bounds.Height, 0.5);
+                    var spell = cell.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Spell");
+                    Assert.Equal(card.Face is null, spell.IsEffectivelyVisible);
+                    Assert.Equal(card.Face is null ? card.CardId : null, UI.Infrastructure.CardArt.GetPortrait(spell));
+                    var tier = cell.GetVisualDescendants().OfType<Image>().Single(i => i.Name == "SpellTier");
+                    Assert.Same(card is { Face: null, Tier: > 0 } ? UI.Overlay.TokenEffects.Tier(card.Tier) : null, tier.Source);
+                    Assert.Equal(card.Face is null, tier.IsEffectivelyVisible);
 
-                var badges = cell.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("bgBadge") && b.IsEffectivelyVisible).ToList();
-                Assert.Equal(stroke is null ? 0 : 1, badges.Count);
-                Assert.All(badges, b => Assert.Same(cell.FindResource("Surface3"), b.Background));
-                var art = cell.GetVisualDescendants().OfType<Panel>().Single(p => p.Classes.Contains("bgArt"));
-                Assert.Equal(card.Dying ? 0.4 : 1, art.Opacity);
-                Assert.Equal(1, cell.Opacity);
-                Assert.Equal(card.Dying, cell.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "󰯈" && t.IsEffectivelyVisible));
+                    var halo = cell.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Ellipse>().Single(e => e.Classes.Contains("bgHalo"));
+                    var (stroke, fill, glyph) = card switch
+                    {
+                        { Attacking: true } => ("Accent", "AccentSoft", "\U000F04E5"),
+                        { Defending: true } => ("Negative", "NegativeSoft", "\U000F04FE"),
+                        { Acting: true } => ("AccentLine", "AccentSoft", null),
+                        { Frozen: true } => ("Info", null, "\U000F0717"),
+                        _ => ((string?)null, (string?)null, (string?)null),
+                    };
+                    Assert.Equal(stroke is not null, halo.IsEffectivelyVisible);
+                    if (stroke is not null)
+                    {
+                        Assert.Same(cell.FindResource(stroke), halo.Stroke);
+                        Assert.Same(fill is null ? null : cell.FindResource(fill), halo.Fill);
+                    }
+
+                    var badges = cell.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("bgBadge") && b.IsEffectivelyVisible).ToList();
+                    Assert.Equal(glyph is null ? 0 : 1, badges.Count);
+                    foreach (var badge in badges)
+                    {
+                        Assert.Same(cell.FindResource("Surface3"), badge.Background);
+                        Assert.Same(cell.FindResource(stroke!), badge.BorderBrush);
+                        Assert.Equal(glyph, badge.GetVisualDescendants().OfType<TextBlock>().Single().Text);
+                    }
+
+                    var art = cell.GetVisualDescendants().OfType<Panel>().Single(p => p.Classes.Contains("bgArt"));
+                    Assert.Equal(card.Dying ? 0.4 : 1, art.Opacity);
+                    Assert.Equal(1, cell.Opacity);
+                    Assert.Equal(card.Dying, cell.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "\U000F0BC8" && t.IsEffectivelyVisible));
+                }
             }
+
+            Cells(3);
+            var tavern = step with
+            {
+                Phase = MatchPhase.Shop,
+                Kind = MatchStepKind.Buy,
+                Title = "Turn 5 · tavern",
+                Opponent = null,
+                Board = [Minion("A") with { Acting = true }, Minion("C")],
+                OpponentBoard = [],
+                Shop = [Minion("F") with { Frozen = true, Tier = 2 }, new MatchBgCardView("BG28_810", "Tavern spell") { Tier = 1, Tooltip = "Tavern spell" }],
+                ResultKey = null,
+            };
+            shown.Update(tavern);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Cells(4);
+            shown.Update(step);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
             var portraits = table.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("portrait")).ToList();
             Assert.Equal(2, portraits.Count);
             Assert.Single(portraits, p => p.Classes.Contains("theirs"));
@@ -386,7 +432,7 @@ public sealed partial class LocBindingTests
             // AC9: a round's minion is a token 76 high in a 56 x 76 cell the full card rises out of; a spell offered in the
             // round is its round portrait (and a minion's cell asks for no portrait it does not show).
             var face = new Core.Battlegrounds.MinionFace("BG_A", 5, 6, true) { BaseAttack = 2, BaseHealth = 2 };
-            foreach (var round in new[] { new MatchCardView("BG_A", "Minion", false) { ShowStats = true, Golden = true, Face = face }, new MatchCardView("BG28_810", "Spell", false) })
+            foreach (var round in new[] { new MatchCardView("BG_A", "Minion", false) { ShowStats = true, Golden = true, Face = face, Tooltip = "Minion 5/6" }, new MatchCardView("BG28_810", "Spell", false) { Tooltip = "Spell" } })
             {
                 var cell = Assert.IsAssignableFrom<IDataTemplate>(view.FindResource("BgMinion")).Build(round)!;
                 cell.DataContext = round;

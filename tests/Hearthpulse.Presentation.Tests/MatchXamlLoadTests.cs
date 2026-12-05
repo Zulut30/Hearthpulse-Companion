@@ -269,9 +269,18 @@ public sealed class MatchXamlLoadTests
                 Assert.Equal((72d, 96d), (cell.ActualWidth, cell.ActualHeight));
                 var token = Part<Hearthpulse.App.Overlay.MinionToken>(cell, "Token");
                 Assert.Equal(item.Face, token.Face);
+                // Named for a screen reader by its tooltip: the token's numbers are drawn, not text.
+                Assert.Equal(item.Tooltip, AutomationProperties.GetName(cell));
                 var portrait = Part<Border>(cell, "Spell");
                 Assert.Equal(item.Face is null ? item.CardId : null, CardArt.GetPortrait(portrait));
                 Assert.Equal(item.Face is null, Shown(portrait));
+                // A spell in Bob's offer keeps its tier, on the shield a token draws it on.
+                var tier = Part<Image>(cell, "SpellTier");
+                Assert.Equal(item is { Face: null, Tier: > 0 }, Shown(tier) && tier.Source is not null);
+                if (item is { Face: null, Tier: > 0 })
+                {
+                    Assert.Same(Hearthpulse.App.Overlay.TokenEffects.Tier(item.Tier), tier.Source);
+                }
                 if (item.Face is not null)
                 {
                     Assert.Equal(96, token.ActualHeight, 0.5);
@@ -356,7 +365,7 @@ public sealed class MatchXamlLoadTests
         // AC9: a round's minion is a token 76 high in a 56 x 76 cell with the full card rising out of it; a spell offered
         // in the round is its round portrait.
         var face = new MinionFace("BG_A", 5, 6, true) { BaseAttack = 2, BaseHealth = 2 };
-        foreach (var round in new[] { new MatchCardView("BG_A", "Minion", false) { ShowStats = true, Golden = true, Face = face }, new MatchCardView("BG28_810", "Spell", false) })
+        foreach (var round in new[] { new MatchCardView("BG_A", "Minion", false) { ShowStats = true, Golden = true, Face = face, Tooltip = "Minion 5/6" }, new MatchCardView("BG28_810", "Spell", false) { Tooltip = "Spell" } })
         {
             // Through a presenter, as the rounds list shows it: a template's triggers apply only there.
             var presenter = new ContentPresenter { Content = round, ContentTemplate = (DataTemplate)view.FindResource("BgMinion") };
@@ -366,6 +375,7 @@ public sealed class MatchXamlLoadTests
             Assert.True(Hearthpulse.App.Controls.CardPreview.GetRise(cell) && Hearthpulse.App.Controls.CardPreview.GetBattlegrounds(cell));
             var token = Descendants(cell).OfType<Hearthpulse.App.Overlay.MinionToken>().Single();
             Assert.Same(round.Face, token.Face);
+            Assert.Equal(round.Tooltip, AutomationProperties.GetName(cell));
             var portrait = Part<Border>(cell, "Spell");
             Assert.Equal(round.Face is null ? round.CardId : null, CardArt.GetPortrait(portrait));
             Assert.Equal(round.Face is null ? Visibility.Visible : Visibility.Collapsed, portrait.Visibility);

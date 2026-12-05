@@ -200,13 +200,12 @@ public sealed class MatchTableInPlaceTests
 
                 // What the cards show is the step's: a minion's token draws the step's face (its health among it); a card
                 // that stayed in its row keeps its token, which takes the new face and draws it again (AffectsRender).
-                foreach (var card in bgTable.Board.Concat(bgTable.Shop).Concat(bgTable.OpponentBoard))
+                // A row the step hides (Bob's offer in a combat, the opponent in the tavern) is skipped; on a shown one
+                // every card has its cell.
+                var rowsShown = new[] { bgTable.Board, bgTable.Shop, bgTable.OpponentBoard }.Where(c => lists.Exists(i => ReferenceEquals(i.ItemsSource, c)));
+                foreach (var card in rowsShown.SelectMany(c => c))
                 {
-                    var row = Descendants(table).OfType<FrameworkElement>().FirstOrDefault(e => e.Name == "Cell" && ReferenceEquals(e.DataContext, card) && e.IsVisible);
-                    if (row is null)
-                    {
-                        continue;
-                    }
+                    var row = Descendants(table).OfType<FrameworkElement>().First(e => e.Name == "Cell" && ReferenceEquals(e.DataContext, card) && e.IsVisible);
 
                     var token = Descendants(row).OfType<MinionToken>().Single();
                     Assert.Equal(card.Face, token.Face);

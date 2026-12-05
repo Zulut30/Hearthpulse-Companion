@@ -166,8 +166,8 @@ internal static partial class OffscreenRenderer
 
     /// <summary>
     /// The Battlegrounds table on minion tokens (<c>history</c> group, after <c>main-match-bg-table</c>): a tavern step
-    /// late in the game, an attack in which a minion dies, a Duos step with the partner's board, each as the table card;
-    /// the full card risen over a token; the Rounds tab's fullest round. The window is tall (the table is below the fold).
+    /// late in the game, an attack, the step on which the most minions die, a Duos step with the partner's board, each as
+    /// the table card; the full card risen over a token; the Rounds tab's fullest round. The window is tall (the table is below the fold).
     /// </summary>
     private static async Task RenderMatchBgStepsAsync(Window main, MainView view, UI.Main.Match.MatchViewModel page, string folder)
     {
@@ -218,7 +218,7 @@ internal static partial class OffscreenRenderer
     /// <summary>The Battlegrounds steps the token scenes show, -1 when the game has none such.</summary>
     private static (string Name, int Frame)[] BgStepScenes(UI.Main.Match.MatchViewModel page)
     {
-        int tavern = -1, attack = -1, partner = -1, fullest = 0;
+        int tavern = -1, attack = -1, death = -1, partner = -1, fighters = 0, fallen = 0;
         for (var frame = 0; frame <= page.FrameMax; frame++)
         {
             page.Frame = frame;
@@ -232,12 +232,18 @@ internal static partial class OffscreenRenderer
                 tavern = frame;
             }
 
-            // An attack with the most minions on both sides, one in which a minion dies before any other.
-            var fighting = step.Board.Concat(step.OpponentBoard).ToList();
-            var score = fighting.Count + (fighting.Exists(c => c.Dying) ? 100 : 0);
-            if (fighting.Exists(c => c.Attacking) && score >= fullest)
+            // The attack with the most minions on both sides; a minion dies on a step of its own (the log's deaths), the
+            // one with the most of them.
+            var fighting = step.Board.Concat(step.OpponentBoard).Concat(step.PartnerBoard).ToList();
+            if (fighting.Exists(c => c.Attacking) && fighting.Count >= fighters)
             {
-                (attack, fullest) = (frame, score);
+                (attack, fighters) = (frame, fighting.Count);
+            }
+
+            var dying = fighting.Count(c => c.Dying);
+            if (dying > fallen)
+            {
+                (death, fallen) = (frame, dying);
             }
 
             if (partner < 0 && step.PartnerFighting)
@@ -246,7 +252,7 @@ internal static partial class OffscreenRenderer
             }
         }
 
-        return [("main-match-bg-tavern", tavern), ("main-match-bg-attack", attack), ("main-match-bg-duos", partner)];
+        return [("main-match-bg-tavern", tavern), ("main-match-bg-attack", attack), ("main-match-bg-death", death), ("main-match-bg-duos", partner)];
     }
 
     private static async Task SaveMatch(Window main, string folder, string name)
