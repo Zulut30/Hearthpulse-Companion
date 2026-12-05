@@ -135,10 +135,10 @@ Card names, texts and art are (c) Blizzard Entertainment, Inc.
 The mana gem picture (Assets/mana-gem.png) is cut from a HearthstoneJSON card render and is (c) Blizzard
 Entertainment, Inc.
 
-Battlegrounds minion tokens (Assets/BgKeywords), the lobby popup's minions drawn as on the game's board: their keyword
-effects, frames, attack gem, health drop and tier shields, are cut by tools/bgtokens/cut_keyword_effects.py from these
-files, (c) Blizzard Entertainment, via hearthstone.wiki.gg. Keyword effects, downloaded 2026-12-03 (cut again
-2026-12-04 to the token's new geometry):
+Battlegrounds minion tokens (Assets/BgKeywords), the minions of the lobby popup and of the match page drawn as on the
+game's board: their keyword effects, frames, attack gem, health drop, tier shields, the Deathrattle mark and the portrait
+masks, are cut by tools/bgtokens/cut_keyword_effects.py from these files, (c) Blizzard Entertainment, via
+hearthstone.wiki.gg. Keyword effects, downloaded 2026-12-03 (cut again 2026-12-04 to the token's new geometry):
   taunt.png          https://hearthstone.wiki.gg/wiki/File:Taunt_ss.jpg
   divine-shield.png  https://hearthstone.wiki.gg/wiki/File:DivineShield_Bubble2.png
   reborn.png         https://hearthstone.wiki.gg/wiki/File:Reborn.png
@@ -164,9 +164,9 @@ The portrait masks portrait-mask.png and portrait-mask-golden.png are derived fr
 (the frame's slot, flood-filled and grown 2 pixels, tools/bgtokens/cut_keyword_effects.py --masks), no other source.
 Used by the owner's decision of 2026-12-03 against legal finding LEGAL-2026-12-02 2a, extended to the token's frame,
 gems and tier shields by TASK-2026-12-04-bg-overlay-hsreplay-layout, and to the Deathrattle mark by
-TASK-2026-12-05-bg-board-tokens (pending the hearthpulse-legal check of that task). The token's numbers use Montserrat
-(below), not the game's licensed font. The way the portrait is fitted to the frame follows the owner's buildbgframe
-(technique only; no code, sprites or fonts of it are used).
+TASK-2026-12-05-bg-board-tokens (legal report LEGAL-2026-12-05-bg-board-tokens: within the accepted risk). The token's
+numbers use Montserrat (below), not the game's licensed font. The way the portrait is fitted to the frame follows the
+owner's buildbgframe (technique only; no code, sprites or fonts of it are used).
 
 Battlegrounds tribe and tavern tier pictures (Assets/BgIcons), the tribe emblems and tier shields of the Battlegrounds
 overlay. The tribe emblems are round crops of card portraits, (c) Blizzard Entertainment, via HearthstoneJSON

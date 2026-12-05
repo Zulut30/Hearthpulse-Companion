@@ -42,9 +42,12 @@ the vial is drawn. Deathrattle is the card's printed mechanic (`MinionFaces.Buil
 ## Portrait cache
 
 `TokenPortraits` (one per UI) composes the masked portrait once per `(card id, golden)` on the UI thread, at 2 pixels a
-unit over the slot's box only, from art CardArt already holds in memory; at most 128 are kept, the one used longest ago
+unit over `TokenGeometry.PortraitBox` (the slot plus `ApertureMargin`, one unit each side, so the mask grown past the
+slot is covered), from art CardArt already holds in memory; at most 128 are kept, the one used longest ago
 goes first. Drawing a token never decodes art or builds a mask. Until the art is in memory the slot is filled with
-`Surface4` through the same mask, and the token draws again when CardArt delivers it.
+`Surface4` through the same mask, and the token draws again when CardArt delivers it (posted to the dispatcher: art
+already on disk ends the load inside the draw that asked for it). Avalonia disposes an evicted portrait's surface once
+that pass is over.
 
 ## Assets
 

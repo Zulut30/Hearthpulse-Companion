@@ -60,16 +60,19 @@ Theme.xaml through `ThemePalette.Map` (see SKILL.md), so never copy these hex va
 | KeywordReborn(Color) | #6FE6D6 | Reborn glyph |
 | KeywordPoison | #5BEB8B | Poisonous and Venomous glyphs (colder than `Positive`) |
 | KeywordStealth(Color) | #A99FC6 | Stealth glyph |
+| KeywordStatPlain | #FFFFFF | a minion token's attack or health as printed (or a card missing from the data) |
+| KeywordStatBuffed | #38F424 | a token's number above the card's base (the game's green) |
+| KeywordStatDamaged | #FF5A4C | a token's damaged health (stronger than buffed) |
+| KeywordStatOutline | #050508 | the dark edge round a token's numbers, never under 2 screen pixels |
 | TribePlate / TribeRim / TribeSymbol / TribeNeutral / Tribe<Key> | #140D08 / #A27839 / #F4E7C9 / #343434 / dark tribe colours | Battlegrounds tribe emblem (fixed, like `Keyword*`): plate under the card portrait, the one rim, the symbol, the MIXED/ALL disc and each tribe's disc under its fallback symbol |
 
-The lobby popup's minion tokens draw the other effects (Taunt's stone shield, the Divine Shield bubble, Reborn's
-spectral oval, Stealth's smoke, the poison vial) as the game's own pictures at full strength, `Assets/BgKeywords` of both
-UIs (cut by `tools/bgtokens/cut_keyword_effects.py`, credited in `THIRD-PARTY-NOTICES.txt`), not as brushes. Every token
-is one 88 x 120 cell whatever its effects: the 64 x 78 portrait at the same spot, every effect filling the same 88 x 100
-box, the tier shield top left, the vial top right, attack and health as pills on the portrait's lower edge, each in its
-half of the cell, with `StatNumber` keeping their numbers to four signs ("9999", "12K", "1.2M"), and under them each
-keyword's `BgIcon` mark on one dark pill (the cue that still names an effect at overlay scale 0.7). A golden minion has a
-thick `TierS` rim and a star on top, so Divine Shield's gold never stands for it.
+A Battlegrounds minion is one `MinionToken` bound to a `MinionFace`, drawn as the game draws it on the board: the art cut
+to the frame's own slot (masks from the frames, the buildbgframe technique), the frame (gold for a golden minion), the
+effects as the game's pictures (`Assets/BgKeywords`, cut by `tools/bgtokens/cut_keyword_effects.py`, credited in
+`THIRD-PARTY-NOTICES.txt`), the Deathrattle mark or the poison vial at the bottom, the tier shield, and the numbers in the
+four `KeywordStat*` colours with `StatNumber` writing them ("999", "1,4k" / "1.4k", "12k", "1,2M"; Latin k/M/B in both
+languages). Any height of the 88:120 aspect; the overlay's popup draws it at 120. Layers, sizes, cache and checks:
+[docs/bg-minion-token.md](../../../../docs/bg-minion-token.md).
 
 "Gilded Tavern" gradients (both files): `GildedText` (Display headings), `StatText` (Stat numbers), `WindowFill`,
 `ContentEdge`, `CardFill`, `CardEdge` (lit top, the rim catches the accent), `GhostFill`, `GhostEdge`, `PrimaryEdge`,
