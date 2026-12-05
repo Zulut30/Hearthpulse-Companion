@@ -17,12 +17,22 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Hearthpulse.UI/Overlay/OverlayPanels.axaml" />
             </ResourceDictionary.MergedDictionaries>
+            <!-- Emblems overlap by a third through the panel's negative spacing, so the list's own width holds the last
+                 one whole. A negative margin on the emblem shrinks its box in Avalonia and the list cut it off. -->
+            <ItemsPanelTemplate x:Key="StrategyTribeRow">
+                <StackPanel Orientation="Horizontal" Spacing="-6" />
+            </ItemsPanelTemplate>
+
+            <ItemsPanelTemplate x:Key="StrategyPageTribeRow">
+                <StackPanel Orientation="Horizontal" Spacing="-8" />
+            </ItemsPanelTemplate>
+
             <DataTemplate x:Key="StrategyTribeTemplate" x:DataType="x:String">
-                <o:BgIcon Tribe="{Binding}" Size="20" Margin="0,0,-6,0" VerticalAlignment="Center" />
+                <o:BgIcon Tribe="{Binding}" Size="20" VerticalAlignment="Center" />
             </DataTemplate>
 
             <DataTemplate x:Key="StrategyPageTribeTemplate" x:DataType="x:String">
-                <o:BgIcon Tribe="{Binding}" Size="24" Margin="0,0,-8,0" VerticalAlignment="Center" />
+                <o:BgIcon Tribe="{Binding}" Size="24" VerticalAlignment="Center" />
             </DataTemplate>
 
             <!-- A card of the page: portrait and name, its role on a pill when the page has both, the card on hover -->
@@ -59,8 +69,8 @@
                                 AutomationProperties.Name="{Binding OpenName}" Focusable="False" o:OverlayHit.Interactive="True">
                             <Grid ColumnDefinitions="Auto,Auto,*,Auto" MinHeight="40">
                                 <o:TierMark Width="22" Size="Small" Letter="{Binding Letter}" Margin="4,0,8,0" VerticalAlignment="Center" />
-                                <ItemsControl Classes="strategyTribes" Grid.Column="1" ItemsSource="{Binding Tribes}" ItemTemplate="{StaticResource StrategyTribeTemplate}" ItemsPanel="{StaticResource HRow}"
-                                              Margin="0,0,14,0" VerticalAlignment="Center" />
+                                <ItemsControl Classes="strategyTribes" Grid.Column="1" ItemsSource="{Binding Tribes}" ItemTemplate="{StaticResource StrategyTribeTemplate}" ItemsPanel="{StaticResource StrategyTribeRow}"
+                                              Margin="0,0,8,0" VerticalAlignment="Center" />
                                 <TextBlock Classes="strategyName" Grid.Column="2" Text="{Binding Name}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold"
                                            TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxLines="2" LineHeight="16" VerticalAlignment="Center" Margin="0,4" />
                                 <TextBlock Grid.Column="3" Classes="icon" Text="&#xF0142;" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}"
@@ -225,7 +235,7 @@
                     <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,8,0,0" MinHeight="28">
                         <o:TierMark Name="PageLetter" Width="22" Size="Small" Letter="{Binding Row.Letter}" VerticalAlignment="Center" />
                         <ItemsControl Name="PageTribes" Grid.Column="1" ItemsSource="{Binding Row.Tribes}" ItemTemplate="{StaticResource StrategyPageTribeTemplate}"
-                                      ItemsPanel="{StaticResource HRow}" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                      ItemsPanel="{StaticResource StrategyPageTribeRow}" Margin="8,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" />
                         <Button Name="PagePin" Grid.Column="2" Classes="icon strategyPin" Classes.pinned="{Binding Row.Pinned}" Content="{Binding Row.PinGlyph}" VerticalAlignment="Center"
                                 Command="{Binding $parent[UserControl].((o:OverlayViewModel)DataContext).ToggleStrategyPin}" CommandParameter="{Binding Row.Id}"
                                 ToolTip.Tip="{Binding Row.PinTip}" AutomationProperties.Name="{Binding Row.PinTip}" Focusable="False" o:OverlayHit.Interactive="True" />

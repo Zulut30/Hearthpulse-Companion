@@ -241,13 +241,17 @@ public sealed partial class OverlayViewModel
             _ => string.Empty,
         };
         var tribes = strategy.Tribes.Where(t => BgIconSet.Tribe(t) is not null).ToList();
-        return new StrategyRow(strategy.Id, strategy.Tier, strategy.Name, pinned, blocked)
+        var name = Typeset(strategy.Name);
+        return new StrategyRow(strategy.Id, strategy.Tier, name, pinned, blocked)
         {
             Tribes = tribes.Count > 0 ? tribes : [BgIconSet.Mixed],
-            OpenName = Loc.F("Overlay.Strategies.Open", strategy.Name),
-            PinTip = Loc.F(pinned ? "Overlay.Strategies.Unpin" : "Overlay.Strategies.Pin", strategy.Name),
+            OpenName = Loc.F("Overlay.Strategies.Open", name),
+            PinTip = Loc.F(pinned ? "Overlay.Strategies.Unpin" : "Overlay.Strategies.Pin", name),
         };
     }
+
+    // The source joins a title's parts with a hyphen ("Звери - Призыв"); the dash between words reads as one.
+    private static string Typeset(string title) => title.Replace(" - ", " — ", StringComparison.Ordinal);
 
     private StrategyPage Page(BgStrategy strategy, bool pinned)
     {

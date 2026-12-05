@@ -139,8 +139,8 @@ public sealed class BgStrategiesPanelTests
 
         var rows = ((IEnumerable<dynamic>)model.StrategyGroups).SelectMany(g => (IEnumerable<dynamic>)g.Rows).ToList();
         var apm = rows.Single(r => (string)r.Id == "apm");
-        Assert.Equal("Open strategy “Pirates - APM gold”", (string)apm.OpenName);
-        Assert.Equal("Pin strategy “Pirates - APM gold”", (string)apm.PinTip);
+        Assert.Equal("Open strategy “Pirates — APM gold”", (string)apm.OpenName);
+        Assert.Equal("Pin strategy “Pirates — APM gold”", (string)apm.PinTip);
         Assert.Equal(["PIRATE"], (IEnumerable<string>)apm.Tribes);
         Assert.Equal(["MIXED"], (IEnumerable<string>)rows.Single(r => (string)r.Id == "menagerie").Tribes);
         var row = ((object)apm).GetType();
@@ -181,7 +181,7 @@ public sealed class BgStrategiesPanelTests
         Assert.False((bool)model.StrategyListShown);
         Assert.False((bool)model.StrategiesNoteShown);
         Assert.Equal("apm", (string)page.Row.Id);
-        Assert.Equal("Pirates - APM gold", (string)page.Row.Name);
+        Assert.Equal("Pirates — APM gold", (string)page.Row.Name);
         Assert.StartsWith("Easy · place 4", (string)page.Facts, StringComparison.Ordinal);
         Assert.Equal("Buy pirates", (string)page.Description);
         Assert.Equal("Turn 6", (string)page.When);
@@ -203,7 +203,7 @@ public sealed class BgStrategiesPanelTests
         model.ToggleStrategyPin.Execute("apm");
         Assert.Equal(["apm"], settings.PinnedBgStrategies);
         Assert.True((bool)model.StrategyPage.Row.Pinned);
-        Assert.Equal("Unpin strategy “Pirates - APM gold”", (string)model.StrategyPage.Row.PinTip);
+        Assert.Equal("Unpin strategy “Pirates — APM gold”", (string)model.StrategyPage.Row.PinTip);
         var pinnedGroup = ((IEnumerable<dynamic>)model.StrategyGroups).First();
         Assert.True((bool)pinnedGroup.Pinned);
         Assert.Equal(["apm"], ((IEnumerable<dynamic>)pinnedGroup.Rows).Select(r => (string)r.Id));

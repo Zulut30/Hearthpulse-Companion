@@ -50,6 +50,7 @@ public sealed partial class LocBindingTests
                 Assert.True(head.TranslatePoint(new Point(head.Bounds.Width, 0), panel)!.Value.X <= 246 - 32 + 0.5);
                 var name = head.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("strategyName"));
                 Assert.True(name.Bounds.Height <= 32.5, $"name {name.Bounds.Height}");
+                EmblemsWhole(head.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Classes.Contains("strategyTribes")), 20);
             }
 
             var pins = panel.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("strategyPin") && b.IsEffectivelyVisible).ToList();
@@ -64,6 +65,7 @@ public sealed partial class LocBindingTests
             var back = panel.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "StrategyBack");
             Assert.Equal("All strategies", Avalonia.Automation.AutomationProperties.GetName(back));
             var pageName = panel.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PageName");
+            EmblemsWhole(panel.GetVisualDescendants().OfType<ItemsControl>().Single(i => i.Name == "PageTribes"), 24);
             Assert.DoesNotContain(back, scroll.GetVisualDescendants());
             double Top(Visual v) => v.TranslatePoint(default, panel)!.Value.Y;
             var top = (Top(back), Top(pageName));
@@ -97,6 +99,22 @@ public sealed partial class LocBindingTests
         {
             window.Close();
             app.Styles.Remove(theme);
+        }
+    }
+
+    /// <summary>
+    /// Every emblem of a strategy's overlapping row has its full size and ends inside the list that holds it: a negative
+    /// margin once shrank the emblem's box and the list cut the last one in half.
+    /// </summary>
+    private static void EmblemsWhole(ItemsControl tribes, double size)
+    {
+        var emblems = tribes.GetVisualDescendants().OfType<TribeMedallion>().ToList();
+        Assert.NotEmpty(emblems);
+        foreach (var emblem in emblems)
+        {
+            Assert.Equal(size, emblem.Bounds.Width);
+            var right = emblem.TranslatePoint(new Point(emblem.Bounds.Width, 0), tribes)!.Value.X;
+            Assert.True(right <= tribes.Bounds.Width + 0.5, $"emblem ends at {right} in a list of {tribes.Bounds.Width}");
         }
     }
 
