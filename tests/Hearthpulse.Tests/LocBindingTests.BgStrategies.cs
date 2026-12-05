@@ -73,6 +73,21 @@ public sealed partial class LocBindingTests
             Assert.Equal(top, (Top(back), Top(pageName)));
             Assert.All(scroll.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible), c => Assert.True(c.Bounds.Width <= 248.5, $"{c} {c.Bounds.Width}"));
 
+            // Another strategy's page opens at its top; the same page rebuilt by its pin stays where it was scrolled.
+            model.OpenStrategy.Execute("long2");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("long2", model.StrategyPage!.Row.Id);
+            Assert.Equal(0.0, scroll.Offset.Y);
+            scroll.Offset = new Vector(0, 40);
+            Dispatcher.UIThread.RunJobs();
+            var scrolled = scroll.Offset.Y;
+            Assert.Equal(40.0, scrolled);
+            var pin = panel.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "PagePin");
+            pin.Command!.Execute(pin.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(model.StrategyPage!.Row.Pinned);
+            Assert.Equal(scrolled, scroll.Offset.Y);
+
             back.Command!.Execute(null);
             Dispatcher.UIThread.RunJobs();
             Assert.False(scroll.IsEffectivelyVisible);
@@ -86,8 +101,8 @@ public sealed partial class LocBindingTests
     }
 
     /// <summary>
-    /// A long strategy (a name of three lines, 420 letters of description, a moment, 12 cards on six tiers) and eight short
-    /// ones, in a lobby of five tribes.
+    /// A long strategy (a name of three lines, 420 letters of description, a moment, 12 cards on six tiers), a second long
+    /// one to open after it, and eight short ones, in a lobby of five tribes.
     /// </summary>
     private static (LiveSnapshot Snapshot, CardDb Cards) LongStrategies()
     {
@@ -100,6 +115,8 @@ public sealed partial class LocBindingTests
         [
             new("long", "Elementals - Living azerite, the slowest of all the APM comps in the game", "S", "medium", ["ELEMENTAL", "DEMON"], [.. ids.Take(8)], [.. ids.Skip(8)], 4.12,
                 "Turn 6, when the tavern offers two tier 4 elementals and your board is still weak", description, BgStrategyBlock.None),
+            new("long2", "Elementals - Living azerite again, the second slow comp of the game", "A", "medium", ["ELEMENTAL"], [.. ids.Skip(4)], [], null,
+                null, description, BgStrategyBlock.None),
             .. Enumerable.Range(0, 8).Select(i => new BgStrategy($"short{i}", $"Murlocs - Keywords {i}", i < 4 ? "A" : "B", "easy", ["MURLOC"], [ids[0]], [], null, null, null, BgStrategyBlock.None)),
         ];
         var view = new BattlegroundsView(6, 3, 6, "HERO_ME", 30, 0, 1, false, false, false, [], ["DEMON", "BEAST", "MURLOC", "QUILBOAR", "ELEMENTAL"], true,

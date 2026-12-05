@@ -194,7 +194,8 @@ public sealed partial class OverlayViewModel
             return;
         }
 
-        var print = $"{pinned}{StrategyPrint(strategy)}{strategy.Difficulty}{strategy.WhenToCommit}{strategy.Tip}";
+        // The locale too: card names and tiers come from the card data, which follows the language a snapshot later.
+        var print = $"{pinned}{StrategyPrint(strategy)}{strategy.Difficulty}{strategy.WhenToCommit}{strategy.Tip}{_locale}";
         if (_fingerprints.GetValueOrDefault(nameof(StrategyPage)) == print)
         {
             return;

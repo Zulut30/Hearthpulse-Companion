@@ -166,6 +166,13 @@ public sealed class BgStrategiesPanelTests
         model.Update(PageGame(Apm, Menagerie, Undead), PageCards(), settings, null);
         Assert.True((bool)model.StrategiesNoteShown);
 
+        // The page hides the list without rebuilding it: it comes back as it was, scrolled where it was.
+        object groups = model.StrategyGroups;
+        model.OpenStrategy.Execute("apm");
+        Assert.Same(groups, (object)model.StrategyGroups);
+        model.CloseStrategy.Execute(null);
+        Assert.Same(groups, (object)model.StrategyGroups);
+
         model.OpenStrategy.Execute("apm");
         var page = model.StrategyPage;
         Assert.False((bool)model.StrategyListShown);
@@ -232,6 +239,35 @@ public sealed class BgStrategiesPanelTests
         Assert.Equal("bare", (string)model.StrategyPage.Row.Id);
         Assert.False((bool)model.StrategyPage.HasCards);
         Assert.True((bool)model.StrategyPage.NoDetails);
+    }
+
+    /// <summary>
+    /// AC15 "each card once": a card in both the core and the support is one core card, and with one role on the page it
+    /// has no label. Its name follows the card data: new data in another language renames it on the open page.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_card_in_core_and_support_shows_once_and_follows_the_card_datas_language(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var twice = new BgStrategy("twice", "Twice", "A", string.Empty, [], ["C1"], ["C1"], null, null, null, BgStrategyBlock.None);
+        var settings = new AppSettings();
+        model.Update(PageGame(twice), PageCards(), settings, null);
+
+        model.OpenStrategy.Execute("twice");
+        dynamic Card() => ((IEnumerable<dynamic>)((IEnumerable<dynamic>)model.StrategyPage.CardTiers).Single().Cards).Single();
+        Assert.Equal("C1", (string)Card().CardId);
+        Assert.True((bool)Card().Core);
+        Assert.False((bool)Card().HasTag);
+        Assert.Equal("Alpha", (string)Card().Name);
+
+        var russian = CardDb.Parse("ruRU", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            [{"id":"C1","dbfId":1,"name":"Альфа","type":"MINION","techLevel":2}]
+            """)));
+        model.Update(PageGame(twice), russian, settings, null);
+        Assert.Equal("Альфа", (string)Card().Name);
     }
 
     /// <summary>
@@ -356,6 +392,23 @@ public sealed class BgStrategiesPanelTests
         Assert.Equal(top, (back.TranslatePoint(default, panel).Y, pageName.TranslatePoint(default, panel).Y));
         Assert.True(Descendants<FrameworkElement>(scroll).All(e => e.ActualWidth <= 248.5));
 
+        // Another strategy's page opens at its top; the same page rebuilt by its pin stays where it was scrolled.
+        Assert.True(scroll.VerticalOffset > 0);
+        model.OpenStrategy.Execute("long2");
+        Settle(panel);
+        Assert.Equal("long2", model.StrategyPage!.Row.Id);
+        Assert.Equal(0.0, scroll.VerticalOffset);
+        // Mid-page, not at the end: at the end WPF keeps the bottom in view when the pinned line shortens the viewport.
+        scroll.ScrollToVerticalOffset(40);
+        Settle(panel);
+        var scrolled = scroll.VerticalOffset;
+        Assert.Equal(40.0, scrolled);
+        var pin = Descendants<Button>(panel).Single(b => b.Name == "PagePin");
+        pin.Command.Execute(pin.CommandParameter);
+        Settle(panel);
+        Assert.True(model.StrategyPage!.Row.Pinned);
+        Assert.Equal(scrolled, scroll.VerticalOffset);
+
         back.Command.Execute(null);
         Settle(panel);
         Assert.False(Visible(scroll, panel));
@@ -364,7 +417,7 @@ public sealed class BgStrategiesPanelTests
 
     /// <summary>
     /// The long strategy of the measuring tests (AC17): a name of three lines, a description of 420 letters, a moment, 12
-    /// cards on six tiers; and four short ones, so the list itself has to scroll.
+    /// cards on six tiers; a second long one, to open after it; and eight short ones.
     /// </summary>
     internal static (LiveSnapshot Snapshot, CardDb Cards) LongGame()
     {
@@ -377,6 +430,8 @@ public sealed class BgStrategiesPanelTests
         [
             new("long", "Elementals - Living azerite, the slowest of all the APM comps in the game", "S", "medium", ["ELEMENTAL", "DEMON"], [.. ids.Take(8)], [.. ids.Skip(8)], 4.12,
                 "Turn 6, when the tavern offers two tier 4 elementals and your board is still weak", description, BgStrategyBlock.None),
+            new("long2", "Elementals - Living azerite again, the second slow comp of the game", "A", "medium", ["ELEMENTAL"], [.. ids.Skip(4)], [], null,
+                null, description, BgStrategyBlock.None),
             .. Enumerable.Range(0, 8).Select(i => new BgStrategy($"short{i}", $"Murlocs - Keywords {i}", i < 4 ? "A" : "B", "easy", ["MURLOC"], [ids[0]], [], null, null, null, BgStrategyBlock.None)),
         ];
         var game = Game();
