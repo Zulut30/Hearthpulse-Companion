@@ -244,17 +244,18 @@ public sealed class MainWindowLookTests
     }
 
     /// <summary>
-    /// "Page background" (Settings > Appearance: by page, one hero, none) writes AppSettings.PageHeroes and BackgroundHero,
-    /// and the page hero sits in a layer shown only with a hero, its pictures at the chosen strength, in both UIs: two
-    /// slots of wash and picture that the code-behind's HeroSwap cross-fades when the page changes the hero.
+    /// "Hero in page headers" (Settings > Appearance: by page, one hero, none) writes AppSettings.PageHeroes and
+    /// BackgroundHero; the window hands the page's hero and its strength to every PageBanner once, on its content grid
+    /// (inherited), and no longer draws a hero of its own. In the banner's template the art box is 0.9 opaque, its inner
+    /// layer at the chosen strength, the wash at half under the art, in both UIs.
     /// </summary>
     [Fact]
     public void Background_characters_switch_and_backdrop_are_bound_in_both_UIs()
     {
-        foreach (var (settings, window, code) in new[]
+        foreach (var (settings, window, theme) in new[]
                  {
-                     ("src/Hearthpulse.App/Main/SettingsTabs/AppearanceSettings.xaml", "src/Hearthpulse.App/Main/MainWindow.xaml", "src/Hearthpulse.App/Main/MainWindow.PageHero.cs"),
-                     ("src/Hearthpulse.UI/Main/SettingsTabs/AppearanceSettings.axaml", "src/Hearthpulse.UI/Main/MainView.axaml", "src/Hearthpulse.UI/Main/MainView.PageHero.cs"),
+                     ("src/Hearthpulse.App/Main/SettingsTabs/AppearanceSettings.xaml", "src/Hearthpulse.App/Main/MainWindow.xaml", "src/Hearthpulse.App/Main/MainLook.xaml"),
+                     ("src/Hearthpulse.UI/Main/SettingsTabs/AppearanceSettings.axaml", "src/Hearthpulse.UI/Main/MainView.axaml", "src/Hearthpulse.UI/Themes/Theme.axaml"),
                  })
         {
             foreach (var choice in new[] { "BackgroundAuto", "BackgroundChosen", "BackgroundOff" })
@@ -263,18 +264,33 @@ public sealed class MainWindowLookTests
             }
 
             var view = Load(window);
-            XElement Named(string name) => view.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == name));
+            var host = Assert.Single(view.Descendants(), e => e.Attributes().Any(a => a.Name.LocalName == "PageBanner.Hero"));
+            Assert.Equal("{Binding PageHero}", (string?)host.Attributes().Single(a => a.Name.LocalName == "PageBanner.Hero"));
+            Assert.Equal("{Binding BackgroundIntensity}", (string?)host.Attributes().Single(a => a.Name.LocalName == "PageBanner.HeroStrength"));
+            Assert.Equal(host, Assert.Single(view.Descendants(), e => e.Attributes().Any(a => a.Name.LocalName == "PageBanner.HeroStrength")));
+            Assert.Contains(host.Descendants(), e => e.Attributes().Any(a => a.Name.LocalName is "Name" && a.Value == "PageOverview"));
+            Assert.DoesNotContain(view.Descendants(), e => e.Attributes().Any(a =>
+                (a.Name.LocalName is "CardArt.Splash" or "CardArt.Glow" && a.Value.Contains("PageHero", StringComparison.Ordinal))
+                || (a.Name.LocalName == "Name" && a.Value.StartsWith("PageHero", StringComparison.Ordinal))));
+
+            var template = Load(theme).Descendants().Single(e => e.Name.LocalName is "ControlTemplate" && e.Ancestors().Any(a => (string?)a.Attribute("TargetType") == "c:PageBanner"));
+            XElement Part(string name) => template.Descendants().Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == name));
+            var box = Part("PART_ArtBox");
+            Assert.Equal("0.9", (string?)box.Attribute("Opacity"));
+            Assert.Equal("{StaticResource BannerArtFade}", (string?)box.Attribute("OpacityMask"));
+            var strength = Assert.Single(box.Elements());
+            Assert.Contains("PageBanner.HeroStrength", (string?)strength.Attribute("Opacity"), StringComparison.Ordinal);
             foreach (var slot in new[] { "A", "B" })
             {
-                var art = Named("PageHeroArt" + slot);
-                Assert.Equal("{Binding BackgroundIntensity}", (string?)art.Parent!.Attribute("Opacity"));
-                Assert.Contains(art.Ancestors(), a => a.Attributes().Any(x => x.Name.LocalName is "Visibility" or "IsVisible" && x.Value.Contains("Binding PageHero", StringComparison.Ordinal)));
-                Assert.Equal("0.6", (string?)Named("PageHeroGlow" + slot).Parent!.Attribute("Opacity"));
+                Assert.Equal(strength, Part("PART_Art" + slot).Parent!.Parent);
+                Assert.Equal("0.5", (string?)Part("PART_Glow" + slot).Parent!.Attribute("Opacity"));
+                Assert.Equal(strength, Part("PART_Glow" + slot).Parent!.Parent);
             }
+        }
 
-            Assert.DoesNotContain(view.Descendants(), e => e.Attributes().Any(a => a.Name.LocalName is "CardArt.Splash" or "CardArt.Glow" && a.Value == "{Binding PageHero}"));
-            Assert.Contains("new HeroSwap(PageHeroGlowA, PageHeroArtA, PageHeroGlowB, PageHeroArtB)).Show(_viewModel.PageHero)",
-                File.ReadAllText(Path.Combine(RepoFiles.Root, code)), StringComparison.Ordinal);
+        foreach (var gone in new[] { "src/Hearthpulse.App/Main/MainWindow.PageHero.cs", "src/Hearthpulse.UI/Main/MainView.PageHero.cs" })
+        {
+            Assert.False(File.Exists(Path.Combine(RepoFiles.Root, gone)), gone + " is gone: the banner swaps its own hero");
         }
     }
 
