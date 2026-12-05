@@ -186,6 +186,33 @@ internal static class CardPreviewLayout
         return null;
     }
 
+    /// <summary>The scale a rising preview starts from (and a leaving one ends at).</summary>
+    public const double RiseScale = 0.86;
+
+    /// <summary>Share of the distance from the preview's centre to the anchor's that the rise starts shifted by, X and Y.</summary>
+    public const double RiseShareX = 0.2;
+
+    /// <inheritdoc cref="RiseShareX"/>
+    public const double RiseShareY = 0.22;
+
+    /// <summary>The rise's shift is clamped to this many DIP either way, X and Y.</summary>
+    public const double RiseMaxX = 28;
+
+    /// <inheritdoc cref="RiseMaxX"/>
+    public const double RiseMaxY = 32;
+
+    /// <summary>
+    /// Start of the reveal: the shift toward the anchor's centre (0.2 / 0.22 of the distance from the preview's centre,
+    /// clamped to ±28 / ±32) and the start scale 0.86. Scaled about the preview's centre first, then shifted; a leaving
+    /// preview ends here, toward its own anchor.
+    /// </summary>
+    internal static (double ShiftX, double ShiftY, double Scale) RiseFrom(PreviewRect anchor, PreviewRect preview)
+    {
+        var dx = anchor.X + (anchor.Width / 2) - (preview.X + (preview.Width / 2));
+        var dy = anchor.Y + (anchor.Height / 2) - (preview.Y + (preview.Height / 2));
+        return (Math.Clamp(dx * RiseShareX, -RiseMaxX, RiseMaxX), Math.Clamp(dy * RiseShareY, -RiseMaxY, RiseMaxY), RiseScale);
+    }
+
     /// <summary>Left edge of a preview right of <paramref name="rect"/>, or left of it; null when neither side has room.</summary>
     private static double? Beside(PreviewRect rect, double width, double hostWidth) =>
         rect.Right + Gap + width <= hostWidth - Edge ? rect.Right + Gap
