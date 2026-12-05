@@ -210,7 +210,8 @@
     </UserControl.Resources>
 
     <StackPanel>
-        <!-- Header: back; portrait, name, one line of facts about the deck, then its key numbers in one row -->
+        <!-- Header: back, then the banner (the deck's name, its class and format; the art is the page's hero, so no portrait)
+             with the rename pencil in its actions, then the deck's key numbers in one row -->
         <Button Style="{StaticResource GhostButton}" Command="{Binding Back}" HorizontalAlignment="Left" Margin="0,0,0,16" Padding="12,8"
                 ToolTip="{i:Loc Deck.BackTip}">
             <StackPanel Orientation="Horizontal">
@@ -218,25 +219,15 @@
                 <TextBlock Text="{i:Loc Deck.Back}" VerticalAlignment="Center" />
             </StackPanel>
         </Button>
-        <Grid Margin="0,0,0,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
-            <Border Width="56" Height="56" Style="{StaticResource StatsPortrait}" VerticalAlignment="Top" BorderBrush="{StaticResource GoldTrim}" BorderThickness="2"
-                    i:CardArt.Portrait="{Binding HeroCardId}" />
-            <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                <!-- Left-aligned, so the pencil follows the name; a long name is cut before it -->
-                <DockPanel HorizontalAlignment="Left">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xF03EB;" VerticalAlignment="Center" Margin="8,0,0,0" Click="OnRename"
+        <c:PageBanner x:Name="DeckBanner" Title="{Binding Name}" Subtitle="{Binding Subtitle}" Margin="0,0,0,24">
+            <c:PageBanner.Actions>
+                <Border Style="{StaticResource BannerSegmentBar}">
+                    <Button Style="{StaticResource IconButton}" Content="&#xF03EB;" Click="OnRename"
                             ToolTip="{i:Loc Deck.Versions.Rename}" AutomationProperties.Name="{i:Loc Deck.Versions.Rename}" />
-                    <TextBlock Text="{Binding Name}" Style="{StaticResource Display}" FontSize="{StaticResource FontSizeDisplay}" TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Name}" />
-                </DockPanel>
-                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
-                <ItemsControl ItemsSource="{Binding Tiles}" Style="{StaticResource DeckFacts}" Margin="0,16,0,0" />
-            </StackPanel>
-        </Grid>
+                </Border>
+            </c:PageBanner.Actions>
+        </c:PageBanner>
+        <ItemsControl ItemsSource="{Binding Tiles}" Style="{StaticResource DeckFacts}" Margin="0,0,0,8" />
 
         <!-- Matchup filter -->
         <Border Style="{StaticResource Pill}" Background="{StaticResource SecondaryContainer}" Padding="12,4" Margin="0,0,0,12" HorizontalAlignment="Left"
@@ -266,7 +257,7 @@
                             <c:Ornament Text="{i:Loc Deck.Chart.Title}" Icon="&#xF012A;" Size="13" HorizontalAlignment="Left" />
                             <TextBlock Text="{i:Loc Deck.Chart.Caption}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                         </Grid>
-                        <c:StatsLineChart x:Name="WinRateChart" Height="200" Points="{Binding Chart}" EmptyText="{i:Loc Deck.Chart.Empty}">
+                        <c:StatsLineChart x:Name="WinRateChart" Height="200" Axis="Percent" Points="{Binding Chart}" EmptyText="{i:Loc Deck.Chart.Empty}">
                             <c:StatsLineChart.HoverTemplate>
                                 <DataTemplate DataType="{x:Type d:DeckGamePoint}">
                                     <Border Width="260" Background="{StaticResource OverlayPanelSolid}" BorderBrush="{StaticResource AccentLine}" BorderThickness="1" CornerRadius="8" Padding="12,12">

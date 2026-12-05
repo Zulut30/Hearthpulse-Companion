@@ -48,6 +48,13 @@ public sealed partial class LocBindingTests
                 Assert.True(tag.Bottom < last.Y, $"{width}px: the tag sits above the latest point");
             }
 
+            // Solid grid lines on round ratings (6500, 7000, 7500), where ChartGeometry puts them; no dashed min/max guides.
+            var plot = ChartGeometry.Rating(series, 400, 120);
+            Assert.Equal([6500, 7000, 7500], plot.Grid.Select(g => g.Value));
+            var lines = Drawn(Arranged(series, 400)).Where(d => d.Brush is null && d.Pen is { Thickness: 1 }).ToList();
+            Assert.Equal(plot.Grid.Select(g => Math.Round(g.Y) + 0.5), lines.Select(d => d.Geometry!.Bounds.Y));
+            Assert.All(lines, d => Assert.Null(d.Pen!.DashStyle));
+
             var single = Drawn(Arranged([new(new DateTime(2026, 10, 1), 6400)], 400));
             Assert.DoesNotContain(single, d => ReferenceEquals(d.Brush, ThemeBrushes.Get("PrimaryFill")) || d.Pen is { Thickness: 7 });
         }

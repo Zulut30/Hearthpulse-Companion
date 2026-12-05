@@ -18,13 +18,13 @@
         <UniformGrid Classes="fixed tiles3" />
     </ItemsPanelTemplate>
 
-    <!-- A KPI card: label, a short gold rule, big value (green or red with its sign), caption. The page's tile look
-         (Main/MainLook card tile), tighter. Placed in a row with 12 between cards: the ItemsControl takes Margin="0,0,-12,4". -->
+    <!-- A KPI card (Border.kpiTile, Themes/Theme.axaml): label, big value (green or red with its sign), caption; no rule under
+         the label. Placed in a row with 12 between cards: the ItemsControl takes Margin="0,0,-12,4". Over the banner the row
+         goes into Border.bannerOverlap, which gives each card its shadow. -->
     <DataTemplate x:Key="StatsTile" x:DataType="m:StatTile">
-        <Border Classes="card tile" Padding="16,12,16,12" Margin="0,0,12,12" ToolTip.Tip="{Binding Detail}">
+        <Border Classes="kpiTile" Margin="0,0,12,12" ToolTip.Tip="{Binding Detail}">
             <StackPanel>
                 <TextBlock Text="{Binding Label}" Classes="label" TextTrimming="CharacterEllipsis" />
-                <Border Width="22" Height="2" CornerRadius="1" Background="{StaticResource AccentLine}" HorizontalAlignment="Left" Margin="0,4,0,0" />
                 <!-- The value scales down (never up) to the card's width instead of being cut ("8 ч 32 мин" in a quarter of the
                      narrowest wide page), as in WPF; the unseen copy keeps its line's height -->
                 <Grid Margin="0,4,0,2">
@@ -59,11 +59,12 @@
 
     <!-- A final place in "Where you finish": place, a bar against the most common place (green in the top), share -->
     <DataTemplate x:Key="BgPlaceRowTemplate" x:DataType="m:BgPlaceRow">
-        <!-- A place nobody finished on sinks back, with no "0 %" -->
-        <Grid ColumnDefinitions="44,*,52" Margin="0,0,0,8" Background="Transparent" ToolTip.Tip="{Binding Tip}" Opacity="{Binding Dim}">
-            <TextBlock Text="{Binding Place}" FontWeight="SemiBold" VerticalAlignment="Center" />
+        <!-- A place nobody finished on keeps its empty track and says "—" in Muted instead of "0 %" -->
+        <Grid ColumnDefinitions="44,*,52" Margin="0,0,0,8" Background="Transparent" ToolTip.Tip="{Binding Tip}">
+            <TextBlock Text="{Binding Place}" FontWeight="SemiBold" VerticalAlignment="Center" Classes.placeEmpty="{Binding Empty}" />
             <ProgressBar Grid.Column="1" Classes="shareBar" Classes.top="{Binding Top}" Value="{Binding Fraction, Mode=OneWay}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="2" Text="{Binding Share}" FontWeight="Bold" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding !Empty}" />
+            <TextBlock Grid.Column="2" Text="—" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" IsVisible="{Binding Empty}" />
         </Grid>
     </DataTemplate>
 

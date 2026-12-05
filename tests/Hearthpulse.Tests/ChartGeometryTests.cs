@@ -81,18 +81,111 @@ public sealed class ChartGeometryTests
     }
 
     [Fact]
-    public void Game_numbers_go_under_the_first_middle_and_last_point()
+    public void Game_numbers_keep_the_first_and_last_and_as_many_between_as_do_not_touch()
     {
-        Assert.Empty(ChartGeometry.Ticks(0));
-        Assert.Equal([0], ChartGeometry.Ticks(1));
-        Assert.Equal([0, 1], ChartGeometry.Ticks(2));
-        Assert.Equal([0, 1, 2], ChartGeometry.Ticks(3));
-        Assert.Equal([0, 4, 9], ChartGeometry.Ticks(10));
+        static (double X, double Y)[] Spread(int count, double width) =>
+            [.. Enumerable.Range(0, count).Select(i => (count == 1 ? 0 : width * i / (count - 1), 0.0))];
+
+        Assert.Empty(ChartGeometry.Ticks([], 10));
+        Assert.Equal([0], ChartGeometry.Ticks(Spread(1, 0), 10));
+        Assert.Equal([0, 1], ChartGeometry.Ticks(Spread(2, 20), 10));
+
+        // 10 points over 450: every one of them is 50 apart, room for a 12-wide number and 16 between.
+        Assert.Equal(Enumerable.Range(0, 10), ChartGeometry.Ticks(Spread(10, 450), 12));
+        // Over 90 the same numbers would touch: 28 of room fits three parts (0, 3, 6, 9), each 30 apart.
+        Assert.Equal([0, 3, 6, 9], ChartGeometry.Ticks(Spread(10, 90), 12));
+        // Two numbers 20 apart: first and last only, whatever is between.
+        Assert.Equal([0, 9], ChartGeometry.Ticks(Spread(10, 40), 12));
+
+        // Picked ticks are evenly spread and always keep their room.
+        var at = Spread(120, 560);
+        var ticks = ChartGeometry.Ticks(at, 18);
+        Assert.Equal(0, ticks[0]);
+        Assert.Equal(119, ticks[^1]);
+        Assert.InRange(ticks.Count, 3, 17);
+        Assert.All(ticks.Zip(ticks.Skip(1)), p => Assert.True(at[p.Second].X - at[p.First].X >= 18 + ChartGeometry.TickGap));
 
         // Centred under the tick, but not left of the plot's edge by more than half its width or past the right edge.
         Assert.Equal(95, ChartGeometry.TickLabelX(100, 10, 28, 200));
         Assert.Equal(23, ChartGeometry.TickLabelX(28, 10, 28, 200));
         Assert.Equal(190, ChartGeometry.TickLabelX(199.5, 10, 28, 200));
+    }
+
+    /// <summary>The design's examples (design.md, «Графики и места»): steps of 1, 2 or 5 × 10ⁿ, three to five lines.</summary>
+    [Theory]
+    [InlineData(966, 1180, new double[] { 1000, 1100, 1200 })]
+    [InlineData(1000, 1000, new double[] { 950, 1000, 1050 })]
+    [InlineData(-120, 80, new double[] { -100, 0, 100 })]
+    [InlineData(1001, 1099, new double[] { 1020, 1040, 1060, 1080, 1100 })]
+    [InlineData(6400, 7250, new double[] { 6500, 7000, 7500 })]
+    [InlineData(48, 52, new double[] { 48, 50, 52 })]
+    [InlineData(0, 0, new double[] { 0, 1 })]
+    public void Grid_lines_sit_on_round_values(double min, double max, double[] expected) =>
+        Assert.Equal(expected, ChartGeometry.GridValues(min, max));
+
+    [Fact]
+    public void A_percentage_axis_keeps_to_zero_and_a_hundred()
+    {
+        Assert.Equal([0, 50, 100], ChartGeometry.GridValues(0, 100, ChartAxis.Percent));
+        Assert.Equal([95, 100], ChartGeometry.GridValues(100, 100, ChartAxis.Percent));
+    }
+
+    [Fact]
+    public void Grid_labels_follow_the_culture_with_a_true_minus()
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            var ru = System.Globalization.CultureInfo.GetCultureInfo("ru-RU");
+            System.Globalization.CultureInfo.CurrentCulture = ru;
+            Assert.Equal(1200.ToString("N0", ru), ChartGeometry.AxisLabel(1200, ChartAxis.Number));
+            Assert.Matches(@"^1\s200$", ChartGeometry.AxisLabel(1200, ChartAxis.Number));
+            Assert.Equal((char)0x2212 + "100", ChartGeometry.AxisLabel(-100, ChartAxis.Number));
+            Assert.Equal(0.5.ToString("P0", ru), ChartGeometry.AxisLabel(50, ChartAxis.Percent));
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("1,200", ChartGeometry.AxisLabel(1200, ChartAxis.Number));
+            Assert.Equal("50%", ChartGeometry.AxisLabel(50, ChartAxis.Percent));
+            Assert.Equal("0", ChartGeometry.AxisLabel(0, ChartAxis.Number));
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
+    }
+
+    [Fact]
+    public void A_numeric_line_spans_its_grid_and_leaves_room_for_the_widest_label()
+    {
+        // The owner's two games, 966 then 1180: lines at 1000, 1100 and 1200, the top one over the last point.
+        var plot = ChartGeometry.Line(Values(966, 1180), 400, 250, Width, ChartAxis.Number);
+        Assert.Equal([1000, 1100, 1200], plot.Grid.Select(g => g.Value));
+        Assert.Equal(new[] { 1000, 1100, 1200 }.Select(v => ChartGeometry.AxisLabel(v, ChartAxis.Number)), plot.Grid.Select(g => g.Label));
+        Assert.Equal(Math.Ceiling(plot.Grid.Max(g => Width(g.Label))) + 16, plot.Left);
+
+        // Higher values sit higher, every line inside the plot, the last point under the top line and the first under the lowest.
+        Assert.True(plot.Grid[0].Y > plot.Grid[1].Y && plot.Grid[1].Y > plot.Grid[2].Y);
+        Assert.All(plot.Grid, g => Assert.InRange(g.Y, ChartGeometry.LineTop, 250 - ChartGeometry.LineBottom));
+        Assert.True(plot.At[1].Y > plot.Grid[2].Y && plot.At[1].Y < plot.Grid[1].Y);
+        Assert.True(plot.At[0].Y > plot.Grid[0].Y);
+
+        // The 100 rating points between two lines are as tall wherever they are.
+        Assert.Equal(plot.Grid[0].Y - plot.Grid[1].Y, plot.Grid[1].Y - plot.Grid[2].Y, 9);
+
+        // One point and a flat line get their lines around the value; the axis of labels (ranks) keeps no grid.
+        Assert.Equal([950, 1000, 1050], ChartGeometry.Line(Values(1000), 400, 250, Width, ChartAxis.Number).Grid.Select(g => g.Value));
+        Assert.Equal([950, 1000, 1050], ChartGeometry.Line(Values(1000, 1000), 400, 250, Width, ChartAxis.Number).Grid.Select(g => g.Value));
+        Assert.Empty(ChartGeometry.Line(Values(966, 1180), 400, 250, Width).Grid);
+    }
+
+    [Fact]
+    public void The_rating_chart_draws_its_grid_on_round_ratings()
+    {
+        var plot = ChartGeometry.Rating([new(new DateTime(2026, 12, 1), 966), new(new DateTime(2026, 12, 2), 1180)], 400, 200);
+
+        Assert.Equal([1000, 1100, 1200], plot.Grid.Select(g => g.Value));
+        Assert.All(plot.Grid, g => Assert.InRange(g.Y, ChartGeometry.RatingTop, 200 - ChartGeometry.RatingBottom));
+        Assert.True(plot.At[1].Y > plot.Grid[2].Y && plot.At[1].Y < plot.Grid[1].Y);
+        Assert.True(plot.At[0].Y > plot.Grid[0].Y);
     }
 
     [Fact]
@@ -186,7 +279,7 @@ public sealed class ChartGeometryTests
     }
 
     [Fact]
-    public void Ratings_spread_across_the_plot_with_at_least_20_points_of_room()
+    public void Ratings_spread_across_the_plot_between_their_round_grid_lines()
     {
         // 400 × 120 less the insets (44 left, 12 right, 12 top, 10 bottom): x from 44 to 388, 98 high.
         Hearthpulse.Core.Data.RatingPoint[] points = [new(new DateTime(2026, 10, 1), 6400), new(new DateTime(2026, 10, 2), 7250)];
@@ -194,16 +287,16 @@ public sealed class ChartGeometryTests
         var plot = ChartGeometry.Rating(points, 400, 120);
 
         Assert.Equal([44.0, 388.0], plot.At.Select(p => p.X));
-        // 12 % of the 850-point range above and below: 6298 to 7352.
-        Assert.Equal(12 + (98 * (1 - (102.0 / 1054))), plot.At[0].Y, 9);
-        Assert.Equal(12 + (98 * (1 - (952.0 / 1054))), plot.At[1].Y, 9);
-        Assert.Equal((6400, 7250), (plot.Min, plot.Max));
-        Assert.Equal(plot.At[0].Y, plot.MinY, 9);
-        Assert.Equal(plot.At[1].Y, plot.MaxY, 9);
+        // Lines at 6500, 7000 and 7500; the plot runs from 6400 to 7500 with 6 % of that (66) beyond: 6334 to 7566.
+        Assert.Equal([6500, 7000, 7500], plot.Grid.Select(g => g.Value));
+        Assert.Equal(12 + (98 * (1 - (66.0 / 1232))), plot.At[0].Y, 9);
+        Assert.Equal(12 + (98 * (1 - (916.0 / 1232))), plot.At[1].Y, 9);
+        Assert.Equal(12 + (98 * (1 - (1166.0 / 1232))), plot.Grid[2].Y, 9);
 
-        // An unchanged rating still gets 20 points above and below: the line sits halfway.
+        // An unchanged rating gets lines around it (a tenth of it as the range) and stays inside them.
         var flat = ChartGeometry.Rating([new(new DateTime(2026, 10, 1), 5000), new(new DateTime(2026, 10, 2), 5000)], 400, 120);
-        Assert.All(flat.At, p => Assert.Equal(61, p.Y, 9));
+        Assert.Equal([4800, 5000, 5200, 5400], flat.Grid.Select(g => g.Value));
+        Assert.All(flat.At, p => Assert.Equal(flat.Grid[1].Y, p.Y, 9));
     }
 
     [Fact]

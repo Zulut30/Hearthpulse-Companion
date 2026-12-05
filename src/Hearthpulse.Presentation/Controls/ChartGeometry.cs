@@ -1,3 +1,5 @@
+using System.Globalization;
+
 #if HEARTHPULSE_WPF
 namespace Hearthpulse.App.Controls;
 #else
@@ -11,6 +13,22 @@ public interface IChartValue
 
     string ChartLabel { get; }
 }
+
+/// <summary>What the y axis of a <see cref="StatsLineChart"/> says.</summary>
+public enum ChartAxis
+{
+    /// <summary>The points' own labels (ranks, leagues): guides at the lowest and highest point, faint quarters.</summary>
+    Labels,
+
+    /// <summary>A number (MMR, rating): grid lines on round values (1, 2 or 5 × 10ⁿ) labelled in the current culture.</summary>
+    Number,
+
+    /// <summary>A percentage, the values 0..100 (a win rate): round grid lines as for a number, labelled as percentages.</summary>
+    Percent,
+}
+
+/// <summary>A horizontal grid line of a chart: its value, its y and the label beside it.</summary>
+internal readonly record struct GridLine(double Value, double Y, string Label);
 
 /// <summary>
 /// Where the custom charts of both UIs put things, in pixels of the control: the points, ticks, hover card and latest-value
@@ -49,26 +67,127 @@ internal static class ChartGeometry
     /// <summary>How far the latest-value tag sits above (or below) its point.</summary>
     private const double TagOffset = 14;
 
+    /// <summary>Free room between two game numbers under the x axis.</summary>
+    public const double TickGap = 16;
+
+    /// <summary>Room a numeric axis keeps beyond its outermost value or grid line, as a share of the span.</summary>
+    private const double GridPad = 0.06;
+
     /// <summary>
-    /// Where each rating of a rating chart sits (two points or more), and the y of the lowest and highest rating for the
-    /// guides. The plot keeps 12 % of the range, and at least 20 rating points, above the highest and below the lowest.
+    /// Where each rating of a rating chart sits (two points or more), and its grid lines on round ratings
+    /// (<see cref="GridValues"/>). The plot reaches from just under the lowest rating to just over the top line.
     /// </summary>
     public static RatingPlot Rating(IReadOnlyList<Hearthpulse.Core.Data.RatingPoint> points, double width, double height)
     {
-        var min = points.Min(p => p.Rating);
-        var max = points.Max(p => p.Rating);
-        var pad = Math.Max(20, (max - min) * 0.12);
-        var lo = min - pad;
-        var hi = max + pad;
+        var (values, lo, hi) = Scale(points.Min(p => p.Rating), points.Max(p => p.Rating), ChartAxis.Number);
         double X(int i) => RatingLeft + ((width - RatingLeft - RatingRight) * i / (points.Count - 1));
-        double Y(int rating) => RatingTop + ((height - RatingTop - RatingBottom) * (1 - ((rating - lo) / (hi - lo))));
+        double Y(double rating) => RatingTop + ((height - RatingTop - RatingBottom) * (1 - ((rating - lo) / (hi - lo))));
         var at = new (double X, double Y)[points.Count];
         for (var i = 0; i < at.Length; i++)
         {
             at[i] = (X(i), Y(points[i].Rating));
         }
 
-        return new RatingPlot(at, min, max, Y(min), Y(max));
+        return new RatingPlot(at, [.. values.Select(v => new GridLine(v, Y(v), AxisLabel(v, ChartAxis.Number)))]);
+    }
+
+    /// <summary>
+    /// The round values a numeric axis from <paramref name="min"/> to <paramref name="max"/> draws its grid lines at: the
+    /// step is the smallest of 1, 2 or 5 × 10ⁿ (at least 1) that is a third of the range or more, the lines are its multiples
+    /// from the first at or over <paramref name="min"/> to the first at or over <paramref name="max"/>, and a step that gives
+    /// fewer than 3 lines gets one smaller, more than 5 one larger. No range (one point, a flat line) counts as a tenth of
+    /// the value (at least 1) around it. A percentage keeps to 0..100.
+    /// </summary>
+    public static IReadOnlyList<double> GridValues(double min, double max, ChartAxis axis = ChartAxis.Number)
+    {
+        if (max - min <= 0)
+        {
+            var range = Math.Max(1, Math.Abs(max) * 0.1);
+            (min, max) = (max - (range / 2), max + (range / 2));
+        }
+
+        var step = RoundStep((max - min) / 3);
+        var lines = Multiples(step);
+        for (var tries = 0; tries < 4 && (lines.Count < 3 || lines.Count > 5); tries++)
+        {
+            var next = lines.Count < 3 ? Smaller(step) : Larger(step);
+            if (next == step)
+            {
+                break;
+            }
+
+            step = next;
+            lines = Multiples(step);
+        }
+
+        return axis == ChartAxis.Percent ? [.. lines.Where(v => v is >= 0 and <= 100)] : lines;
+
+        List<double> Multiples(double s)
+        {
+            var list = new List<double>();
+            for (var k = Math.Ceiling(min / s); k <= Math.Ceiling(max / s); k++)
+            {
+                // Ceiling of a small negative is −0, which would print as "-0".
+                var value = k * s;
+                list.Add(value == 0 ? 0 : value);
+            }
+
+            return list;
+        }
+    }
+
+    /// <summary>A grid line's label: the current culture's digits and group separator, a true minus sign.</summary>
+    public static string AxisLabel(double value, ChartAxis axis)
+    {
+        var culture = CultureInfo.CurrentCulture;
+        var text = axis == ChartAxis.Percent ? (value / 100).ToString("P0", culture) : value.ToString("N0", culture);
+        return text.Replace('-', '\u2212');
+    }
+
+    /// <summary>The smallest of 1, 2 or 5 × 10ⁿ that is <paramref name="atLeast"/> or more; 1 at least.</summary>
+    private static double RoundStep(double atLeast)
+    {
+        var step = 1.0;
+        while (step < atLeast)
+        {
+            step = Larger(step);
+        }
+
+        return step;
+    }
+
+    /// <summary>The next round step up: 1 → 2 → 5 → 10.</summary>
+    private static double Larger(double step)
+    {
+        var power = Math.Pow(10, Math.Floor(Math.Log10(step) + 1e-9));
+        var digit = Math.Round(step / power);
+        return digit switch { < 2 => 2 * power, < 5 => 5 * power, _ => 10 * power };
+    }
+
+    /// <summary>The next round step down (10 → 5 → 2 → 1), never under 1.</summary>
+    private static double Smaller(double step)
+    {
+        if (step <= 1)
+        {
+            return 1;
+        }
+
+        var power = Math.Pow(10, Math.Floor(Math.Log10(step) + 1e-9));
+        var digit = Math.Round(step / power);
+        return digit switch { > 2 => 2 * power, > 1 => power, _ => 0.5 * power };
+    }
+
+    /// <summary>
+    /// A numeric axis over <paramref name="min"/>..<paramref name="max"/>: its grid values and the low and high ends of the
+    /// plot, a little room beyond the lowest of point and line at the bottom and beyond the highest at the top.
+    /// </summary>
+    private static (IReadOnlyList<double> Values, double Lo, double Hi) Scale(double min, double max, ChartAxis axis)
+    {
+        var values = GridValues(min, max, axis);
+        var lo = values.Count == 0 ? min : Math.Min(min, values[0]);
+        var hi = values.Count == 0 ? max : Math.Max(max, values[^1]);
+        var pad = Math.Max((hi - lo) * GridPad, 0.5);
+        return (values, lo - pad, hi + pad);
     }
 
     /// <summary>
@@ -125,11 +244,20 @@ internal static class ChartGeometry
     }
 
     /// <summary>
-    /// Where each point of a line chart sits, the plot's left edge (room for the wider of the two guide labels, at the
-    /// lowest and the highest point) and those two points. A flat line gets a little room above and below.
+    /// Where each point of a line chart sits, the plot's left edge and the lowest and highest point. On a
+    /// <see cref="ChartAxis.Labels"/> axis the left edge makes room for the wider of the two guide labels (the lowest and
+    /// the highest point's own) and a flat line gets a little room above and below; on a numeric axis it makes room for
+    /// the widest grid label and the plot spans the round grid lines (<see cref="GridValues"/>), which come back in
+    /// <see cref="LinePlot.Grid"/>.
     /// </summary>
-    public static LinePlot Line(IReadOnlyList<IChartValue> points, double width, double height, Func<string, double> labelWidth)
+    public static LinePlot Line(
+        IReadOnlyList<IChartValue> points, double width, double height, Func<string, double> labelWidth, ChartAxis axis = ChartAxis.Labels)
     {
+        if (points.Count == 0)
+        {
+            return LinePlot.Empty;
+        }
+
         int lowest = 0, highest = 0;
         for (var i = 1; i < points.Count; i++)
         {
@@ -137,22 +265,33 @@ internal static class ChartGeometry
             if (points[i].ChartValue > points[highest].ChartValue) highest = i;
         }
 
-        var left = points.Count == 0
-            ? 10
-            : Math.Ceiling(Math.Max(labelWidth(points[lowest].ChartLabel), labelWidth(points[highest].ChartLabel))) + 16;
-        var min = points.Count == 0 ? 0 : points[lowest].ChartValue;
-        var max = points.Count == 0 ? 0 : points[highest].ChartValue;
-        var pad = Math.Max((max - min) * 0.12, Math.Max(1, Math.Abs(max) * 0.004));
-        var lo = min - pad;
-        var hi = max + pad;
+        var min = points[lowest].ChartValue;
+        var max = points[highest].ChartValue;
+        double left, lo, hi;
+        IReadOnlyList<(double Value, string Label)> grid;
+        if (axis == ChartAxis.Labels)
+        {
+            grid = [];
+            left = Math.Ceiling(Math.Max(labelWidth(points[lowest].ChartLabel), labelWidth(points[highest].ChartLabel))) + 16;
+            var pad = Math.Max((max - min) * 0.12, Math.Max(1, Math.Abs(max) * 0.004));
+            (lo, hi) = (min - pad, max + pad);
+        }
+        else
+        {
+            (var values, lo, hi) = Scale(min, max, axis);
+            grid = [.. values.Select(v => (v, AxisLabel(v, axis)))];
+            left = Math.Ceiling(grid.Select(g => labelWidth(g.Label)).DefaultIfEmpty(0).Max()) + 16;
+        }
+
+        double Y(double value) => LineTop + ((height - LineTop - LineBottom) * (1 - ((value - lo) / (hi - lo))));
         var at = new (double X, double Y)[points.Count];
         for (var i = 0; i < at.Length; i++)
         {
             var x = points.Count == 1 ? (left + width - LineRight) / 2 : left + ((width - left - LineRight) * i / (points.Count - 1));
-            at[i] = (x, LineTop + ((height - LineTop - LineBottom) * (1 - ((points[i].ChartValue - lo) / (hi - lo)))));
+            at[i] = (x, Y(points[i].ChartValue));
         }
 
-        return new LinePlot(at, left, lowest, highest);
+        return new LinePlot(at, left, lowest, highest) { Grid = [.. grid.Select(g => new GridLine(g.Value, Y(g.Value), g.Label))] };
     }
 
     /// <summary>The point nearest to <paramref name="x"/> across (the first of equals); 0 when there are none.</summary>
@@ -181,8 +320,31 @@ internal static class ChartGeometry
         return (x, y);
     }
 
-    /// <summary>The points that get a game number under the x axis: all of up to two, else the first, middle and last.</summary>
-    public static IReadOnlyList<int> Ticks(int count) => count < 3 ? [.. Enumerable.Range(0, count)] : [0, (count - 1) / 2, count - 1];
+    /// <summary>
+    /// The points that get a game number under the x axis: always the first and the last, and between them as many evenly
+    /// spread ones as keep every two neighbours <paramref name="labelWidth"/> (the widest number) plus <see cref="TickGap"/>
+    /// apart.
+    /// </summary>
+    public static IReadOnlyList<int> Ticks(IReadOnlyList<(double X, double Y)> at, double labelWidth)
+    {
+        var count = at.Count;
+        if (count < 3)
+        {
+            return [.. Enumerable.Range(0, count)];
+        }
+
+        var room = labelWidth + TickGap;
+        for (var parts = (int)Math.Min(count - 1, Math.Floor((at[^1].X - at[0].X) / room)); parts >= 2; parts--)
+        {
+            var picks = Enumerable.Range(0, parts + 1).Select(i => (int)Math.Round((double)i * (count - 1) / parts)).Distinct().ToList();
+            if (picks.Zip(picks.Skip(1)).All(p => at[p.Second].X - at[p.First].X >= room))
+            {
+                return picks;
+            }
+        }
+
+        return [0, count - 1];
+    }
 
     /// <summary>The left of a game number centred under its tick, kept between the plot's left edge and the control's right.</summary>
     public static double TickLabelX(double tickX, double labelWidth, double left, double width) =>
@@ -320,14 +482,19 @@ internal sealed record ResultColumn(double X, int Won, int Lost, double WinHeigh
 /// <summary>Laid-out result bars: the baseline's y, each column's slot and bar width, and the columns.</summary>
 internal sealed record ResultBarsPlot(double Baseline, double Slot, double Bar, IReadOnlyList<ResultColumn> Columns);
 
-/// <summary>A laid-out rating chart: each rating's position, the lowest and highest rating and the y of their guides.</summary>
-internal sealed record RatingPlot((double X, double Y)[] At, int Min, int Max, double MinY, double MaxY);
+/// <summary>A laid-out rating chart: each rating's position and the grid lines on round ratings.</summary>
+internal sealed record RatingPlot((double X, double Y)[] At, IReadOnlyList<GridLine> Grid);
 
 /// <summary>One cubic Bézier of a curve: two control points and the end point.</summary>
 internal readonly record struct CurveSegment(double X1, double Y1, double X2, double Y2, double X, double Y);
 
-/// <summary>A laid-out line chart: each point's position, the plot's left edge and the lowest and highest point.</summary>
+/// <summary>
+/// A laid-out line chart: each point's position, the plot's left edge, the lowest and highest point and, on a numeric
+/// axis, the grid lines (none on a <see cref="ChartAxis.Labels"/> axis).
+/// </summary>
 internal sealed record LinePlot((double X, double Y)[] At, double Left, int Lowest, int Highest)
 {
     public static LinePlot Empty { get; } = new([], 10, 0, 0);
+
+    public IReadOnlyList<GridLine> Grid { get; init; } = [];
 }

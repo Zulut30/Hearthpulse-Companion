@@ -841,10 +841,9 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- The header's icon buttons on one framed bar over the hero art; hidden when no action applies -->
+    <!-- The header's icon buttons on one opaque framed bar in the banner's actions, beside the hero art; hidden when no action
+         applies -->
     <Style x:Key="HeaderActions" TargetType="Border">
-        <Setter Property="VerticalAlignment" Value="Center" />
-        <Setter Property="Margin" Value="12,0,0,0" />
         <Setter Property="Padding" Value="4" />
         <!-- A capsule whatever its width: RadiusPill alone drew an ellipse in WPF -->
         <Setter Property="c:RoundClip.Pill" Value="True" />

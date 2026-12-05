@@ -28,6 +28,9 @@ public sealed class StatsLineChart : Control
     public static readonly StyledProperty<string?> EmptyTextProperty =
         AvaloniaProperty.Register<StatsLineChart, string?>(nameof(EmptyText));
 
+    public static readonly StyledProperty<ChartAxis> AxisProperty =
+        AvaloniaProperty.Register<StatsLineChart, ChartAxis>(nameof(Axis), ChartAxis.Labels);
+
     private const double Right = ChartGeometry.LineRight;
     private const double Top = ChartGeometry.LineTop;
     private const double Bottom = ChartGeometry.LineBottom;
@@ -38,7 +41,7 @@ public sealed class StatsLineChart : Control
 
     static StatsLineChart()
     {
-        AffectsRender<StatsLineChart>(PointsProperty, HoverIndexProperty, EmptyTextProperty);
+        AffectsRender<StatsLineChart>(PointsProperty, HoverIndexProperty, EmptyTextProperty, AxisProperty);
     }
 
     public StatsLineChart()
@@ -56,6 +59,9 @@ public sealed class StatsLineChart : Control
 
     /// <summary>Shown without points; null for "No games in this time frame yet." in the interface language.</summary>
     public string? EmptyText { get => GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
+
+    /// <summary>What the y axis says: the points' own labels (ranks, the default) or round numbers or percentages.</summary>
+    public ChartAxis Axis { get => GetValue(AxisProperty); set => SetValue(AxisProperty, value); }
 
     // The default empty text is drawn here, so it follows a language switch only by redrawing.
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -76,6 +82,10 @@ public sealed class StatsLineChart : Control
         if (change.Property == PointsProperty)
         {
             HoverIndex = -1;
+        }
+        else if (change.Property == AxisProperty)
+        {
+            _layout.Points = null;
         }
         else if (change.Property == HoverTemplateProperty)
         {
@@ -159,16 +169,19 @@ public sealed class StatsLineChart : Control
 
         var at = Layout(points, w, h);
         var left = _layout.Plot.Left;
-        var grid = new Pen(ThemeBrushes.Get("Border"), 1, new DashStyle([3, 4], 0));
-        var (lowest, highest) = (_layout.Plot.Lowest, _layout.Plot.Highest);
         DrawFrame(context, points, at, left, w, h);
-        foreach (var index in points[highest].ChartValue == points[lowest].ChartValue ? new[] { highest } : new[] { highest, lowest })
+        if (_layout.Plot.Grid.Count == 0)
         {
-            var guide = points[index];
-            var y = Math.Round(at[index].Y) + 0.5;
-            context.DrawLine(grid, new Point(left, y), new Point(w - Right, y));
-            var label = Text(guide.ChartLabel, 11, ThemeBrushes.Get("Muted"));
-            context.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
+            // An axis of the points' own labels (ranks): dashed guides at the lowest and highest point.
+            var guides = new Pen(ThemeBrushes.Get("Border"), 1, new DashStyle([3, 4], 0));
+            var (lowest, highest) = (_layout.Plot.Lowest, _layout.Plot.Highest);
+            foreach (var index in points[highest].ChartValue == points[lowest].ChartValue ? new[] { highest } : new[] { highest, lowest })
+            {
+                var y = Math.Round(at[index].Y) + 0.5;
+                context.DrawLine(guides, new Point(left, y), new Point(w - Right, y));
+                var label = Text(points[index].ChartLabel, 11, ThemeBrushes.Get("Muted"));
+                context.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
+            }
         }
 
         var gold = accent is ISolidColorBrush solid ? solid.Color : Colors.Goldenrod;
@@ -251,26 +264,40 @@ public sealed class StatsLineChart : Control
             return _layout.At;
         }
 
-        var plot = ChartGeometry.Line(points, w, h, label => Text(label, 11, Brushes.Transparent).Width);
+        var plot = ChartGeometry.Line(points, w, h, label => Text(label, 11, Brushes.Transparent).Width, Axis);
         var at = Array.ConvertAll(plot.At, p => new Point(p.X, p.Y));
         _layout = (points, w, h, at, plot);
         return at;
     }
 
     /// <summary>
-    /// The plot's frame: faint grid lines in quarters, the y axis, the x axis and the game numbers under it (first,
-    /// middle and last game).
+    /// The plot's frame: on a numeric axis solid grid lines on round values with their labels on the left, else faint
+    /// quarters; the y axis, the x axis and the game numbers under it (<see cref="ChartGeometry.Ticks"/>).
     /// </summary>
     private void DrawFrame(DrawingContext context, IReadOnlyList<IChartValue> points, Point[] at, double left, double w, double h)
     {
         var bottom = Math.Round(h - Bottom) + 0.5;
         var faint = new Pen(ThemeBrushes.Get("Border"), 1);
-        using (context.PushOpacity(0.35))
+        if (_layout.Plot.Grid.Count > 0)
         {
-            for (var q = 0; q < 4; q++)
+            var muted = ThemeBrushes.Get("Muted");
+            foreach (var line in _layout.Plot.Grid)
             {
-                var y = Math.Round(Top + ((bottom - Top) * q / 4)) + 0.5;
+                var y = Math.Round(line.Y) + 0.5;
                 context.DrawLine(faint, new Point(left, y), new Point(w - Right, y));
+                var label = Text(line.Label, 11, muted);
+                context.DrawText(label, new Point(left - label.Width - 8, y - (label.Height / 2)));
+            }
+        }
+        else
+        {
+            using (context.PushOpacity(0.35))
+            {
+                for (var q = 0; q < 4; q++)
+                {
+                    var y = Math.Round(Top + ((bottom - Top) * q / 4)) + 0.5;
+                    context.DrawLine(faint, new Point(left, y), new Point(w - Right, y));
+                }
             }
         }
 
@@ -278,7 +305,8 @@ public sealed class StatsLineChart : Control
         context.DrawLine(axis, new Point(Math.Round(left) + 0.5, Top), new Point(Math.Round(left) + 0.5, bottom));
         context.DrawLine(axis, new Point(left, bottom), new Point(w - Right, bottom));
         var faintText = ThemeBrushes.Get("Faint");
-        foreach (var i in ChartGeometry.Ticks(points.Count))
+        var widest = Text(points.Count.ToString("N0", CultureInfo.CurrentCulture), 10.5, faintText).Width;
+        foreach (var i in ChartGeometry.Ticks(_layout.Plot.At, widest))
         {
             var x = Math.Round(at[i].X) + 0.5;
             context.DrawLine(axis, new Point(x, bottom), new Point(x, bottom + 4));
