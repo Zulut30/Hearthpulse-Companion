@@ -5,8 +5,8 @@ namespace Hearthpulse.UI.Overlay;
 
 /// <summary>
 /// The game art of a Battlegrounds minion token (Assets/BgKeywords, the game's own pictures from hearthstone.wiki.gg, cut by
-/// tools/bgtokens/cut_keyword_effects.py): frames, gems, tier shields and keyword effects, decoded once and shared by every
-/// token of the lobby popup. Same set as the WPF TokenEffects.
+/// tools/bgtokens/cut_keyword_effects.py): frames, gems, tier shields, keyword effects, the Deathrattle mark and the
+/// portrait's masks, decoded once and shared by every token. Same set as the WPF TokenEffects.
 /// </summary>
 public static class TokenEffects
 {
@@ -28,6 +28,14 @@ public static class TokenEffects
     public static Bitmap Attack { get; } = Load("attack");
 
     public static Bitmap Health { get; } = Load("health");
+
+    /// <summary>The Deathrattle mark under the frame, the game's skull and crossbones.</summary>
+    public static Bitmap Deathrattle { get; } = Load("deathrattle");
+
+    private static readonly Bitmap[] PortraitMasks = [Load("portrait-mask"), Load("portrait-mask-golden")];
+
+    /// <summary>The frame's slot grown 2 pixels (the script's --masks): opaque where the portrait shows, over the whole cell.</summary>
+    public static Bitmap PortraitMask(bool golden) => PortraitMasks[golden ? 1 : 0];
 
     private static readonly Bitmap[] Tiers = [.. Enumerable.Range(1, 7).Select(t => Load($"tier-{t}"))];
 

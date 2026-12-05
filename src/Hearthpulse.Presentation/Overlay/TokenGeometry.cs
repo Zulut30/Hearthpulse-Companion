@@ -1,12 +1,15 @@
+using Hearthpulse.Core.Battlegrounds;
 #if HEARTHPULSE_WPF
 namespace Hearthpulse.App.Overlay;
 #else
 namespace Hearthpulse.UI.Overlay;
 #endif
 
-/// <summary>What a minion token of the lobby popup draws over its portrait, bottom up (<see cref="TokenGeometry.PartsOf"/>).</summary>
+/// <summary>What a Battlegrounds minion token draws, bottom up (<see cref="TokenGeometry.PartsOf"/>).</summary>
 public enum TokenPart
 {
+    TauntShield,
+    Portrait,
     StealthMist,
     Frame,
     GoldenFrame,
@@ -14,6 +17,7 @@ public enum TokenPart
     ShieldBubble,
     WindGusts,
     MegaGusts,
+    DeathrattleMark,
     TierShield,
     AttackGem,
     HealthDrop,
@@ -25,8 +29,10 @@ public enum TokenPart
 public readonly record struct TokenBox(double X, double Y, double Width, double Height);
 
 /// <summary>
-/// A Battlegrounds minion as the game draws it on the board, in the lobby popup's 88 x 120 unit cell. The boxes are the ones
-/// tools/bgtokens/cut_keyword_effects.py prints for the pictures it cuts (Assets/BgKeywords).
+/// A Battlegrounds minion as the game draws it on the board, in an 88 x 120 unit cell (any size of that aspect scales it).
+/// The boxes are the ones tools/bgtokens/cut_keyword_effects.py prints for the pictures it cuts (Assets/BgKeywords); the
+/// portrait follows buildbgframe: the art fills the frame's slot plus <see cref="ApertureMargin"/>, centred at 0.50 / 0.46,
+/// and the slot's mask (the slot grown 2 frame pixels) cuts it.
 /// </summary>
 public static class TokenGeometry
 {
@@ -34,8 +40,19 @@ public static class TokenGeometry
 
     public const double Height = 120;
 
-    /// <summary>The portrait's oval: a little past the frame's inner edge, so no gap shows between art and frame.</summary>
-    public static readonly TokenBox Portrait = new(15, 23, 58, 78);
+    /// <summary>The frame's slot, the bounds of its flood fill (frame pixels / 3): the script's --masks prints them.</summary>
+    public static readonly TokenBox Aperture = new(46 / 3.0, 70 / 3.0, 172 / 3.0, 233 / 3.0);
+
+    /// <summary>The golden frame's slot: the same metal turned gold, so the same slot.</summary>
+    public static readonly TokenBox GoldenAperture = new(46 / 3.0, 70 / 3.0, 172 / 3.0, 233 / 3.0);
+
+    /// <summary>How far the art runs past the slot on each side, units (buildbgframe's 3 frame pixels).</summary>
+    public const double ApertureMargin = 1;
+
+    /// <summary>Where the art sits on the source picture: centred across, a little above the middle down.</summary>
+    public const double ArtCentreX = 0.50;
+
+    public const double ArtCentreY = 0.46;
 
     public static readonly TokenBox Cell = new(0, 0, Width, Height);
 
@@ -48,13 +65,52 @@ public static class TokenGeometry
 
     public static readonly TokenBox Vial = new(37.75, 102.10, 12.5, 16.8);
 
+    /// <summary>The Deathrattle mark on the frame's lower rim, centred on (44, 107); the poison vial takes its place.</summary>
+    public static readonly TokenBox Deathrattle = new(36, 101.12, 16, 11.75);
+
     /// <summary>Where the attack and health numbers are centred: the gem's middle and the drop's round part.</summary>
     public static readonly (double X, double Y) AttackNumber = (23.0, 89.6);
 
     public static readonly (double X, double Y) HealthNumber = (66.4, 89.2);
 
-    /// <summary>The dark outline round a number's white, as the game draws it.</summary>
+    /// <summary>The dark outline round a number, as the game draws it.</summary>
     public const double NumberOutline = 2.6;
+
+    /// <summary>The outline's width at <paramref name="scale"/> (token height / 120): never under 2 pixels on screen.</summary>
+    public static double NumberOutlineAt(double scale) => scale > 0 ? Math.Max(NumberOutline, 2 / scale) : NumberOutline;
+
+    /// <summary>The theme brush a number of <paramref name="tone"/> is filled with.</summary>
+    public static string BrushKey(StatTone tone) => tone switch
+    {
+        StatTone.Buffed => "KeywordStatBuffed",
+        StatTone.Damaged => "KeywordStatDamaged",
+        _ => "KeywordStatPlain",
+    };
+
+    public const string OutlineKey = "KeywordStatOutline";
+
+    public static TokenBox ApertureOf(bool golden) => golden ? GoldenAperture : Aperture;
+
+    /// <summary>Where the portrait is drawn: the slot plus <see cref="ApertureMargin"/> each side.</summary>
+    public static TokenBox PortraitBox(bool golden)
+    {
+        var slot = ApertureOf(golden);
+        return new(slot.X - ApertureMargin, slot.Y - ApertureMargin, slot.Width + (2 * ApertureMargin), slot.Height + (2 * ApertureMargin));
+    }
+
+    /// <summary>
+    /// The part of an art picture of <paramref name="artWidth"/> x <paramref name="artHeight"/> (already without its white
+    /// margins) that fills <see cref="PortraitBox"/>: scaled to fill, centred at <see cref="ArtCentreX"/> /
+    /// <see cref="ArtCentreY"/>, in the art's own units, never past its edges.
+    /// </summary>
+    public static TokenBox ArtSource(double artWidth, double artHeight, bool golden)
+    {
+        var target = PortraitBox(golden);
+        var zoom = Math.Max(target.Width / artWidth, target.Height / artHeight);
+        var width = target.Width / zoom;
+        var height = target.Height / zoom;
+        return new((artWidth - width) * ArtCentreX, (artHeight - height) * ArtCentreY, width, height);
+    }
 
     /// <summary>The widest a number may be: past it (four signs, "2.1B") it shrinks rather than leave its gem.</summary>
     public const double NumberMaxWidth = 21;
@@ -74,49 +130,61 @@ public static class TokenGeometry
         _ => 9.5,
     };
 
-    /// <summary>The parts to draw over the portrait, bottom up: a minion without keywords draws its frame, tier and stats only.</summary>
-    public static IReadOnlyList<TokenPart> PartsOf(LobbyMinion minion)
+    /// <summary>
+    /// The parts to draw, bottom up: Taunt's shield behind the portrait, the mist over it, the frame, the keyword effects,
+    /// the Deathrattle mark (the poison vial takes its place), the tier shield and the stats.
+    /// </summary>
+    public static IReadOnlyList<TokenPart> PartsOf(MinionFace face)
     {
-        var parts = new List<TokenPart>(8);
-        if (minion.Stealth)
+        ArgumentNullException.ThrowIfNull(face);
+        var parts = new List<TokenPart>(12);
+        if (face.Has(FaceMarks.Taunt))
+        {
+            parts.Add(TokenPart.TauntShield);
+        }
+
+        parts.Add(TokenPart.Portrait);
+        if (face.Has(FaceMarks.Stealth))
         {
             parts.Add(TokenPart.StealthMist);
         }
 
-        parts.Add(minion.Golden ? TokenPart.GoldenFrame : TokenPart.Frame);
-        if (minion.Reborn)
+        parts.Add(face.Golden ? TokenPart.GoldenFrame : TokenPart.Frame);
+        if (face.Has(FaceMarks.Reborn))
         {
             parts.Add(TokenPart.RebornRing);
         }
 
-        if (minion.DivineShield)
+        if (face.Has(FaceMarks.DivineShield))
         {
             parts.Add(TokenPart.ShieldBubble);
         }
 
-        if (minion.MegaWindfury)
+        if (face.Has(FaceMarks.MegaWindfury))
         {
             parts.Add(TokenPart.MegaGusts);
         }
-        else if (minion.Windfury)
+        else if (face.Has(FaceMarks.Windfury))
         {
             parts.Add(TokenPart.WindGusts);
         }
 
-        if (minion.Tier is >= 1 and <= 7)
+        var poison = face.Has(FaceMarks.Poisonous) ? TokenPart.PoisonVial : face.Has(FaceMarks.Venomous) ? TokenPart.VenomVial : (TokenPart?)null;
+        if (poison is null && face.Has(FaceMarks.Deathrattle))
+        {
+            parts.Add(TokenPart.DeathrattleMark);
+        }
+
+        if (face.Tier is >= 1 and <= 7)
         {
             parts.Add(TokenPart.TierShield);
         }
 
         parts.Add(TokenPart.AttackGem);
         parts.Add(TokenPart.HealthDrop);
-        if (minion.Poisonous)
+        if (poison is { } vial)
         {
-            parts.Add(TokenPart.PoisonVial);
-        }
-        else if (minion.Venomous)
-        {
-            parts.Add(TokenPart.VenomVial);
+            parts.Add(vial);
         }
 
         return parts;

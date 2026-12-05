@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 #if HEARTHPULSE_WPF
 using Hearthpulse.App.Infrastructure;
 #else
@@ -33,6 +34,9 @@ public sealed partial class OverlayViewModel
 
     /// <summary>The leaderboard <see cref="_lobbyPopups"/> was last checked against: a hover on it only looks the popup up.</summary>
     private BattlegroundsView? _lobbyPopupsOf;
+
+    /// <summary>The card data <see cref="_lobbyPopups"/> were built with: data that comes in later builds them again.</summary>
+    private CardDb? _lobbyPopupsCards;
 
     private LobbyPopup? _lobbyContent;
 
@@ -108,7 +112,7 @@ public sealed partial class OverlayViewModel
             return;
         }
 
-        if (ReferenceEquals(bg, _lobbyPopupsOf))
+        if (ReferenceEquals(bg, _lobbyPopupsOf) && ReferenceEquals(_cards, _lobbyPopupsCards))
         {
             return;
         }
@@ -129,24 +133,28 @@ public sealed partial class OverlayViewModel
         }
 
         _lobbyPopupsOf = bg;
+        _lobbyPopupsCards = _cards;
         if (Lobby is null && largest is not null && (LobbyContent is null || LobbyContent.Board.Count < largest.Board.Count))
         {
             LobbyContent = largest;
         }
     }
 
-    /// <summary>The opponent's popup, rebuilt only when what it shows changes (the interface language too: its texts are words).</summary>
+    /// <summary>
+    /// The opponent's popup, rebuilt only when what it shows changes: the interface language too (its texts are words), and
+    /// the card data (the tokens' base stats and Deathrattle come from it).
+    /// </summary>
     private LobbyPopup PopupFor(BgOpponent opponent, BattlegroundsView bg)
     {
         // The overlay asks 30 times a second while the mouse rests on a tile: on the leaderboard already prepared it is a lookup.
-        if (ReferenceEquals(bg, _lobbyPopupsOf) && _lobbyPopups.TryGetValue(opponent.PlayerId, out var prepared))
+        if (ReferenceEquals(bg, _lobbyPopupsOf) && ReferenceEquals(_cards, _lobbyPopupsCards) && _lobbyPopups.TryGetValue(opponent.PlayerId, out var prepared))
         {
             return prepared.Popup;
         }
 
         var fights = FightsWith(opponent);
         var key = string.Create(CultureInfo.InvariantCulture,
-            $"{opponent.HeroCardId}|{opponent.Place}|{opponent.Health}|{opponent.Armor}|{opponent.TechLevel}|{opponent.Dead}|{opponent.IsNextOpponent}|{opponent.LastResult}|{opponent.LastDamage}|{opponent.LastBoardTurn}|{opponent.LastBoard.Count}|{bg.Turn}|{fights.Count}|{Loc.Instance.Language}");
+            $"{opponent.HeroCardId}|{opponent.Place}|{opponent.Health}|{opponent.Armor}|{opponent.TechLevel}|{opponent.Dead}|{opponent.IsNextOpponent}|{opponent.LastResult}|{opponent.LastDamage}|{opponent.LastBoardTurn}|{opponent.LastBoard.Count}|{bg.Turn}|{fights.Count}|{Loc.Instance.Language}|{RuntimeHelpers.GetHashCode(_cards)}");
         if (_lobbyPopups.TryGetValue(opponent.PlayerId, out var cached) && cached.Key == key)
         {
             return cached.Popup;
@@ -211,12 +219,18 @@ public sealed partial class OverlayViewModel
 
     /// <summary>
     /// A minion of the board last seen with exactly the keywords it had then (the tracker reads them when the fight shows
-    /// the board), those the token draws an effect for.
+    /// the board), those the token draws an effect for; its base stats and printed Deathrattle from the open card data.
+    /// Never damaged: the board is taken as the fight starts.
     /// </summary>
-    private static LobbyMinion ToLobbyMinion(BgMinion minion) => new(minion.CardId, minion.Name, minion.Attack, minion.Health, minion.Golden, minion.TechLevel)
+    private LobbyMinion ToLobbyMinion(BgMinion minion)
     {
-        Keywords = minion.Keywords.Where(k => BgIconSet.Keyword(k) is not null).Distinct(StringComparer.Ordinal).ToList(),
-    };
+        var keywords = minion.Keywords.Where(k => BgIconSet.Keyword(k) is not null).Distinct(StringComparer.Ordinal).ToList();
+        return new(minion.CardId, minion.Name, minion.Attack, minion.Health, minion.Golden, minion.TechLevel)
+        {
+            Keywords = keywords,
+            Face = MinionFaces.Build(_cards, minion.CardId, minion.Attack, minion.Health, minion.Golden, MinionFaces.MarksOf(keywords), tier: minion.TechLevel),
+        };
+    }
 
     /// <summary>The fights with this opponent so far this game, oldest first.</summary>
     private List<CombatRecord> FightsWith(BgOpponent opponent) =>

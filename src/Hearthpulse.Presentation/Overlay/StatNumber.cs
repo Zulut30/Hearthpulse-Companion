@@ -1,5 +1,4 @@
 using System.Globalization;
-using Hearthpulse.Core.Localization;
 #if HEARTHPULSE_WPF
 namespace Hearthpulse.App.Overlay;
 #else
@@ -7,21 +6,19 @@ namespace Hearthpulse.UI.Overlay;
 #endif
 
 /// <summary>
-/// A minion's attack or health short enough for a token's stat badge: the whole number up to 9999 (no digit groups), then
-/// thousands, millions and billions with a short suffix of the language ("12K", "1.2M", ru "12К", "1,2М"), one decimal only
-/// while the whole part is a single digit, so a badge is never more than four signs and two fit a token side by side.
-/// Rounded down: a badge never shows more than the minion has. The decimal sign is the number culture's, as in the rest
-/// of the UI; the whole number stays in the token's accessible name.
+/// A minion's attack or health short enough for a token's stat badge, one rule for the whole app: the whole number up to
+/// 999, then thousands, millions and billions with a Latin suffix in every language ("1,4k" / "1.4k", "12k", "1,2M"),
+/// one decimal only while the whole part is a single digit, so a badge is never more than four signs. Rounded to the
+/// nearest, halves away from zero, in decimal (1950 is "2k", not the double's "1,9k"); a carry moves up a unit (999 500 is
+/// "1M"). The decimal sign is the number culture's; the whole number stays in the token's accessible name and tooltip.
 /// </summary>
 public static class StatNumber
 {
-    private const long WholeUpTo = 9_999;
-
-    private static readonly (long Unit, string Key)[] Units =
+    private static readonly (long Unit, string Suffix)[] Units =
     [
-        (1_000_000_000, "Overlay.Stat.Billions"),
-        (1_000_000, "Overlay.Stat.Millions"),
-        (1_000, "Overlay.Stat.Thousands"),
+        (1_000, "k"),
+        (1_000_000, "M"),
+        (1_000_000_000, "B"),
     ];
 
     public static string Short(long value)
@@ -32,16 +29,24 @@ public static class StatNumber
             return value == long.MinValue ? value.ToString(CultureInfo.CurrentCulture) : "-" + Short(-value);
         }
 
-        if (value <= WholeUpTo)
+        if (value < Units[0].Unit)
         {
             return value.ToString(CultureInfo.CurrentCulture);
         }
 
-        var (unit, key) = Units.First(u => value >= u.Unit);
-        var tenths = value / (unit / 10);
-        var number = tenths >= 100
-            ? (tenths / 10).ToString(CultureInfo.CurrentCulture)
-            : (tenths / 10m).ToString("0.#", CultureInfo.CurrentCulture);
-        return Loc.F(key, number);
+        var step = Array.FindLastIndex(Units, u => value >= u.Unit);
+        while (true)
+        {
+            var (unit, suffix) = Units[step];
+            var exact = (decimal)value / unit;
+            var shown = Math.Round(exact, exact < 10 ? 1 : 0, MidpointRounding.AwayFromZero);
+            if (shown >= 1000 && step < Units.Length - 1)
+            {
+                step++;
+                continue;
+            }
+
+            return shown.ToString("0.#", CultureInfo.CurrentCulture) + suffix;
+        }
     }
 }

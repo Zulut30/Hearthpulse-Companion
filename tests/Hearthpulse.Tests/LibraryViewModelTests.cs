@@ -92,7 +92,8 @@ public sealed class LibraryViewModelTests : IDisposable
     [InlineData(34, "34")]
     [InlineData(999, "999")]
     [InlineData(1373, "1.4k")]
-    [InlineData(12500, "12k")]
+    [InlineData(12345, "12k")]
+    [InlineData(12500, "13k")]
     public void A_board_stat_badge_shortens_from_a_thousand_and_never_cuts(int value, string shown)
     {
         var culture = System.Globalization.CultureInfo.CurrentCulture;

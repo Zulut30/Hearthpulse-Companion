@@ -5,8 +5,9 @@ using Hearthpulse.UI.Overlay;
 namespace Hearthpulse.Tests;
 
 /// <summary>
-/// The stat badges of a Battlegrounds minion token: whole numbers up to 9999, then at most four signs with the language's
-/// short suffix, rounded down; the decimal sign is the number culture's.
+/// The stat numbers of a Battlegrounds minion token (AC4 of TASK-2026-12-05-bg-board-tokens): whole up to 999, then at most
+/// four signs with a Latin k / M / B in both languages, rounded to the nearest (halves up, in decimal), a carry moving up a
+/// unit; the decimal sign is the number culture's.
 /// </summary>
 [Collection(nameof(GlobalLanguage))]
 public sealed class StatNumberTests
@@ -14,20 +15,23 @@ public sealed class StatNumberTests
     [Theory]
     [InlineData(0L, "0", "0")]
     [InlineData(9L, "9", "9")]
-    [InlineData(99L, "99", "99")]
     [InlineData(999L, "999", "999")]
-    [InlineData(9_999L, "9999", "9999")]
-    [InlineData(10_000L, "10K", "10К")]
-    [InlineData(12_345L, "12K", "12К")]
-    [InlineData(99_999L, "99K", "99К")]
-    [InlineData(999_999L, "999K", "999К")]
-    [InlineData(1_000_000L, "1M", "1М")]
-    [InlineData(1_234_567L, "1.2M", "1,2М")]
-    [InlineData(1_999_999L, "1.9M", "1,9М")]
-    [InlineData(12_345_678L, "12M", "12М")]
-    [InlineData(2_147_483_647L, "2.1B", "2,1Б")]
+    [InlineData(1_000L, "1k", "1k")]
+    [InlineData(1_383L, "1.4k", "1,4k")]
+    [InlineData(1_950L, "2k", "2k")]
+    [InlineData(9_449L, "9.4k", "9,4k")]
+    [InlineData(9_960L, "10k", "10k")]
+    [InlineData(9_999L, "10k", "10k")]
+    [InlineData(12_345L, "12k", "12k")]
+    [InlineData(12_500L, "13k", "13k")]
+    [InlineData(999_499L, "999k", "999k")]
+    [InlineData(999_500L, "1M", "1M")]
+    [InlineData(999_999L, "1M", "1M")]
+    [InlineData(1_234_567L, "1.2M", "1,2M")]
+    [InlineData(999_500_000L, "1B", "1B")]
+    [InlineData(2_147_483_647L, "2.1B", "2,1B")]
     [InlineData(-5L, "-5", "-5")]
-    [InlineData(-12_345L, "-12K", "-12К")]
+    [InlineData(-1_383L, "-1.4k", "-1,4k")]
     public void Short_keeps_a_badge_to_four_signs(long value, string english, string russian)
     {
         Assert.Equal(english, In(Loc.English, "en-US", () => StatNumber.Short(value)));
@@ -48,6 +52,18 @@ public sealed class StatNumberTests
         var token = In(Loc.English, "en-US", () => new LobbyMinion("BG_X", "Brann", 1_234_567, int.MaxValue, false, 5));
         Assert.Equal(("1.2M", "2.1B"), In(Loc.English, "en-US", () => (token.AttackText, token.HealthText)));
         Assert.Equal("Brann, 1234567/2147483647", In(Loc.English, "en-US", () => token.Spoken));
+    }
+
+    /// <summary>The replay library's final board writes its badges by the same rule.</summary>
+    [Theory]
+    [InlineData(1_383, "1.4k", "1,4k")]
+    [InlineData(1_950, "2k", "2k")]
+    [InlineData(int.MaxValue, "2.1B", "2,1B")]
+    public void The_library_board_uses_the_same_rule(int value, string english, string russian)
+    {
+        var minion = new Hearthpulse.UI.Main.Match.LibraryMinion("m", "s", false, false, false, "tip", value, 1);
+        Assert.Equal(english, In(Loc.English, "en-US", () => minion.Attack));
+        Assert.Equal(russian, In(Loc.Russian, "ru-RU", () => minion.Attack));
     }
 
     private static T In<T>(string language, string culture, Func<T> read)

@@ -61,6 +61,72 @@ public sealed class MinionTokenFrameTests
         Assert.Equal(0, stray);
     }
 
+    /// <summary>
+    /// AC1: the portrait masks are the frames' slots as the script cuts them, the same bytes in both UIs: a 4-connected fill
+    /// from the slot's middle over pixels with alpha 145 or less, grown 2 pixels each way, opaque inside and clear outside,
+    /// so no frame pixel more than 2 pixels from the slot shows art. Its bounds are TokenGeometry's slot grown by those 2
+    /// pixels, and the slot is the size of a real one: a fill that leaked through the ring would take the whole cell.
+    /// </summary>
+    [Theory]
+    [InlineData("frame.png", "portrait-mask.png", false)]
+    [InlineData("frame-golden.png", "portrait-mask-golden.png", true)]
+    public void The_portrait_mask_is_the_frames_slot_grown_two_pixels(string frameName, string maskName, bool golden)
+    {
+        var folder = Path.Combine(Root(), "src", "Hearthpulse.App", "Assets", "BgKeywords");
+        Assert.Equal(File.ReadAllBytes(Path.Combine(folder, maskName)), File.ReadAllBytes(Path.Combine(Root(), "src", "Hearthpulse.UI", "Assets", "BgKeywords", maskName)));
+        var (frame, width, height) = Alpha(Path.Combine(folder, frameName));
+        var (mask, maskWidth, maskHeight) = Alpha(Path.Combine(folder, maskName));
+        Assert.Equal((88 * K, 120 * K), (maskWidth, maskHeight));
+        Assert.Equal(255, mask[(186 * width) + 132]);
+
+        var slot = new bool[width * height];
+        var queue = new Queue<int>([(186 * width) + 132]);
+        slot[queue.Peek()] = true;
+        while (queue.TryDequeue(out var at))
+        {
+            var (x, y) = (at % width, at / width);
+            foreach (var next in new[] { x > 0 ? at - 1 : -1, x < width - 1 ? at + 1 : -1, y > 0 ? at - width : -1, y < height - 1 ? at + width : -1 })
+            {
+                if (next >= 0 && !slot[next] && frame[next] <= 145)
+                {
+                    slot[next] = true;
+                    queue.Enqueue(next);
+                }
+            }
+        }
+
+        bool NearSlot(int x, int y) =>
+            Enumerable.Range(Math.Max(y - 2, 0), Math.Min(y + 2, height - 1) - Math.Max(y - 2, 0) + 1)
+                .Any(ny => Enumerable.Range(Math.Max(x - 2, 0), Math.Min(x + 2, width - 1) - Math.Max(x - 2, 0) + 1).Any(nx => slot[(ny * width) + nx]));
+        var wrong = Enumerable.Range(0, width * height).Count(i => mask[i] != (NearSlot(i % width, i / width) ? 255 : 0));
+        Assert.Equal(0, wrong);
+
+        var opaque = Enumerable.Range(0, width * height).Where(i => mask[i] == 255).ToList();
+        var (left, right) = (opaque.Min(i => i % width), opaque.Max(i => i % width) + 1);
+        var (top, bottom) = (opaque.Min(i => i / width), opaque.Max(i => i / width) + 1);
+        var wpf = golden ? Hearthpulse.App.Overlay.TokenGeometry.GoldenAperture : Hearthpulse.App.Overlay.TokenGeometry.Aperture;
+        var ava = golden ? Hearthpulse.UI.Overlay.TokenGeometry.GoldenAperture : Hearthpulse.UI.Overlay.TokenGeometry.Aperture;
+        Assert.Equal((wpf.X, wpf.Y, wpf.Width, wpf.Height), (ava.X, ava.Y, ava.Width, ava.Height));
+        Assert.InRange(left - ((wpf.X * K) - 2), -1, 1);
+        Assert.InRange(top - ((wpf.Y * K) - 2), -1, 1);
+        Assert.InRange(right - (((wpf.X + wpf.Width) * K) + 2), -1, 1);
+        Assert.InRange(bottom - (((wpf.Y + wpf.Height) * K) + 2), -1, 1);
+        Assert.InRange(wpf.Width, 50, 66);
+        Assert.InRange(wpf.Height, 70, 86);
+    }
+
+    /// <summary>The Deathrattle mark (AC6, AC14): the same bytes in both UIs, its box the picture's aspect, centred on the rim.</summary>
+    [Fact]
+    public void The_deathrattle_mark_sits_centred_on_the_frames_lower_rim()
+    {
+        var path = Path.Combine(Root(), "src", "Hearthpulse.App", "Assets", "BgKeywords", "deathrattle.png");
+        Assert.Equal(File.ReadAllBytes(path), File.ReadAllBytes(Path.Combine(Root(), "src", "Hearthpulse.UI", "Assets", "BgKeywords", "deathrattle.png")));
+        var (_, width, height) = Alpha(path);
+        var box = Hearthpulse.App.Overlay.TokenGeometry.Deathrattle;
+        Assert.Equal((44.0, 107.0), (box.X + (box.Width / 2), Math.Round(box.Y + (box.Height / 2), 1)));
+        Assert.Equal((double)height / width, box.Height / box.Width, 2);
+    }
+
     private static (byte[] Alpha, int Width, int Height) Alpha(string path)
     {
         using var stream = File.OpenRead(path);

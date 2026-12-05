@@ -2,10 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
-             xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
-             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             xmlns:po="http://schemas.microsoft.com/winfx/2006/xaml/presentation/options"
-             mc:Ignorable="po">
+             xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure">
     <!-- The opponent under the mouse on the leaderboard ("lobby-popup", top centre, DataContext: the overlay view model;
          design section 8): portrait with the place on its corner, hero, health and armor as numbers, the player's last
          fight with them and every fight as dots, how long ago the board was seen with its main tribe, and that board as the
@@ -29,19 +26,11 @@
                 <Setter Property="VerticalAlignment" Value="Center" />
             </Style>
 
-            <!-- The portrait's oval (TokenGeometry.Portrait), shared by every token -->
-            <EllipseGeometry x:Key="PortraitOval" Center="29,39" RadiusX="29" RadiusY="39" po:Freeze="True" />
-
-            <!-- A minion of the last seen board as the game draws it (TokenGeometry), 88 x 120 with 2 between cells: Taunt's shield,
-                 the portrait, MinionToken over it. The portrait keeps the default bitmap filter: the high quality one softened
-                 the art at the popup's scale 0.7 (renders of 2026-12-03) -->
+            <!-- A minion of the last seen board as the game draws it (TokenGeometry), 88 x 120 with 2 between cells: one MinionToken
+                 draws Taunt's shield, the portrait cut to the frame's slot, the frame, the effects and the stats -->
             <DataTemplate x:Key="PopupMinionTemplate" DataType="{x:Type o:LobbyMinion}">
                 <Grid x:Name="Token" Width="88" Height="120" Margin="1,0" AutomationProperties.Name="{Binding Spoken}" Visibility="{Binding Shown, Converter={StaticResource Vis}}">
-                    <Image x:Name="TauntShield" Source="{x:Static o:TokenEffects.Taunt}" Width="88" Height="120" Stretch="Fill" IsHitTestVisible="False"
-                           RenderOptions.BitmapScalingMode="HighQuality" Visibility="{Binding Taunt, Converter={StaticResource Vis}}" />
-                    <Border x:Name="Portrait" Width="58" Height="78" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="15,23,0,0"
-                            Background="{StaticResource Surface4}" Clip="{StaticResource PortraitOval}" i:CardArt.Portrait="{Binding CardId}" />
-                    <o:MinionToken x:Name="Art" Minion="{Binding}" />
+                    <o:MinionToken x:Name="Art" Face="{Binding Face}" />
                 </Grid>
             </DataTemplate>
         </ResourceDictionary>

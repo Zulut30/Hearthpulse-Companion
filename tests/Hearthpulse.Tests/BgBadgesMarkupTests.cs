@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Localization;
@@ -57,8 +56,8 @@ public sealed class BgBadgesMarkupTests
     }
 
     /// <summary>
-    /// The popup names the main tribe with its icon and its words, and draws each minion as the game does: Taunt's shield on
-    /// its own flag under the portrait, the rest by MinionToken from the whole minion; no keyword marks under the tokens.
+    /// The popup names the main tribe with its icon and its words, and draws each minion as the game does: one MinionToken
+    /// from the minion's Face draws Taunt's shield, the portrait and the rest; no keyword marks under the tokens.
     /// </summary>
     [Theory]
     [InlineData("src/Hearthpulse.App/Overlay/LobbyPopupPanel.xaml")]
@@ -69,9 +68,8 @@ public sealed class BgBadgesMarkupTests
         Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tribe") == "{Binding TribeKey}");
         Assert.Contains(elements, e => e.Name.LocalName == "BgIcon" && (string?)e.Attribute("Tier") == "{Binding Tier}" && (string?)e.Attribute("Size") == "22");
         Assert.Contains(elements, e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Text") == "{Binding Tribe}");
-        var taunt = Assert.Single(elements, e => NameOf(e) == "TauntShield").Attributes().Single(a => a.Name.LocalName is "Visibility" or "IsVisible").Value;
-        Assert.True(Regex.IsMatch(taunt, @"^\{Binding Taunt(\}|,)", RegexOptions.None, TimeSpan.FromSeconds(1)), taunt);
-        Assert.Contains(elements, e => e.Name.LocalName == "MinionToken" && NameOf(e) == "Art" && (string?)e.Attribute("Minion") == "{Binding}");
+        Assert.Contains(elements, e => e.Name.LocalName == "MinionToken" && NameOf(e) == "Art" && (string?)e.Attribute("Face") == "{Binding Face}");
+        Assert.DoesNotContain(elements, e => NameOf(e) is "TauntShield" or "Portrait");
         Assert.DoesNotContain(elements, e => (string?)e.Attribute("ItemsSource") == "{Binding Marks}");
         Assert.DoesNotContain(elements, e => e.Name.LocalName == "BgIcon" && e.Attribute("Keyword") is not null);
     }

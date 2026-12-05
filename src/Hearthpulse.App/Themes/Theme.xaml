@@ -410,6 +410,12 @@
     <SolidColorBrush x:Key="KeywordPoison" Color="#5BEB8B" />
     <Color x:Key="KeywordStealthColor">#A99FC6</Color>
     <SolidColorBrush x:Key="KeywordStealth" Color="{StaticResource KeywordStealthColor}" />
+    <!-- A token's attack and health numbers (MinionToken): as printed, above the card's base, damaged; the dark
+         outline round each. The game's green; a red a little lighter than the game's, to part from the drop -->
+    <SolidColorBrush x:Key="KeywordStatPlain" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="KeywordStatBuffed" Color="#38F424" />
+    <SolidColorBrush x:Key="KeywordStatDamaged" Color="#FF5A4C" />
+    <SolidColorBrush x:Key="KeywordStatOutline" Color="#050508" />
     <Color x:Key="TierTripleColor">#FFC857</Color>
     <!-- The triple frame's halo: a wide stroke of it under the gold line (twice over, so its core is brighter) -->
     <SolidColorBrush x:Key="TierTripleGlow" Color="{StaticResource TierTripleColor}" Opacity="0.35" />

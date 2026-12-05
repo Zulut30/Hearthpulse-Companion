@@ -43,6 +43,7 @@ data comes from. Code comments and skills link to them by path, so keep the name
 | [bg-meta-sources.md](bg-meta-sources.md) | Where each Battlegrounds number comes from |
 | [bg-site-stats.md](bg-site-stats.md) | Battlegrounds tabs: lists and tiers from the site's open service, fields, what is refused by source |
 | [bg-opponent-mmr.md](bg-opponent-mmr.md) | Battlegrounds opponents' MMR from Blizzard's public leaderboard, its conditions |
+| [bg-minion-token.md](bg-minion-token.md) | The Battlegrounds minion token: portrait cut to the frame's slot, layers, number colours and "1,4k", portrait cache, assets |
 | [accounts-api.md](accounts-api.md) | Sign-in with a hearthpulse.net account (OAuth device flow) |
 | [profile-upload.md](profile-upload.md) | Finished games sent to the hearthpulse.net profile |
 | [usage-limits.md](usage-limits.md) | Daily free limits of our own analytics (stats pool in the BG overlay), soft mode |

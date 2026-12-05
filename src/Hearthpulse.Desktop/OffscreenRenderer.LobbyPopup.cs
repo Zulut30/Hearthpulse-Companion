@@ -15,7 +15,8 @@ namespace Hearthpulse.Desktop;
 /// <see cref="LeaderboardSnapshot"/> at overlay scale 0.7, 1.0 and 1.6, each frame with a crop of the popup at the frame's
 /// own pixels: <c>overlay-popup-full</c> (seven tokens with every effect), <c>-six</c>, <c>-two</c>, <c>-out</c> (a player
 /// out, seventh, with the board seen before), <c>-huge</c> (stats to int.MaxValue) and <c>-tiers</c> (tiers 1 to 7, golden
-/// ones), suffixed <c>-70</c>, <c>-100</c>, <c>-160</c>. Same scenes as DevRender.LobbyPopup.cs.
+/// ones), <c>-tokens</c> (the board of AC7 of TASK-2026-12-05-bg-board-tokens), suffixed <c>-70</c>, <c>-100</c>,
+/// <c>-160</c>. Same scenes as DevRender.LobbyPopup.cs.
 /// </summary>
 internal static partial class OffscreenRenderer
 {
@@ -111,5 +112,17 @@ internal static partial class OffscreenRenderer
         ];
         // A board of another turn: the popup of the same player and turn with as many minions is kept from the scene before.
         yield return ("tiers", 5, With(5, o => o with { LastBoard = tiers, LastBoardTurn = o.LastBoardTurn - 1 }));
+
+        // The tokens of TASK-2026-12-05-bg-board-tokens (AC7): buffed above the card, golden, Taunt with Divine Shield, Windfury,
+        // the card's Deathrattle, attack 1383 ("1,4k"), and one as printed with no marks.
+        BgMinion Printed(string id, int tier, bool golden = false) => cards.Get(id) is { } card
+            ? M(id, Math.Max(card.Attack, 1), Math.Max(card.Health, 1), tier) with { Golden = golden }
+            : M(id, 1, 1, tier) with { Golden = golden };
+        IReadOnlyList<BgMinion> faces =
+        [
+            M("BGS_071", 574, 527, 3), Printed("BG25_034", 7, golden: true), Printed("BG28_583", 4) with { Keywords = ["TAUNT", "DIVINE_SHIELD"] },
+            Printed("BG35_431", 6) with { Keywords = ["WINDFURY"] }, Printed("BG19_010", 4), M("BG20_104", 1_383, 7, 4), Printed("BG22_403", 6),
+        ];
+        yield return ("tokens", 5, With(5, o => o with { LastBoard = faces, LastBoardTurn = o.LastBoardTurn + 1 }));
     }
 }
