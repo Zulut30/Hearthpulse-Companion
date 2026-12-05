@@ -71,7 +71,7 @@ keyword's `BgIcon` mark on one dark pill (the cue that still names an effect at 
 thick `TierS` rim and a star on top, so Divine Shield's gold never stands for it.
 
 "Gilded Tavern" gradients (both files): `GildedText` (Display headings), `StatText` (Stat numbers), `WindowFill`,
-`ContentEdge`, `CardFill` (opaque, lit top), `CardEdge` (solid `BorderColor`, no gold), `GhostFill`, `GhostEdge`, `PrimaryEdge`,
+`ContentEdge`, `CardFill` (opaque, lit top), `CardEdge` (solid `BorderColor`, no gold: main-window cards), `PopupEdge` (the gold rim lit on top: tooltips, drop-downs, menus, flyouts, share pictures), `GhostFill`, `GhostEdge`, `PrimaryEdge`,
 `BestEdge`, `BestHalo` (gold glow behind the recommended option, a gradient not a bitmap effect), `Sheen`,
 `GrooveFill`, `GrooveEdge` (SegmentBar), `NavSelectedFill`, `NavSelectedEdge`, `OverlayCardFill`, `OverlayEdge`.
 `SidebarFill` (the sidebar's plain `Bg`, behind the beta badge). The unused aliases `GoldFill`, `PanelFill`, `OverlayFill`

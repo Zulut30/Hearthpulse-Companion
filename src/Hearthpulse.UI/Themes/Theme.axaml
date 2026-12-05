@@ -244,6 +244,12 @@
             </LinearGradientBrush>
             <!-- A card's edge in the Border tone, no gold -->
             <SolidColorBrush x:Key="CardEdge" Color="{StaticResource BorderColor}" />
+            <!-- Popups (tooltips, flyouts) and the share pictures keep the gold rim lit on top: it is their only edge -->
+            <LinearGradientBrush x:Key="PopupEdge" StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#A88146" Offset="0" />
+                <GradientStop Color="#765834" Offset="0.35" />
+                <GradientStop Color="#58412C" Offset="1" />
+            </LinearGradientBrush>
             <LinearGradientBrush x:Key="GhostFill" StartPoint="0%,0%" EndPoint="0%,100%">
                 <GradientStop Color="#47321C" Offset="0" />
                 <GradientStop Color="#34241A" Offset="1" />
@@ -523,7 +529,7 @@
                  subtitle and actions on the left and top right; the page's hero in a box on the right (52 %, at most 640) that
                  fades in from the left; the page colour rising from the bottom, where the KPI tiles overlap the banner
                  (Border.bannerOverlap). The control keeps the text column clear of the box, so the text reads in every theme.
-                 Narrower than 640 it is :tight. Same parts in the WPF Theme.xaml. ===== -->
+                 Narrower than 640 it is :tight. Same parts in the WPF Main/MainLook.xaml. ===== -->
             <ControlTheme x:Key="{x:Type c:PageBanner}" TargetType="c:PageBanner">
                 <Setter Property="Background" Value="{StaticResource CardFill}" />
                 <Setter Property="BorderBrush" Value="{StaticResource CardEdge}" />
@@ -568,7 +574,8 @@
                                             <DockPanel>
                                                 <TextBlock Name="PART_Glyph" Classes="icon" Text="{TemplateBinding Glyph}" FontSize="{StaticResource FontSizeDisplay}" Foreground="{StaticResource Accent}"
                                                            Margin="0,0,12,0" VerticalAlignment="Top" IsVisible="{TemplateBinding Glyph, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                                                <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" TextWrapping="Wrap" AutomationProperties.HeadingLevel="1" />
+                                                <!-- The banner itself is the level 1 heading (its automation peer): the drawn title stays out of the tree -->
+                                                <TextBlock Name="PART_Title" Text="{TemplateBinding Title}" TextWrapping="Wrap" AutomationProperties.AccessibilityView="Raw" />
                                             </DockPanel>
                                             <TextBlock Name="PART_Subtitle" TextWrapping="Wrap" Margin="0,4,0,0" />
                                             <ContentPresenter Name="PART_SubtitleContent" Margin="0,4,0,0" />
@@ -660,7 +667,7 @@
         <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
 
-    <!-- ===== Surfaces: framed panels lit on top, with an edge that catches the accent ===== -->
+    <!-- ===== Surfaces: framed panels lit on top, with an edge in the Border tone ===== -->
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{StaticResource CardFill}" />
         <Setter Property="BorderBrush" Value="{StaticResource CardEdge}" />
@@ -1163,7 +1170,7 @@
     <Style Selector="FlyoutPresenter.deckBuild">
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="Background" Value="{StaticResource Surface2}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CardEdge}" />
+        <Setter Property="BorderBrush" Value="{StaticResource PopupEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="16,14" />
@@ -1184,7 +1191,7 @@
     <Style Selector="ToolTip">
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="Background" Value="{StaticResource CardFill}" />
-        <Setter Property="BorderBrush" Value="{StaticResource CardEdge}" />
+        <Setter Property="BorderBrush" Value="{StaticResource PopupEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="12,8" />

@@ -206,7 +206,7 @@ public partial class App
             var host = new System.Windows.Controls.Border
             {
                 Background = (Brush)_overlay.FindResource("CardFill"),
-                BorderBrush = (Brush)_overlay.FindResource("CardEdge"),
+                BorderBrush = (Brush)_overlay.FindResource("PopupEdge"),
                 BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(11, 6, 11, 6),

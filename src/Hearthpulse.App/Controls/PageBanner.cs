@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using Hearthpulse.App.Infrastructure;
 
@@ -8,7 +10,8 @@ namespace Hearthpulse.App.Controls;
 /// The first block of every main-window page (TASK-2026-12-05-main-window-banner): a card with the page's title,
 /// subtitle and actions, and the page's hero in a box on the right that fades in from the left. The page colour rises
 /// from the bottom, where the KPI tiles overlap the card (<c>BannerOverlap</c>). The look is the implicit style in
-/// <c>Themes/Theme.xaml</c>; the same control with the same parts is in the Avalonia UI.
+/// <c>Main/MainLook.xaml</c> (the theme file is parsed without the app's types); the same control with the same parts is
+/// in the Avalonia UI.
 /// <para>The hero comes from <see cref="HeroProperty"/>, inherited from the window's content grid, and changes through
 /// this banner's own <see cref="HeroSwap"/>. The code keeps the text column clear of the art box, so the title and the
 /// subtitle never lie over the art and read in every theme (ThemeContrastTests).</para>
@@ -88,6 +91,12 @@ public sealed class PageBanner : ContentControl
     public static double GetHeroStrength(DependencyObject element) => (double)element.GetValue(HeroStrengthProperty);
 
     public static void SetHeroStrength(DependencyObject element, double value) => element.SetValue(HeroStrengthProperty, value);
+
+    /// <summary>
+    /// The page's title is drawn inside the template, where a TextBlock is no control element: the banner itself is the
+    /// page's level 1 heading for UI Automation, named by its title (as <see cref="Ornament"/> is a card's heading).
+    /// </summary>
+    protected override AutomationPeer OnCreateAutomationPeer() => new PageBannerAutomationPeer(this);
 
     public override void OnApplyTemplate()
     {
@@ -172,7 +181,8 @@ public sealed class PageBanner : ContentControl
         var box = Math.Min(grid.ColumnDefinitions[1].MaxWidth, inner * art / (text + art));
         if (_text is not null)
         {
-            _text.Width = Math.Max(0, inner - box - ArtGap - Padding.Left);
+            // Whole pixels down: layout rounding must not eat into the gap.
+            _text.Width = Math.Max(0, Math.Floor(inner - box - ArtGap - Padding.Left));
         }
 
         var height = ActualHeight - BorderThickness.Top - BorderThickness.Bottom;
@@ -186,5 +196,22 @@ public sealed class PageBanner : ContentControl
                 Canvas.SetTop(square, -0.3 * (side - height));
             }
         }
+    }
+
+    private sealed class PageBannerAutomationPeer(PageBanner owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
+
+        protected override string GetClassNameCore() => nameof(PageBanner);
+
+        protected override string GetNameCore() =>
+            base.GetNameCore() is { Length: > 0 } name ? name : owner.Title ?? string.Empty;
+
+        protected override AutomationHeadingLevel GetHeadingLevelCore() =>
+            base.GetHeadingLevelCore() is var level and not AutomationHeadingLevel.None ? level : AutomationHeadingLevel.Level1;
+
+        protected override bool IsControlElementCore() => true;
+
+        protected override bool IsContentElementCore() => true;
     }
 }

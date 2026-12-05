@@ -52,7 +52,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource CardEdge}" BorderThickness="1" CornerRadius="10" Padding="4" MinWidth="160">
+                    <Border Background="{StaticResource CardFill}" BorderBrush="{StaticResource PopupEdge}" BorderThickness="1" CornerRadius="10" Padding="4" MinWidth="160">
                         <ScrollViewer MaxHeight="320" VerticalScrollBarVisibility="Auto">
                             <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                         </ScrollViewer>
