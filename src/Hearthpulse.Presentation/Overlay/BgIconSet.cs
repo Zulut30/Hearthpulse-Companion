@@ -139,11 +139,18 @@ public static class BgIconSet
     /// <summary>The glyph in a tribe medallion <paramref name="size"/> across: 16 in 24, 18 in 28.</summary>
     public static double MedallionGlyph(double size) => Math.Round(size * 0.65);
 
-    /// <summary>A tribe's picture in a medallion <paramref name="size"/> across: the whole plate inside its rim.</summary>
-    public static double MedallionPicture(double size) => size - 2;
+    /// <summary>
+    /// The circle a tribe's picture is cut to in a medallion <paramref name="size"/> across: up to the middle of its 1-unit
+    /// rim, which is drawn over the cut. The medallion draws plate, picture and rim in one pass around one centre, so
+    /// layout rounding can no longer shift the picture off its rim.
+    /// </summary>
+    public static double MedallionPictureRadius(double size) => (size / 2) - 0.5;
 
-    /// <summary>The size of <paramref name="key"/>'s icon in a medallion <paramref name="size"/> across: its picture's or its glyph's.</summary>
-    public static double MedallionIcon(string? key, double size) => Tribe(key)?.Picture is not null ? MedallionPicture(size) : MedallionGlyph(size);
+    /// <summary>
+    /// A tribe's picture is drawn this much wider than the circle it is cut to: the picture's own soft round edge falls
+    /// outside the cut, which then gives an even edge at any size and pixel offset.
+    /// </summary>
+    public const double PictureOverscan = 1.06;
 
     /// <summary>The width of the tier shield <paramref name="height"/> units high.</summary>
     public static double TierWidth(double height) => Math.Round(height * TierPictureAspect);

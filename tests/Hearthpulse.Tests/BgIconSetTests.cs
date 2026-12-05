@@ -180,7 +180,7 @@ public sealed class BgIconSetTests
                     var shape = BgIconSet.Tribe(tribe)!;
                     if (shape.Picture is not null)
                     {
-                        Assert.Same(BgIcons.Picture(shape.Picture), Assert.IsType<Image>(icon.Child).Source);
+                        Assert.Same(BgIcons.Picture(shape.Picture), Assert.IsType<TribePicture>(icon.Child).Source);
                     }
                     else if (shape.PathData is not null)
                     {
@@ -247,12 +247,16 @@ public sealed class BgIconSetTests
         Application.Current!.Styles.Add(theme);
         try
         {
-            // A picture fills the plate inside its 1-unit rim; a glyph (Aberration) keeps its margin.
-            foreach (var (tribe, size, inner) in new[] { ("DRAGON", 24.0, 22.0), ("DRAGON", 28.0, 26.0), ("ABERRATION", 24.0, 16.0), ("ABERRATION", 28.0, 18.0) })
+            // A picture is drawn by the plate itself, with its rim around one centre, so layout rounding cannot shift it off
+            // the rim; a glyph (Aberration) is the child, with its margin.
+            foreach (var (tribe, size, inner) in new[] { ("DRAGON", 24.0, 16.0), ("DRAGON", 28.0, 18.0), ("ABERRATION", 24.0, 16.0), ("ABERRATION", 28.0, 18.0) })
             {
                 var medallion = Laid(new TribeMedallion { Tribe = tribe, Size = size });
                 Assert.Equal(new Size(size, size), medallion.DesiredSize);
                 var icon = Assert.IsType<Panel>(medallion.Child).Children.OfType<BgIcon>().Single();
+                var pictured = BgIconSet.Tribe(tribe)!.Picture;
+                Assert.Equal(pictured is null ? tribe : null, icon.Tribe);
+                Assert.Same(pictured is null ? null : BgIcons.Picture(pictured), medallion.Picture);
                 Assert.Equal(inner, icon.Size);
                 Assert.Equal(1, icon.Opacity);
                 Assert.All(Assert.IsType<Panel>(medallion.Child).Children.OfType<Path>(), p => Assert.False(p.IsVisible));
@@ -262,7 +266,7 @@ public sealed class BgIconSetTests
             // Not in the lobby (task 2026-12-04): the picture faded under a red cross on a dark stroke, no slash.
             var missing = Laid(new TribeMedallion { Tribe = "DRAGON", Missing = true });
             var plate = Assert.IsType<Panel>(missing.Child);
-            var faded = plate.Children.OfType<BgIcon>().Single();
+            var faded = Assert.IsType<Panel>(Laid(new TribeMedallion { Tribe = "ABERRATION", Missing = true }).Child).Children.OfType<BgIcon>().Single();
             Assert.Equal((BgIconSet.AbsentOpacity, false), (faded.Opacity, faded.Muted));
             var cross = plate.Children.OfType<Path>().ToList();
             Assert.All(cross, p => Assert.True(p.IsVisible));

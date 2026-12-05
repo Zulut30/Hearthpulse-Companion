@@ -1,7 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <!-- Battlegrounds pieces several overlay panels share (TASK-2026-12-02 design section 1.6), merged by
-         OverlayPanels.axaml. The icons, tribe medallions and tier medals themselves are controls (Overlay/BgIcon.cs:
+         OverlayPanels.axaml. The icons, tribe medallions and tier medals themselves are controls (Overlay/BgIcon.cs and TribeMedallion.cs:
          BgIcon, TribeMedallion, TierMark), the same in both UIs. Same keys as the WPF BgLook.xaml. -->
 
     <!-- The tavern tier shield (design section 1.2), 20 x 24, drawn with Stretch="Fill": BgIconSet.ShieldPath -->

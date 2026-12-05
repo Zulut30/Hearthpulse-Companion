@@ -34,6 +34,19 @@ public static class BgIcons
 
     internal static double FontSize(string key) => Resource<double>(key) is var size and > 0 ? size : 12;
 
+    /// <summary>
+    /// A tribe's picture cut to the circle of <paramref name="radius"/> around <paramref name="centre"/>, drawn
+    /// <see cref="BgIconSet.PictureOverscan"/> wider so its own soft edge stays outside the cut.
+    /// </summary>
+    internal static void DrawTribePicture(DrawingContext context, IImage picture, Point centre, double radius)
+    {
+        var side = 2 * radius * BgIconSet.PictureOverscan;
+        using (context.PushGeometryClip(new EllipseGeometry(new Rect(centre.X - radius, centre.Y - radius, 2 * radius, 2 * radius))))
+        {
+            context.DrawImage(picture, new Rect(centre.X - (side / 2), centre.Y - (side / 2), side, side));
+        }
+    }
+
     /// <summary>Gives <paramref name="element"/> its automation name unless the markup set one of its own.</summary>
     internal static void Label(Control element, ref string own, string name)
     {
@@ -169,12 +182,8 @@ public sealed class BgIcon : Decorator
         BgIcons.Label(this, ref _ownName, name);
     }
 
-    private static Image Pictured(string picture, double size)
-    {
-        var image = new Image { Source = BgIcons.Picture(picture), Width = size, Height = size, Stretch = Stretch.Uniform };
-        RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.HighQuality);
-        return image;
-    }
+    private static TribePicture Pictured(string picture, double size) =>
+        new() { Source = BgIcons.Picture(picture), Width = size, Height = size };
 
     private static TextBlock Mdi(BgIconShape shape, double size) => new()
     {
@@ -248,135 +257,6 @@ public sealed class TavernTierShield : Control
         // Stroke first, then fill on top, so the outline sits outside the glyph instead of eating into it.
         context.DrawGeometry(null, new Pen(Brushes.Black, Math.Max(1.5, height * 0.1), lineJoin: PenLineJoin.Round), glyphs);
         context.DrawGeometry(Brushes.White, null, glyphs);
-    }
-}
-
-/// <summary>
-/// A tribe on a round plate (design section 1.1): <see cref="Size"/> 28 in the bar, 40 in the hub, 28 at the leaderboard; a
-/// tribe's picture fills the plate inside its rim (a glyph: 16 and 18). <see cref="Missing"/>: not in the lobby (faint rim,
-/// faded picture under a red cross, <see cref="BgIconSet.AbsentCross"/>); <see cref="Guessed"/>: seen in the tavern, not
-/// confirmed (dashed rim). An unknown tribe draws nothing. Same as the WPF TribeMedallion.
-/// </summary>
-public sealed class TribeMedallion : Decorator
-{
-    public static readonly StyledProperty<string?> TribeProperty = AvaloniaProperty.Register<TribeMedallion, string?>(nameof(Tribe));
-
-    public static readonly StyledProperty<double> SizeProperty = AvaloniaProperty.Register<TribeMedallion, double>(nameof(Size), 24);
-
-    public static readonly StyledProperty<bool> MissingProperty = AvaloniaProperty.Register<TribeMedallion, bool>(nameof(Missing));
-
-    public static readonly StyledProperty<bool> GuessedProperty = AvaloniaProperty.Register<TribeMedallion, bool>(nameof(Guessed));
-
-    private readonly BgIcon _glyph = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Path _crossShade = Cross("Bg");
-    private readonly Path _cross = Cross("Negative");
-    private string _ownName = string.Empty;
-
-    static TribeMedallion()
-    {
-        AffectsMeasure<TribeMedallion>(TribeProperty, SizeProperty);
-        AffectsRender<TribeMedallion>(TribeProperty, SizeProperty, MissingProperty, GuessedProperty);
-    }
-
-    public TribeMedallion()
-    {
-        Child = new Panel { Children = { _glyph, _crossShade, _cross } };
-        Build();
-    }
-
-    public string? Tribe { get => GetValue(TribeProperty); set => SetValue(TribeProperty, value); }
-
-    /// <summary>The plate's diameter in units.</summary>
-    public double Size { get => GetValue(SizeProperty); set => SetValue(SizeProperty, value); }
-
-    /// <summary>The tribe is not in this lobby.</summary>
-    public bool Missing { get => GetValue(MissingProperty); set => SetValue(MissingProperty, value); }
-
-    /// <summary>The lobby's tribes were guessed from the tavern and are not confirmed yet.</summary>
-    public bool Guessed { get => GetValue(GuessedProperty); set => SetValue(GuessedProperty, value); }
-
-    private bool Shown => BgIconSet.Tribe(Tribe) is not null && Size > 0;
-
-    protected override AutomationPeer OnCreateAutomationPeer() => new BgIcons.ImagePeer(this);
-
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnAttachedToVisualTree(e);
-        Loc.Instance.LanguageChanged += Build;
-    }
-
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        Loc.Instance.LanguageChanged -= Build;
-        base.OnDetachedFromVisualTree(e);
-    }
-
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == TribeProperty || change.Property == SizeProperty || change.Property == MissingProperty || change.Property == GuessedProperty)
-        {
-            Build();
-        }
-    }
-
-    private static Path Cross(string brushKey) => new()
-    {
-        Data = BgIcons.Parse(BgIconSet.AbsentCross),
-        Stretch = Stretch.Fill,
-        Stroke = ThemeBrushes.Get(brushKey),
-        StrokeLineCap = PenLineCap.Round,
-        IsHitTestVisible = false,
-    };
-
-    private void Build()
-    {
-        _glyph.Tribe = Tribe;
-        _glyph.Size = BgIconSet.MedallionIcon(Tribe, Size);
-        _glyph.Opacity = Missing ? BgIconSet.AbsentOpacity : 1;
-        var width = Math.Max(2, Size * BgIconSet.AbsentCrossWidth);
-        // The dark stroke under the red one keeps the cross readable over bright tribe art.
-        foreach (var (path, stroke) in new[] { (_crossShade, width + 2), (_cross, width) })
-        {
-            path.IsVisible = Missing;
-            path.Margin = new Thickness((Size * BgIconSet.AbsentCrossInset) + ((width + 2 - stroke) / 2));
-            path.StrokeThickness = stroke;
-        }
-
-        var name = Shown ? BgIconSet.Name("tribe", Tribe!) : string.Empty;
-        if (name.Length > 0 && (Missing || Guessed))
-        {
-            name = Loc.F(Missing ? "Overlay.BgIcon.Missing" : "Overlay.BgIcon.Guessed", name);
-        }
-
-        BgIcons.Label(this, ref _ownName, name);
-    }
-
-    protected override Size MeasureOverride(Size availableSize)
-    {
-        // The plate's own box: the cross stretches to it, so it never takes the room a panel offers.
-        base.MeasureOverride(new Size(Size, Size));
-        return Shown ? new Size(Size, Size) : default;
-    }
-
-    protected override Size ArrangeOverride(Size finalSize)
-    {
-        // The picture and the cross keep the plate's square, centred where Render draws the plate: a cell taller or wider
-        // than the plate (a stretched row) no longer stretches the cross or shifts the picture off the rim.
-        Child?.Arrange(new Rect((finalSize.Width - Size) / 2, (finalSize.Height - Size) / 2, Size, Size));
-        return finalSize;
-    }
-
-    public override void Render(DrawingContext context)
-    {
-        if (!Shown)
-        {
-            return;
-        }
-
-        var rim = new Pen(ThemeBrushes.Get(Missing ? "OverlayBorder" : "GoldTrim"), 1, Guessed ? new DashStyle([2, 2], 0) : null);
-        var radius = (Size / 2) - 0.5;
-        context.DrawEllipse(ThemeBrushes.Get("OverlayBadgeShade"), rim, new Point(Bounds.Width / 2, Bounds.Height / 2), radius, radius);
     }
 }
 
