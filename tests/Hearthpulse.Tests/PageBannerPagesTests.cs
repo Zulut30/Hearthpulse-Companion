@@ -130,9 +130,9 @@ public sealed class PageBannerPagesTests
         foreach (var file in Directory.EnumerateFiles(Path.Combine(RepoFiles.Root, "src/Hearthpulse.App/Main/Stats"), "*.xaml")
             .Concat(Directory.EnumerateFiles(Path.Combine(RepoFiles.Root, "src/Hearthpulse.UI/Main/Stats"), "*.axaml")))
         {
-            var text = File.ReadAllText(file);
-            Assert.DoesNotContain("BannerOverlap", text, StringComparison.Ordinal);
-            Assert.DoesNotContain("bannerOverlap", text, StringComparison.Ordinal);
+            // A comment may name the overlap; an element of the view may not take it
+            Assert.DoesNotContain(XDocument.Load(file).Root!.Descendants(), e => (string?)e.Attribute("Style") == "{StaticResource BannerOverlap}"
+                || ((string?)e.Attribute("Classes"))?.Split(' ').Contains("bannerOverlap") == true);
         }
 
         // Home's and Collection's tiles have the KPI tile's plate and no gold line under their label
