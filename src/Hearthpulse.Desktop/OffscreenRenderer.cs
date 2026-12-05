@@ -145,6 +145,7 @@ internal static partial class OffscreenRenderer
         await RenderCountersAsync(folder, host, settings, overlay, overlayView);
         await RenderCombatOddsAsync(folder, host, settings, overlay, overlayView);
         await RenderBgIconsAsync(folder);
+        await RenderBgTokensAsync(folder, host.Cards);
         await RenderBgShopAsync(folder, host, settings, overlay, overlayView);
         await RenderBgLeaderboardAsync(folder, host, settings, overlay, overlayView);
         await RenderBgLayoutAsync(folder, host, settings);

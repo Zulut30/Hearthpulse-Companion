@@ -108,9 +108,10 @@ public sealed record BrowserCard(string CardId, string Name) : IImmutableView
 }
 
 /// <summary>
-/// One minion of an opponent's last seen board in the leaderboard popup, drawn as the game draws it on the board
-/// (<see cref="TokenGeometry"/>): the portrait in its frame, gold when golden, its attack and health, its tavern tier (the
-/// card's, 0 when unknown) and each keyword it had when the board was seen as that keyword's own effect. No card text.
+/// One minion of an opponent's last seen board in the leaderboard popup, drawn as the game draws it on the board by its
+/// <see cref="Face"/> (<see cref="TokenGeometry"/>): the portrait in its frame, gold when golden, its attack and health
+/// (green above the card's base), its tavern tier (the card's, 0 when unknown), each keyword it had when the board was seen
+/// as that keyword's own effect and the card's printed Deathrattle. No card text.
 /// </summary>
 public sealed record LobbyMinion(string CardId, string Name, int Attack, int Health, bool Golden, int Tier) : IImmutableView
 {
@@ -123,9 +124,12 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
     /// <summary>The keywords the minion had when its board was seen, GameTag names of <see cref="BgIconSet.Keywords"/>.</summary>
     public IReadOnlyList<string> Keywords { get; init; } = [];
 
+    /// <summary>What the token draws: the keywords as marks, the base stats and printed Deathrattle from the card data.</summary>
+    public Hearthpulse.Core.Battlegrounds.MinionFace Face { get; init; } = Hearthpulse.Core.Battlegrounds.MinionFace.None;
+
     public bool HasTier => Tier > 0;
 
-    /// <summary>Attack on the token's gem, short past 9999 (<see cref="StatNumber.Short"/>); the whole number is in <see cref="Spoken"/>.</summary>
+    /// <summary>Attack as the token's gem writes it, short from 1000 (<see cref="StatNumber.Short"/>); the whole number is in <see cref="Spoken"/>.</summary>
     public string AttackText => StatNumber.Short(Attack);
 
     public string HealthText => StatNumber.Short(Health);
@@ -148,12 +152,13 @@ public sealed record LobbyMinion(string CardId, string Name, int Attack, int Hea
 
     public bool Stealth => Has("STEALTH");
 
-    /// <summary>The token in words for UI Automation: "Golden Murloc, 4/4, Taunt, Divine Shield".</summary>
+    /// <summary>The token in words for UI Automation: "Golden Murloc, 4/4, Taunt, Divine Shield, Deathrattle".</summary>
     public string Spoken => string.Join(", ", new[]
     {
         Golden ? Hearthpulse.Core.Localization.Loc.F("Overlay.BgLeaderboard.Golden", Name) : Name,
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Attack}/{Health}"),
-    }.Concat(Keywords.Select(k => BgIconSet.Name("keyword", k))));
+    }.Concat(Keywords.Select(k => BgIconSet.Name("keyword", k)))
+     .Concat(Face.Has(Hearthpulse.Core.Battlegrounds.FaceMarks.Deathrattle) ? [Hearthpulse.Core.Localization.Loc.T("Match.Keyword.DEATHRATTLE")] : []));
 
     private bool Has(string keyword) => Keywords.Contains(keyword, StringComparer.Ordinal);
 }

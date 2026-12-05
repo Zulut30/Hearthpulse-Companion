@@ -39,6 +39,7 @@ public partial class App
         if (RenderOnly("bgtabs")) await RenderBgTabsAsync(folder);
         if (RenderOnly("bgown")) await RenderBgOwnAsync(folder);
         if (RenderOnly("bgicons")) await RenderBgIconsAsync(folder);
+        if (RenderOnly("bgtokens")) await RenderBgTokensAsync(folder);
         if (RenderOnly("bgleaderboard")) await RenderBgLeaderboardAsync(folder);
         if (RenderOnly("lobbypopup")) await RenderLobbyPopupAsync(folder);
         if (RenderOnly("bglayout")) await RenderBgLayoutAsync(folder);

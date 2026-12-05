@@ -1,10 +1,11 @@
 #if HEARTHPULSE_WPF
 using Hearthpulse.App.Infrastructure;
+using Hearthpulse.App.Overlay;
 #else
 using Hearthpulse.UI.Infrastructure;
+using Hearthpulse.UI.Overlay;
 #endif
 using System.IO;
-using System.Globalization;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Accounts;
 using Hearthpulse.Core.Localization;
@@ -28,13 +29,8 @@ public sealed record LibraryMinion(string CardId, string Stats, bool Golden, boo
     /// <summary>The health badge, shortened like <see cref="Attack"/>.</summary>
     public string Health => Short(HealthValue);
 
-    /// <summary>Up to 999 as it is, then thousands with one decimal ("1,4k") and from 10 000 whole ("12k").</summary>
-    internal static string Short(int value) => value switch
-    {
-        < 1000 => value.ToString(CultureInfo.CurrentCulture),
-        < 10000 => (value / 1000.0).ToString("0.#", CultureInfo.CurrentCulture) + "k",
-        _ => (value / 1000).ToString(CultureInfo.CurrentCulture) + "k",
-    };
+    /// <summary>The token's rule (<see cref="StatNumber.Short"/>): up to 999 as it is, then "1,4k", "12k", "1,2M".</summary>
+    internal static string Short(int value) => StatNumber.Short(value);
 }
 
 /// <summary>

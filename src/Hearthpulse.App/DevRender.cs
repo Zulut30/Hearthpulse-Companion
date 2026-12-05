@@ -117,6 +117,7 @@ public partial class App
             await RenderCountersAsync(folder);
             await RenderCombatOddsAsync(folder);
             await RenderBgIconsAsync(folder);
+            await RenderBgTokensAsync(folder);
             await RenderBgShopAsync(folder);
             await RenderBgLeaderboardAsync(folder);
             await RenderBgLayoutAsync(folder);

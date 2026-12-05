@@ -5,6 +5,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
@@ -168,7 +169,7 @@ public sealed partial class LocBindingTests
     private static List<Panel> Tokens(Control panel) => panel.GetVisualDescendants().OfType<Panel>().Where(p => p.Name == "Token" && p.IsVisible).ToList();
 
     /// <summary>What every token draws whatever its keywords (a golden one its gold frame instead).</summary>
-    private static readonly TokenPart[] Always = [TokenPart.Frame, TokenPart.TierShield, TokenPart.AttackGem, TokenPart.HealthDrop];
+    private static readonly TokenPart[] Always = [TokenPart.Portrait, TokenPart.Frame, TokenPart.TierShield, TokenPart.AttackGem, TokenPart.HealthDrop];
 
     private static void LobbyPopupBindings()
     {
@@ -203,17 +204,15 @@ public sealed partial class LocBindingTests
             Assert.Equal(7, tokens.Count);
             Assert.All(tokens, t => Assert.Equal((88.0, 120.0), (t.Bounds.Width, t.Bounds.Height)));
             Control Part(Control token, string name) => token.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);
-            // Taunt's shield under the portrait, and what the token draws over it for the minion it is bound to.
-            string[] Shown(Control token) =>
-            [
-                .. Part(token, "TauntShield").IsEffectivelyVisible ? ["TauntShield"] : Array.Empty<string>(),
-                .. TokenGeometry.PartsOf(((MinionToken)Part(token, "Art")).Minion!).Except(Always).Select(p => p.ToString()),
-            ];
+            // What the token draws for the face of the minion it is bound to, Taunt's shield under the portrait included.
+            MinionFace Face(Control token) => ((MinionToken)Part(token, "Art")).Face!;
+            string[] Shown(Control token) => [.. TokenGeometry.PartsOf(Face(token)).Except(Always).Select(p => p.ToString())];
             Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["StealthMist", "RebornRing"], ["PoisonVial"]], tokens.Select(Shown));
             // Every token draws its frame, the tier shield and both stats; nothing under it names a keyword (the game draws no chips).
-            Assert.All(tokens, t => Assert.Equal(Always, TokenGeometry.PartsOf(((MinionToken)Part(t, "Art")).Minion!).Intersect(Always)));
+            Assert.All(tokens, t => Assert.Equal(Always, TokenGeometry.PartsOf(Face(t)).Intersect(Always)));
             Assert.All(tokens, t => Assert.DoesNotContain(t.GetVisualDescendants().OfType<BgIcon>(), i => i.IsEffectivelyVisible));
-            Assert.All(tokens, t => Assert.Equal(2, ((MinionToken)Part(t, "Art")).Minion!.Tier));
+            Assert.All(tokens, t => Assert.Equal(2, Face(t).Tier));
+            Assert.All(tokens, t => Assert.Same(((LobbyMinion)t.DataContext!).Face, Face(t)));
             // Seven tokens fill the plate's 628 with 2 between them.
             double Left(Control c) => c.TranslatePoint(default, panel)!.Value.X;
             Assert.All(tokens.Zip(tokens.Skip(1)), pair => Assert.Equal(90, Left(pair.Second) - Left(pair.First), 3));
@@ -277,12 +276,10 @@ public sealed partial class LocBindingTests
             Assert.All(tokens, token =>
             {
                 Assert.Equal((88.0, 120.0), (token.Bounds.Width, token.Bounds.Height));
-                Assert.Equal(new Rect(15, 23, 58, 78), Box(token, "Portrait"));
                 Assert.Equal(new Rect(0, 0, 88, 120), Box(token, "Art"));
                 Assert.Equal(["TauntShield", "StealthMist", "GoldenFrame", "RebornRing", "ShieldBubble", "WindGusts", "PoisonVial"], Shown(token));
             });
-            var huge = ((MinionToken)Part(tokens[0], "Art")).Minion!;
-            Assert.Equal([StatNumber.Short(1_234_567), StatNumber.Short(int.MaxValue)], new[] { huge.AttackText, huge.HealthText });
+            Assert.Equal((1_234_567, int.MaxValue, true), (Face(tokens[0]).Attack, Face(tokens[0]).Health, Face(tokens[0]).Golden));
 
             // Out: the place beside "Out" instead of a 0 health, the portrait faded under a skull, the board faded more.
             Control Named(string name) => panel.GetVisualDescendants().OfType<Control>().Single(c => c.Name == name);

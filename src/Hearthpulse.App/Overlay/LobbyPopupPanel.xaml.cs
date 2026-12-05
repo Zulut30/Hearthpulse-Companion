@@ -67,7 +67,7 @@ public partial class LobbyPopupPanel : UserControl
             Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             if (_model?.LobbyContent is { } content)
             {
-                MinionToken.Prepare(this, content.Board);
+                MinionToken.Prepare(this, content.Board.Select(m => m.Face));
             }
         });
     }

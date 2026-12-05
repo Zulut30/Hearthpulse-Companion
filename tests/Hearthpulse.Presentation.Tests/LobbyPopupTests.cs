@@ -183,25 +183,60 @@ public sealed class LobbyPopupTests
             ],
             board.Select(Drawn));
 
-        // What the token draws over its portrait (Taunt's shield is the view's picture under it): the gold frame for a
-        // golden minion, one effect per keyword, Mega-Windfury over Windfury, Poisonous over Venomous, an unknown keyword none.
+        // What the token draws for the minion's face: Taunt's shield, the gold frame for a golden minion, one effect per
+        // keyword, Mega-Windfury over Windfury, Poisonous over Venomous, an unknown keyword none.
         string[] Effects(object m) =>
         [
             .. (wpf
-                ? Hearthpulse.App.Overlay.TokenGeometry.PartsOf((Hearthpulse.App.Overlay.LobbyMinion)m).Select(p => p.ToString())
-                : Hearthpulse.UI.Overlay.TokenGeometry.PartsOf((Hearthpulse.UI.Overlay.LobbyMinion)m).Select(p => p.ToString()))
+                ? Hearthpulse.App.Overlay.TokenGeometry.PartsOf(((Hearthpulse.App.Overlay.LobbyMinion)m).Face).Select(p => p.ToString())
+                : Hearthpulse.UI.Overlay.TokenGeometry.PartsOf(((Hearthpulse.UI.Overlay.LobbyMinion)m).Face).Select(p => p.ToString()))
             .Except(Always),
         ];
         Assert.Equal(
             [
-                [], [], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["MegaGusts"], ["RebornRing"], ["PoisonVial"], ["VenomVial"], ["PoisonVial"],
-                ["StealthMist"], ["GoldenFrame", "RebornRing", "ShieldBubble"],
+                [], ["TauntShield"], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["MegaGusts"], ["RebornRing"], ["PoisonVial"], ["VenomVial"], ["PoisonVial"],
+                ["StealthMist"], ["TauntShield", "GoldenFrame", "RebornRing", "ShieldBubble"],
             ],
             board.Select(m => Effects((object)m)));
 
         // In words for UI Automation: name, attack/health, the golden word and every keyword.
         Assert.Equal("Golden G, 3/5, Taunt, Divine Shield, Reborn", (string)board[^1].Spoken);
         Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", (string)board[5].Spoken);
+    }
+
+    /// <summary>
+    /// AC7: a token's face comes from the open card data: a stat above the card's base is green (plain for a card the data
+    /// lacks), the card's printed Deathrattle marks it and is said last, and the popup's board is never damaged.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_token_face_takes_base_stats_and_deathrattle_from_the_card_data(bool wpf)
+    {
+        var cards = CardDb.Parse("enUS", new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""
+            [
+              {"id":"BG_DR","dbfId":31,"name":"Rattler","attack":2,"health":3,"type":"MINION","mechanics":["DEATHRATTLE"]},
+              {"id":"HERO_ME","dbfId":26,"name":"Me","type":"HERO"}
+            ]
+            """)));
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var seen = Bob with { LastBoard = [new BgMinion("BG_DR", "Rattler", 5, 3, false, 2, ["TAUNT"]), new BgMinion("BG_NEW", "New", 9, 9, false, 0, [])] };
+        model.Update(Live(View([seen])), cards, new AppSettings(), null);
+        model.HoverLeaderboard(4);
+
+        var board = model.Lobby.Board;
+        Hearthpulse.Core.Battlegrounds.MinionFace face = board[0].Face;
+        Assert.Equal(("BG_DR", 5, 3, 2, 3), (face.CardId, face.Attack, face.Health, face.BaseAttack, face.BaseHealth));
+        Assert.Equal((Hearthpulse.Core.Battlegrounds.StatTone.Buffed, Hearthpulse.Core.Battlegrounds.StatTone.Plain, false), (face.AttackTone, face.HealthTone, face.Damaged));
+        Assert.Equal(Hearthpulse.Core.Battlegrounds.FaceMarks.Taunt | Hearthpulse.Core.Battlegrounds.FaceMarks.Deathrattle, face.Marks);
+        Assert.Equal(2, face.Tier);
+        Assert.Equal("Rattler, 5/3, Taunt, Deathrattle", (string)board[0].Spoken);
+
+        Hearthpulse.Core.Battlegrounds.MinionFace unknown = board[1].Face;
+        Assert.Equal((-1, Hearthpulse.Core.Battlegrounds.StatTone.Plain, Hearthpulse.Core.Battlegrounds.StatTone.Plain, Hearthpulse.Core.Battlegrounds.FaceMarks.None),
+            (unknown.BaseAttack, unknown.AttackTone, unknown.HealthTone, unknown.Marks));
+        Assert.Equal("New, 9/9", (string)board[1].Spoken);
     }
 
     /// <summary>Twelve made-up minions, the first two elementals: none, each keyword alone, Windfury with Mega-Windfury, both poisons, three at once (golden), one unknown keyword.</summary>
@@ -247,12 +282,13 @@ public sealed class LobbyPopupTests
     }
 
     /// <summary>What every token draws whatever its keywords (a golden one its gold frame instead).</summary>
-    private static readonly string[] Always = ["Frame", "TierShield", "AttackGem", "HealthDrop"];
+    private static readonly string[] Always = ["Portrait", "Frame", "TierShield", "AttackGem", "HealthDrop"];
 
     /// <summary>
     /// The WPF popup as drawn (AC8): the header's numbers and plate, the fight dots 10 across, the tribe icon, and on the
-    /// plate one token 88 x 120 per minion, 2 apart, each the game's minion: Taunt's shield, the portrait in its oval and the
-    /// MinionToken drawing the frame, exactly the effects of its keywords, the tier shield and the stats, nothing under it.
+    /// plate one token 88 x 120 per minion, 2 apart, each the game's minion: one MinionToken bound to the minion's face draws
+    /// Taunt's shield, the portrait in the frame's slot, the frame, exactly the effects of its keywords, the tier shield and
+    /// the stats, nothing under it.
     /// Both rows of the made-up board are drawn, so an effect bound to another keyword's flag fails. Then a late-game board:
     /// every token keeps one geometry with every effect and stats up to int.MaxValue.
     /// </summary>
@@ -289,16 +325,13 @@ public sealed class LobbyPopupTests
         Assert.All(tokens, t => Assert.Equal((88.0, 120.0), (t.ActualWidth, t.ActualHeight)));
         T Part<T>(System.Windows.FrameworkElement token, string name) where T : System.Windows.FrameworkElement => Descendants<T>(token).Single(e => e.Name == name);
         Hearthpulse.App.Overlay.MinionToken Art(System.Windows.FrameworkElement token) => Part<Hearthpulse.App.Overlay.MinionToken>(token, "Art");
-        string[] Effects(System.Windows.FrameworkElement token) =>
-        [
-            .. Shown(Part<System.Windows.Controls.Image>(token, "TauntShield"), token) ? ["TauntShield"] : Array.Empty<string>(),
-            .. Hearthpulse.App.Overlay.TokenGeometry.PartsOf(Art(token).Minion!).Select(p => p.ToString()).Except(Always),
-        ];
+        string[] Effects(System.Windows.FrameworkElement token) => [.. Hearthpulse.App.Overlay.TokenGeometry.PartsOf(Art(token).Face!).Select(p => p.ToString()).Except(Always)];
         Assert.Equal([[], ["TauntShield"], ["ShieldBubble"], ["WindGusts"], ["MegaGusts"], ["MegaGusts"], ["RebornRing"]], tokens.Select(Effects));
         // Every token draws its frame, the tier shield and both stats; nothing under it names a keyword (the game draws no chips).
-        Assert.All(tokens, t => Assert.Equal(Always, Hearthpulse.App.Overlay.TokenGeometry.PartsOf(Art(t).Minion!).Select(p => p.ToString()).Intersect(Always)));
+        Assert.All(tokens, t => Assert.Equal(Always, Hearthpulse.App.Overlay.TokenGeometry.PartsOf(Art(t).Face!).Select(p => p.ToString()).Intersect(Always)));
         Assert.All(tokens, t => Assert.DoesNotContain(Descendants<Hearthpulse.App.Overlay.BgIcon>(t), i => Shown(i, t)));
-        Assert.All(tokens, t => Assert.Equal(1, Art(t).Minion!.Tier));
+        Assert.All(tokens, t => Assert.Equal(1, Art(t).Face!.Tier));
+        Assert.All(tokens, t => Assert.Same(((Hearthpulse.App.Overlay.LobbyMinion)t.DataContext).Face, Art(t).Face));
 
         // Seven tokens fill the plate's 628 with 2 between them.
         double Left(System.Windows.FrameworkElement e) => e.TranslatePoint(default, panel).X;
@@ -306,12 +339,10 @@ public sealed class LobbyPopupTests
         Assert.True(Left(tokens[0]) >= 0 && Left(tokens[^1]) + 88 <= panel.ActualWidth);
 
         // Taunt's shield is the game's picture (Assets/BgKeywords, cut at 3 pixels a unit) filling the cell, decoded once and
-        // shared by every token; the drawing paints the frame round the portrait, the attack gem and nothing past them.
-        var taunt = Part<System.Windows.Controls.Image>(tokens[1], "TauntShield");
-        Assert.Equal((88.0, 120.0), (taunt.ActualWidth, taunt.ActualHeight));
-        var picture = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(taunt.Source);
+        // shared by every token; the drawing paints the frame round the portrait (its slot Surface4 while the art is not in
+        // memory), the attack gem and nothing past them.
+        var picture = Assert.IsAssignableFrom<System.Windows.Media.Imaging.BitmapSource>(Hearthpulse.App.Overlay.TokenEffects.Taunt);
         Assert.Equal((264, 360), (picture.PixelWidth, picture.PixelHeight));
-        Assert.Same(picture, Part<System.Windows.Controls.Image>(tokens[0], "TauntShield").Source);
         var drawn = new System.Windows.Media.Imaging.RenderTargetBitmap(88, 120, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
         drawn.Render(Art(tokens[0]));
         byte Alpha(int x, int y)
@@ -324,8 +355,9 @@ public sealed class LobbyPopupTests
         // The frame's ring left of the portrait, the attack gem; not the portrait it frames, not the cell's corner.
         Assert.True(Alpha(13, 62) >= 200);
         Assert.Equal(255, Alpha((int)Hearthpulse.App.Overlay.TokenGeometry.AttackNumber.X, (int)Hearthpulse.App.Overlay.TokenGeometry.AttackNumber.Y));
-        Assert.Equal(0, Alpha(44, 62));
+        Assert.Equal(255, Alpha(44, 62));
         Assert.Equal(0, Alpha(1, 1));
+        Assert.Equal(0, Alpha(13, 20));
         Assert.Equal("MW, 3/5, Windfury, Mega-Windfury", System.Windows.Automation.AutomationProperties.GetName(tokens[5]));
 
         // The header: place 4 on the portrait, 32 health and 4 armor as numbers, the words kept for UI Automation.
@@ -369,11 +401,10 @@ public sealed class LobbyPopupTests
         Assert.All(tokens, token =>
         {
             Assert.Equal((88.0, 120.0), (token.ActualWidth, token.ActualHeight));
-            Assert.Equal(new System.Windows.Rect(15, 23, 58, 78), Box(token, "Portrait"));
             Assert.Equal(new System.Windows.Rect(0, 0, 88, 120), Box(token, "Art"));
             Assert.Equal(["TauntShield", "StealthMist", "GoldenFrame", "RebornRing", "ShieldBubble", "WindGusts", "PoisonVial"], Effects(token));
         });
-        Assert.Equal([Hearthpulse.App.Overlay.StatNumber.Short(1_234_567), Hearthpulse.App.Overlay.StatNumber.Short(int.MaxValue)], new[] { Art(tokens[0]).Minion!.AttackText, Art(tokens[0]).Minion!.HealthText });
+        Assert.Equal((1_234_567, int.MaxValue, true), (Art(tokens[0]).Face!.Attack, Art(tokens[0]).Face!.Health, Art(tokens[0]).Face!.Golden));
         Assert.Equal("Golden Huge, 1234567/2147483647, Taunt, Divine Shield, Windfury, Reborn, Poisonous, Stealth", System.Windows.Automation.AutomationProperties.GetName(tokens[0]));
     });
 

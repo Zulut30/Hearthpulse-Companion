@@ -26,6 +26,15 @@ public sealed class ThemeContrastTests
         ("Faint", ["Bg", "Surface", "Surface2", "CardFill", "OverlayCardFill", "OverlayPanelSolid"], 3.0),
         // V3 card rows: a legendary name (and its star) in the rarity colour on the row's plate
         ("RarityLegendary", ["Row", "OverlayBadgeShade"], 4.5),
+        // A Battlegrounds token's numbers against their dark outline (the gem and the drop under them vary): the Keyword colours
+        // no theme moves, kept here in case a value is tuned later
+        ("KeywordStatPlain", ["KeywordStatOutline"], 4.5),
+        ("KeywordStatBuffed", ["KeywordStatOutline"], 4.5),
+        ("KeywordStatDamaged", ["KeywordStatOutline"], 4.5),
+        // The replay table's step badges: a glyph in its meaning colour on a solid Surface3 disc (graphics, 3:1)
+        ("Accent", ["Surface3"], 3.0),
+        ("Negative", ["Surface3"], 3.0),
+        ("Info", ["Surface3"], 3.0),
     ];
 
     /// <summary>Every preset on its own and with every accent swatch over its accent ("Frost+Rose").</summary>
