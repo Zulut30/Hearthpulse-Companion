@@ -164,6 +164,114 @@ public partial class App
         }
     }
 
+    /// <summary>
+    /// The Battlegrounds table on minion tokens (<c>history</c> group, after <c>main-match-bg-table</c>): a tavern step
+    /// late in the game, an attack, the step on which the most minions die, a Duos step with the partner's board, each as
+    /// the table card; the full card risen over a token; the Rounds tab's fullest round.
+    /// </summary>
+    private async Task RenderMatchBgStepsAsync(string folder, Main.Match.MatchViewModel page)
+    {
+        foreach (var (name, frame) in BgStepScenes(page))
+        {
+            if (frame < 0)
+            {
+                Console.WriteLine($"{name}: skipped, the game has no such step");
+                continue;
+            }
+
+            page.Frame = frame;
+            await Task.Delay(2500);
+            _main.UpdateLayout();
+            if (Named<Border>(_main, "BattlegroundsStepCard") is not { } table)
+            {
+                continue;
+            }
+
+            SaveCard(table, Path.Combine(folder, name + ".png"));
+            if (name == "main-match-bg-tavern" && Controls.CardPreviewHost.For(_main) is { } preview && preview.ShowFirst(table, Controls.CardPreview.GetRise))
+            {
+                // The card rises over Motion.Enter: a frame taken at once would catch it transparent at its start.
+                await Task.Delay(Infrastructure.Motion.Enter + TimeSpan.FromMilliseconds(400));
+                _main.UpdateLayout();
+                Save(_main, Path.Combine(folder, "main-match-bg-rise.png"));
+                preview.Hide();
+            }
+        }
+
+        if (page.Rounds.Count > 0)
+        {
+            page.ShowRounds = true;
+            await Task.Delay(2500);
+            _main.UpdateLayout();
+            var fullest = page.Rounds.Select((r, i) => (Count: r.Board.Count + r.OpponentBoard.Count + r.Shop.Count, i)).Max().i;
+            if (Items(_main, page.Rounds) is { } rounds && rounds.ItemContainerGenerator.ContainerFromIndex(fullest) is FrameworkElement round)
+            {
+                SaveCard(round, Path.Combine(folder, "main-match-bg-rounds.png"));
+            }
+
+            page.ShowReplay = true;
+        }
+    }
+
+    /// <summary>The Battlegrounds steps the token scenes show, -1 when the game has none such.</summary>
+    private static (string Name, int Frame)[] BgStepScenes(Main.Match.MatchViewModel page)
+    {
+        int tavern = -1, attack = -1, death = -1, partner = -1, fighters = 0, fallen = 0;
+        for (var frame = 0; frame <= page.FrameMax; frame++)
+        {
+            page.Frame = frame;
+            if (page.BattlegroundsStep is not { } step)
+            {
+                continue;
+            }
+
+            if (step.Shop.Count >= 3 && step.Board.Count >= 4 && frame <= page.FrameMax * 4 / 5)
+            {
+                tavern = frame;
+            }
+
+            // The attack with the most minions on both sides; a minion dies on a step of its own (the log's deaths), the
+            // one with the most of them.
+            var fighting = step.Board.Concat(step.OpponentBoard).Concat(step.PartnerBoard).ToList();
+            if (fighting.Exists(c => c.Attacking) && fighting.Count >= fighters)
+            {
+                (attack, fighters) = (frame, fighting.Count);
+            }
+
+            var dying = fighting.Count(c => c.Dying);
+            if (dying > fallen)
+            {
+                (death, fallen) = (frame, dying);
+            }
+
+            if (partner < 0 && step.PartnerFighting)
+            {
+                partner = frame;
+            }
+        }
+
+        return [("main-match-bg-tavern", tavern), ("main-match-bg-attack", attack), ("main-match-bg-death", death), ("main-match-bg-duos", partner)];
+    }
+
+    private static ItemsControl? Items(DependencyObject root, object source)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is ItemsControl { IsVisible: true } items && ReferenceEquals(items.ItemsSource, source))
+            {
+                return items;
+            }
+
+            if (Items(child, source) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The first element of a type and name under <paramref name="root"/> (a view's own name scope included).</summary>
     private static T? Named<T>(DependencyObject root, string name) where T : FrameworkElement
     {

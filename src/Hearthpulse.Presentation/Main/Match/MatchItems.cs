@@ -4,6 +4,7 @@ using Hearthpulse.App.Infrastructure;
 using Hearthpulse.UI.Infrastructure;
 #endif
 using System.Collections.ObjectModel;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Replay;
 
 #if HEARTHPULSE_WPF
@@ -185,6 +186,9 @@ public sealed class MatchBgCardItem(MatchBgCardView view) : MatchItem<MatchBgCar
 
     public string Tooltip => View.Tooltip;
 
+    /// <summary>The minion as its token draws it; null for a card that is not a minion (a spell in Bob's offer).</summary>
+    public MinionFace? Face => View.Face;
+
     /// <summary>
     /// The Battlegrounds file has no card ids of its own: the same card on the next step is the one with the same card id
     /// (and golden or not) at its place from either end of the row.
@@ -213,6 +217,7 @@ public sealed class MatchBgCardItem(MatchBgCardView view) : MatchItem<MatchBgCar
         Changed(old.Dying, now.Dying, nameof(Dying));
         Changed(old.Acting, now.Acting, nameof(Acting));
         Changed(old.Tooltip, now.Tooltip, nameof(Tooltip));
+        Changed(old.Face, now.Face, nameof(Face));
     }
 }
 

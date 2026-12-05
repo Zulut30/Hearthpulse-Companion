@@ -279,7 +279,15 @@ History row (or a recent game on the Overview) -> match page (replaces the Histo
    Avalonia compact: "Turn" over the bookmarks, which drop their word.
    Battlegrounds: the step's table from `MatchBgStepView` (Bob's offer or the combat opponent on top, ours at the
    bottom, the step bar, choices, hand; leaderboard and the tavern's or combat's events on the right); a format 3
-   file keeps Rounds / Lobby with a note. Constructed: "My side / Opponent's side" (which side is at the bottom), both
+   file keeps Rounds / Lobby with a note. Every Battlegrounds minion on the table (ours, Bob's offer with its tier
+   shield, the combat opponent's, the Duos partner's) and on the Rounds tab is the token the game draws
+   (`MinionToken` on `MinionFace`, [bg-minion-token.md](bg-minion-token.md)): 96 high in a 72 x 96 cell on the table,
+   76 in a 56 x 76 cell on Rounds (seven fit half a round's width at the default window); a spell in Bob's offer keeps
+   its round portrait, its tier on the token's shield. A cell is named by its tooltip for a screen reader. The step's state is a halo under the token and a badge on its corner (frozen `Info` + snowflake, the step's
+   actor `AccentSoft`/`AccentLine`, the defender `Negative` + shield, the attacker `Accent` + sword); one dying fades to
+   0.4 under a skull that stays opaque; damaged health is the token's red number. The full Battlegrounds card rises out
+   of the token on hover (`CardPreview.Rise`). A step changes the face of the same item, the token draws it again in
+   place. Constructed: "My side / Opponent's side" (which side is at the bottom), both
    heroes, boards, hands, secrets, mana, and the game's event feed. Hands, boards and choices are full card
    renders from HearthstoneJSON (`render/latest/{locale}/256x/{id}.png`, the card-data locale) through `CardArt.Card`
    (disk cache per locale, decoded at 256 px, memory cache bounded in bytes); the current attack and health sit over

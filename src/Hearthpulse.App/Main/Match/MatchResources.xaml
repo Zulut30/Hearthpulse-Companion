@@ -3,6 +3,7 @@
                     xmlns:c="clr-namespace:Hearthpulse.App.Controls"
                     xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
                     xmlns:r="clr-namespace:Hearthpulse.Core.Replay;assembly=Hearthpulse.Core"
+                    xmlns:o="clr-namespace:Hearthpulse.App.Overlay"
                     xmlns:mt="clr-namespace:Hearthpulse.App.Main.Match">
     <!-- Templates, styles and converters of the match page (MatchView.xaml merges this dictionary). Theme tokens only;
          the Avalonia twins are in Main/Match/MatchResources.axaml and MatchStyles.axaml. -->
@@ -595,23 +596,19 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- A Battlegrounds minion (round art with stats) -->
+    <!-- A Battlegrounds minion of a round: the token as the game draws it (MinionToken, design.md section 5); a spell
+         offered in the round is its round portrait. The full card rises out of it on hover. -->
     <DataTemplate x:Key="BgMinion" DataType="{x:Type r:MatchCardView}">
-        <Grid Width="52" Height="60" Margin="2,0" ToolTip="{Binding Tooltip}">
-            <Border x:Name="Art" Width="48" Height="56" CornerRadius="24" Background="{StaticResource Surface4}" BorderBrush="{StaticResource Border}" BorderThickness="2"
-                    HorizontalAlignment="Center" VerticalAlignment="Top" i:CardArt.Portrait="{Binding CardId}" />
-            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                    Visibility="{Binding ShowStats, Converter={StaticResource Vis}}">
-                <TextBlock Text="{Binding Attack}" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                    Visibility="{Binding ShowStats, Converter={StaticResource Vis}}">
-                <TextBlock Text="{Binding Health}" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
+        <Grid Width="56" Height="76" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}" Background="Transparent"
+              c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
+            <o:MinionToken Face="{Binding Face}" Height="76" HorizontalAlignment="Center" />
+            <Border x:Name="Spell" Width="46" Height="60" CornerRadius="23" Background="{StaticResource Surface4}" BorderBrush="{StaticResource Border}" BorderThickness="2"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
         </Grid>
         <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding Golden}" Value="True">
-                <Setter TargetName="Art" Property="BorderBrush" Value="{StaticResource Accent}" />
+            <DataTrigger Binding="{Binding Face}" Value="{x:Null}">
+                <Setter TargetName="Spell" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Spell" Property="i:CardArt.Portrait" Value="{Binding CardId}" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>
@@ -624,94 +621,79 @@
         <StackPanel Orientation="Horizontal" />
     </ItemsPanelTemplate>
 
-    <!-- A minion of the Battlegrounds table (our board, Bob's offer, the combat opponent's board): the round art
-         with a rim for its state, the offer's tier and the step's badge on top, attack and health, keyword glyphs
-         under it. The card the step is about glows; one dying in the step fades under a skull. -->
+    <mt:TierShield x:Key="TierShield" />
+
+    <!-- A minion of the Battlegrounds table (our board, Bob's offer, the combat opponent's board, the partner's): the
+         token as the game draws it (MinionToken: art, effects, stats, the offer's tier), a halo under it and the step's
+         badge on top for its state (design.md section 4.2); one dying in the step fades under a skull. A spell in Bob's
+         offer is its round portrait under the token's tier shield. The full card rises out of the cell on hover; the
+         cell is named by its tooltip for a screen reader (the token's numbers are drawn, not text). -->
     <DataTemplate x:Key="BgBoardMinion" DataType="{x:Type mt:MatchBgCardItem}">
-        <Grid x:Name="Cell" Width="70" Height="96" Margin="2,0" ToolTip="{Binding Tooltip}" Background="Transparent" c:CardPreview.CardId="{Binding CardId}">
-            <Grid Width="64" Height="76" VerticalAlignment="Top" Margin="0,2,0,0">
-                <Ellipse x:Name="Halo" Margin="-3,-4" Fill="{StaticResource Glow}" Visibility="Collapsed" />
-                <Border Margin="-3" CornerRadius="35" BorderBrush="{StaticResource Info}" BorderThickness="2.5" Opacity="0.85"
-                        Visibility="{Binding DivineShield, Converter={StaticResource Vis}}" />
-                <Border x:Name="Oval" CornerRadius="32" Background="{StaticResource Surface4}" BorderBrush="{StaticResource Border}" BorderThickness="2"
-                        i:CardArt.Portrait="{Binding CardId}" />
-                <TextBlock x:Name="Skull" Text="&#xF0BC8;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeHeadline}" Foreground="{StaticResource Negative}"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+        <Grid x:Name="Cell" Width="72" Height="96" Margin="1,0" ToolTip="{Binding Tooltip}" AutomationProperties.Name="{Binding Tooltip}" Background="Transparent"
+              c:CardPreview.CardId="{Binding CardId}" c:CardPreview.Battlegrounds="True" c:CardPreview.Rise="True">
+            <Grid x:Name="Art">
+                <Ellipse x:Name="Halo" Width="66" Height="86" Margin="0,7,0,0" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
+                <o:MinionToken x:Name="Token" Face="{Binding Face}" Height="96" HorizontalAlignment="Center" />
+                <Border x:Name="Spell" Width="58" Height="76" CornerRadius="29" Margin="0,10,0,0" Background="{StaticResource Surface4}" BorderBrush="{StaticResource Border}"
+                        BorderThickness="2" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
+                <Image x:Name="SpellTier" Width="20" Height="24" HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed" />
             </Grid>
-            <Border Width="18" Height="18" CornerRadius="9" Background="{StaticResource Surface3}" HorizontalAlignment="Left" VerticalAlignment="Top"
-                    Visibility="{Binding Tier, Converter={StaticResource Vis}}">
-                <TextBlock Text="{Binding Tier}" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeSmall}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Border x:Name="Skull" Width="32" Height="32" CornerRadius="16" Margin="0,34,0,0" Background="{StaticResource OverlayBadgeShade}"
+                    HorizontalAlignment="Center" VerticalAlignment="Top" Visibility="Collapsed">
+                <TextBlock Text="&#xF0BC8;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeHeadline}" Foreground="{StaticResource Negative}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
-            <Border x:Name="Badge" Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
+            <Border x:Name="Badge" Width="20" Height="20" CornerRadius="10" Background="{StaticResource Surface3}" BorderThickness="1.5"
+                    HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
                 <TextBlock x:Name="BadgeGlyph" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLabel}" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
-            <Border Width="22" Height="22" CornerRadius="11" Background="{StaticResource Surface3}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1.5"
-                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,58,0,0" Visibility="{Binding ShowStats, Converter={StaticResource Vis}}">
-                <TextBlock Text="{Binding Attack}" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeLabel}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border Width="22" Height="22" CornerRadius="11" Background="{StaticResource Surface3}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1.5"
-                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,58,0,0" Visibility="{Binding ShowStats, Converter={StaticResource Vis}}">
-                <TextBlock x:Name="Hp" Text="{Binding Health}" FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeLabel}" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <StackPanel Orientation="Horizontal" Height="14" HorizontalAlignment="Center" VerticalAlignment="Bottom">
-                <TextBlock Text="&#xF006A;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" Visibility="{Binding Reborn, Converter={StaticResource Vis}}" />
-                <TextBlock Text="&#xF1133;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" Visibility="{Binding Venomous, Converter={StaticResource Vis}}" />
-                <TextBlock Text="&#xF059D;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" Visibility="{Binding Windfury, Converter={StaticResource Vis}}" />
-                <TextBlock Text="&#xF06D1;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="1,0" Visibility="{Binding Stealth, Converter={StaticResource Vis}}" />
-            </StackPanel>
         </Grid>
-        <!-- Later triggers win: the step's state over golden over taunt -->
+        <!-- Later triggers win: frozen, then the step's actor, the defender, the attacker; dying over them all -->
         <DataTemplate.Triggers>
-            <DataTrigger Binding="{Binding Damaged}" Value="True">
-                <Setter TargetName="Hp" Property="Foreground" Value="{StaticResource Negative}" />
+            <DataTrigger Binding="{Binding Face}" Value="{x:Null}">
+                <Setter TargetName="Spell" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Spell" Property="i:CardArt.Portrait" Value="{Binding CardId}" />
+                <Setter TargetName="SpellTier" Property="Visibility" Value="Visible" />
+                <Setter TargetName="SpellTier" Property="Source" Value="{Binding Tier, Converter={StaticResource TierShield}}" />
             </DataTrigger>
-            <DataTrigger Binding="{Binding Taunt}" Value="True">
-                <Setter TargetName="Oval" Property="BorderBrush" Value="{StaticResource Muted}" />
-                <Setter TargetName="Oval" Property="BorderThickness" Value="4" />
-            </DataTrigger>
-            <DataTrigger Binding="{Binding Golden}" Value="True">
-                <Setter TargetName="Oval" Property="BorderBrush" Value="{StaticResource Accent}" />
-                <Setter TargetName="Oval" Property="BorderThickness" Value="2.5" />
-            </DataTrigger>
-            <MultiDataTrigger>
-                <MultiDataTrigger.Conditions>
-                    <Condition Binding="{Binding Golden}" Value="True" />
-                    <Condition Binding="{Binding Taunt}" Value="True" />
-                </MultiDataTrigger.Conditions>
-                <Setter TargetName="Oval" Property="BorderThickness" Value="4" />
-            </MultiDataTrigger>
             <DataTrigger Binding="{Binding Frozen}" Value="True">
-                <Setter TargetName="Oval" Property="BorderBrush" Value="{StaticResource Info}" />
-                <Setter TargetName="Oval" Property="BorderThickness" Value="2" />
+                <Setter TargetName="Halo" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Halo" Property="Stroke" Value="{StaticResource Info}" />
+                <Setter TargetName="Halo" Property="StrokeThickness" Value="2" />
                 <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
-                <Setter TargetName="Badge" Property="Background" Value="{StaticResource Surface3}" />
+                <Setter TargetName="Badge" Property="BorderBrush" Value="{StaticResource Info}" />
                 <Setter TargetName="BadgeGlyph" Property="Text" Value="&#xF0717;" />
                 <Setter TargetName="BadgeGlyph" Property="Foreground" Value="{StaticResource Info}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Acting}" Value="True">
                 <Setter TargetName="Halo" Property="Visibility" Value="Visible" />
-                <Setter TargetName="Oval" Property="BorderBrush" Value="{StaticResource AccentLine}" />
-                <Setter TargetName="Oval" Property="BorderThickness" Value="2" />
+                <Setter TargetName="Halo" Property="Fill" Value="{StaticResource AccentSoft}" />
+                <Setter TargetName="Halo" Property="Stroke" Value="{StaticResource AccentLine}" />
+                <Setter TargetName="Halo" Property="StrokeThickness" Value="2" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Defending}" Value="True">
-                <Setter TargetName="Oval" Property="BorderBrush" Value="{StaticResource Negative}" />
-                <Setter TargetName="Oval" Property="BorderThickness" Value="3" />
+                <Setter TargetName="Halo" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Halo" Property="Fill" Value="{StaticResource NegativeSoft}" />
+                <Setter TargetName="Halo" Property="Stroke" Value="{StaticResource Negative}" />
+                <Setter TargetName="Halo" Property="StrokeThickness" Value="2.5" />
                 <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
-                <Setter TargetName="Badge" Property="Background" Value="{StaticResource NegativeSoft}" />
+                <Setter TargetName="Badge" Property="BorderBrush" Value="{StaticResource Negative}" />
                 <Setter TargetName="BadgeGlyph" Property="Text" Value="&#xF04FE;" />
                 <Setter TargetName="BadgeGlyph" Property="Foreground" Value="{StaticResource Negative}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Attacking}" Value="True">
-                <Setter TargetName="Oval" Property="BorderBrush" Value="{StaticResource Accent}" />
-                <Setter TargetName="Oval" Property="BorderThickness" Value="3" />
+                <Setter TargetName="Halo" Property="Visibility" Value="Visible" />
+                <Setter TargetName="Halo" Property="Fill" Value="{StaticResource AccentSoft}" />
+                <Setter TargetName="Halo" Property="Stroke" Value="{StaticResource Accent}" />
+                <Setter TargetName="Halo" Property="StrokeThickness" Value="2.5" />
                 <Setter TargetName="Badge" Property="Visibility" Value="Visible" />
-                <Setter TargetName="Badge" Property="Background" Value="{StaticResource AccentContainer}" />
+                <Setter TargetName="Badge" Property="BorderBrush" Value="{StaticResource Accent}" />
                 <Setter TargetName="BadgeGlyph" Property="Text" Value="&#xF04E5;" />
                 <Setter TargetName="BadgeGlyph" Property="Foreground" Value="{StaticResource Accent}" />
             </DataTrigger>
             <DataTrigger Binding="{Binding Dying}" Value="True">
                 <Setter TargetName="Skull" Property="Visibility" Value="Visible" />
-                <Setter TargetName="Cell" Property="Opacity" Value="0.4" />
+                <Setter TargetName="Art" Property="Opacity" Value="0.4" />
             </DataTrigger>
         </DataTemplate.Triggers>
     </DataTemplate>

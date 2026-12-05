@@ -270,6 +270,8 @@ public partial class App
                     SaveCard(table, Path.Combine(folder, "main-match-bg-table.png"));
                 }
 
+                await RenderMatchBgStepsAsync(folder, _mainViewModel.MatchPage);
+
                 _mainViewModel.MatchPage.Back.Execute(null);
             }
         }

@@ -6,6 +6,7 @@ using System.Windows.Threading;
 using Hearthpulse.App.Infrastructure;
 using Hearthpulse.App.Main.Match;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Localization;
@@ -177,7 +178,8 @@ public sealed class MatchXamlLoadTests
     /// <summary>The Battlegrounds table on a tavern step and a combat step, and a leaderboard row.</summary>
     private static void Battlegrounds(MatchView view)
     {
-        MatchBgCardView Minion(string id) => new(id, "Minion " + id) { Attack = 3, Health = 4, ShowStats = true, Tooltip = id };
+        MatchBgCardView Minion(string id) => new(id, "Minion " + id) { Attack = 3, Health = 4, ShowStats = true, Tooltip = id, Face = new MinionFace(id, 3, 4, false) };
+        var spell = new MatchBgCardView("BG28_810", "Tavern spell") { Tier = 1, Tooltip = "Tavern spell" };
         var hero = new MatchBgHeroView("TB_BaconShop_HERO_08", "Hagatha", 24, 3, 4)
         {
             HeroPowers = [new MatchBgCardView("TB_BaconShop_HP_065", "Hero power")],
@@ -187,7 +189,7 @@ public sealed class MatchXamlLoadTests
         {
             Hero = hero,
             Board = [Minion("A") with { Acting = true, Golden = true, Taunt = true }],
-            Shop = [Minion("B") with { Frozen = true, Tier = 2 }, Minion("C") with { Tier = 1, DivineShield = true, Reborn = true }],
+            Shop = [Minion("B") with { Frozen = true, Tier = 2 }, Minion("C") with { Tier = 1, DivineShield = true, Reborn = true }, spell],
             Hand = [new MatchBgCardView("BG_Spell", "Tavern spell")],
             Choices = [new MatchChoiceView("Discover", [new MatchCardView("BG_X", "Option", false) { Picked = true }])],
             Gold = "7 / 10",
@@ -212,16 +214,17 @@ public sealed class MatchXamlLoadTests
         var card = (FrameworkElement)view.FindName("BattlegroundsStepCard");
         table.Visibility = Visibility.Visible;
         // The table the view binds, as on the page: one object, each step shown on it in place. A row the step hides
-        // (Bob's offer in a combat) keeps its cards unseen, so the ovals counted are the ones on screen.
+        // (Bob's offer in a combat) keeps its cards unseen, so the tokens counted are the ones on screen.
         var shown = new MatchBgTable();
         card.DataContext = shown;
-        foreach (var (step, ovals) in new[] { (tavern, 3), (combat, 3) })
+        foreach (var (step, tokens) in new[] { (tavern, 3), (combat, 3) })
         {
             shown.Update(step);
             Layout(view);
             Assert.True(card.ActualHeight > 0, step.Title);
-            Assert.Equal(ovals, Descendants(card).OfType<Border>().Count(b => b.Name == "Oval" && Shown(b)));
+            Assert.Equal(tokens, Tokens().Count());
             Assert.Contains(Descendants(card).OfType<TextBlock>(), t => t.Text == step.Title);
+            BoardCells(step);
         }
 
         // Duos: while the partner's table fights, the bottom shows their board and hero under the caption, not ours.
@@ -247,10 +250,75 @@ public sealed class MatchXamlLoadTests
             return true;
         }
 
-        Assert.Equal(3, Descendants(card).OfType<Border>().Count(b => b.Name == "Oval" && Shown(b)));
+        Assert.Equal(3, Tokens().Count());
         var shownTexts = Descendants(card).OfType<TextBlock>().Where(Shown).Select(t => t.Text).ToList();
         Assert.Contains(Loc.T("Match.Player.Table.Partner"), shownTexts);
         Assert.DoesNotContain("Hagatha", shownTexts);
+
+        IEnumerable<Hearthpulse.App.Overlay.MinionToken> Tokens() =>
+            Descendants(card).OfType<Hearthpulse.App.Overlay.MinionToken>().Where(t => t.Face is { Shown: true } && Shown(t));
+
+        // AC8: every cell of the step is a token bound to its card's face (a spell is its round portrait instead), the
+        // full card rises out of it, and the step's state is the halo, the badge and, dying, the skull over a faded token.
+        void BoardCells(MatchBgStepView step)
+        {
+            foreach (var cell in Descendants(card).OfType<Grid>().Where(g => g.Name == "Cell" && Shown(g)))
+            {
+                var item = Assert.IsType<MatchBgCardItem>(cell.DataContext);
+                Assert.True(Hearthpulse.App.Controls.CardPreview.GetRise(cell) && Hearthpulse.App.Controls.CardPreview.GetBattlegrounds(cell));
+                Assert.Equal((72d, 96d), (cell.ActualWidth, cell.ActualHeight));
+                var token = Part<Hearthpulse.App.Overlay.MinionToken>(cell, "Token");
+                Assert.Equal(item.Face, token.Face);
+                // Named for a screen reader by its tooltip: the token's numbers are drawn, not text.
+                Assert.Equal(item.Tooltip, AutomationProperties.GetName(cell));
+                var portrait = Part<Border>(cell, "Spell");
+                Assert.Equal(item.Face is null ? item.CardId : null, CardArt.GetPortrait(portrait));
+                Assert.Equal(item.Face is null, Shown(portrait));
+                // A spell in Bob's offer keeps its tier, on the shield a token draws it on.
+                var tier = Part<Image>(cell, "SpellTier");
+                Assert.Equal(item is { Face: null, Tier: > 0 }, Shown(tier) && tier.Source is not null);
+                if (item is { Face: null, Tier: > 0 })
+                {
+                    Assert.Same(Hearthpulse.App.Overlay.TokenEffects.Tier(item.Tier), tier.Source);
+                }
+                if (item.Face is not null)
+                {
+                    Assert.Equal(96, token.ActualHeight, 0.5);
+                    Assert.Equal(96 * 88 / 120d, token.ActualWidth, 0.5);
+                }
+
+                var halo = Part<System.Windows.Shapes.Ellipse>(cell, "Halo");
+                var badge = Part<Border>(cell, "Badge");
+                var (stroke, fill, glyph) = item switch
+                {
+                    { Attacking: true } => ("Accent", "AccentSoft", "\U000F04E5"),
+                    { Defending: true } => ("Negative", "NegativeSoft", "\U000F04FE"),
+                    { Acting: true } => ("AccentLine", "AccentSoft", null),
+                    { Frozen: true } => ("Info", null, "\U000F0717"),
+                    _ => (null, null, null),
+                };
+                Assert.Equal(stroke is not null, Shown(halo));
+                if (stroke is not null)
+                {
+                    Assert.Same(cell.FindResource(stroke), halo.Stroke);
+                    Assert.Same(fill is null ? null : cell.FindResource(fill), halo.Fill);
+                }
+
+                Assert.Equal(glyph is not null, Shown(badge));
+                if (glyph is not null)
+                {
+                    Assert.Same(cell.FindResource(stroke!), badge.BorderBrush);
+                    Assert.Same(cell.FindResource("Surface3"), badge.Background);
+                    Assert.Equal(glyph, Part<TextBlock>(cell, "BadgeGlyph").Text);
+                }
+
+                Assert.Equal(item.Dying, Shown(Part<Border>(cell, "Skull")));
+                Assert.Equal(item.Dying ? 0.4 : 1, Part<Grid>(cell, "Art").Opacity);
+                Assert.Equal(1, cell.Opacity);
+            }
+
+            Assert.Equal(step.Board.Count + step.Shop.Count + step.OpponentBoard.Count, Descendants(card).OfType<Grid>().Count(g => g.Name == "Cell" && Shown(g)));
+        }
 
         // The hero choice before the first tavern: hero portraits with names on top, no Bob's offer, no "No minions".
         var start = tavern with
@@ -293,7 +361,33 @@ public sealed class MatchXamlLoadTests
         Assert.DoesNotContain(Descendants(row).OfType<TextBlock>(), t => t.Text == "24 + 3");
         var tip = Loc.F("Match.Player.HealthArmorTip", 24, 3);
         Assert.Contains(Descendants(row).OfType<StackPanel>(), p => Equals(p.ToolTip, tip) && AutomationProperties.GetName(p) == tip);
+
+        // AC9: a round's minion is a token 76 high in a 56 x 76 cell with the full card rising out of it; a spell offered
+        // in the round is its round portrait.
+        var face = new MinionFace("BG_A", 5, 6, true) { BaseAttack = 2, BaseHealth = 2 };
+        foreach (var round in new[] { new MatchCardView("BG_A", "Minion", false) { ShowStats = true, Golden = true, Face = face, Tooltip = "Minion 5/6" }, new MatchCardView("BG28_810", "Spell", false) { Tooltip = "Spell" } })
+        {
+            // Through a presenter, as the rounds list shows it: a template's triggers apply only there.
+            var presenter = new ContentPresenter { Content = round, ContentTemplate = (DataTemplate)view.FindResource("BgMinion") };
+            Layout(presenter);
+            var cell = (Grid)VisualTreeHelper.GetChild(presenter, 0);
+            Assert.Equal((56d, 76d), (cell.ActualWidth, cell.ActualHeight));
+            Assert.True(Hearthpulse.App.Controls.CardPreview.GetRise(cell) && Hearthpulse.App.Controls.CardPreview.GetBattlegrounds(cell));
+            var token = Descendants(cell).OfType<Hearthpulse.App.Overlay.MinionToken>().Single();
+            Assert.Same(round.Face, token.Face);
+            Assert.Equal(round.Tooltip, AutomationProperties.GetName(cell));
+            var portrait = Part<Border>(cell, "Spell");
+            Assert.Equal(round.Face is null ? round.CardId : null, CardArt.GetPortrait(portrait));
+            Assert.Equal(round.Face is null ? Visibility.Visible : Visibility.Collapsed, portrait.Visibility);
+            if (round.Face is not null)
+            {
+                Assert.Equal(76, token.ActualHeight, 0.5);
+            }
+        }
     }
+
+    private static T Part<T>(FrameworkElement cell, string name) where T : FrameworkElement =>
+        Descendants(cell).OfType<T>().Single(e => e.Name == name);
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
