@@ -2,7 +2,7 @@
 
 Roadmap `docs/roadmaps/2026-11-15-hsreplay-remediation.md` 2.3. This document covers the Core part (package L1): what
 is read from the game client, how it is kept, and how a deck is priced; and the UI part (package L2, "In the
-interface" below): the labels in the meta deck lists, the "can build" filter, the missing cards on the own deck page.
+interface" below): the build label and the missing cards on the own deck page.
 Card backs, coins, hero skins, achievements and set completion: [collection-cosmetics.md](collection-cosmetics.md).
 
 ## Clean-room statement
@@ -339,10 +339,11 @@ Both apps show the same, from shared view models (`Presentation/Main/MainViewMod
 The hosts hand the view model `GameSession.Collection` at start and on every `CollectionChanged`, on the UI thread
 (`App.Collection.cs`, `AppHost.Collection.cs`).
 
-**Where.** Standard and Wild, tab "Top decks": over the list the collection's status line, the switch "Can build"
-and the order ("By win rate" / "By missing dust"); under each list its build label. The same label under the best
-lists of the tier list's side card, with the status line under them. The own deck page: a block "Collection" under
-the deck list with the label of the main version, its missing cards and the status line.
+**Where.** The own deck page: a block "Collection" under the deck list with the label of the main version, its
+missing cards and the status line; and the Collection page ([collection-page.md](collection-page.md)). Until
+2026-12-06 the label also stood under the top decks of the Standard and Wild pages, with a "Can build" filter and an
+order by missing dust; the owner removed those community tabs (the app shows the player's own statistics, the tier
+lists are on the site).
 
 **The label** (`DeckBuildView`, made from `DeckCost` and nothing else):
 
@@ -355,36 +356,26 @@ the deck list with the label of the main version, its missing cards and the stat
 | `Unknown` | no label at all | |
 
 The words and the glyph carry the meaning; no colour is used for it. `Estimated` adds the mark "estimate" / «оценка»
-and the reason in the label's help text (another printing in the collection; a card the game hands out). The label
-is a button: its accessible name is the label with its marks, its help text and tooltip the reason and the missing
-cards, and pressing it opens them (WPF: a popup; Avalonia: a flyout). Opened, the list takes focus and is named for
-a screen reader; Escape closes it and focus returns to the label (in WPF Enter and Space close it too); a new
-collection or a new list, which replaces the row, closes it rather than leave the old numbers on screen. A missing
-card shows its name ("2 × Name"), its price ("2 × 400 dust", or "can't be crafted") and what makes it an estimate.
+and the reason in the label's help text (another printing in the collection; a card the game hands out). The label's
+accessible name is the label with its marks, its help text and tooltip the reason. The missing cards are listed
+under it: a missing card shows its name ("2 × Name"), its price ("2 × 400 dust", or "can't be crafted") and what
+makes it an estimate.
 Copies are counted as `OwnedCopies.Total`: the split by finish is not shown anywhere (`CollectionMarkupTests`).
 
-**Three dust numbers, told apart.** The column "Dust" of the list is the price of the whole deck from nothing (it was
-there before the collection; its head's tooltip now says so and points at the label). The label of a deck that
-lacks dust names what is **lacking** (`DustShort`: "400 dust short"). Its reason puts all of it in one sentence:
+**Two dust numbers, told apart.** The label of a deck that lacks dust names what is **lacking** (`DustShort`: "400 dust short"). Its reason puts all of it in one sentence:
 "The missing cards cost 2,400 dust and you have 1,000: 1,400 short." The sum under the missing cards is the price of
 the missing cards (`DustNeeded`: "Missing cards: 2,400 dust"); for `NotCraftable` it is never a price of the deck
 ("Dust can't complete this deck", or the cost of the craftable part named as that).
 
 **Never a made-up zero.** A label is built only from numbers the deck cost gives: a state whose label needs a number
 that is null (`CraftableNow` without `DustNeeded` or `DustAvailable`, `NeedsDust` without `DustShort`) gets no
-label, like `Unknown`, and is ranked with the unknown in the order by dust. Core gives these numbers for these
+label, like `Unknown`. Core gives these numbers for these
 states today; the views do not depend on it.
 
 **Why a deck has no label** (the deck page says it under the block's title, by `DeckCost.Gap`): no deck code; card
 data not loaded; a card the card data does not know; a missing card without a known rarity (so without a price); a
 sideboard in the code that cannot be read; and a neutral "couldn't work out what this deck is missing" for anything
 else.
-
-**The WPF popup stands by itself.** It is made for each opening, has neither a parent nor a placement target (it is
-put at the label's place on the screen and given the page's font and text colour), closes with its window, and is
-emptied when it closes (content, template, focus entry, handlers). `CollectionPopupTests` holds this by walking what
-a closed popup reaches: neither the view, the window nor the label, whichever way it was closed; the same walk does
-find the window from a stock popup that was placed at a label.
 
 ### The closed window and UI Automation
 
@@ -420,17 +411,7 @@ Automation: `AutomationPeer.ListenerExists` is true for focus, structure and pro
 collection nobody vouches for now, the app does not state "you can build this" as a fact.
 
 - Every label is dimmed (`DeckBuildView.SavedOpacity`) and carries the mark "by a saved collection" / «по сохранённой
-  коллекции», in its text, its accessible name and its help text.
-- **"Can build" is off limits** (disabled, with the reason in a line beside it and in its tooltip), not "on with a
-  note". Decision of this package: a filter hides lists, and hiding by saved numbers states "you cannot build the
-  rest" about every hidden list at once, with nowhere to put a mark on what is not shown; the file does not even say
-  whose collection it holds. The labels stay, each with its mark. The player's choice is kept and applies again
-  once the collection is confirmed. Both UIs do the same (`CollectionContractTests`).
-- **The order by missing dust stays, and decides nothing about which lists are shown.** The page shows at most sixty
-  lists. By a confirmed collection the order picks those sixty from every list (the cheapest for this player). By a
-  saved one the win rate picks the sixty, as without any order, and the saved numbers only arrange them: no list is
-  left off the page, or put on it, by numbers nobody vouches for now (`CollectionViewTests`, with 61 lists).
-
+  коллекции», in its text, its accessible name and its help text. Both UIs do the same (`CollectionContractTests`).
 **The status line** (`MainViewModel.CollectionStatus`; the date of `ReadAt` is always in it when there is a collection):
 
 | State | Text (ru) |
@@ -447,31 +428,15 @@ collection nobody vouches for now, the app does not state "you can build this" a
 The view model cannot tell "not read yet" from "the read fails": the session gives no reason, so one text covers
 both, and it names the step that asks for a new read (opening the collection screen).
 
-**Pricing.** A page's lists are priced when its stats, the collection or the card data change: up to 80 lists at
-once, more on a pool thread, coming back on the caller's context (the UI thread: both hosts set the collection and
-the stats there); a newer change drops an older result. While a long list is being priced there are no labels yet,
-and with "can build" on the card says "Working out which of these decks you can build…" in place of the rows it
-waits for. A pricing that fails is logged, ends the wait and shows a line with "Check again"
-(`MainViewModel.RetryDeckCosts`); the same inputs are not priced again by themselves. "Can build" keeps `Owned` and
-`CraftableNow`. The order by missing dust: what needs no more dust than the player has (by its cost), then by the
-dust lacking, then the lists no dust completes, then the unknown.
-
-**The compact row (Avalonia, below 900).** A top-deck row gives the deck's name the room of the games and dust
-columns, which hide with their heads, and its Copy button moves to the second line beside the label; the Copy
-column of the head and of the rows is one shared width. Before, the name was squeezed to nothing and the button cut
-(`CollectionLayoutTests`). WPF has no compact layout.
-
 **Render.** `HEARTHPULSE_RENDER_ONLY=collection` (`DevRender.Collection.cs`, `OffscreenRenderer.Collection.cs`) shows
-all of it on `Core/Constructed/CollectionScene.cs`: a made-up collection and made-up lists of real card names. The
-player's own collection is never put into a render's data copy. `main-collection-missing` is the opened list of a
-label (the popup or flyout itself). The deck frames are taken on the real deck page: the scene opens the made-up
+the deck page on `Core/Constructed/CollectionScene.cs`: a made-up collection and a made-up deck of real card names.
+The player's own collection is never put into a render's data copy. The deck frames are taken on the real deck page: the scene opens the made-up
 deck through `MainViewModel.OpenSampleDeck`, checks that the page and its collection block are on screen, and fails
 the render otherwise. (Until the second round those frames showed the tier list: the scene sets the stats before
 every frame, new stats rebuild the deck list from the history, the history has no such deck, and the page closed.
 The made-up deck now stays open through a rebuild until its page is closed.)
 
-**Known limits.** The side card of the tier list is as narrow as before: the name of a best list is squeezed and its
-Copy button cut there in both UIs (not changed by this package). A screen reader's walk through the page was not
+**Known limits.** A screen reader's walk through the page was not
 done by hand; names, help texts, tab stops, focus and the 24 px targets are held by tests.
 
 ## The Core interface the views use
@@ -498,15 +463,12 @@ confirmed and stale results, a failed save, the static check of sending files). 
 collection is in the repository.
 
 The interface: `CollectionViewTests` (the five states, estimates, a saved collection, none, a system without the
-read, the filter, the order and its sixty, a new collection, the session's event through a host-style dispatch, a
-reason per gap, no label from a missing number, a long list priced off the calling thread and applied on the
-caller's context with a superseded pricing dropped, a failed pricing and its retry, one build per change, the
-made-up deck staying open, the deck page), `CollectionLayoutTests` (Avalonia, headless: 420 and 1280 wide, ru and
-en, the longest texts whole; names, help texts, tab stops, the 24 px target; the real deck page; the opened flyout
-with focus in and back; the compact row; the pricing lines), `CollectionMarkupTests` (the two markups side by
-side), `CollectionPrivacyTests` (above), and on Windows `Hearthpulse.Presentation.Tests/CollectionContractTests`
-(both view models the same in every state; the WPF page, its popup with focus in and back, the real deck page, and
-a closed popup with no remaining references to its owner (reference traversal, not a GC collection proof)). The fixture
+read, a new collection, the session's event through a host-style dispatch, a reason per gap, no label from a missing
+number, one read of the deck page's block per change, the made-up deck staying open, the deck page),
+`CollectionLayoutTests` (Avalonia, headless: 420 and 1280 wide, ru and en, the longest texts whole; the real deck
+page), `CollectionMarkupTests` (the two markups side by side), `CollectionPrivacyTests` (above), and on Windows
+`Hearthpulse.Presentation.Tests/CollectionContractTests` (both view models the same in every state; the real deck
+page). The fixture
 (`CollectionFixture`) is made up: no real collection or dust balance is in the tests or in this document.
 
 Integration review limits (2026-11-16): theme folders and theme.txt alone did not establish Sands or every other theme. Some supplied PNGs were identical. Contrast across all themes remains unverified. The reference-traversal regression does not prove collection of an owner window by GC after a real popup. Six additional full runs on the corrected author head were reported green by the author; the coordinator independently reruns the merged head.

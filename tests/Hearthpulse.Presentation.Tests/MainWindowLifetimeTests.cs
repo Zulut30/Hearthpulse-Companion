@@ -31,7 +31,7 @@ public sealed class MainWindowLifetimeTests
         GC.KeepAlive(model);
     });
 
-    /// <summary>A window rebuilt from the last one's place (theme change, back from the tray) opens on the same page, tabs and bounds.</summary>
+    /// <summary>A window rebuilt from the last one's place (theme change, back from the tray) opens on the same page and bounds.</summary>
     [Fact]
     public void A_rebuilt_wpf_main_window_opens_where_the_last_one_was() => WpfThread.RunFresh(() =>
     {
@@ -39,9 +39,7 @@ public sealed class MainWindowLifetimeTests
         var first = OffScreen(new WpfWindow(model));
         first.Show();
         first.ShowPage("Wild");
-        first.ConstructedTab = "Matchups";
         first.ShowPage("Battlegrounds");
-        first.BattlegroundsTab = "Trinkets";
         // Windows keeps a window within the screen's tracking size (1044x788 on CI's 1024x768 runner), and a size set
         // after showing stays in Width/Height as asked. The smallest size the window allows fits every screen and is not
         // the one a window that ignored the place would open with.
@@ -59,8 +57,6 @@ public sealed class MainWindowLifetimeTests
         second.Show();
         Pump();
         Assert.Equal("Battlegrounds", second.CurrentPage);
-        Assert.Equal("Trinkets", second.BattlegroundsTab);
-        Assert.Equal("Matchups", second.ConstructedTab);
         // Windows keeps a window within its coordinate range: the first one took what it could, the second the same.
         Assert.Equal((first.MinWidth, first.MinHeight), (bounds.ActualWidth, bounds.ActualHeight));
         Assert.Equal(bounds, (second.Left, second.Top, second.ActualWidth, second.ActualHeight));
@@ -104,21 +100,6 @@ public sealed class MainWindowLifetimeTests
         foreach (var page in new[] { "Battlegrounds", "Standard", "Arena", "Brawl", "History", "Settings", "Overview" })
         {
             window.ShowPage(page);
-            Pump();
-        }
-
-        // The tabs build the stats charts and tier lists; a chart once kept the window through Loc.LanguageChanged.
-        window.ShowPage("Battlegrounds");
-        foreach (var tab in new[] { "Comps", "Trinkets", "Cards", "Heroes" })
-        {
-            window.ShowBattlegroundsTab(tab);
-            Pump();
-        }
-
-        window.ShowPage("Standard");
-        foreach (var tab in new[] { "Tiers", "Top", "Matchups", "Decks" })
-        {
-            window.ShowConstructedTab(tab);
             Pump();
         }
 

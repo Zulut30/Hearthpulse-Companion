@@ -24,7 +24,6 @@ public sealed partial class MainViewModel
     {
         Raise(nameof(SourceCaptureStatusText));
         RefreshAsync().Forget("History refresh");
-        RebuildMeta();
         // My Stats keeps the texts it built; a refresh only rebuilds them when the history changed.
         RebuildBattlegroundsStats();
         RebuildConstructedStats();
@@ -37,7 +36,6 @@ public sealed partial class MainViewModel
         RebuildMatch();
         RebuildCard();
         _migration?.Rebuild();
-        RebuildConstructedMeta();
         RebuildCollectionPage();
         RebuildAchievementsPage();
         RebuildWrapped();

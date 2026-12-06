@@ -14,8 +14,8 @@ namespace Hearthpulse.Presentation.Tests;
 /// The WPF reveal in place (<see cref="Motion.RevealOnShowProperty"/>, <see cref="Motion.Reveal"/>): a view stacked
 /// with others that comes is held unseen until laid out and then fades in, the one it replaces goes at once; however
 /// fast the toggles come, one view is left, opaque, in place and clickable; and no reveal plays on the window's first
-/// show, under a parent shown or held unseen, or with motion off. The real window's Settings and Battlegrounds tabs
-/// are clicked through fast. The Avalonia twin is in Hearthpulse.Tests (RevealTests).
+/// show, under a parent shown or held unseen, or with motion off. The real window's Settings tabs are clicked through
+/// fast. The Avalonia twin is in Hearthpulse.Tests (RevealTests).
 /// </summary>
 [Collection(MotionCollection.Name)]
 public sealed class RevealTests
@@ -118,8 +118,7 @@ public sealed class RevealTests
     });
 
     /// <summary>
-    /// The real window: the Settings tabs and the Battlegrounds tabs (My stats and the tier lists stacked, the tier
-    /// cards cross-fading in their cell) clicked through fast settle on the tab the window reads back, whole.
+    /// The real window: the Settings tabs clicked through fast settle on the tab the window reads back, whole.
     /// </summary>
     [Fact]
     public void The_wpf_window_tabs_settle_on_one_whole_view_after_fast_clicks() => Run(() =>
@@ -149,29 +148,6 @@ public sealed class RevealTests
             Settle();
             AssertOnly(settings, window.SettingsData);
             Assert.Equal("Data", model.Settings.SettingsTab);
-
-            window.ShowPage("Battlegrounds");
-            Settle();
-            var page = window.PageBattlegrounds;
-            foreach (var tab in new[] { "Heroes", "Comps", "Mine", "Trinkets", "Cards", "Heroes", "Comps" })
-            {
-                window.BattlegroundsTab = tab;
-                Pump(DispatcherPriority.Background);
-                Wait(TimeSpan.FromMilliseconds(30));
-            }
-
-            window.BattlegroundsTab = "Mine";
-            window.BattlegroundsTab = "Trinkets";
-            Settle();
-            Assert.Equal("Trinkets", window.BattlegroundsTab);
-            AssertOnly([page.BgStats, page.BgTiers], page.BgTiers);
-            var cards = ((Grid)page.BgTiers.Content).Children.OfType<FrameworkElement>().ToList();
-            Assert.Equal(4, cards.Count);
-            AssertOnly(cards, Assert.Single(cards, c => c.Name == "TrinketTierCard"));
-
-            window.BattlegroundsTab = "Mine";
-            Settle();
-            AssertOnly([page.BgStats, page.BgTiers], page.BgStats);
         }
         finally
         {

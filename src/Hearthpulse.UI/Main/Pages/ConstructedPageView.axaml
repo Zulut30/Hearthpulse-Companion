@@ -6,14 +6,13 @@
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
              xmlns:core="using:Hearthpulse.Core"
              xmlns:s="using:Hearthpulse.UI.Main.Stats"
-             xmlns:mm="using:Hearthpulse.UI.Main.Meta"
              xmlns:dk="using:Hearthpulse.UI.Main.Decks"
              xmlns:mt="using:Hearthpulse.UI.Main.Match"
              xmlns:mg="using:Hearthpulse.UI.Main.Migration"
              xmlns:cs="using:Hearthpulse.Core.Stats"
              x:Class="Hearthpulse.UI.Main.Pages.ConstructedPageView"
              x:DataType="m:MainViewModel">
-    <!-- Standard and Wild: the player's decks and stats, the meta's tiers, decks and matchups. Same tree as the WPF ConstructedPageView.xaml. -->
+    <!-- Standard and Wild: the player's own decks and stats (the community tier lists are on the site). Same tree as the WPF ConstructedPageView.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -64,43 +63,25 @@
     </UserControl.Styles>
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <!-- The banner, then the headline tiles of My stats rising onto its floor. On the other tabs the tiles fade out
-                 but keep their room and the banner spans their row (BannerTiles), so the tab row stays where it is. -->
+            <!-- The banner, then the headline tiles of My stats rising onto its floor -->
             <Grid Name="BannerHead" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
                 <c:PageBanner Name="Banner" Title="{Binding ConstructedTitle}" Subtitle="{i:Loc Banner.Constructed.Subtitle}" />
                 <!-- The four headline numbers of the page's format -->
-                <c:KpiRow Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap" i:ContentMotion.Lit="{Binding #TabMyDecks.IsChecked}">
+                <Border Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap">
                     <ItemsControl Name="CtStatTiles" ItemsSource="{Binding CtStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,-12" />
-                </c:KpiRow>
+                </Border>
             </Grid>
 
-            <!-- The tabs, then the period of My stats (one filter row for the page; the window shows it with My stats) -->
-            <WrapPanel Margin="0,0,0,6">
-                <Border Classes="segmentBar" Margin="0,0,12,8">
-                    <WrapPanel>
-                        <RadioButton Name="TabMyDecks" Classes="segment" Content="{i:Loc Main.Ct.MyStats}" GroupName="CtTab" IsChecked="True"
-                                     ToolTip.Tip="{i:Loc Main.Ct.MyStatsTip}" />
-                        <RadioButton Name="TabMetaTiers" Classes="segment" Content="{i:Loc Main.Ct.MetaTiers}" GroupName="CtTab"
-                                     ToolTip.Tip="{i:Loc Main.Ct.MetaTiersTip}" />
-                        <RadioButton Name="TabMetaDecks" Classes="segment" Content="{i:Loc Main.Ct.TopDecks}" GroupName="CtTab"
-                                     ToolTip.Tip="{i:Loc Main.Ct.TopDecksTip}" />
-                        <RadioButton Name="TabMetaMatchups" Classes="segment" Content="{i:Loc Main.Ct.MetaMatchups}" GroupName="CtTab"
-                                     ToolTip.Tip="{i:Loc Main.Ct.MetaMatchupsTip}" />
-                    </WrapPanel>
-                </Border>
-                <Border Name="CtPeriodBar" Classes="segmentBar statsBar" Margin="0,0,0,8" ToolTip.Tip="{i:Loc Stats.Period.Tip}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.All}" GroupName="CtPeriod" IsChecked="True" Command="{Binding SetCtPeriod}" CommandParameter="All" />
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Week}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Week" />
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Month}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Month" />
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Season}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Season"
-                                     ToolTip.Tip="{i:Loc Stats.Period.SeasonTip}" />
-                    </StackPanel>
-                </Border>
-            </WrapPanel>
-
-            <!-- Community tabs (Main/Meta): tier list, top decks, matchup heat map -->
-            <mm:ConstructedMetaView Name="CtMeta" IsVisible="False" />
+            <!-- The period of My stats, on the right of its own row -->
+            <Border Name="CtPeriodBar" Classes="segmentBar statsBar" HorizontalAlignment="Right" Margin="0,0,0,14" ToolTip.Tip="{i:Loc Stats.Period.Tip}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.All}" GroupName="CtPeriod" IsChecked="True" Command="{Binding SetCtPeriod}" CommandParameter="All" />
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Week}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Week" />
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Month}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Month" />
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Season}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Season"
+                                 ToolTip.Tip="{i:Loc Stats.Period.SeasonTip}" />
+                </StackPanel>
+            </Border>
 
             <!-- My stats: your decks (the way into a deck page), then the rank and the rest (Main/Stats ConstructedStatsView);
                  the headline numbers are under the banner -->

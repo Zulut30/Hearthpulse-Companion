@@ -4,14 +4,13 @@ namespace Hearthpulse.Tests;
 
 /// <summary>
 /// The WPF and the Avalonia markup of the collection side by side (every user-facing feature goes into both UIs): the
-/// same named parts, the same Loc keys and the same bound properties in the meta view, the deck page and the shared
-/// templates; the label is a button with an accessible name and help text, and nothing is written as literal text.
+/// same named parts, the same Loc keys and the same bound properties in the deck page and the shared templates, and
+/// no view shows the split of copies by finish.
 /// </summary>
 public sealed partial class CollectionMarkupTests
 {
     private static readonly (string Wpf, string Avalonia)[] Pairs =
     [
-        ("src/Hearthpulse.App/Main/Meta/ConstructedMetaView.xaml", "src/Hearthpulse.UI/Main/Meta/ConstructedMetaView.axaml"),
         ("src/Hearthpulse.App/Main/Decks/DeckDetailsView.xaml", "src/Hearthpulse.UI/Main/Decks/DeckDetailsView.axaml"),
         ("src/Hearthpulse.App/Main/CollectionResources.xaml", "src/Hearthpulse.UI/Main/CollectionResources.axaml"),
     ];
@@ -28,16 +27,9 @@ public sealed partial class CollectionMarkupTests
             Assert.Equal(w, a);
         }
 
-        // Between them they show the filter, its empty state, the order, the missing cards' head and the block's title.
+        // Between them they show the missing cards' head and the block's title.
         var all = Pairs.SelectMany(p => LocKey().Matches(Read(p.Avalonia)).Select(m => m.Groups[1].Value)).ToHashSet(StringComparer.Ordinal);
-        Assert.Superset(
-            new HashSet<string>(StringComparer.Ordinal)
-            {
-                "Collection.Filter.CanBuild", "Collection.Filter.CanBuildTip", "Collection.Filter.Empty", "Collection.Sort.Label",
-                "Collection.Missing.Title", "Collection.Title", "Collection.Dust.ColumnTip", "Collection.Pricing", "Collection.PricingFailed",
-                "Collection.PricingRetry",
-            },
-            all);
+        Assert.Superset(new HashSet<string>(StringComparer.Ordinal) { "Collection.Missing.Title", "Collection.Title" }, all);
     }
 
     [Fact]
@@ -45,14 +37,11 @@ public sealed partial class CollectionMarkupTests
     {
         string[] names =
         [
-            "CollectionBar", "CollectionStatusLine", "CanBuildFilter", "DeckSortPicker", "CanBuildNote", "BestListsCollection",
-            "DeckCostsFailedLine", "MetaPricing",
             "DeckCollection", "DeckBuild", "DeckMissing", "DeckCollectionStatus",
         ];
         string[] bindings =
         [
-            "{Binding CollectionStatus}", "{Binding CanBuildOnly, Mode=TwoWay}", "{Binding CanBuildAvailable}", "{Binding MetaDeckSorts}",
-            "{Binding CanBuildNote}", "{Binding MetaCanBuildEmpty", "{Binding MetaPricingShown", "{Binding DeckCostsFailed", "{Binding RetryDeckCosts}", "{Binding Build}", "{Binding Build.Name}", "{Binding Build.Details}",
+            "{Binding Build}", "{Binding Build.Name}",
             "{Binding HasBuild", "{Binding Collection}", "{Binding Status}", "{Binding Glyph}", "{Binding Name}", "{Binding Opacity}",
             "{Binding Missing}", "{Binding Total", "{Binding Price}", "{Binding Note}", "{Binding Tip}",
         ];
@@ -67,44 +56,9 @@ public sealed partial class CollectionMarkupTests
         // The same three shared templates, under the same keys.
         foreach (var key in new[] { "DeckBuildLabel", "MissingCardTemplate", "DeckMissingList" })
         {
-            Assert.Contains($"x:Key=\"{key}\"", Read(Pairs[2].Wpf), StringComparison.Ordinal);
-            Assert.Contains($"x:Key=\"{key}\"", Read(Pairs[2].Avalonia), StringComparison.Ordinal);
+            Assert.Contains($"x:Key=\"{key}\"", Read(Pairs[1].Wpf), StringComparison.Ordinal);
+            Assert.Contains($"x:Key=\"{key}\"", Read(Pairs[1].Avalonia), StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void The_label_is_a_named_button_that_opens_the_missing_cards_in_both_markups()
-    {
-        var wpf = Read(Pairs[0].Wpf);
-        var avalonia = Read(Pairs[0].Avalonia);
-        var wpfLabel = Element(wpf, "ContentTemplate=\"{StaticResource DeckBuildLabel}\"");
-        var avaloniaLabel = Element(avalonia, "ContentTemplate=\"{StaticResource DeckBuildLabel}\"");
-
-        foreach (var label in new[] { wpfLabel, avaloniaLabel })
-        {
-            Assert.StartsWith("<Button ", label, StringComparison.Ordinal);
-            Assert.Contains("AutomationProperties.Name=\"{Binding Build.Name}\"", label, StringComparison.Ordinal);
-            Assert.Contains("AutomationProperties.HelpText=\"{Binding Build.Details}\"", label, StringComparison.Ordinal);
-            // Reachable by Tab like any button: nothing takes it out of the tab order.
-            Assert.DoesNotContain("Focusable=\"False\"", label, StringComparison.Ordinal);
-            Assert.DoesNotContain("IsTabStop=\"False\"", label, StringComparison.Ordinal);
-        }
-
-        // WPF opens a popup from the click, made in code for that opening and never part of the view's markup (a
-        // popup in the tree kept the closed window alive, docs/collection.md); Avalonia has the flyout on the button,
-        // with focus handled on opening and closing by the shared popup behavior. Both show the same template.
-        Assert.Contains("Click=\"OnDeckBuild\"", wpfLabel, StringComparison.Ordinal);
-        Assert.DoesNotContain("<Popup", wpf, StringComparison.Ordinal);
-        var wpfCode = Read("src/Hearthpulse.App/Main/Meta/ConstructedMetaView.Collection.cs");
-        Assert.Contains("FindResource(\"DeckMissingList\")", wpfCode, StringComparison.Ordinal);
-        Assert.DoesNotContain("PlacementTarget =", wpfCode, StringComparison.Ordinal);
-        Assert.Contains("<Flyout ", avalonia, StringComparison.Ordinal);
-        Assert.Contains("b:PopupFocus.ReturnFocus=\"True\"", avalonia, StringComparison.Ordinal);
-        Assert.Equal(1, Count(avalonia, "ContentTemplate=\"{StaticResource DeckMissingList}\""));
-
-        // The filter says why it is off limits where a disabled control would otherwise say nothing.
-        Assert.Contains("ToolTipService.ShowOnDisabled=\"True\"", Element(wpf, "x:Name=\"CanBuildFilter\""), StringComparison.Ordinal);
-        Assert.Contains("ToolTip.ShowOnDisabled=\"True\"", Element(avalonia, " Name=\"CanBuildFilter\""), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -124,17 +78,6 @@ public sealed partial class CollectionMarkupTests
             Assert.DoesNotMatch(Finish(), code);
         }
     }
-
-    /// <summary>The opening tag that holds <paramref name="marker"/>, from its "&lt;" to its "&gt;".</summary>
-    private static string Element(string markup, string marker)
-    {
-        var at = markup.IndexOf(marker, StringComparison.Ordinal);
-        Assert.True(at >= 0, marker);
-        var start = markup.LastIndexOf('<', at);
-        return markup[start..(markup.IndexOf('>', at) + 1)];
-    }
-
-    private static int Count(string text, string part) => text.Split(part).Length - 1;
 
     /// <summary>A read of one finish of <c>OwnedCopies</c> (its Total is the only number a view may use).</summary>
     [GeneratedRegex(@"\.(Normal|Golden|Other)\b", RegexOptions.CultureInvariant)]

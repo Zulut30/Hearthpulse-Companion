@@ -193,8 +193,8 @@ States match in both UIs: hover fades a layer in over 0.12 s (`MotionFast`; out 
 themes is longer than 0.25 s and none repeats (`ThemeFileTests`).
 
 View-local styles: WPF `Main/MainLook.xaml` resources `TableHead` (`Label` at `FontSizeLabel`), `RowBorder` (padding
-10,8, the hover plate 10 past the column on each side; the card page's heads count on it), `TierBadge` (30x26, `RadiusSmall`) - one copy for the pages and
-the tier lists, which merge MainLook before `Meta/MetaResources.xaml`; `Main/MainPages.xaml` resources `NavGroup`, `PageSubtitle`,
+10,8, the hover plate 10 past the column on each side; the card page's heads count on it), `TierBadge` (30x26, `RadiusSmall`) - one copy for the pages, the
+Collection and Achievements pages merge MainLook before `Meta/MetaResources.xaml`; `Main/MainPages.xaml` resources `NavGroup`, `PageSubtitle`,
 `StatTileTemplate`, `GameRowTemplate`, `ThemeTile`, `HueStrip`, `TilesPanel` (`ThemeSwatch` is in `Theme.xaml`); Avalonia
 `MainView.axaml` selectors `TextBlock.tableHead`, `Border.tierBadge`, `Grid.navGroup`, `StackPanel.pageSubtitle`,
 `ScrollViewer.page`, `Grid.choiceRow`, plus `m|MainView.compact ...` rules.

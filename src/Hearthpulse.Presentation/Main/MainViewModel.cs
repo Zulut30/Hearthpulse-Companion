@@ -37,11 +37,9 @@ public sealed partial class MainViewModel : Observable
         LibraryFiles = data.Library;
         LibraryUploads = data.Uploads;
         Loc.Instance.LanguageChanged += OnLanguageChanged;
-        SetBracket = new RelayCommand(p => SelectBgSlice(Convert.ToInt32(p, CultureInfo.InvariantCulture)));
         SetBgMode = new RelayCommand(p =>
         {
             BgMode = p as string ?? "Battlegrounds";
-            BgModeChanged();
             RefreshAsync().Forget("History refresh");
         });
         SetHistoryFilter = new RelayCommand(p =>
@@ -49,19 +47,10 @@ public sealed partial class MainViewModel : Observable
             HistoryFilter = p as string ?? "All";
             ApplyHistoryFilter();
         });
-        SetCardTier = new RelayCommand(p =>
-        {
-            CardTier = Convert.ToInt32(p, CultureInfo.InvariantCulture);
-            RebuildCardRows();
-        });
         InstallUpdate = new RelayCommand(() => UpdateRequested?.Invoke());
     }
 
-    public RelayCommand SetCardTier { get; }
-
     public AppSettings Settings { get; }
-
-    public RelayCommand SetBracket { get; }
 
     public RelayCommand SetBgMode { get; }
 
@@ -182,17 +171,6 @@ public sealed partial class MainViewModel : Observable
     public bool HasBgGames { get => _hasBgGames; private set => Set(ref _hasBgGames, value); }
 
     public IReadOnlyList<HeroRow> MyHeroes { get => _myHeroes; private set => Set(ref _myHeroes, value); }
-    private IReadOnlyList<BracketOption> _bracketOptions = Array.Empty<BracketOption>();
-
-    /// <summary>The MMR slices of the open tier tab's list; the picker shows only when there is a choice.</summary>
-    public IReadOnlyList<BracketOption> BracketOptions { get => _bracketOptions; private set { if (Set(ref _bracketOptions, value)) Raise(nameof(HasBracketChoice)); } }
-
-    public bool HasBracketChoice => _bracketOptions.Count > 1;
-
-    private int _cardTier = 1;
-
-    /// <summary>Tavern tier shown in the card list (0 = tavern spells).</summary>
-    public int CardTier { get => _cardTier; private set => Set(ref _cardTier, value); }
     public IReadOnlyList<DeckRow> Decks { get => _decks; private set => Set(ref _decks, value); }
     public string BgMode { get => _bgMode; private set => Set(ref _bgMode, value); }
     public string HistoryFilter { get => _historyFilter; private set => Set(ref _historyFilter, value); }
@@ -205,7 +183,6 @@ public sealed partial class MainViewModel : Observable
         RebuildOverlayPreview();
         Raise(nameof(LanguageRestartHint));
         RefreshAsync().Forget("History refresh");
-        RebuildMeta();
         OnCollectionCardsChanged();
         RebuildCard();
     }
@@ -214,7 +191,6 @@ public sealed partial class MainViewModel : Observable
     {
         _meta = meta;
         ClearBattlegroundsMetaFailure();
-        RebuildMeta();
         RebuildBattlegroundsStats();
     }
 
@@ -354,7 +330,6 @@ public sealed partial class MainViewModel : Observable
                 h.NetRating ?? 0,
                 BattlegroundsAdvisor.TierOf(h.AveragePlace)))
             .ToList();
-        SetBgPersonal(mode, data.Heroes, data.SoloHeroes);
 
         var today = data.Recent.Where(g => g.StartedAt.Date == DateTime.Today && !g.IsAbandoned).ToList();
         var todayBg = today.Where(g => g.IsBattlegrounds && g.Placement > 0).ToList();

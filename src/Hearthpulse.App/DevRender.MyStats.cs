@@ -15,14 +15,9 @@ public partial class App
         foreach (var page in new[] { "Battlegrounds", "Constructed", "Arena" })
         {
             _main.ShowPage(page);
-            if (page == "Constructed")
-            {
-                _main.ShowConstructedTab("Decks");
-            }
-
             await Task.Delay(2500);
             _main.UpdateLayout();
-            // The Battlegrounds page goes on into the long tier lists: only its stats are of interest here.
+            // The Battlegrounds page: its stats under the banner.
             if (page == "Battlegrounds")
             {
                 SaveFull(_main.PageBattlegrounds.BgStats, Path.Combine(folder, "main-battlegrounds-full.png"));
@@ -64,7 +59,6 @@ public partial class App
         }
 
         _main.ShowPage("Constructed");
-        _main.ShowConstructedTab("Decks");
         var ctPoints = _mainViewModel.CtRankChart;
         if (ctPoints.Count > 0)
         {

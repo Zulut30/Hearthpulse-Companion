@@ -28,7 +28,7 @@ public sealed class UxRound2MarkupTests
     /// <summary>What is still on its way, one pattern: "{What} загружается…" / "Loading {what}…".</summary>
     private static readonly string[] LoadingKeys =
     [
-        "Main.Bg.CommunityLoading", "Stats.Bg.NoteLoading", "Main.Meta.Loading", "Host.Busy.LoadingCards", "Overlay.Bar.ReadingLobby",
+        "Stats.Bg.NoteLoading", "Host.Busy.LoadingCards", "Overlay.Bar.ReadingLobby",
         "Arena.Page.CommunityLoading",
     ];
 
@@ -53,8 +53,6 @@ public sealed class UxRound2MarkupTests
             }
         }
 
-        // The same Battlegrounds community data has one name on the meta page and in My Stats.
-        Assert.Equal(table["Main.Bg.CommunityLoading"], table["Stats.Bg.NoteLoading"]);
         // An update is "downloaded" in both places that announce it, and the version stays in the text.
         Assert.Contains("{0}", table["Main.Update.Downloaded"], StringComparison.Ordinal);
         if (language == Loc.Russian)

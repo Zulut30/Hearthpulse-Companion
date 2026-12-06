@@ -36,22 +36,10 @@
   "Collection.Status.SavedOff": "Saved collection from {0}. Reading the game client is off: turn it on to update it (Settings → Data).",
   "Collection.When.Today": "today at {0:t}",
   "Collection.When.Date": "{0:MMMM d, yyyy} at {0:t}",
-  "Collection.Filter.CanBuild": "Can build",
-  "Collection.Filter.CanBuildTip": "Keep the decks whose cards you own or can craft with your dust",
-  "Collection.Filter.NeedsCollection": "The filter works once the app has read your collection from the game.",
-  "Collection.Filter.NeedsConfirmed": "\"Can build\" works only with a collection read from the running game: a saved one may be out of date.",
-  "Collection.Filter.Empty": "None of these decks can be built right now. Turn off \"Can build\" or pick another class.",
-  "Collection.Sort.Label": "Deck order",
-  "Collection.Sort.WinRate": "By win rate",
-  "Collection.Sort.Dust": "By missing dust",
   "Collection.Deck.NoCode": "This deck has no code, so it can't be checked against your collection.",
   "Collection.Deck.NoCardData": "Card data isn't loaded yet, so the deck can't be checked against your collection.",
   "Collection.Deck.UnknownCards": "Couldn't check this deck against your collection: the card data lacks some of its cards.",
   "Collection.Deck.UnknownRarity": "Couldn't check this deck against your collection: a missing card has no known rarity, so no price.",
   "Collection.Deck.UnreadableSideboard": "Couldn't check this deck against your collection: the sideboard in the deck code can't be read.",
-  "Collection.Deck.Unpriced": "Couldn't work out what this deck is missing.",
-  "Collection.Dust.ColumnTip": "Dust to craft the whole deck from nothing. What you need yourself is in the label under the deck.",
-  "Collection.Pricing": "Working out which of these decks you can build…",
-  "Collection.PricingFailed": "Couldn't check the decks against your collection.",
-  "Collection.PricingRetry": "Check again"
+  "Collection.Deck.Unpriced": "Couldn't work out what this deck is missing."
 }

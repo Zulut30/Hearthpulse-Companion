@@ -119,10 +119,6 @@ internal static partial class WpfBench
         var libraryOnly = Environment.GetEnvironmentVariable("HP_BENCH_LIBRARY_ONLY") == "1";
         var api = new HearthpulseApi(http);
         var bgMeta = libraryOnly ? null : BattlegroundsMeta.LoadAsync(new HearthpulseData(api)).GetAwaiter().GetResult();
-        // The tier tabs' lists, from the data folder's cache while it is fresh (the site's service otherwise).
-        using var siteHttp = Hearthpulse.Core.Battlegrounds.Site.BgSiteClient.CreateHttp();
-        var bgSite = libraryOnly ? null : new Hearthpulse.Core.Battlegrounds.Site.BgSiteClient(siteHttp).LoadAsync().GetAwaiter().GetResult();
-        Console.WriteLine($"[pages] site lists: heroes {bgSite?.Heroes?.Entries.Count ?? 0}, duos {bgSite?.HeroesDuos?.Entries.Count ?? 0}, minions {bgSite?.Minions?.Entries.Count ?? 0}, trinkets {bgSite?.Trinkets?.Entries.Count ?? 0}, comps {bgSite?.Comps.Count ?? 0}");
         var ctMeta = libraryOnly ? null : ConstructedMeta.LoadAsync(new HearthpulseData(api), cards, settings.MetaFormat, settings.MetaRank, settings.MetaPeriod, cards.Locale).GetAwaiter().GetResult();
         var history = new HistoryStore(Path.Combine(Path.GetTempPath(), $"hp-bench-ram-{n}.db"));
         if (history.GameCount() < n)
@@ -144,7 +140,6 @@ internal static partial class WpfBench
         {
             vm.SetMeta(bgMeta);
         }
-        vm.SetBgSiteStats(bgSite);
         if (ctMeta is not null)
         {
             vm.SetConstructedMeta(ctMeta);
@@ -240,30 +235,13 @@ internal static partial class WpfBench
             }
         }
 
-        foreach (var (page, tabs) in new[] { ("Battlegrounds", new[] { "TabComps", "TabTrinkets", "TabCards", "TabMine", "TabHeroes" }), ("Constructed", new[] { "TabMetaTiers", "TabMetaDecks", "TabMine" }) })
-        {
-            main.ShowPage(page);
-            Pump();
-            foreach (var tab in tabs)
-            {
-                if (Part(main, tab) is ToggleButton { IsVisible: true } toggle)
-                {
-                    Time($"{page}/{tab}", () => toggle.IsChecked = true);
-                }
-            }
-        }
-
         // The longest lists scrolled to their end and back: the rows a page builds on the way, and its full height.
-        foreach (var (page, tab, scroller) in new[] { ("Settings", "Tracker", "PageSettings"), ("Battlegrounds", "TabHeroes", "PageBattlegrounds"), ("Constructed", "TabMetaTiers", "PageConstructed") })
+        foreach (var (page, tab, scroller) in new[] { ("Settings", "Tracker", "PageSettings"), ("Battlegrounds", "Mine", "PageBattlegrounds"), ("Constructed", "Mine", "PageConstructed") })
         {
             main.ShowPage(page);
             if (page == "Settings")
             {
                 main.ShowSettingsTab(tab);
-            }
-            else if (Part(main, tab) is ToggleButton toggle)
-            {
-                toggle.IsChecked = true;
             }
 
             Pump();

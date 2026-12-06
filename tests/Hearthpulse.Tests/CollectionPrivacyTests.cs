@@ -125,13 +125,9 @@ public sealed partial class CollectionPrivacyTests
             Assert.Equal((true, MarkerDust), (session.Collection?.Confirmed, session.Collection?.Dust));
             Assert.True(session.Collection!.Owned(MarkerCard).Total > 0);
 
-            // The view model uses it everywhere the collection shows: labels, the filter, the order, the deck page.
-            Assert.True(model.CanBuildAvailable);
-            model.CanBuildOnly = true;
-            model.SetMetaDeckSort.Execute("Dust");
-            Assert.Contains(model.MetaDecks, d => d.Build is not null);
+            // The view model uses it where the collection shows: the deck page's label.
             Assert.NotNull(model.DeckCollectionFor(CollectionFixture.NeedsDust).Build);
-            Assert.Contains(MarkerDust.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), model.MetaDecks.First(d => d.Build!.Kind == "CraftableNow").Build!.Tip, StringComparison.Ordinal);
+            Assert.Contains(MarkerDust.ToString("N0", System.Globalization.CultureInfo.CurrentCulture), model.DeckCollectionFor(CollectionFixture.Craftable).Build!.Tip, StringComparison.Ordinal);
 
             // ---- 1. The meta: Constructed and Battlegrounds stats, the archetype names, the card pool, the update check.
             var api = new Hearthpulse.Core.Api.HearthpulseData(services.Api, Path.Combine(root, "cache-api"));

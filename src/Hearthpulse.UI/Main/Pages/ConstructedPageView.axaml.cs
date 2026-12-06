@@ -3,14 +3,10 @@ using Avalonia.Controls;
 namespace Hearthpulse.UI.Main.Pages;
 
 /// <summary>
-/// The standard and Wild: the player's decks and stats, the meta's tiers, decks and matchups (its data: <see cref="MainViewModel"/>). The view keeps the state that
-/// outlives it (the tab shown) and reaches the named parts it switches through this control.
+/// Standard and Wild: the player's own decks and stats (its data: <see cref="MainViewModel"/>). Same tree as the WPF
+/// page.
 /// </summary>
 public partial class ConstructedPageView : UserControl
 {
-    public ConstructedPageView()
-    {
-        InitializeComponent();
-        TabMyDecks.IsCheckedChanged += (_, _) => BannerTiles.Span(Banner, TilesOverlap, TabMyDecks.IsChecked != true);
-    }
+    public ConstructedPageView() => InitializeComponent();
 }

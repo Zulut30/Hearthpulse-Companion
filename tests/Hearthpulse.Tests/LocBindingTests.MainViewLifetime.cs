@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Markup.Xaml.Styling;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Data;
@@ -57,7 +58,11 @@ public sealed partial class LocBindingTests
         }
     }
 
-    /// <summary>Every page and tab once, then the window closes and the view lets go of the model; only a weak reference leaves.</summary>
+    /// <summary>The community tabs the Battlegrounds and Standard/Wild pages had before they showed own stats only.</summary>
+    private static readonly string[] RemovedTabs =
+        ["TabMine", "TabHeroes", "TabComps", "TabTrinkets", "TabCards", "TabMyDecks", "TabMetaTiers", "TabMetaDecks", "TabMetaMatchups", "BgTiers", "CtMeta", "BracketPicker", "BgOwnCard"];
+
+    /// <summary>Every page once, then the window closes and the view lets go of the model; only a weak reference leaves.</summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference BuildAndLetGo(MainViewModel model)
     {
@@ -72,27 +77,18 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
         }
 
+        // Battlegrounds, Standard and Wild show the player's own stats only: no tab row, no community tier list (the
+        // site has those), the stats and the period at once.
         view.ShowPage("Battlegrounds");
-        Assert.Equal("Mine", view.BattlegroundsTab);
-        Assert.True(view.PageBattlegrounds.BgStats.IsVisible);
-        Assert.False(view.PageBattlegrounds.BgTiers.IsVisible);
-        foreach (var tab in new[] { "Comps", "Trinkets", "Cards", "Mine", "Heroes" })
-        {
-            view.BattlegroundsTab = tab;
-            Assert.Equal(tab, view.BattlegroundsTab);
-            // One tab row for the page: My stats with its period, or a tier list with its bracket.
-            Assert.Equal(tab == "Mine", view.PageBattlegrounds.BgStats.IsVisible);
-            Assert.Equal(tab == "Mine", view.PageBattlegrounds.BgPeriodBar.IsVisible);
-            Assert.Equal(tab != "Mine", view.PageBattlegrounds.BgTiers.IsVisible);
-            Dispatcher.UIThread.RunJobs();
-        }
-
+        Assert.True(view.PageBattlegrounds.BgStats.IsVisible && view.PageBattlegrounds.BgPeriodBar.IsVisible);
         view.ShowPage("Standard");
-        foreach (var tab in new[] { "Tiers", "Top", "Matchups", "Decks" })
+        var constructed = view.PageConstructed;
+        Assert.True(constructed.CtStats.IsVisible && constructed.DeckColumns.IsVisible && constructed.CtPeriodBar.IsVisible);
+        foreach (var page in new Control[] { view.PageBattlegrounds, constructed })
         {
-            view.ConstructedTab = tab;
-            Assert.Equal(tab, view.ConstructedTab);
-            Dispatcher.UIThread.RunJobs();
+            var groups = page.GetLogicalDescendants().OfType<RadioButton>().Select(b => b.GroupName).ToHashSet(StringComparer.Ordinal);
+            Assert.Empty(groups.Intersect(["CtTab", "BgTab", "Bracket"]));
+            Assert.DoesNotContain(page.GetLogicalDescendants().OfType<Control>(), c => c.Name is { } name && RemovedTabs.Contains(name));
         }
 
         Assert.Equal("Standard", view.CurrentPage);

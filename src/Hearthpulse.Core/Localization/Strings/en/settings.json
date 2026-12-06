@@ -124,6 +124,8 @@
   "Settings.Counters.Opponent": "Include your opponent's counters",
   "Settings.Counters.Mulligan": "Mulligan stats",
   "Settings.Counters.MulliganTip": "Keep rate and win rate with the card in hand, for the archetype your deck matches",
+  "Settings.Counters.MulliganRank": "Mulligan rank",
+  "Settings.Counters.MulliganRankTip": "Rank of the mulligan numbers on the overlay. Legend has the most games; other ranks have fewer numbers per card.",
   "Settings.Counters.Battlegrounds": "Battlegrounds",
   "Settings.Counters.BgCaption": "Auto shows a counter when a card that needs it is in the tavern, your hand, board, trinkets or hero power.",
   "Settings.Counters.Auto": "Auto",

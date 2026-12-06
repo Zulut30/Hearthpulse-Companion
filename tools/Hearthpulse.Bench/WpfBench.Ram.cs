@@ -37,9 +37,6 @@ internal static partial class WpfBench
         var api = new HearthpulseApi(http);
         var bgMeta = BattlegroundsMeta.LoadAsync(new HearthpulseData(api)).GetAwaiter().GetResult();
         Memory("+ Battlegrounds meta");
-        using var siteHttp = Hearthpulse.Core.Battlegrounds.Site.BgSiteClient.CreateHttp();
-        var bgSite = new Hearthpulse.Core.Battlegrounds.Site.BgSiteClient(siteHttp).LoadAsync().GetAwaiter().GetResult();
-        Memory("+ Battlegrounds site lists");
         var ctMeta = ConstructedMeta.LoadAsync(new HearthpulseData(api), cards, settings.MetaFormat, settings.MetaRank, settings.MetaPeriod, cards.Locale).GetAwaiter().GetResult();
         Memory("+ Constructed meta");
         var catalog = CardPoolCatalog.LoadAsync(api, http).GetAwaiter().GetResult();
@@ -77,7 +74,6 @@ internal static partial class WpfBench
         vm.SetCards(cards);
         var hasCollection = LoadLibrary(vm) && cards.Count > 0;
         vm.SetMeta(bgMeta);
-        vm.SetBgSiteStats(bgSite);
         vm.SetConstructedMeta(ctMeta);
         Step("SetCards + SetMeta + SetConstructedMeta");
         var refresh = vm.RefreshAsync();
@@ -133,24 +129,16 @@ internal static partial class WpfBench
         {
             main.ShowPage(page);
             Pump();
-            foreach (var tab in new[] { "TabHeroes", "TabComps", "TabTrinkets", "TabCards", "TabMine", "TabMetaTiers", "TabMetaDecks" })
+            // HP_BENCH_TAB_RAM=1: memory after each page, once its art has had time to load.
+            if (Environment.GetEnvironmentVariable("HP_BENCH_TAB_RAM") == "1")
             {
-                if (Part(main, tab) is ToggleButton { IsVisible: true } toggle)
+                var pageSettle = Stopwatch.StartNew();
+                while (pageSettle.ElapsedMilliseconds < 2000)
                 {
-                    toggle.IsChecked = true;
-                    Pump();
-                    // HP_BENCH_TAB_RAM=1: memory after each tab, once its art has had time to load.
-                    if (Environment.GetEnvironmentVariable("HP_BENCH_TAB_RAM") == "1")
-                    {
-                        var tabSettle = Stopwatch.StartNew();
-                        while (tabSettle.ElapsedMilliseconds < 2000)
-                        {
-                            Pump(DispatcherPriority.Background);
-                        }
-
-                        Memory($"  {page}/{tab}");
-                    }
+                    Pump(DispatcherPriority.Background);
                 }
+
+                Memory($"  {page}");
             }
         }
 
@@ -199,7 +187,7 @@ internal static partial class WpfBench
         }
 
         Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
-            $"[ram] reopened on {place.Page}/{place.BattlegroundsTab}/{place.ConstructedTab}: first frame in {reopen.Elapsed.TotalMilliseconds:N0} ms"));
+            $"[ram] reopened on {place.Page}: first frame in {reopen.Elapsed.TotalMilliseconds:N0} ms"));
         Pump();
         Memory("reopened");
         Close(again, settings);

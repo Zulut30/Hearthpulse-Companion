@@ -262,12 +262,11 @@ public sealed class MainCompactLayoutTests
     /// <summary>
     /// The Battlegrounds banner (TASK-2026-12-05-main-window-banner, AC4, AC5, AC12): its title and subtitle whole and
     /// clear of the art box, Solo / Duos inside it; the headline tiles rise 48 onto its floor, below its text, in one line
-    /// on a wide page and two columns in compact. On Heroes the tiles go dark and the banner takes their row, so the tab
-    /// row stays where it was; back on My stats everything is where it was.
+    /// on a wide page and two columns in compact, read by UI Automation.
     /// </summary>
     [Theory]
     [MemberData(nameof(Widths))]
-    public void Battlegrounds_banner_holds_its_text_and_its_tiles_keep_the_tabs_in_place(double width, string language) => OnPage(width, language, "Battlegrounds", (view, model, compact) =>
+    public void Battlegrounds_banner_holds_its_text_and_its_tiles(double width, string language) => OnPage(width, language, "Battlegrounds", (view, model, compact) =>
     {
         var page = view.GetVisualDescendants().OfType<Hearthpulse.UI.Main.Pages.BattlegroundsPage>().Single();
         var banner = Named<PageBanner>(page, "Banner");
@@ -290,62 +289,20 @@ public sealed class MainCompactLayoutTests
         Assert.Equal(4, tiles.Count);
         Assert.Equal(compact ? 2 : 4, tiles.Count(t => Math.Abs(t.Top - tiles[0].Top) < 1));
 
-        TabsStay(view, page, "TabMine", "TabHeroes", model.BgStatTiles[0].Label);
+        Assert.Contains(model.BgStatTiles[0].Label, PeerNames(page));
     });
 
-    /// <summary>The same for Standard: My stats and the meta tier list (QA Q3 of P2).</summary>
+    /// <summary>The same for Standard: the tiles on the banner's floor, read by UI Automation (QA Q3 of P2).</summary>
     [Theory]
     [InlineData(1280)]
     [InlineData(420)]
-    public void Standard_banner_tiles_keep_the_tabs_in_place(double width) => OnPage(width, "ru", "Standard", (view, model, _) =>
+    public void Standard_banner_holds_its_tiles(double width) => OnPage(width, "ru", "Standard", (view, model, _) =>
     {
         var page = view.GetVisualDescendants().OfType<Hearthpulse.UI.Main.Pages.ConstructedPageView>().Single();
         Assert.NotEmpty(model.CtStatTiles);
         Assert.Equal(Named<PageBanner>(page, "Banner").Bounds.Bottom - 48, Named<Border>(page, "TilesOverlap").Bounds.Top, 1);
-        TabsStay(view, page, "TabMyDecks", "TabMetaTiers", model.CtStatTiles[0].Label);
+        Assert.Contains(model.CtStatTiles[0].Label, PeerNames(page));
     });
-
-    /// <summary>
-    /// On the tab without numbers the banner takes the dark tiles' row and the tab row stays; the dark row reads nothing
-    /// to UI Automation (review m3). The window narrows there and widens back (review m1: the banner's own height is
-    /// followed, not taken once), and the tab row is where the banner and the tiles put it when the numbers come back.
-    /// </summary>
-    private static void TabsStay(MainView view, Control page, string mine, string other, string tileLabel)
-    {
-        var banner = Named<PageBanner>(page, "Banner");
-        var overlap = Named<Border>(page, "TilesOverlap");
-        var stats = Named<RadioButton>(page, mine);
-        var (tabs, before) = (Box(stats, page).Top, banner.Bounds);
-        Assert.Contains(tileLabel, PeerNames(page));
-
-        Named<RadioButton>(page, other).IsChecked = true;
-        Settle(view);
-        Assert.Equal(tabs, Box(stats, page).Top, 1);
-        Assert.Equal(overlap.Bounds.Bottom, banner.Bounds.Bottom, 1);
-        Assert.False(ContentMotion.GetLit(overlap));
-        Assert.False(overlap.IsHitTestVisible);
-        Assert.DoesNotContain(tileLabel, PeerNames(page));
-
-        stats.IsChecked = true;
-        Settle(view);
-        Assert.Equal(before, banner.Bounds);
-        Assert.True(ContentMotion.GetLit(overlap));
-        Assert.True(overlap.IsHitTestVisible);
-        Assert.Contains(tileLabel, PeerNames(page));
-
-        // Another width while the numbers are away: back on them, the tabs keep the place they had on the other tab
-        var window = (Window)TopLevel.GetTopLevel(view)!;
-        var width = window.Width;
-        Named<RadioButton>(page, other).IsChecked = true;
-        window.Width = width < 900 ? 1280 : 420;
-        Settle(view);
-        var away = Box(stats, page).Top;
-        stats.IsChecked = true;
-        Settle(view);
-        Assert.Equal(away, Box(stats, page).Top, 1);
-        window.Width = width;
-        Settle(view);
-    }
 
     /// <summary>Every name in the page's UI Automation tree.</summary>
     private static List<string> PeerNames(Control page)

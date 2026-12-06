@@ -16,7 +16,6 @@ public partial class App
     private async Task RenderDeckPageAsync(string folder)
     {
         _main.ShowPage("Constructed");
-        _main.ShowConstructedTab("Decks");
         await Task.Delay(1500);
         var deck = _mainViewModel.DeckFamiliesShown
             .OrderByDescending(f => _mainViewModel.DeckSuggestions.Any(s => s.FirstKey == f.Key || s.SecondKey == f.Key))

@@ -5,7 +5,6 @@
              xmlns:c="clr-namespace:Hearthpulse.App.Controls"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
              xmlns:s="clr-namespace:Hearthpulse.App.Main.Stats"
-             xmlns:mm="clr-namespace:Hearthpulse.App.Main.Meta"
              xmlns:dk="clr-namespace:Hearthpulse.App.Main.Decks"
              xmlns:mt="clr-namespace:Hearthpulse.App.Main.Match"
              xmlns:mg="clr-namespace:Hearthpulse.App.Main.Migration"

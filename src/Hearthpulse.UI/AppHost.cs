@@ -86,10 +86,8 @@ public sealed partial class AppHost : IDisposable
             OnSettingsChanged();
         };
         Main.CountersChanged += OnSettingsChanged;
-        // Plan 2.4: the mulligan's rank filter on the meta page; the overlay's guide follows it.
-        var mulliganData = new HearthpulseData(Api);
-        Main.LoadCardStats = mulliganData.LoadCardStatsAsync;
-        Main.LoadRankMulligan = (archetype, format, rank, cancel) => MulliganGuideSource.LoadRankSliceAsync(mulliganData, archetype, format, rank, cancel);
+        // Plan 2.4: the mulligan's rank filter in the settings; the overlay's guide follows it.
+        Main.LoadCardStats = new HearthpulseData(Api).LoadCardStatsAsync;
         Main.MulliganRankChanged += () =>
         {
             _services.MulliganGuide.Rank = Settings.MulliganRank;
@@ -138,18 +136,7 @@ public sealed partial class AppHost : IDisposable
         Session.ConstructedMetaNeeded += format => Dispatcher.UIThread.Post(() => _constructedLoader.Ensure(format));
         ShowCollection();
         ShowLibraryPages();
-        Main.ConstructedMetaRequested += format =>
-        {
-            if (format is not null)
-            {
-                _constructedLoader.Ensure(format);
-                return;
-            }
-
-            // A meta filter changed: it is saved, and every format in use loads again for it.
-            _settingsDebounce.Kick();
-            _constructedLoader.ReloadAllAsync().Forget("Constructed meta load");
-        };
+        Main.ConstructedMetaRequested += format => _constructedLoader.Ensure(format);
         Session.GameFinished += outcome => Dispatcher.UIThread.Post(() => OnGameFinished(outcome));
         History.Changed += () => Dispatcher.UIThread.Post(() =>
         {
@@ -431,11 +418,10 @@ public sealed partial class AppHost : IDisposable
     {
         // The limits on their own: a slow answer never holds the meta back.
         Usage.RefreshLimitsAsync().Forget("Usage limits");
-        // The tier tabs' lists come from another host: beside the meta, not after it, so a slow answer of either
-        // holds the other back as little as a fresh cache does. The advisor's comps and trinkets are read from them.
+        // The advisor's comps and trinkets come from another host: beside the meta, not after it, so a slow answer of
+        // either holds the other back as little as a fresh cache does.
         var site = LoadBgSiteAsync();
         site.Forget("Battlegrounds site stats load");
-        LoadBgOwnAsync().Forget("Own Battlegrounds hero statistics load");
         LoadDataHealthAsync().Forget("Data health");
         var meta = await BattlegroundsMeta.LoadCommunityAsync(Api, Http, Settings, () => BattlegroundsMeta.LoadExternalAsync(_bgSite!, site), Cards);
         if (meta is not null)
@@ -459,25 +445,12 @@ public sealed partial class AppHost : IDisposable
     }
 
     /// <summary>
-    /// The lists of the main window's Battlegrounds tier tabs, from the open service the site itself reads
-    /// (docs/bg-site-stats.md): loaded off the UI thread, with a client of its own that keeps no cookies and follows no
-    /// redirects. The advisor reads its comps and trinkets from the same lists (docs/bg-meta-sources.md).
+    /// The lists of the open service the site itself reads (docs/bg-site-stats.md), for the advisor's comps and trinkets
+    /// (docs/bg-meta-sources.md): loaded off the UI thread, with a client of its own that keeps no cookies and follows no
+    /// redirects.
     /// </summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The client is kept by the site client in a field of the host and lives as long as the app.")]
-    public async Task<BgSiteStats?> LoadBgSiteAsync()
-    {
-        var site = _bgSite ??= new BgSiteClient(BgSiteClient.CreateHttp());
-        Main.BgSiteSlices ??= new BgSiteSliceLoader((duos, mmr) => site.LoadHeroesAsync(duos, mmr), mmr => site.LoadTrinketsAsync(mmr));
-        var stats = await site.LoadAsync();
-        Main.SetBgSiteStats(stats);
-        return stats;
-    }
-
-    /// <summary>
-    /// Hearthpulse's own hero statistics for the Heroes tab (docs/analytics-api.md): read from the stats pool when one
-    /// is set up, beside the meta and on the same refresh. Without a pool nothing is asked and the block stays hidden.
-    /// </summary>
-    private async Task LoadBgOwnAsync() => Main.SetBgOwn(await OwnBgHeroes.LoadAsync(Http, Settings));
+    private Task<BgSiteStats?> LoadBgSiteAsync() => (_bgSite ??= new BgSiteClient(BgSiteClient.CreateHttp())).LoadAsync();
 
     public Task ImportLogsAsync(bool force) => Main.ImportLogsAsync(InstallDirectory, force);
 

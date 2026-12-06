@@ -70,9 +70,6 @@ public sealed partial class MainViewModel
     /// <summary>The player pressed "Check now": the host reads the summary again and calls <see cref="SetDataHealth"/>.</summary>
     public event Action? DataHealthCheckRequested;
 
-    /// <summary>The Constructed meta page (tier list, top decks, matchups).</summary>
-    public string MetaDataDelay => DataHealthText.Delay(_dataHealth, DataSection.ConstructedMeta, DataSection.ConstructedMatchups);
-
     /// <summary>The Arena page.</summary>
     public string ArenaDataDelay => DataDelay(DataSection.Arena);
 
@@ -91,17 +88,11 @@ public sealed partial class MainViewModel
             return;
         }
 
-        var bgBefore = BgDelays();
         _dataHealth = report;
         _dataHealthLoaded = true;
         DataHealthChecking = false;
         RaiseDataHealth();
         RebuildCard();
-        if (!bgBefore.SequenceEqual(BgDelays(), StringComparer.Ordinal))
-        {
-            // The Battlegrounds tabs carry the line inside their source text, built with the rows.
-            RebuildBgTabs();
-        }
     }
 
     /// <summary>The delay line of one section; empty while it is fresh, waiting for its origin, or unknown.</summary>
@@ -116,8 +107,6 @@ public sealed partial class MainViewModel
     {
         DataHealthRows = BuildDataHealthRows();
         Raise(nameof(DataHealthNote));
-        Raise(nameof(MetaDataDelay));
-        Raise(nameof(ConstructedMetaStatus));
         Raise(nameof(ArenaDataDelay));
         Raise(nameof(ArenaDataDate));
         Raise(nameof(BrawlDataDelay));
@@ -133,7 +122,4 @@ public sealed partial class MainViewModel
             DataHealthText.State(s.State),
             s.Delayed))
         .ToList();
-
-    private string[] BgDelays() =>
-        [DataDelay(DataSection.BgHeroes), DataDelay(DataSection.BgMinions), DataDelay(DataSection.BgTrinkets), DataDelay(DataSection.BgComps)];
 }

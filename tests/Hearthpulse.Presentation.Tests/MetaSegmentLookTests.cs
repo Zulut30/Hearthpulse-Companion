@@ -3,13 +3,12 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
-using Hearthpulse.App.Main.Meta;
 
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The meta filters' segment (MetaSegment: one plate and a label) is drawn as the theme's Segment (a Grid and three
-/// Borders) is: the same size, and the same pixels for a plain and for a chosen segment, antialiased edges aside.
+/// The Collection page's filter segment (MetaSegment: one plate and a label) is drawn as the theme's Segment (a Grid
+/// and three Borders) is: the same size, and the same pixels for a plain and for a chosen segment, antialiased edges aside.
 /// </summary>
 public sealed class MetaSegmentLookTests
 {
@@ -22,7 +21,7 @@ public sealed class MetaSegmentLookTests
     [InlineData(false, "Легенда", "pressed")]
     public void The_light_segment_looks_as_the_themes_segment(bool chosen, string label, string pointer) => WpfThread.RunThemed(() =>
     {
-        var light = (Style)new ConstructedMetaView().FindResource("MetaSegment");
+        var light = (Style)new ResourceDictionary { Source = new Uri("/Hearthpulse;component/Main/Meta/MetaResources.xaml", UriKind.Relative) }["MetaSegment"];
         var theme = (Style)Application.Current.FindResource("Segment");
 
         var (expected, size) = Shot(theme, chosen, label, pointer);

@@ -6,8 +6,8 @@ namespace Hearthpulse.UI.Controls;
 /// <summary>
 /// A row of tabs with actions: the first child (the tabs) on the left, every other child (buttons, a filter) on the
 /// right, at least <see cref="Gap"/> apart. When the view is too narrow for both, the right ones move to a line of their
-/// own under the tabs, still on the right, <see cref="LineGap"/> below. The twin of the WPF TabRowPanel; History's
-/// library head uses it, so Export and Import stand at the right of the tabs in both UIs (bug hunt d2).
+/// own under the tabs, still on the right, <see cref="LineGap"/> below. History's library head uses it, so Export
+/// and Import stand at the right of the tabs (bug hunt d2).
 /// </summary>
 public sealed class TabRowPanel : Panel
 {

@@ -15,9 +15,8 @@ namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
 /// The page banners in the real WPF main window (TASK-2026-12-05-main-window-banner): every page's banner follows the
-/// window's page hero and its brightness through the content grid (review m2 of P2), and on Battlegrounds the banner
-/// takes the dark tiles' row on Heroes without moving the tab row, whatever the window's width did meanwhile, while the
-/// dark row reads nothing to UI Automation (AC5; QA Q3, review m1 and m3 of P2).
+/// window's page hero and its brightness through the content grid (review m2 of P2), and on Battlegrounds the headline
+/// tiles rise onto the banner's floor at every width and read to UI Automation (AC5).
 /// </summary>
 public sealed class PageBannerWindowTests
 {
@@ -51,7 +50,7 @@ public sealed class PageBannerWindowTests
     });
 
     [Fact]
-    public void Battlegrounds_banner_takes_the_dark_tiles_row_and_the_tabs_stay() => WpfThread.RunFresh(() =>
+    public void Battlegrounds_tiles_rise_onto_the_banner_floor() => WpfThread.RunFresh(() =>
     {
         var history = HistoryStore.InMemory();
         int[] places = [1, 3, 4, 2, 6, 8, 1, 5];
@@ -74,34 +73,17 @@ public sealed class PageBannerWindowTests
             window.ShowPage("Battlegrounds");
             Idle();
             var page = window.PageBattlegrounds;
-            var (banner, overlap, mine) = (page.Banner, page.TilesOverlap, page.TabMine);
+            var (banner, overlap) = (page.Banner, page.TilesOverlap);
             Assert.NotEmpty(model.BgStatTiles);
             var label = model.BgStatTiles[0].Label;
-            var (tabs, height) = (Top(mine, page), banner.ActualHeight);
-            Assert.Equal(Top(banner, page) + height - 48, Top(overlap, page), 1);
-            Assert.Contains(label, PeerNames(overlap));
+            Assert.Equal(Top(banner, page) + banner.ActualHeight - 48, Top(overlap, page), 1);
+            Assert.True(overlap.IsHitTestVisible);
+            Assert.Contains(label, PeerNames(page));
 
-            page.TabHeroes.IsChecked = true;
-            Idle();
-            Assert.Equal(tabs, Top(mine, page), 1);
-            Assert.Equal(Top(overlap, page) + overlap.ActualHeight, Top(banner, page) + banner.ActualHeight, 1);
-            Assert.False(overlap.IsHitTestVisible);
-            Assert.DoesNotContain(label, PeerNames(overlap));
-
-            mine.IsChecked = true;
-            Idle();
-            Assert.Equal((tabs, height), (Top(mine, page), banner.ActualHeight));
-            Assert.Contains(label, PeerNames(overlap));
-
-            // Another width while the numbers are away (the minimum window): back on them, the tabs keep the place they
-            // had on Heroes
-            page.TabHeroes.IsChecked = true;
+            // The minimum window: the tiles still rise onto the banner's floor.
             window.Width = 1040;
             Idle();
-            var away = Top(mine, page);
-            mine.IsChecked = true;
-            Idle();
-            Assert.Equal(away, Top(mine, page), 1);
+            Assert.Equal(Top(banner, page) + banner.ActualHeight - 48, Top(overlap, page), 1);
         }
         finally
         {

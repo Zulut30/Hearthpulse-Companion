@@ -160,10 +160,6 @@ public sealed class UiBehaviorsHeadlessTests
     {
         static string Read(string path) => File.ReadAllText(Path.Combine(RepoFiles.Root, path.Replace('/', Path.DirectorySeparatorChar)));
 
-        var avaloniaMeta = Read("src/Hearthpulse.UI/Main/Meta/ConstructedMetaView.axaml");
-        Assert.Contains("b:PopupFocus.ReturnFocus=\"True\"", avaloniaMeta, StringComparison.Ordinal);
-        Assert.DoesNotContain("OnDeckBuildOpened", avaloniaMeta, StringComparison.Ordinal);
-        Assert.Contains("PopupFocus _deckBuildFocus", Read("src/Hearthpulse.App/Main/Meta/ConstructedMetaView.Collection.cs"), StringComparison.Ordinal);
         foreach (var ui in new[] { "Hearthpulse.App", "Hearthpulse.UI" })
         {
             Assert.Contains("RovingFocus.Move(", Read($"src/{ui}/Controls/CardLink.cs"), StringComparison.Ordinal);

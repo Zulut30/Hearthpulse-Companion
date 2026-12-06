@@ -6,14 +6,13 @@
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
              xmlns:core="using:Hearthpulse.Core"
              xmlns:s="using:Hearthpulse.UI.Main.Stats"
-             xmlns:mm="using:Hearthpulse.UI.Main.Meta"
              xmlns:dk="using:Hearthpulse.UI.Main.Decks"
              xmlns:mt="using:Hearthpulse.UI.Main.Match"
              xmlns:mg="using:Hearthpulse.UI.Main.Migration"
              xmlns:cs="using:Hearthpulse.Core.Stats"
              x:Class="Hearthpulse.UI.Main.Pages.BattlegroundsPage"
              x:DataType="m:MainViewModel">
-    <!-- Battlegrounds: community tiers (heroes, comps, trinkets, cards) and the player's own stats, with the bracket picker. Same tree as the WPF BattlegroundsPage.xaml. -->
+    <!-- Battlegrounds: the player's own stats (the community tier lists are on the site). Same tree as the WPF BattlegroundsPage.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -25,22 +24,14 @@
     </UserControl.Resources>
     <UserControl.Styles>
         <StyleInclude Source="avares://Hearthpulse.UI/Main/Stats/StatsStyles.axaml" />
-        <Style Selector="Border.headFilter.away">
-            <Setter Property="Opacity" Value="0" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="IsEnabled" Value="False" />
-        </Style>
     </UserControl.Styles>
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <!-- The banner, then the headline tiles of My stats rising onto its floor. On the other tabs the tiles fade out
-                 but keep their room and the banner spans their row (BannerTiles), so the tab row stays where it is. -->
+            <!-- The banner, then the headline tiles of My stats rising onto its floor -->
             <Grid Name="BannerHead" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
                 <c:PageBanner Name="Banner" Title="{i:Loc Main.Mode.Battlegrounds}" Subtitle="{i:Loc Banner.Battlegrounds.Subtitle}">
-                    <!-- Solo / Duos: on My stats, and on Heroes when the service has a Duos list. Where it does not apply it is
-                         out of sight and out of reach but keeps its room, so the narrow banner keeps its height. -->
                     <c:PageBanner.Actions>
-                        <Border Classes="segmentBar banner headFilter" Classes.away="{Binding !ShowBgMode}" ToolTip.Tip="{i:Loc Main.Bg.ModeTip}">
+                        <Border Classes="segmentBar banner" ToolTip.Tip="{i:Loc Main.Bg.ModeTip}">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Classes="segment" Content="{i:Loc Main.Bg.Solo}" GroupName="BgMode" IsChecked="True" Command="{Binding SetBgMode}" CommandParameter="Battlegrounds" />
                                 <RadioButton Classes="segment" Content="{i:Loc Main.Mode.Duos}" GroupName="BgMode" Command="{Binding SetBgMode}" CommandParameter="Duos" />
@@ -49,124 +40,24 @@
                     </c:PageBanner.Actions>
                 </c:PageBanner>
                 <!-- Highest MMR, average placement, games, time played -->
-                <c:KpiRow Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap" i:ContentMotion.Lit="{Binding #TabMine.IsChecked}">
+                <Border Name="TilesOverlap" Grid.Row="1" Classes="bannerOverlap">
                     <ItemsControl Name="BgStatTiles" ItemsSource="{Binding BgStatTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,-12" />
-                </c:KpiRow>
+                </Border>
             </Grid>
 
-            <!-- One tab row: My stats first (as Standard and Wild), then the community tier lists; after the tabs the period
-                 (My stats) or the MMR slice (Heroes and Trinkets, whose lists have more than one); the window switches them -->
-            <WrapPanel Margin="0,0,0,14">
-                <Border Classes="segmentBar" Margin="0,0,12,8">
-                    <WrapPanel>
-                        <RadioButton Name="TabMine" Classes="segment" Content="{i:Loc Stats.Title}" GroupName="BgTab" IsChecked="True"
-                                     ToolTip.Tip="{i:Loc Main.Bg.MyHeroesTip}" />
-                        <RadioButton Name="TabHeroes" Classes="segment" Content="{i:Loc Main.Bg.Heroes}" GroupName="BgTab"
-                                     ToolTip.Tip="{i:Loc Main.Bg.HeroesTip}" />
-                        <RadioButton Name="TabComps" Classes="segment" Content="{Binding CompTabLabel}" GroupName="BgTab"
-                                     ToolTip.Tip="{Binding CompCaption}" />
-                        <RadioButton Name="TabTrinkets" Classes="segment" Content="{i:Loc Main.Bg.Trinkets}" GroupName="BgTab"
-                                     ToolTip.Tip="{i:Loc Main.Bg.TrinketsTip}" />
-                        <RadioButton Name="TabCards" Classes="segment" Content="{i:Loc Main.Bg.Cards}" GroupName="BgTab"
-                                     ToolTip.Tip="{i:Loc Main.Bg.CardsCaption}" />
-                    </WrapPanel>
-                </Border>
-                <Border Name="BgPeriodBar" Classes="segmentBar statsBar" Margin="0,0,0,8" ToolTip.Tip="{i:Loc Stats.Period.Tip}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.All}" GroupName="BgPeriod" IsChecked="True" Command="{Binding SetBgPeriod}" CommandParameter="All" />
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Week}" GroupName="BgPeriod" Command="{Binding SetBgPeriod}" CommandParameter="Week" />
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Month}" GroupName="BgPeriod" Command="{Binding SetBgPeriod}" CommandParameter="Month" />
-                        <RadioButton Classes="segment" Content="{i:Loc Stats.Period.ThisMonth}" GroupName="BgPeriod" Command="{Binding SetBgPeriod}" CommandParameter="Season"
-                                     ToolTip.Tip="{i:Loc Stats.Period.ThisMonthBgTip}" />
-                    </StackPanel>
-                </Border>
-                <!-- The MMR slices of the open tab's list (heroes: top 50/20/5/1%, in Duos 50/20%; trinkets: the same four);
-                     hidden when there is no choice -->
-                <Panel IsVisible="{Binding HasBracketChoice}">
-                    <Border Name="BracketPicker" Classes="segmentBar" Margin="0,0,0,8"
-                            ToolTip.Tip="{i:Loc Main.Bg.BracketTip}">
-                        <ItemsControl ItemsSource="{Binding BracketOptions}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <StackPanel Orientation="Horizontal" />
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="m:BracketOption">
-                                    <RadioButton Classes="segment" Content="{Binding Label}" GroupName="Bracket" IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                                 Command="{Binding Select}" CommandParameter="{Binding Value}" />
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Border>
-                </Panel>
-            </WrapPanel>
-
-            <!-- The own hero statistics of Hearthpulse (metric bg.hero.offer_pick_placement, docs/analytics-api.md): on the
-                 Heroes tab above the external tier list, with its own sample and date; a value the pool keeps back reads
-                 "not enough data". Hidden without a stats pool and in Duos. Same tree as the WPF page; the compact layout
-                 keeps the hero and the place, the title and a long name wrap. -->
-            <Border Name="BgOwnCard" Classes="card" Margin="0,0,0,24" IsVisible="{Binding ShowBgOwn}" i:Motion.RevealOnShow="True">
-                <StackPanel>
-                    <c:Ornament Name="BgOwnTitle" Classes="wide" Text="{i:Loc Main.BgOwn.Title}" Icon="&#xF0128;" Size="13" HorizontalAlignment="Left" Margin="0,0,0,12" />
-                    <!-- Compact: the ornament draws one line and would cut the title, so it is plain text on as many lines as it needs -->
-                    <TextBlock Name="BgOwnTitleCompact" Classes="tableHead narrow" Text="{i:Loc Main.BgOwn.Title}" TextWrapping="Wrap" Margin="0,0,0,12" />
-                    <StackPanel IsVisible="{Binding BgOwn.HasRows}">
-                        <TextBlock Name="BgOwnSummary" Text="{Binding BgOwn.Summary}" Classes="caption" TextWrapping="Wrap" Margin="0,0,0,12" />
-                        <Grid Margin="0,0,0,4" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
-                            <TextBlock Text="{i:Loc Main.Table.Hero}" Classes="tableHead" />
-                            <TextBlock Grid.Column="1" Width="88" TextAlignment="Right" Text="{i:Loc Main.BgOwn.Offered}" Classes="tableHead wide" ToolTip.Tip="{i:Loc Main.BgOwn.OfferedTip}" />
-                            <TextBlock Grid.Column="2" Width="112" TextAlignment="Right" Text="{i:Loc Main.BgOwn.Picked}" Classes="tableHead wide" ToolTip.Tip="{i:Loc Main.BgOwn.PickedTip}" />
-                            <TextBlock Grid.Column="3" Width="124" TextAlignment="Right" Text="{i:Loc Main.Table.PickRate}" Classes="tableHead wide" ToolTip.Tip="{i:Loc Main.BgOwn.PickRateTip}" />
-                            <TextBlock Grid.Column="4" Width="140" TextAlignment="Right" Text="{i:Loc Main.Table.AvgPlacement}" Classes="tableHead" ToolTip.Tip="{i:Loc Main.BgOwn.PlaceTip}" />
-                            <TextBlock Grid.Column="5" Width="124" TextAlignment="Right" Text="{i:Loc Main.Table.Top4}" Classes="tableHead wide" ToolTip.Tip="{i:Loc Main.BgOwn.Top4Tip}" />
-                        </Grid>
-                        <ItemsControl Name="BgOwnList" ItemsSource="{Binding BgOwnRows}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate x:DataType="m:BgOwnRow">
-                                    <Border Classes="row" Padding="10,8" Margin="-10,0,-10,2">
-                                        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto">
-                                            <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"
-                                                       TextWrapping="Wrap" Margin="0,0,12,0" />
-                                            <TextBlock Grid.Column="1" Width="88" TextAlignment="Right" Text="{Binding Offered}" Classes="wide" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
-                                            <TextBlock Grid.Column="2" Width="112" TextAlignment="Right" Text="{Binding Picked}" Classes="wide" FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="3" Width="124" VerticalAlignment="Center" Classes="wide">
-                                                <TextBlock TextAlignment="Right" Text="{Binding PickRate}" FontSize="{StaticResource FontSizeLabel}" />
-                                                <TextBlock TextAlignment="Right" Text="{Binding PickRange}" Classes="caption" FontSize="{StaticResource FontSizeSmall}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="4" Width="140" VerticalAlignment="Center">
-                                                <TextBlock TextAlignment="Right" Text="{Binding Place}" FontSize="{StaticResource FontSizeLabel}" />
-                                                <TextBlock TextAlignment="Right" Text="{Binding PlaceDetail}" Classes="caption" FontSize="{StaticResource FontSizeSmall}" />
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="5" Width="124" VerticalAlignment="Center" Classes="wide">
-                                                <TextBlock TextAlignment="Right" Text="{Binding Top4}" FontSize="{StaticResource FontSizeLabel}" />
-                                                <TextBlock TextAlignment="Right" Text="{Binding Top4Range}" Classes="caption" FontSize="{StaticResource FontSizeSmall}" />
-                                            </StackPanel>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock Name="BgOwnNote" Text="{Binding BgOwn.Note}" Classes="caption" TextWrapping="Wrap" Margin="0,12,0,0" />
-                    </StackPanel>
-                    <!-- Without rows the block is its title and one caption line, not a full empty state: it must not
-                         push the tier list down while the pool has nothing to publish -->
-                    <ContentControl Name="BgOwnEmpty" Content="{Binding BgOwn.EmptyText}" Focusable="False"
-                                    IsVisible="{Binding !BgOwn.HasRows}">
-                        <ContentControl.ContentTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{Binding}" Classes="caption" TextWrapping="Wrap" />
-                            </DataTemplate>
-                        </ContentControl.ContentTemplate>
-                    </ContentControl>
+            <!-- The period of My stats, on the right of its own row -->
+            <Border Name="BgPeriodBar" Classes="segmentBar statsBar" HorizontalAlignment="Right" Margin="0,0,0,14" ToolTip.Tip="{i:Loc Stats.Period.Tip}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.All}" GroupName="BgPeriod" IsChecked="True" Command="{Binding SetBgPeriod}" CommandParameter="All" />
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Week}" GroupName="BgPeriod" Command="{Binding SetBgPeriod}" CommandParameter="Week" />
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.Month}" GroupName="BgPeriod" Command="{Binding SetBgPeriod}" CommandParameter="Month" />
+                    <RadioButton Classes="segment" Content="{i:Loc Stats.Period.ThisMonth}" GroupName="BgPeriod" Command="{Binding SetBgPeriod}" CommandParameter="Season"
+                                 ToolTip.Tip="{i:Loc Stats.Period.ThisMonthBgTip}" />
                 </StackPanel>
             </Border>
 
             <!-- My stats (Main/Stats): header numbers, MMR over time, hero performance -->
-            <s:BattlegroundsStatsView Name="BgStats" i:Motion.RevealOnShow="True" />
-
-            <!-- Tier lists (Main/Meta): heroes and trinkets by tier, comps, cards -->
-            <mm:BattlegroundsTiersView Name="BgTiers" IsVisible="False" i:Motion.RevealOnShow="True" />
+            <s:BattlegroundsStatsView Name="BgStats" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

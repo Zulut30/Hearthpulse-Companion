@@ -360,8 +360,6 @@ internal sealed class DesktopApp : HearthpulseApp
             main.Width = place.Width;
             main.Height = place.Height;
             main.View.ShowPage(place.Page);
-            main.View.BattlegroundsTab = place.BattlegroundsTab;
-            main.View.ConstructedTab = place.ConstructedTab;
         }
 
         return main;
@@ -414,11 +412,11 @@ internal sealed class DesktopApp : HearthpulseApp
     private static MainPlace PlaceOf(MainWindow main)
     {
         var (position, size, maximized) = main.RestoreBounds.Current;
-        return new(main.View.CurrentPage, main.View.BattlegroundsTab, main.View.ConstructedTab, position, size.Width, size.Height, maximized);
+        return new(main.View.CurrentPage, position, size.Width, size.Height, maximized);
     }
 
-    /// <summary>Where a dashboard is: rebuilt (back from the tray) on the same page, tabs and normal bounds.</summary>
-    private sealed record MainPlace(string Page, string BattlegroundsTab, string ConstructedTab, Avalonia.PixelPoint Position, double Width, double Height, bool Maximized);
+    /// <summary>Where a dashboard is: rebuilt (back from the tray) on the same page and normal bounds.</summary>
+    private sealed record MainPlace(string Page, Avalonia.PixelPoint Position, double Width, double Height, bool Maximized);
 
     private void ToggleSuppressed()
     {

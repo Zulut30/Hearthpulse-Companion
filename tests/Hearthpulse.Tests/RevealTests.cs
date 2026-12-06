@@ -96,8 +96,7 @@ public sealed class RevealTests
     });
 
     /// <summary>
-    /// The real view: the Settings tabs, the Battlegrounds tabs (My stats and the tier lists stacked) and the Standard
-    /// tabs clicked through fast settle on the tab the view reads back, whole.
+    /// The real view: the Settings tabs clicked through fast settle on the tab the view reads back, whole.
     /// </summary>
     [Fact]
     public void The_view_tabs_settle_on_one_whole_view_after_fast_clicks() => Run(() =>
@@ -125,36 +124,6 @@ public sealed class RevealTests
             Settle();
             AssertOnly(settings, view.SettingsData);
             Assert.Equal("Data", model.Settings.SettingsTab);
-
-            view.ShowPage("Battlegrounds");
-            PageRowsPanelAvaloniaTests.Settle(window);
-            var page = view.PageBattlegrounds;
-            foreach (var tab in new[] { "Heroes", "Comps", "Mine", "Trinkets", "Cards", "Mine", "Heroes" })
-            {
-                view.BattlegroundsTab = tab;
-                Wait(TimeSpan.FromMilliseconds(30));
-            }
-
-            view.BattlegroundsTab = "Mine";
-            Settle();
-            AssertOnly([page.BgStats, page.BgTiers], page.BgStats);
-            view.BattlegroundsTab = "Comps";
-            Settle();
-            AssertOnly([page.BgStats, page.BgTiers], page.BgTiers);
-
-            view.ShowPage(ConstructedPage.Standard);
-            PageRowsPanelAvaloniaTests.Settle(window);
-            var constructed = view.PageConstructed;
-            foreach (var tab in new[] { "Tiers", "Decks", "Top", "Matchups", "Decks" })
-            {
-                view.ShowConstructedTab(tab);
-                Wait(TimeSpan.FromMilliseconds(30));
-            }
-
-            Settle();
-            Assert.Equal("Decks", view.ConstructedTab);
-            Assert.All(new Control[] { constructed.DeckColumns, constructed.CtStats }, AssertWhole);
-            Assert.False(constructed.CtMeta.IsVisible);
         }
         finally
         {

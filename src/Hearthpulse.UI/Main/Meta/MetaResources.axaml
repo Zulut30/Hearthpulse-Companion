@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:c="using:Hearthpulse.UI.Controls"
                     xmlns:i="using:Hearthpulse.UI.Infrastructure">
-    <!-- Shared by the tier-list views (Main/Meta): Constructed meta, matchups, Battlegrounds tiers. Theme tokens only;
+    <!-- Shared by the Collection and Achievements pages: converters, row panels and choice bars. Theme tokens only;
          the WPF twins are in Main/Meta/MetaResources.xaml. -->
     <i:Truthy x:Key="Truthy" />
     <i:KeyBrush x:Key="KeyBrush" />
@@ -14,9 +14,6 @@
         <c:PageRowsPanel />
     </ItemsPanelTemplate>
 
-    <ItemsPanelTemplate x:Key="ChoiceRow">
-        <StackPanel Orientation="Horizontal" />
-    </ItemsPanelTemplate>
     <ItemsPanelTemplate x:Key="ChoiceWrap">
         <WrapPanel Orientation="Horizontal" />
     </ItemsPanelTemplate>

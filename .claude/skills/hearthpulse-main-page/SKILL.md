@@ -1,6 +1,6 @@
 ---
 name: hearthpulse-main-page
-description: Use when adding or changing a page, tab, section or settings card in the Hearthpulse main window - WPF MainWindow.xaml(.cs) and Avalonia MainView.axaml(.cs) - including sidebar navigation (NavItem/ShowPage), MainViewModel.Feature.cs partials, My Stats views in Main/Stats, the account card, Constructed meta tabs, WPF/Avalonia parity, compact mode, and the page's render scene. Triggers - "новая страница/вкладка", "add a tab", "settings section", "My Stats", "History page", "Arena page", "main window".
+description: Use when adding or changing a page, tab, section or settings card in the Hearthpulse main window - WPF MainWindow.xaml(.cs) and Avalonia MainView.axaml(.cs) - including sidebar navigation (NavItem/ShowPage), MainViewModel.Feature.cs partials, My Stats views in Main/Stats, the account card, WPF/Avalonia parity, compact mode, and the page's render scene. Triggers - "новая страница/вкладка", "add a tab", "settings section", "My Stats", "History page", "Arena page", "main window".
 ---
 
 # Adding or changing a main-window page or tab
@@ -22,13 +22,13 @@ Look and tokens: [hearthpulse-design](../hearthpulse-design/SKILL.md). PNG proof
 | Sidebar + pages | `MainWindow.xaml` (Window 1260x840, min 1040x660) | `MainView.axaml` (UserControl; window in `src/Hearthpulse.Desktop/MainWindow.axaml`) |
 | Page and tab controls | `Pages/{Overview,Battlegrounds,History}Page`, `Pages/ConstructedPageView`, `SettingsTabs/<Tab>Settings` | same names, `.axaml` |
 | Shared keys of pages | `MainPages.xaml` (merges `MainLook.xaml`) | `MainPages.axaml` |
-| Navigation code | `MainWindow.xaml.cs`: `ShowPage`, `CurrentPage`, `OnNavigate`, `PageToShow`, `PlacePill`, `Reveal`; `MainWindow.Pages.cs`: pages built on first use, `ShowConstructedTab`, tab handlers `OnBgTab`/`OnCtTab`; `MainWindow.Settings.cs`: Settings tabs and switches | `MainView.axaml.cs`: `ShowPage`, `UpdatePages`, `PageToShow`, `ApplyWidth` (compact); `MainView.Tabs.cs`: `UpdateTabs`; `MainView.Settings.cs`: Settings tabs, `ApplyChoice`; `MainView.PanelsMenu.cs` |
-| Platform VM partials | Small `MainViewModel*.cs` adapters; `.Constructed` is the WPF clipboard copy of a deck code, `.Theme` is WPF-only | Small `MainViewModel*.cs` adapters for framework/established platform differences |
+| Navigation code | `MainWindow.xaml.cs`: `ShowPage`, `CurrentPage`, `OnNavigate`, `PageToShow`, `PlacePill`, `Reveal`; `MainWindow.Pages.cs`: pages built on first use; `MainWindow.Settings.cs`: Settings tabs and switches | `MainView.axaml.cs`: `ShowPage`, `UpdatePages`, `PageToShow`, `ApplyWidth` (compact); `MainView.Settings.cs`: Settings tabs, `ApplyChoice`; `MainView.PanelsMenu.cs` |
+| Platform VM partials | Small `MainViewModel*.cs` adapters; `.Theme` is WPF-only | Small `MainViewModel*.cs` adapters for framework/established platform differences |
 | My Stats views | `Stats/BattlegroundsStatsView`, `ConstructedStatsView`, `ArenaStatsView`, `StatsResources.xaml` | same names, `.axaml` |
 | Composition | `src/Hearthpulse.App/App.xaml.cs` (+ a partial per concern: `App.CardPool.cs`, `App.MainWindow.cs`, `App.Shell.cs`...) | `src/Hearthpulse.UI/AppHost.cs` (+ `AppHost.Arena.cs`, `AppHost.Brawl.cs`) |
 | Logic | `src/Hearthpulse.Core` (e.g. `Stats/BattlegroundsStats.cs`, `ConstructedStats.cs`, `ArenaStats.cs`) | same |
 
-Element names match between the UIs (`NavArena`/`PageArena`, `TabHeroes`...): WPF `x:Name`, Avalonia `Name`.
+Element names match between the UIs (`NavArena`/`PageArena`, `BgStats`...): WPF `x:Name`, Avalonia `Name`.
 
 **Page and tab controls (since Nov 2026).** Overview, Battlegrounds, Constructed, History, Collection, Achievements,
 Recap and every settings tab are `UserControl`s with the same tree in both UIs (WPF also wraps the Settings tabs in
@@ -41,7 +41,7 @@ builds only the page it shows.
   control merge it: a control is built before it joins the window, so a `StaticResource` from the window's
   resources is not found there.
 - Names inside a control are in its own namescope. Window code reaches them through the control
-  (`PageBattlegrounds.TabHeroes`, `SettingsOverlay.OverlaySetting`): WPF `x:Name` fields are internal. Test helpers
+  (`PageBattlegrounds.BgStats`, `SettingsOverlay.OverlaySetting`): WPF `x:Name` fields are internal. Test helpers
   and tools search the logical tree instead: WPF `LogicalTreeHelper.FindLogicalNode`, Avalonia logical descendants.
 - Buttons in a control raise events the window handles (`HistoryRequested`, `TabChanged`, `ReimportClicked`). The
   event carries only the args: forwarding a foreign `sender` trips MA0091.
@@ -80,9 +80,7 @@ Navigation is hand-written lists, not data binding - a new page must be added to
    `<c:PageBanner.Actions>` on `BannerSegmentBar` / `Border.segmentBar.banner`. No title `TextBlock`, glyph or gold
    rule of the page's own (`PageBannerPagesTests`). A page with headline numbers puts them under the banner: a `Grid`
    of two `Auto` rows, the banner in row 0, `Border Style="{StaticResource BannerOverlap}"` (`Classes="bannerOverlap"`)
-   in row 1 around the tiles' `ItemsControl` (`Margin="0,0,-12,-12"`), the grid's `Margin="0,0,0,24"`; on tabs
-   without the numbers bind `i:ContentMotion.Lit` to the stats tab and call `BannerTiles.Span` from the tab handler
-   (Battlegrounds, Constructed), so the tab row does not move. Then `Border Style="{StaticResource Card}"` sections with
+   in row 1 around the tiles' `ItemsControl` (`Margin="0,0,-12,-12"`), the grid's `Margin="0,0,0,24"`. Then `Border Style="{StaticResource Card}"` sections with
    `c:Ornament` headings, `Margin="0,0,0,24"` between cards. `Main/MainLook.xaml(.axaml)` also has `TileCard`/`tile`
    and the `EmptyState`/`emptyState` glyph + line. (History is the exception: a `Grid` with a virtualizing list.) A long list of equal-height rows inside such a page takes `ItemsPanel="{StaticResource PageRows}"`
    (`Controls/PageRowsPanel`: builds only the rows near the page's viewport; a plain or virtualizing StackPanel there
@@ -118,33 +116,34 @@ swallowed in a fire-and-forget task. Computation itself belongs in Core so it ca
 
 `NavStandard` and `NavWild` open one page, `PageConstructed` (or `PageDeck` while a deck is open), for one format: the
 window calls `MainViewModel.ShowConstructedFormat("FT_STANDARD"|"FT_WILD")` and My stats, Your decks, merge
-suggestions, matchups and (WPF) the tier list follow it; there is no format picker on the page. Standard also lists
+suggestions and matchups follow it; there is no format picker on the page. Standard also lists
 Twist/Classic decks (no page of their own); My stats count the page's format only. A deck opens on its format's page
 (the window follows `ConstructedFormat`). Page names and the old `"Constructed"` -> Standard migration:
 `Core/Stats/ConstructedPage.cs`.
 
-Community stats are kept per format, never one shared slice: the VM asks for the page's format
+The page shows the player's own decks and stats only (owner's decision, 2026-12-06: the community tier lists, top
+decks and matchups are on hearthpulse.net; the Battlegrounds page likewise shows My stats alone). Both pages have no
+tab row: the period bar stands on the right under the banner's tiles. Community stats still reach the main window
+where they explain the player's own games: a deck's archetype line, the deck page's comparison, the card page and
+My stats' notes. They are kept per format, never one shared slice: the VM asks for the page's format
 (`ConstructedMetaRequested`), the game session for the game's (`GameSession.ConstructedMetaNeeded`), and the host
 (`ConstructedMetaLoader`, created in `App.xaml.cs` / `AppHost.cs`) downloads each once and hands it to both. Navigation
 never writes `Settings.MetaFormat` (it only names the format loaded at start).
 
 ## Recipe: a tab inside a page
 
-- Tabs are `RadioButton`s with a shared `GroupName`: WPF `Style="{StaticResource Tab}"` + a handler
-  (`OnBgTab`, `OnCtTab`) that toggles the cards; Avalonia `Classes="segment"` + `UpdateTabs()`.
+- Tabs are `RadioButton`s with a shared `GroupName`: WPF `Style="{StaticResource Tab}"`, Avalonia
+  `Classes="segment"`, and window code that shows the chosen view (the Settings tabs: `MainWindow.Settings.cs`,
+  `MainView.Settings.cs`).
 - Motion: never set a tab view's `Opacity` or render transform yourself. Views in one cell cross-fade through a
-  `PageSwitch` (`BattlegroundsTiersView`); views stacked in a panel, and any section a toggle shows in place, take
+  `PageSwitch`; views stacked in a panel, and any section a toggle shows in place, take
   `i:Motion.RevealOnShow="True"` (or `Motion.Reveal` from code), in both UIs. Its turn per view keeps fast clicks from
   leaving a view hidden or half-faded; tests: `RevealTests` in both suites.
-- Existing: Battlegrounds `TabHeroes`/`TabComps`/`TabTrinkets`/`TabCards`/`TabMine` (both UIs);
-  Constructed `TabMyDecks` "My stats" / `TabMetaTiers` "Meta tier list" / `TabMetaDecks` "Top decks" /
-  `TabMetaMatchups` "Matchups" (both UIs, `ShowConstructedTab("Decks"|"Tiers"|"Top"|"Matchups")`).
-- Tier-list views live in `Main/Meta/` of each UI (`ConstructedMetaView`: filters, tiers S-D or one sortable table,
-  archetype card, top decks, matchup heat map; `BattlegroundsTiersView`: heroes/trinkets by tier, comps, cards - each
-  tab a card built on its first opening, one flat list on `PageRows`) with `MetaResources`/`MetaStyles`; the shared VM
-  is `Presentation/Main/MainViewModel.Meta.cs` (Constructed), `.BgSite.cs` (the Battlegrounds tabs on the site's
-  lists, `docs/bg-site-stats.md` section 6) and `.BgTiers.cs` (hero sort). Constructed tiers follow hearthpulse.net (`Core/Constructed/MetaTiers.cs`: S from
-  53 %, A 51, B 49, C 47, D below); the matrix is `ConstructedMeta.Matchups` (`v1/hsguru/matchups`).
+- Existing: the Settings tabs, the deck page's and the match page's tabs, the Collection page's tabs. Battlegrounds,
+  Standard and Wild have none (own stats only; `MainWindowLookTests`, `MainNavigationContractTests` and
+  `LocBindingTests.MainViewLifetime` hold that no community tab comes back). A one-tab page has no tab bar.
+- Shared resources of data-built choice bars (`MetaChoice` + `MetaSegment`, `ChoiceWrap`, `PageRows`) are in
+  `Main/Meta/MetaResources.xaml(.axaml)`, merged by the Collection and Achievements pages.
 - Filters are segment bars bound to VM commands (`SetBgPeriod`, `SetCtPeriod`, `SetHistoryFilter`...), placed top
   right of the page header.
 
@@ -153,7 +152,7 @@ never writes `Settings.MetaFormat` (it only names the format loaded at start).
 The Settings page has tabs (a `SegmentBar` of `Tab` radios in WPF, `segment` radios in Avalonia; the shown tab is kept in
 `AppSettings.SettingsTab`, `ShowSettingsTab(tag)` on `MainWindow`/`MainView`): **General** (Language, Theme - WPF
 only, App), **Overlay** (In-game overlay with the deck tracker's switches as its first group, Panel layout +
-Leaderboard hover), **Tracker** (labelled Counters: Counters and mulligan), **Account**, **Data** (Your data, Data
+Leaderboard hover), **Tracker** (labelled Counters: Counters and mulligan, with the overlay mulligan's rank `MulliganRanks`), **Account**, **Data** (Your data, Data
 sources), **About**. Each tab is a control `Main/SettingsTabs/<Tag>Settings`
 whose tag in the window is named `Settings<Tag>`; a new card goes into the tab that fits. Content `MaxWidth="780"`, left aligned. Renders: `main-settings-<tab>.png`.
 
@@ -180,11 +179,11 @@ ones silently - list them in [hearthpulse-design](../hearthpulse-design/SKILL.md
 ## Render scene
 
 - Pages in the render loop: Overview, Battlegrounds, Standard, Wild, History, Settings (`DevRender.cs`,
-  `OffscreenRenderer.cs`); My Stats full/hover/compact in `DevRender.MyStats.cs` / `OffscreenRenderer.MyStats.cs`;
-  WPF Constructed tabs `main-constructed-tiers|top`. **Arena is not in the loop** (only `main-arena-full` and the scenes of
+  `OffscreenRenderer.cs`); My Stats full/hover/compact in `DevRender.MyStats.cs` / `OffscreenRenderer.MyStats.cs`.
+  **Arena is not in the loop** (only `main-arena-full` and the scenes of
   `DevRender.Arena.cs` / `OffscreenRenderer.Arena.cs`).
 - A new page: add its name to both page loops (the PNG becomes `main-foo.png`); a tab or scrolled section: a public
-  helper on `MainWindow`/`MainView` (like `ShowConstructedTab`, `HoverBattlegroundsGame`) called from your own
+  helper on `MainWindow`/`MainView` (like `ShowSettingsTab`, `HoverBattlegroundsGame`) called from your own
   render partial. If the baseline loop changes, update `REQUIRED_SCENES` in the visual-check wrapper and its focused
   tests as well; mandatory scenes must not become silently optional. See [hearthpulse-visual-check](../hearthpulse-visual-check/SKILL.md).
 

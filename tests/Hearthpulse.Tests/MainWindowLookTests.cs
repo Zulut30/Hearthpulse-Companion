@@ -49,100 +49,27 @@ public sealed class MainWindowLookTests
     }
 
     [Fact]
-    public void Meta_tier_rows_line_up_with_their_header_and_hide_the_empty_play_split_together()
-    {
-        foreach (var path in new[] { "src/Hearthpulse.App/Main/Meta/ConstructedMetaView.xaml", "src/Hearthpulse.UI/Main/Meta/ConstructedMetaView.axaml" })
-        {
-            var view = Load(path);
-            var header = view.Descendants().Single(e => e.Name.LocalName == "Grid" && Named(e) == "MetaHead");
-            // The row templates have no key: both lists pick them by the row's type.
-            var template = view.Descendants().Single(e => e.Name.LocalName == "DataTemplate" && DataTypeOf(e).Contains("MetaArchetypeRow", StringComparison.Ordinal));
-            var row = template.Descendants().First(e => e.Name.LocalName == "Grid");
-            Assert.Equal(GridColumns(header), GridColumns(row));
-
-            var headSplit = header.Elements().Single(e => (string?)e.Attribute("Grid.Column") == "6");
-            var rowSplit = row.Elements().Single(e => (string?)e.Attribute("Grid.Column") == "6");
-            Assert.Contains("MetaHasPlaySplit", Shown(headSplit), StringComparison.Ordinal);
-            // The row reads its own copy of the list's flag (ShowsPlaySplit), not the page through a search up the tree.
-            Assert.Contains("ShowsPlaySplit", Shown(rowSplit), StringComparison.Ordinal);
-            // One text of a fixed width in the head and in the row, so every row keeps the header's columns and the same height.
-            Assert.Equal(("TextBlock", "96"), (headSplit.Name.LocalName, (string?)headSplit.Attribute("Width")));
-            Assert.Equal(("TextBlock", "96"), (rowSplit.Name.LocalName, (string?)rowSplit.Attribute("Width")));
-
-            // The row gives its bars' lengths ready (MetaArchetypeRow.WinBar, PopularityBar, of WinBarLength and
-            // PopularityBarLength), so those two numbers must be the bars' room in this markup: each bar is bound to its
-            // length, starts where its number's cell ends, and fits its column at full length.
-            var columns = GridColumns(row).ToList();
-            foreach (var (column, source, length) in new[] { ("4", "WinBar", UI.Main.MetaArchetypeRow.WinBarLength), ("5", "PopularityBar", UI.Main.MetaArchetypeRow.PopularityBarLength) })
-            {
-                var bar = row.Elements().Single(e => e.Name.LocalName == "Border" && (string?)e.Attribute("Grid.Column") == column);
-                var number = row.Elements().Single(e => e.Name.LocalName == "TextBlock" && (string?)e.Attribute("Grid.Column") == column);
-                Assert.Equal("{Binding " + source + "}", (string?)bar.Attribute("Width"));
-                var start = double.Parse(((string?)bar.Attribute("Margin"))!.Split(',')[0], System.Globalization.CultureInfo.InvariantCulture);
-                Assert.Equal(double.Parse(((string?)number.Attribute("Width"))!, System.Globalization.CultureInfo.InvariantCulture), start);
-                var room = columns[int.Parse(column, System.Globalization.CultureInfo.InvariantCulture)] ?? string.Empty;
-                Assert.True(start + length <= double.Parse(room, System.Globalization.CultureInfo.InvariantCulture),
-                    $"{path}: the {source} bar of {length} from {start} leaves its column of {room}");
-            }
-
-            // The tiers are one flat list (a tier's head row, then its archetypes) and the table the archetypes alone: both
-            // lists of the page build only the rows near the viewport, take their rows' templates by type, and sort from the heads.
-            Assert.Contains(view.Descendants(), e => e.Name.LocalName == "DataTemplate" && DataTypeOf(e).Contains("TierHeadRow", StringComparison.Ordinal));
-            foreach (var (name, source) in new[] { ("MetaTierList", "{Binding MetaTierRows}"), ("MetaTable", "{Binding MetaArchetypes}") })
-            {
-                var list = view.Descendants().Single(e => Named(e) == name);
-                Assert.Equal(source, (string?)list.Attribute("ItemsSource"));
-                Assert.Equal("{StaticResource PageRows}", (string?)list.Attribute("ItemsPanel"));
-                Assert.Null(list.Attribute("ItemTemplate"));
-            }
-
-            Assert.Equal(["Name", "Games", "Tier", "WinRate", "Popularity"],
-                header.Descendants().Where(e => ((string?)e.Attribute("Command"))?.Contains("SetMetaSort") == true).Select(e => (string?)e.Attribute("CommandParameter")));
-        }
-    }
-
-    private static string DataTypeOf(XElement template) => (string?)template.Attribute("DataType") ?? (string?)template.Attribute(X + "DataType") ?? string.Empty;
-
-    [Fact]
-    public void Battlegrounds_hero_tier_rows_line_up_with_their_sortable_heads_in_both_UIs()
-    {
-        foreach (var path in new[] { "src/Hearthpulse.App/Main/Meta/BattlegroundsTiersView.xaml", "src/Hearthpulse.UI/Main/Meta/BattlegroundsTiersView.axaml" })
-        {
-            var view = Load(path);
-            // The card is a template (built on the tab's first opening); the rows are templates picked by the row's type.
-            var card = view.Descendants().Single(e => Named(e) == "HeroTierCard");
-            var header = card.Descendants().First(e => e.Name.LocalName == "Grid");
-            var row = view.Descendants().Single(e => e.Name.LocalName == "DataTemplate" && DataTypeOf(e).Contains("MetaHeroRow", StringComparison.Ordinal))
-                .Descendants().First(e => e.Name.LocalName == "Grid");
-            Assert.Equal(GridColumns(header), GridColumns(row));
-            Assert.Equal(["Name", "Placement", "Top4", "First", "Pick"],
-                header.Elements().Where(e => ((string?)e.Attribute("Command"))?.Contains("SetHeroSort") == true).Select(e => (string?)e.Attribute("CommandParameter")));
-            // One flat list on the row panel; no list of lists.
-            var list = card.Descendants().Single(e => (string?)e.Attribute("ItemsSource") == "{Binding HeroTierRows}");
-            Assert.Equal("{StaticResource PageRows}", (string?)list.Attribute("ItemsPanel"));
-
-            // The trinket and card lists line up with their heads the same way.
-            foreach (var (name, type) in new[] { ("TrinketTierCard", "MetaTrinketRow"), ("CardStatsCard", "MetaCardRow") })
-            {
-                var head = view.Descendants().Single(e => Named(e) == name).Descendants().First(e => e.Name.LocalName == "Grid");
-                var cells = view.Descendants().Single(e => e.Name.LocalName == "DataTemplate" && DataTypeOf(e).Contains(type, StringComparison.Ordinal))
-                    .Descendants().First(e => e.Name.LocalName == "Grid");
-                Assert.Equal(GridColumns(head), GridColumns(cells));
-            }
-        }
-    }
-
-    [Fact]
-    public void Both_main_windows_have_the_same_constructed_tabs_and_meta_views()
+    public void Both_main_windows_show_own_stats_only_on_battlegrounds_standard_and_wild()
     {
         var wpf = WithPages(Load("src/Hearthpulse.App/Main/MainWindow.xaml"), "src/Hearthpulse.App/Main/Pages", "*.xaml").ToList();
         var ava = WithPages(Load("src/Hearthpulse.UI/Main/MainView.axaml"), "src/Hearthpulse.UI/Main/Pages", "*.axaml").ToList();
-        foreach (var name in new[] { "TabMyDecks", "TabMetaTiers", "TabMetaDecks", "TabMetaMatchups", "CtMeta", "BgTiers" })
+        foreach (var markup in new[] { wpf, ava })
         {
-            Assert.Single(wpf, e => Named(e) == name);
-            Assert.Single(ava, e => Named(e) == name);
+            // The player's stats and their period, once each.
+            foreach (var name in new[] { "CtStats", "CtPeriodBar", "BgStats", "BgPeriodBar" })
+            {
+                Assert.Single(markup, e => Named(e) == name);
+            }
+
+            // No community tab, tier list, MMR slice or tab row: those are on the site.
+            Assert.DoesNotContain(markup, e => Named(e) is { } name && RemovedParts.Contains(name));
+            Assert.DoesNotContain(markup, e => (string?)e.Attribute("GroupName") is "CtTab" or "BgTab" or "Bracket");
+            Assert.DoesNotContain(markup, e => e.Name.LocalName is "ConstructedMetaView" or "BattlegroundsTiersView" or "TabRowPanel");
         }
     }
+
+    private static readonly string[] RemovedParts =
+        ["TabMine", "TabHeroes", "TabComps", "TabTrinkets", "TabCards", "TabMyDecks", "TabMetaTiers", "TabMetaDecks", "TabMetaMatchups", "CtMeta", "BgTiers", "BracketPicker", "BgOwnCard"];
 
     [Fact]
     public void Battlegrounds_hero_table_heads_show_only_over_rows_in_both_UIs()
@@ -161,14 +88,6 @@ public sealed class MainWindowLookTests
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
 
     private static string? Named(XElement e) => (string?)e.Attribute(X + "Name") ?? (string?)e.Attribute("Name");
-
-    private static string Shown(XElement e) => (string?)e.Attribute("Visibility") ?? (string?)e.Attribute("IsVisible") ?? string.Empty;
-
-    /// <summary>A grid's column widths, written as WPF elements or as Avalonia's ColumnDefinitions="40,*" attribute.</summary>
-    private static IEnumerable<string?> GridColumns(XElement grid) =>
-        (string?)grid.Attribute("ColumnDefinitions") is { } list
-            ? list.Split(',').Select(w => (string?)w.Trim())
-            : grid.Elements().Single(e => e.Name.LocalName == "Grid.ColumnDefinitions").Elements().Select(c => (string?)c.Attribute("Width"));
 
     /// <summary>
     /// A style of the Avalonia main view that picks an element by name reaches only the view's own names: an element moved

@@ -22,13 +22,8 @@ public sealed class MainNavigationContractTests
     private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
-    public void Page_and_tab_names_pick_their_button_and_read_back_from_it_in_both_hosts()
+    public void Page_names_pick_their_button_and_read_back_from_it_in_both_hosts()
     {
-        Assert.Equal(WpfMain.BattlegroundsTabs, AvaMain.BattlegroundsTabs);
-        Assert.Equal(WpfMain.ConstructedTabs, AvaMain.ConstructedTabs);
-        Assert.Equal(["Mine", "Heroes", "Comps", "Trinkets", "Cards"], WpfMain.BattlegroundsTabs);
-        Assert.Equal(["Decks", "Tiers", "Top", "Matchups"], AvaMain.ConstructedTabs);
-
         Assert.Equal(WpfMain.NavPages, AvaMain.NavPages);
         Assert.Equal(WpfMain.NavDigitPages, AvaMain.NavDigitPages);
         // The library pages come after History, in this order, and before Settings at the sidebar's foot.
@@ -40,17 +35,14 @@ public sealed class MainNavigationContractTests
         Assert.Equal(8, WpfMain.NavIndex(WpfMain.NavPages, "Achievements"));
         Assert.Equal(9, AvaMain.NavIndex(AvaMain.NavPages, "Wrapped"));
         Assert.Equal(10, WpfMain.NavIndex(WpfMain.NavPages, "Settings"));
-        Assert.Equal(0, AvaMain.NavIndex(AvaMain.BattlegroundsTabs, "Mine"));
-        Assert.Equal(1, AvaMain.NavIndex(AvaMain.BattlegroundsTabs, "Heroes"));
-        // An unknown name opens the first: Overview, My stats, Decks.
+        // An unknown name opens the first: Overview.
         Assert.Equal(0, WpfMain.NavIndex(WpfMain.NavPages, "Nowhere"));
-        Assert.Equal(0, WpfMain.NavIndex(WpfMain.ConstructedTabs, string.Empty));
+        Assert.Equal(0, WpfMain.NavIndex(WpfMain.NavPages, string.Empty));
 
-        Assert.Equal("Trinkets", WpfMain.NavChecked(WpfMain.BattlegroundsTabs, [false, null, false, true, false]));
         Assert.Equal("Overview", AvaMain.NavChecked(AvaMain.NavPages, [true, false, false, false, false, false, false, false, false, false, false]));
         Assert.Equal("Achievements", WpfMain.NavChecked(WpfMain.NavPages, [false, false, false, false, false, false, false, false, true, false, false]));
         // Between two buttons of a radio group none is checked.
-        Assert.Null(AvaMain.NavChecked(AvaMain.ConstructedTabs, [false, false, null, false]));
+        Assert.Null(AvaMain.NavChecked(AvaMain.NavPages, [false, false, null, false, false, false, false, false, false, false, false]));
     }
 
     [Theory]
@@ -124,24 +116,19 @@ public sealed class MainNavigationContractTests
             Pump();
             Assert.Equal("FT_WILD", model.ConstructedFormat);
 
-            foreach (var tab in WpfMain.ConstructedTabs)
-            {
-                window.ConstructedTab = tab;
-                Assert.Equal(tab, window.ConstructedTab);
-            }
-
+            // Standard, Wild and Battlegrounds show the player's own stats only: no tab row, no community tier list
+            // (the site has those), the stats and the period at once.
+            var constructed = window.PageConstructed;
+            Assert.True(constructed.CtStats.IsVisible && constructed.MyDecksPanel.IsVisible && constructed.CtPeriodBar.IsVisible);
             window.ShowPage("Battlegrounds");
-            Assert.Equal("Mine", window.BattlegroundsTab);
-            foreach (var tab in WpfMain.BattlegroundsTabs)
+            Pump();
+            var battlegrounds = window.PageBattlegrounds;
+            Assert.True(battlegrounds.BgStats.IsVisible && battlegrounds.BgPeriodBar.IsVisible);
+            foreach (var page in new System.Windows.FrameworkElement[] { constructed, battlegrounds })
             {
-                window.BattlegroundsTab = tab;
-                Pump();
-                Assert.Equal(tab, window.BattlegroundsTab);
-                // One tab row for the page: My stats with its numbers, or a tier list (never both stacked).
-                var mine = tab == "Mine";
-                Assert.Equal(mine, window.PageBattlegrounds.BgStats.IsVisible);
-                Assert.Equal(!mine, window.PageBattlegrounds.BgTiers.IsVisible);
-                Assert.Equal(!mine, window.PageBattlegrounds.BracketPicker.Visibility == System.Windows.Visibility.Visible);
+                var groups = Descendants(page).OfType<System.Windows.Controls.RadioButton>().Select(b => b.GroupName).ToHashSet(StringComparer.Ordinal);
+                Assert.Empty(groups.Intersect(["CtTab", "BgTab", "Bracket"]));
+                Assert.All(RemovedTabs, name => Assert.Null(page.FindName(name)));
             }
         }
         finally
@@ -351,6 +338,10 @@ public sealed class MainNavigationContractTests
         var container = (DependencyObject)list.ItemContainerGenerator.ContainerFromItem(card);
         return Descendants(container).OfType<System.Windows.Controls.Button>().First();
     }
+
+    /// <summary>The community tabs the Battlegrounds and Standard/Wild pages had before they showed own stats only.</summary>
+    internal static readonly string[] RemovedTabs =
+        ["TabMine", "TabHeroes", "TabComps", "TabTrinkets", "TabCards", "TabMyDecks", "TabMetaTiers", "TabMetaDecks", "TabMetaMatchups", "BgTiers", "CtMeta", "BracketPicker", "BgOwnCard"];
 
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
     {

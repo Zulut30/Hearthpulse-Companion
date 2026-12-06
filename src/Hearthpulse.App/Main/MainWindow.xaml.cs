@@ -342,16 +342,14 @@ public partial class MainWindow : Window
     /// <summary>A tab's view that opens fades in with a short rise once laid out (Motion.Reveal); instant with motion off.</summary>
     private static void Reveal(FrameworkElement page, double rise = Motion.Rise) => Motion.Reveal(page, rise);
 
-    /// <summary>Where this window is: page, tabs and bounds.</summary>
+    /// <summary>Where this window is: page and bounds.</summary>
     public MainPlace Place => new(
         CurrentPage,
-        BattlegroundsTab,
-        ConstructedTab,
         WindowState == WindowState.Normal ? new Rect(Left, Top, Width, Height) : RestoreBounds,
         WindowState == WindowState.Maximized);
 
     /// <summary>
-    /// Opens on the page, tabs and bounds of <paramref name="place"/>; before the window is shown (maximize after). The
+    /// Opens on the page and bounds of <paramref name="place"/>; before the window is shown (maximize after). The
     /// Settings tab, an open deck and an open match come back by themselves (settings and view model).
     /// </summary>
     public void MoveTo(MainPlace place)
@@ -362,8 +360,6 @@ public partial class MainWindow : Window
         Width = place.Bounds.Width;
         Height = place.Bounds.Height;
         ShowPage(place.Page);
-        BattlegroundsTab = place.BattlegroundsTab;
-        ConstructedTab = place.ConstructedTab;
     }
 
     /// <summary>Opens History on one game (from a deck page): scrolled to and marked as selected.</summary>
@@ -417,4 +413,4 @@ public partial class MainWindow : Window
 
 /// <summary>Where a main window is, so a rebuilt one (theme change, back from the tray) opens the same.</summary>
 /// <param name="Bounds">The normal (not maximized) bounds.</param>
-public sealed record MainPlace(string Page, string BattlegroundsTab, string ConstructedTab, Rect Bounds, bool Maximized);
+public sealed record MainPlace(string Page, Rect Bounds, bool Maximized);

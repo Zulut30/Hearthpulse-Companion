@@ -64,18 +64,6 @@ public partial class MainView : UserControl
             };
         }
 
-        foreach (var tab in BattlegroundsTabButtons)
-        {
-            tab.IsCheckedChanged += (_, _) => UpdateTabs();
-        }
-
-        UpdateTabs();
-
-        foreach (var tab in new[] { PageConstructed.TabMyDecks, PageConstructed.TabMetaTiers, PageConstructed.TabMetaDecks, PageConstructed.TabMetaMatchups })
-        {
-            tab.IsCheckedChanged += (_, _) => UpdateConstructedTabs();
-        }
-
         foreach (var tab in SettingsTabs)
         {
             tab.IsCheckedChanged += (_, _) => UpdateSettingsTab();
@@ -281,7 +269,6 @@ public partial class MainView : UserControl
         Classes.Set("compact", compact);
         UpdateTilePanels();
         Frame.ColumnDefinitions[0].Width = new GridLength(compact ? 76 : 250);
-        PageConstructed.CtMeta.Stack(compact);
     }
 
     /// <summary>Stat tiles sit in one row on wide screens and two columns on narrow ones (grids classed "fixed" keep theirs).</summary>
@@ -376,11 +363,6 @@ public partial class MainView : UserControl
         // (PageSwitch; instant with motion off).
         var page = PageToShow();
         _pages.Show(page, [PageOverview, PageBattlegrounds, PageConstructed, PageDeck, PageCard, PageArena, PageBrawl, PageHistory, PageMatch, PageCollection, PageAchievements, PageWrapped, PageSettings]);
-        if (page == PageConstructed)
-        {
-            // The meta tabs' fixed part (filters, card frames) is built ahead of the first click on one of them.
-            PageConstructed.CtMeta.Prebuild();
-        }
 
         // Panels of a page that was hidden are created on its first layout.
         Dispatcher.UIThread.Post(UpdateTilePanels, DispatcherPriority.Loaded);

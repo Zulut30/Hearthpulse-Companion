@@ -9,10 +9,10 @@ with it. Until this page a card's numbers showed only in an archetype's mulligan
 A card row opens the page by a click, or by Enter or Space while it has the focus; the row keeps its hover preview and
 takes a hand cursor:
 
-- the deck page: the deck list, the version differences, the "Your mulligan" and "Card results" tables;
-- the meta tier list: the rows of the chosen archetype's mulligan guide.
+- the deck page: the deck list, the version differences, the "Your mulligan" and "Card results" tables.
 
-The "Top decks" lists of the meta show decks, not cards, so they have no card row to click. A row is a button (WPF
+(The meta tier list's mulligan rows opened it too, until the main window's community tabs went on 2026-12-06.) A row
+is a button (WPF
 style `CardRowButton`, Avalonia classes `bare`) around what the row draws, with `CardLink.CardId` and
 `CardLink.CardName` (`Controls/CardLink.cs` in each UI): the button raises a bubbling `CardLink.Open` event and the main
 window calls `MainViewModel.OpenCard`. A new card row elsewhere needs only that button.

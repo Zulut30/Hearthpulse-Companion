@@ -87,20 +87,19 @@ public sealed class PageBannerPagesTests
     }
 
     /// <summary>
-    /// The headline tiles: in a grid of two Auto rows the banner first, then the tiles in BannerOverlap (row 1). On a
-    /// page with tabs they are lit with My stats and keep their room otherwise (the code spans the banner over them,
-    /// BannerTiles); on Home and Arena they are there when there are tiles.
+    /// The headline tiles: in a grid of two Auto rows the banner first, then the tiles in BannerOverlap (row 1). On
+    /// Battlegrounds, Standard and Wild (own stats only) they are always there; on Home and Arena when there are tiles.
     /// </summary>
     [Theory]
-    [InlineData(true, "BattlegroundsPage", "BgStatTiles", "{Binding IsChecked, ElementName=TabMine}")]
-    [InlineData(true, "ConstructedPageView", "CtStatTiles", "{Binding IsChecked, ElementName=TabMyDecks}")]
+    [InlineData(true, "BattlegroundsPage", "BgStatTiles", null)]
+    [InlineData(true, "ConstructedPageView", "CtStatTiles", null)]
     [InlineData(true, "OverviewPage", "OverviewTiles", "{Binding OverviewTiles, Converter={StaticResource Vis}}")]
     [InlineData(true, "ArenaPageContent", "ArenaStatTiles", "{Binding ArenaStatTiles, Converter={StaticResource Vis}}")]
-    [InlineData(false, "BattlegroundsPage", "BgStatTiles", "{Binding #TabMine.IsChecked}")]
-    [InlineData(false, "ConstructedPageView", "CtStatTiles", "{Binding #TabMyDecks.IsChecked}")]
+    [InlineData(false, "BattlegroundsPage", "BgStatTiles", null)]
+    [InlineData(false, "ConstructedPageView", "CtStatTiles", null)]
     [InlineData(false, "OverviewPage", "OverviewTiles", "{Binding OverviewTiles, Converter={StaticResource Truthy}}")]
     [InlineData(false, "PageArena", "ArenaStatTiles", "{Binding ArenaStatTiles, Converter={StaticResource Truthy}}")]
-    public void Headline_tiles_rise_onto_the_banner_right_under_it(bool wpf, string page, string tiles, string shown)
+    public void Headline_tiles_rise_onto_the_banner_right_under_it(bool wpf, string page, string tiles, string? shown)
     {
         var root = Pages(wpf).Single(p => p.Page == page).Root;
         var banner = root.Descendants().Single(e => e.Name.LocalName == "PageBanner");
@@ -111,24 +110,16 @@ public sealed class PageBannerPagesTests
         Assert.Equal("Auto,Auto", rows);
         Assert.Null(banner.Attribute("Grid.Row"));
 
-        var tabbed = page is "BattlegroundsPage" or "ConstructedPageView";
         var overlap = banner.ElementsAfterSelf().First();
-        // A row a tab darkens reads nothing to UI Automation while dark (KpiRow); the others collapse
-        Assert.Equal((tabbed ? "KpiRow" : "Border", "1"), (overlap.Name.LocalName, (string?)overlap.Attribute("Grid.Row")));
+        Assert.Equal(("Border", "1"), (overlap.Name.LocalName, (string?)overlap.Attribute("Grid.Row")));
         Assert.Equal(wpf ? "{StaticResource BannerOverlap}" : "bannerOverlap", wpf ? (string?)overlap.Attribute("Style") : (string?)overlap.Attribute("Classes"));
         var list = Assert.Single(overlap.Elements());
         Assert.Equal(("ItemsControl", "{Binding " + tiles + "}"), (list.Name.LocalName, (string?)list.Attribute("ItemsSource")));
 
-        var bound = tabbed
-            ? overlap.Attributes().SingleOrDefault(a => a.Name.LocalName == "ContentMotion.Lit")
-            : overlap.Attribute(wpf ? "Visibility" : "IsVisible");
-        Assert.Equal(shown, bound?.Value);
-        if (tabbed)
+        Assert.Equal(shown, overlap.Attribute(wpf ? "Visibility" : "IsVisible")?.Value);
+        if (page is "BattlegroundsPage" or "ConstructedPageView")
         {
-            // The tiles keep their room: no visibility of their own, the tab hides them by their light alone
-            Assert.Null(overlap.Attribute(wpf ? "Visibility" : "IsVisible"));
-            var code = File.ReadAllText(Path.Combine(RepoFiles.Root, wpf ? "src/Hearthpulse.App/Main/Pages" : "src/Hearthpulse.UI/Main/Pages", page + (wpf ? ".xaml.cs" : ".axaml.cs")));
-            Assert.Contains("BannerTiles.Span(Banner, TilesOverlap, ", code, StringComparison.Ordinal);
+            // The window test finds them by these names (PageBannerWindowTests).
             Assert.Equal(("Banner", "TilesOverlap"), (Named(banner), Named(overlap)));
         }
     }

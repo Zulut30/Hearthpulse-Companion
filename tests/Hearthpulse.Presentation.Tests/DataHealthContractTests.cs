@@ -80,18 +80,18 @@ public sealed class DataHealthContractTests
         Loc.Instance.SetLanguage(Loc.English);
         var model = Model(wpf);
         model.SetDataHealth(Report());
-        Assert.Equal((string.Empty, string.Empty, string.Empty), ((string)model.MetaDataDelay, (string)model.ArenaDataDelay, (string)model.BrawlDataDelay));
+        Assert.Equal((string.Empty, string.Empty), ((string)model.ArenaDataDelay, (string)model.BrawlDataDelay));
 
         model.SetDataHealth(Report(false, ("hsreplay_arena_class_pages_firecrawl", DataFreshness.Stale)));
 
         Assert.Equal(Loc.F("Source.Health.Delay", Late.ToLocalTime()), (string)model.ArenaDataDelay);
         Assert.StartsWith("Data from 12 Nov", (string)model.ArenaDataDelay, StringComparison.Ordinal);
-        Assert.Equal((string.Empty, string.Empty), ((string)model.MetaDataDelay, (string)model.BrawlDataDelay));
+        Assert.Equal(string.Empty, (string)model.BrawlDataDelay);
 
         // A failed collection reads the same on the page; waiting for the origin and an unknown state give no line.
-        model.SetDataHealth(Report(false, ("hsguru_meta_matrix", DataFreshness.Failed), ("hsguru_brawl", DataFreshness.Pending), ("hsreplay_arena_cards_advanced", DataFreshness.Unknown)));
-        Assert.Equal(Loc.F("Source.Health.Delay", Late.ToLocalTime()), (string)model.MetaDataDelay);
-        Assert.Equal((string.Empty, string.Empty), ((string)model.ArenaDataDelay, (string)model.BrawlDataDelay));
+        model.SetDataHealth(Report(false, ("hsreplay_arena_class_pages_firecrawl", DataFreshness.Failed), ("hsguru_brawl", DataFreshness.Pending), ("hsreplay_arena_cards_advanced", DataFreshness.Unknown)));
+        Assert.Equal(Loc.F("Source.Health.Delay", Late.ToLocalTime()), (string)model.ArenaDataDelay);
+        Assert.Equal(string.Empty, (string)model.BrawlDataDelay);
     }
 
     [Theory]
@@ -137,32 +137,6 @@ public sealed class DataHealthContractTests
         Assert.False((bool)model.DataHealthChecking);
         model.CheckDataHealth.Execute(null);
         Assert.Equal(2, asked);
-    }
-
-    [Fact]
-    public void The_battlegrounds_tabs_carry_the_line_under_the_late_lists_source_only_in_both_apps()
-    {
-        Loc.Instance.SetLanguage(Loc.English);
-        var wpf = new WpfMain(History(), new AppSettings(), TestApp.Data) { BgClock = () => Checked };
-        var ava = new AvaMain(History(), new AppSettings(), TestApp.Data) { BgClock = () => Checked };
-        var stats = BgSiteTabsContractTests.Stats();
-        wpf.SetBgSiteStats(stats);
-        ava.SetBgSiteStats(stats);
-        var plain = wpf.HeroTab.Source;
-        Assert.DoesNotContain('\n', plain);
-
-        var late = Report(false, ("hsreplay_battlegrounds_hero_details", DataFreshness.Stale));
-        wpf.SetDataHealth(late);
-        ava.SetDataHealth(late);
-
-        Assert.Equal(plain + "\n" + Loc.F("Source.Health.Delay", Late.ToLocalTime()), wpf.HeroTab.Source);
-        Assert.Equal(wpf.HeroTab.Source, ava.HeroTab.Source);
-        Assert.Equal((wpf.TrinketTab.Source, wpf.CardTab.Source, wpf.CompTab.Source), (ava.TrinketTab.Source, ava.CardTab.Source, ava.CompTab.Source));
-        Assert.All(new[] { wpf.TrinketTab.Source, wpf.CardTab.Source, wpf.CompTab.Source }, s => Assert.DoesNotContain('\n', s));
-
-        // Back in time: the line goes.
-        wpf.SetDataHealth(Report());
-        Assert.Equal(plain, wpf.HeroTab.Source);
     }
 
     [Theory]

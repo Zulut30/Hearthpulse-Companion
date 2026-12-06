@@ -11,10 +11,9 @@ using static Hearthpulse.Tests.CollectionFixture;
 namespace Hearthpulse.Tests;
 
 /// <summary>
-/// The player's collection in the meta deck lists and on the own deck page (docs/collection.md, "In the interface"):
-/// one label per answer of the deck cost and none for an unknown one, the estimate and saved-collection marks, the
-/// "can build" filter that works only by a confirmed collection, the order by missing dust, the status line of every
-/// state, and that a new collection prices the lists again.
+/// The player's collection on the own deck page (docs/collection.md, "In the interface"): one label per answer of the
+/// deck cost and none for an unknown one, the estimate and saved-collection marks, the status line of every state, and
+/// that a new collection prices the deck again.
 /// </summary>
 [Collection(nameof(GlobalLanguage))]
 public sealed partial class CollectionViewTests : IDisposable
@@ -44,7 +43,8 @@ public sealed partial class CollectionViewTests : IDisposable
         return vm;
     }
 
-    private static MetaDeckRow Row(MainViewModel vm, string code) => vm.MetaDecks.Single(d => d.Code == code);
+    /// <summary>The label of a deck as the own deck page shows it.</summary>
+    private static DeckBuildView? Build(MainViewModel vm, string code) => vm.DeckCollectionFor(code).Build;
 
     private static string N(long dust) => dust.ToString("N0", CultureInfo.CurrentCulture);
 
@@ -55,22 +55,21 @@ public sealed partial class CollectionViewTests : IDisposable
     {
         var vm = Shown(Collection());
 
-        Assert.Equal(("Owned", "All cards owned"), (Row(vm, Owned).Build!.Kind, Row(vm, Owned).Build!.Label));
-        Assert.Equal(Row(vm, Owned).Build!.Name, Row(vm, Owned).Build!.Details);
-        Assert.Equal(("CraftableNow", $"Craftable: {N(800)} dust"), (Row(vm, Craftable).Build!.Kind, Row(vm, Craftable).Build!.Label));
-        Assert.Equal(("NeedsDust", $"{N(1400)} dust short"), (Row(vm, NeedsDust).Build!.Kind, Row(vm, NeedsDust).Build!.Label));
-        Assert.Equal(("NotCraftable", "Can't be crafted"), (Row(vm, NotCraftable).Build!.Kind, Row(vm, NotCraftable).Build!.Label));
+        Assert.Equal(("Owned", "All cards owned"), (Build(vm, Owned)!.Kind, Build(vm, Owned)!.Label));
+        Assert.Equal(Build(vm, Owned)!.Name, Build(vm, Owned)!.Details);
+        Assert.Equal(("CraftableNow", $"Craftable: {N(800)} dust"), (Build(vm, Craftable)!.Kind, Build(vm, Craftable)!.Label));
+        Assert.Equal(("NeedsDust", $"{N(1400)} dust short"), (Build(vm, NeedsDust)!.Kind, Build(vm, NeedsDust)!.Label));
+        Assert.Equal(("NotCraftable", "Can't be crafted"), (Build(vm, NotCraftable)!.Kind, Build(vm, NotCraftable)!.Label));
 
         // Unknown: no label at all, never "owned" and never "0 dust".
-        Assert.Null(Row(vm, Unreadable).Build);
-        Assert.False(Row(vm, Unreadable).HasBuild);
+        Assert.Null(Build(vm, Unreadable));
 
         // Colour is never the only carrier: four different glyphs and four different texts, and a plain label is not dimmed.
-        var builds = vm.MetaDecks.Select(d => d.Build).OfType<DeckBuildView>().ToList();
+        var builds = Decks.Select(c => Build(vm, c)).OfType<DeckBuildView>().ToList();
         Assert.Equal(4, builds.Select(b => b.Glyph).Distinct(StringComparer.Ordinal).Count());
         Assert.All(builds, b => Assert.True(b.Glyph.Length > 0 && b.Label.Length > 0));
         Assert.All(builds, b => Assert.Equal((false, 1.0), (b.Saved, b.Opacity)));
-        Assert.Equal(string.Empty, Row(vm, Owned).Build!.Marks);
+        Assert.Equal(string.Empty, Build(vm, Owned)!.Marks);
     }
 
     [Fact]
@@ -78,16 +77,16 @@ public sealed partial class CollectionViewTests : IDisposable
     {
         var vm = Shown(Collection());
 
-        Assert.Contains(N(800), Row(vm, Craftable).Build!.Tip, StringComparison.Ordinal);
-        Assert.Contains(N(Dust), Row(vm, Craftable).Build!.Tip, StringComparison.Ordinal);
-        Assert.Contains(N(2400), Row(vm, NeedsDust).Build!.Tip, StringComparison.Ordinal);
-        Assert.Contains("can't be crafted", Row(vm, NotCraftable).Build!.Tip, StringComparison.Ordinal);
+        Assert.Contains(N(800), Build(vm, Craftable)!.Tip, StringComparison.Ordinal);
+        Assert.Contains(N(Dust), Build(vm, Craftable)!.Tip, StringComparison.Ordinal);
+        Assert.Contains(N(2400), Build(vm, NeedsDust)!.Tip, StringComparison.Ordinal);
+        Assert.Contains("can't be crafted", Build(vm, NotCraftable)!.Tip, StringComparison.Ordinal);
     }
 
     [Fact]
     public void The_missing_cards_have_a_price_each_and_a_sum()
     {
-        var build = Row(Shown(Collection()), NeedsDust).Build!;
+        var build = Build(Shown(Collection()), NeedsDust)!;
 
         // Two epics at 400 and one legendary at 1600: 2400.
         Assert.Equal(2, build.Missing.Count);
@@ -106,7 +105,7 @@ public sealed partial class CollectionViewTests : IDisposable
     [Fact]
     public void A_card_no_dust_buys_is_named_so_and_the_sum_is_never_a_price_of_the_deck()
     {
-        var build = Row(Shown(Collection()), NotCraftable).Build!;
+        var build = Build(Shown(Collection()), NotCraftable)!;
 
         var reward = Assert.Single(build.Missing);
         Assert.Equal(("Event Reward", "can't be crafted"), (reward.Name, reward.Price));
@@ -117,7 +116,7 @@ public sealed partial class CollectionViewTests : IDisposable
     [Fact]
     public void An_owned_deck_has_no_missing_cards_and_no_sum()
     {
-        var build = Row(Shown(Collection()), Owned).Build!;
+        var build = Build(Shown(Collection()), Owned)!;
 
         Assert.False(build.HasMissing);
         Assert.Equal(string.Empty, build.Total);
@@ -128,7 +127,7 @@ public sealed partial class CollectionViewTests : IDisposable
     [Fact]
     public void Another_printing_in_the_collection_marks_the_label_as_an_estimate_and_says_why()
     {
-        var build = Row(Shown(Collection()), OtherPrinting).Build!;
+        var build = Build(Shown(Collection()), OtherPrinting)!;
 
         Assert.Equal("CraftableNow", build.Kind);
         Assert.Equal("estimate", build.Marks);
@@ -140,7 +139,7 @@ public sealed partial class CollectionViewTests : IDisposable
     [Fact]
     public void A_card_the_game_hands_out_marks_the_label_as_an_estimate_and_says_why()
     {
-        var build = Row(Shown(Collection()), Reward).Build!;
+        var build = Build(Shown(Collection()), Reward)!;
 
         Assert.Equal(("NeedsDust", "estimate"), (build.Kind, build.Marks));
         Assert.Contains("may not be craftable right now", build.Tip, StringComparison.Ordinal);
@@ -154,7 +153,7 @@ public sealed partial class CollectionViewTests : IDisposable
     {
         var vm = Shown(Collection(confirmed: false));
 
-        var builds = vm.MetaDecks.Select(d => d.Build).OfType<DeckBuildView>().ToList();
+        var builds = Decks.Select(c => Build(vm, c)).OfType<DeckBuildView>().ToList();
         Assert.Equal(6, builds.Count);
         Assert.All(builds, b =>
         {
@@ -164,91 +163,8 @@ public sealed partial class CollectionViewTests : IDisposable
             Assert.Contains("by a saved collection", b.Name, StringComparison.Ordinal);
             Assert.Contains("saved collection", b.Tip, StringComparison.Ordinal);
         });
-        Assert.Equal("estimate · by a saved collection", Row(vm, OtherPrinting).Build!.Marks);
+        Assert.Equal("estimate · by a saved collection", Build(vm, OtherPrinting)!.Marks);
         Assert.True(vm.CollectionSaved);
-    }
-
-    [Fact]
-    public void The_can_build_filter_is_off_limits_by_a_saved_collection_and_says_why()
-    {
-        var vm = Shown(Collection(confirmed: false));
-
-        Assert.False(vm.CanBuildAvailable);
-        Assert.Contains("read from the running game", vm.CanBuildNote, StringComparison.Ordinal);
-
-        // Switching it on changes nothing shown: no deck is hidden by numbers nobody vouches for.
-        vm.CanBuildOnly = true;
-        Assert.False(vm.CanBuildOnly);
-        Assert.Equal(Decks.Count, vm.MetaDecks.Count);
-        Assert.False(vm.MetaCanBuildEmpty);
-
-        // The choice is kept: it applies once the collection is confirmed, and stops when it no longer is.
-        vm.SetCollection(Collection(confirmed: true));
-        Assert.True(vm.CanBuildOnly);
-        Assert.Equal(new[] { Craftable, OtherPrinting, Owned }, vm.MetaDecks.Select(d => d.Code));
-        vm.SetCollection(Collection(confirmed: false));
-        Assert.False(vm.CanBuildOnly);
-        Assert.Equal(Decks.Count, vm.MetaDecks.Count);
-    }
-
-    // ------------------------------------------------------------------------------------------ the filter and the order
-
-    [Fact]
-    public void Can_build_keeps_the_owned_and_the_craftable_now_lists_only()
-    {
-        var vm = Shown(Collection());
-        Assert.True(vm.CanBuildAvailable);
-        Assert.Equal(string.Empty, vm.CanBuildNote);
-
-        vm.CanBuildOnly = true;
-
-        Assert.Equal(new[] { Craftable, OtherPrinting, Owned }, vm.MetaDecks.Select(d => d.Code));
-        Assert.All(vm.MetaDecks, d => Assert.Contains(d.Build!.Kind, new[] { "Owned", "CraftableNow" }));
-
-        vm.CanBuildOnly = false;
-        Assert.Equal(Decks, vm.MetaDecks.Select(d => d.Code));
-    }
-
-    [Fact]
-    public void Can_build_with_nothing_to_build_shows_its_own_empty_state()
-    {
-        // No dust and no rares: nothing of the meta is owned or craftable.
-        var poor = new CardCollection(new Dictionary<string, OwnedCopies>(StringComparer.Ordinal) { ["C_COMMON"] = new(1, 0, 0) }, 0, ReadAt) { Confirmed = true };
-        var vm = Shown(poor);
-
-        vm.CanBuildOnly = true;
-
-        Assert.Empty(vm.MetaDecks);
-        Assert.True(vm.MetaCanBuildEmpty);
-        Assert.False(vm.MetaDecksEmpty);
-    }
-
-    [Fact]
-    public void The_order_by_missing_dust_puts_what_needs_no_more_dust_first_and_the_unknown_last()
-    {
-        var vm = Shown(Collection());
-        Assert.Equal(Decks, vm.MetaDecks.Select(d => d.Code));
-        Assert.Equal(new[] { true, false }, vm.MetaDeckSorts.Select(s => s.Selected));
-
-        vm.SetMetaDeckSort.Execute("Dust");
-
-        // Nothing short: owned (0), the look-alike list (400), the two epics (800). Then 600 short, 1400 short, the
-        // one no dust completes, the unknown.
-        Assert.Equal(new[] { Owned, OtherPrinting, Craftable, Reward, NeedsDust, NotCraftable, Unreadable }, vm.MetaDecks.Select(d => d.Code));
-        Assert.Equal(new[] { false, true }, vm.MetaDeckSorts.Select(s => s.Selected));
-
-        vm.SetMetaDeckSort.Execute("WinRate");
-        Assert.Equal(Decks, vm.MetaDecks.Select(d => d.Code));
-    }
-
-    [Fact]
-    public void The_side_card_s_best_lists_carry_the_same_labels()
-    {
-        var vm = Shown(Collection());
-
-        Assert.NotEmpty(vm.ArchetypeDecks);
-        Assert.All(vm.ArchetypeDecks, d => Assert.Equal((Row(vm, d.Code).Build?.Name, Row(vm, d.Code).Build?.Details), (d.Build?.Name, d.Build?.Details)));
-        Assert.Contains(vm.ArchetypeDecks, d => d.Build is not null);
     }
 
     // ------------------------------------------------------------------------------------------ no collection
@@ -258,17 +174,8 @@ public sealed partial class CollectionViewTests : IDisposable
     {
         var vm = Shown(null);
 
-        Assert.False(vm.HasCollection);
-        Assert.All(vm.MetaDecks, d => Assert.Null(d.Build));
-        Assert.Equal(Decks, vm.MetaDecks.Select(d => d.Code));
+        Assert.All(Decks, c => Assert.Null(Build(vm, c)));
         Assert.Equal(Loc.T("Collection.Status.None"), vm.CollectionStatus);
-        Assert.False(vm.CanBuildAvailable);
-        Assert.Equal(Loc.T("Collection.Filter.NeedsCollection"), vm.CanBuildNote);
-
-        // The order by dust has nothing to order by: the lists stay by win rate.
-        vm.SetMetaDeckSort.Execute("Dust");
-        Assert.Equal(Decks, vm.MetaDecks.Select(d => d.Code));
-        Assert.Equal(new[] { true, false }, vm.MetaDeckSorts.Select(s => s.Selected));
     }
 
     [Fact]
@@ -294,10 +201,7 @@ public sealed partial class CollectionViewTests : IDisposable
 
         Assert.Contains("Windows", vm.CollectionStatus, StringComparison.Ordinal);
         Assert.Equal(Loc.T("Collection.Status.Unsupported"), vm.CollectionStatus);
-        // The status line says it all: no promise that the filter will work later.
-        Assert.Equal(string.Empty, vm.CanBuildNote);
-        Assert.False(vm.CanBuildAvailable);
-        Assert.All(vm.MetaDecks, d => Assert.Null(d.Build));
+        Assert.All(Decks, c => Assert.Null(Build(vm, c)));
     }
 
     // ------------------------------------------------------------------------------------------ the status line
@@ -342,27 +246,24 @@ public sealed partial class CollectionViewTests : IDisposable
     // ------------------------------------------------------------------------------------------ a new collection
 
     [Fact]
-    public void A_new_collection_prices_the_lists_again()
+    public void A_new_collection_prices_the_deck_again()
     {
         var vm = Shown(Collection());
         // The view model's background work raises changes from pool threads meanwhile: a queue that takes that.
         var raised = new System.Collections.Concurrent.ConcurrentQueue<string?>();
         vm.PropertyChanged += (_, e) => raised.Enqueue(e.PropertyName);
-        Assert.Equal("NeedsDust", Row(vm, NeedsDust).Build!.Kind);
+        Assert.Equal("NeedsDust", Build(vm, NeedsDust)!.Kind);
 
         // The same cards with dust for everything: what lacked dust is craftable now.
         vm.SetCollection(Collection(dust: 5000));
 
-        Assert.Equal("CraftableNow", Row(vm, NeedsDust).Build!.Kind);
-        Assert.Equal($"Craftable: {N(2400)} dust", Row(vm, NeedsDust).Build!.Label);
-        Assert.Contains(nameof(MainViewModel.MetaDecks), raised);
+        Assert.Equal("CraftableNow", Build(vm, NeedsDust)!.Kind);
+        Assert.Equal($"Craftable: {N(2400)} dust", Build(vm, NeedsDust)!.Label);
         Assert.Contains(nameof(MainViewModel.CollectionStatus), raised);
-        Assert.Equal(Row(vm, NeedsDust).Build!.Details, vm.ArchetypeDecks.Single(d => d.Code == NeedsDust).Build!.Details);
 
         // And none: the labels go.
         vm.SetCollection(null);
-        Assert.All(vm.MetaDecks, d => Assert.Null(d.Build));
-        Assert.All(vm.ArchetypeDecks, d => Assert.Null(d.Build));
+        Assert.All(Decks, c => Assert.Null(Build(vm, c)));
     }
 
     [Fact]
@@ -388,50 +289,17 @@ public sealed partial class CollectionViewTests : IDisposable
             session.CollectionWatch.Start();
 
             Assert.True(posted.TryTake(out var run, TimeSpan.FromSeconds(30)), "the saved collection was announced");
-            Assert.All(vm.MetaDecks, d => Assert.Null(d.Build));
+            Assert.All(Decks, c => Assert.Null(Build(vm, c)));
             run!();
 
             // Loaded from the file: a saved collection, never a confirmed one.
             Assert.True(vm.CollectionSaved);
-            Assert.Equal("CraftableNow", Row(vm, Craftable).Build!.Kind);
-            Assert.True(Row(vm, Craftable).Build!.Saved);
+            Assert.Equal("CraftableNow", Build(vm, Craftable)!.Kind);
+            Assert.True(Build(vm, Craftable)!.Saved);
         }
         finally
         {
             TestDataFolder.TryDelete(file);
-        }
-    }
-
-    [Fact]
-    public void A_long_list_is_priced_off_the_calling_thread_and_shows_its_labels_when_done()
-    {
-        var vm = new MainViewModel(_history, new AppSettings(), TestDataFolder.App) { CollectionReadable = true };
-        vm.SetCards(Cards);
-        vm.ShowConstructedFormat("FT_STANDARD");
-        vm.SetConstructedMeta(Meta(more: MainViewModel.InlineDeckCosts + 20));
-
-        // The prices come back on the caller's context, as on the UI thread of both hosts. Without one they came back
-        // on a pool thread in the middle of the asserts below (the rows cleared, not yet filled: CI 45876834441).
-        var context = new QueueContext();
-        var before = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(context);
-        try
-        {
-            vm.CanBuildOnly = true;
-            vm.SetCollection(Collection());
-
-            // While the prices are being made (and after), the filter does not claim that nothing can be built.
-            Assert.True(vm.DeckCostsPending);
-            Assert.False(vm.MetaCanBuildEmpty);
-            context.RunUntil(() => vm.MetaDecks.Any(d => d.Build is not null));
-
-            Assert.Equal(new[] { Craftable, OtherPrinting, Owned }, vm.MetaDecks.Select(d => d.Code));
-            Assert.Equal("All cards owned", Row(vm, Owned).Build!.Label);
-            Assert.False(vm.MetaCanBuildEmpty);
-        }
-        finally
-        {
-            SynchronizationContext.SetSynchronizationContext(before);
         }
     }
 
@@ -482,7 +350,7 @@ public sealed partial class CollectionViewTests : IDisposable
         {
             Loc.Instance.SetLanguage(language);
             vm.SetCollection(Collection(dust: Dust + 1));
-            var text = string.Join('\n', vm.MetaDecks.Select(d => d.Build?.Details + d.Build?.Name)) + vm.CollectionStatus + vm.CanBuildNote;
+            var text = string.Join('\n', Decks.Select(c => Build(vm, c)?.Details + Build(vm, c)?.Name)) + vm.CollectionStatus;
             Assert.DoesNotContain("golden", text, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("золот", text, StringComparison.OrdinalIgnoreCase);
         }

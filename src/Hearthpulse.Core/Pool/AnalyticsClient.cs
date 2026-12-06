@@ -42,8 +42,8 @@ public static class AnalyticsClient
         (await FetchBgHeroesAsync(http, endpoint, cancellationToken).ConfigureAwait(false))?.Snapshot;
 
     /// <summary>
-    /// The snapshot with the answer's own text, for a caller that keeps a copy on disk (<see cref="OwnBgHeroes"/>); null
-    /// in the cases of <see cref="LoadBgHeroesAsync"/>.
+    /// The snapshot with the answer's own text, for a caller that keeps a copy on disk; null in the cases of
+    /// <see cref="LoadBgHeroesAsync"/>.
     /// </summary>
     internal static async Task<(BgHeroAnalytics Snapshot, string Body)?> FetchBgHeroesAsync(HttpClient http, string endpoint, CancellationToken cancellationToken = default)
     {

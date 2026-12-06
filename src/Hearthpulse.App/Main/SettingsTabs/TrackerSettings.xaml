@@ -5,7 +5,6 @@
              xmlns:c="clr-namespace:Hearthpulse.App.Controls"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
              xmlns:s="clr-namespace:Hearthpulse.App.Main.Stats"
-             xmlns:mm="clr-namespace:Hearthpulse.App.Main.Meta"
              xmlns:dk="clr-namespace:Hearthpulse.App.Main.Decks"
              xmlns:mt="clr-namespace:Hearthpulse.App.Main.Match"
              xmlns:mg="clr-namespace:Hearthpulse.App.Main.Migration"
@@ -43,6 +42,28 @@
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Counters.Opponent}" IsChecked="{Binding Settings.ShowOpponentCounters}" Margin="0,0,0,14" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Counters.Mulligan}" IsChecked="{Binding Settings.ShowMulligan}" Margin="0,0,0,8"
                           ToolTip="{i:Loc Settings.Counters.MulliganTip}" />
+                <Grid x:Name="MulliganRankRow" Margin="0,0,0,8" ToolTip="{i:Loc Settings.Counters.MulliganRankTip}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{i:Loc Settings.Counters.MulliganRank}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="1" Style="{StaticResource SegmentBar}">
+                        <ItemsControl ItemsSource="{Binding MulliganRanks}" Focusable="False" AutomationProperties.Name="{i:Loc Settings.Counters.MulliganRank}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type m:MetaChoice}">
+                                    <RadioButton Style="{StaticResource Segment}" Content="{Binding Label}" GroupName="MulliganRank" IsChecked="{Binding Selected, Mode=OneWay}"
+                                                 Command="{Binding DataContext.SetMulliganRank, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding Key}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Grid>
                 <ItemsControl ItemsSource="{Binding CounterRows}" ItemsPanel="{StaticResource PageRows}" Margin="0,8,0,0" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type m:CounterSettingRow}">

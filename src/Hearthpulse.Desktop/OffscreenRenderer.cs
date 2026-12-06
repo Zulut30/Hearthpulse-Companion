@@ -123,7 +123,6 @@ internal static partial class OffscreenRenderer
         }
 
         await RenderMyStatsAsync(main, view, host, folder);
-        await RenderBattlegroundsTiersAsync(main, view, folder);
         await RenderDeckPageAsync(main, view, host, folder);
         await RenderMatchPageAsync(main, view, host, folder);
         await RenderArenaPageAsync(main, view, host, folder);

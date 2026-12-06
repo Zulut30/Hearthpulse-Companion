@@ -16,8 +16,8 @@ public sealed partial class AccessibleNameTests
     {
         var rows = CardRows(folder);
 
-        // The deck list, the version differences, the "Your mulligan" and "Card results" tables, the meta's mulligan guide.
-        Assert.Equal(["DeckDetailsView:4", "ConstructedMetaView:1"], rows.GroupBy(r => r.File).Select(g => $"{g.Key}:{g.Count()}"));
+        // The deck list, the version differences, the "Your mulligan" and "Card results" tables.
+        Assert.Equal(["DeckDetailsView:4"], rows.GroupBy(r => r.File).Select(g => $"{g.Key}:{g.Count()}"));
         foreach (var (file, row) in rows)
         {
             var where = $"{file}:{((System.Xml.IXmlLineInfo)row).LineNumber}";
@@ -48,7 +48,7 @@ public sealed partial class AccessibleNameTests
     {
         var root = Path.Combine(RepoFiles.Root, "src/Hearthpulse.App", "Main");
         string[] rowTemplates = ["{StaticResource DiffTile}", "{StaticResource DeckListTile}"];
-        var lists = new[] { Path.Combine(root, "Decks", "DeckDetailsView.xaml"), Path.Combine(root, "Meta", "ConstructedMetaView.xaml") }
+        var lists = new[] { Path.Combine(root, "Decks", "DeckDetailsView.xaml") }
             .SelectMany(f => XDocument.Load(f, LoadOptions.SetLineInfo).Descendants().Where(e => e.Name.LocalName == "ItemsControl")
                 .Where(e => rowTemplates.Contains((string?)e.Attribute("ItemTemplate"))
                             // An inline template: the row's nearest list is this one.
@@ -57,8 +57,8 @@ public sealed partial class AccessibleNameTests
                 .Select(e => (File: Path.GetFileName(f), List: e)))
             .ToList();
 
-        // The two version-difference lists, the deck list, "Your mulligan", "Card results", the meta's mulligan guide.
-        Assert.Equal(6, lists.Count);
+        // The two version-difference lists, the deck list, "Your mulligan", "Card results".
+        Assert.Equal(5, lists.Count);
         Assert.All(lists, l => Assert.True((string?)l.List.Attribute("Focusable") == "False",
             $"{l.File}:{((System.Xml.IXmlLineInfo)l.List).LineNumber}: a list of card rows without Focusable=\"False\" is a Tab stop of its own"));
     }

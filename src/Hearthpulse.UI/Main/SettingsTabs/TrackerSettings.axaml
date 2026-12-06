@@ -5,7 +5,6 @@
              xmlns:i="using:Hearthpulse.UI.Infrastructure"
              xmlns:core="using:Hearthpulse.Core"
              xmlns:s="using:Hearthpulse.UI.Main.Stats"
-             xmlns:mm="using:Hearthpulse.UI.Main.Meta"
              xmlns:dk="using:Hearthpulse.UI.Main.Decks"
              xmlns:mt="using:Hearthpulse.UI.Main.Match"
              xmlns:mg="using:Hearthpulse.UI.Main.Migration"
@@ -47,6 +46,24 @@
                 <CheckBox Classes="switch" Content="{i:Loc Settings.Counters.Opponent}" IsChecked="{Binding Settings.ShowOpponentCounters}" Margin="0,0,0,14" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.Counters.Mulligan}" IsChecked="{Binding Settings.ShowMulligan}" Margin="0,0,0,8"
                           ToolTip.Tip="{i:Loc Settings.Counters.MulliganTip}" />
+                <Grid Name="MulliganRankRow" ColumnDefinitions="*,Auto" Margin="0,0,0,8" ToolTip.Tip="{i:Loc Settings.Counters.MulliganRankTip}">
+                    <TextBlock Text="{i:Loc Settings.Counters.MulliganRank}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                    <Border Grid.Column="1" Classes="segmentBar">
+                        <ItemsControl ItemsSource="{Binding MulliganRanks}" AutomationProperties.Name="{i:Loc Settings.Counters.MulliganRank}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="m:MetaChoice">
+                                    <RadioButton Classes="segment" Content="{Binding Label}" GroupName="MulliganRank" IsChecked="{Binding Selected, Mode=OneWay}"
+                                                 Command="{Binding $parent[ItemsControl].((m:MainViewModel)DataContext).SetMulliganRank}" CommandParameter="{Binding Key}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                </Grid>
                 <ItemsControl ItemsSource="{Binding CounterRows}" Margin="0,8,0,0">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="m:CounterSettingRow">

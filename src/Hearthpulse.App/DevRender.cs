@@ -97,18 +97,7 @@ public partial class App
                 Save(_main, Path.Combine(folder, "main-settings-counters.png"));
             }
 
-            _main.ShowPage("Constructed");
-            foreach (var tab in new[] { "Tiers", "Top" })
-            {
-                _main.ShowConstructedTab(tab);
-                await Task.Delay(2500);
-                _main.UpdateLayout();
-                Save(_main, Path.Combine(folder, $"main-constructed-{tab.ToLowerInvariant()}.png"));
-            }
-
-            _main.ShowConstructedTab("Decks");
             await RenderMyStatsAsync(folder);
-            await RenderBattlegroundsTiersAsync(folder);
             await RenderDeckPageAsync(folder);
             await RenderMatchPageAsync(folder);
 

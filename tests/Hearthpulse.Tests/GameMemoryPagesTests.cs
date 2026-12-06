@@ -68,9 +68,8 @@ public sealed class GameMemoryPagesTests
         Assert.Equal(Loc.T("CollectionPage.Empty.CosmeticsOff"), vm.CollectionPageEmpty);
         vm.CollectionTabSets = true;
 
-        // The top decks' status line and the deck page: no "can build" labels, and no note that waits for a read.
+        // The deck page's status line: no note that waits for a read.
         Assert.Equal(Loc.T("Collection.Status.Off"), vm.CollectionStatus);
-        Assert.False(vm.HasCanBuildNote);
 
         // A saved collection: its date, the mark and the way back.
         vm.SetCollection(CollectionPageFixture.Collection(confirmed: false));

@@ -5,12 +5,11 @@
              xmlns:c="clr-namespace:Hearthpulse.App.Controls"
              xmlns:i="clr-namespace:Hearthpulse.App.Infrastructure"
              xmlns:s="clr-namespace:Hearthpulse.App.Main.Stats"
-             xmlns:mm="clr-namespace:Hearthpulse.App.Main.Meta"
              xmlns:dk="clr-namespace:Hearthpulse.App.Main.Decks"
              xmlns:mt="clr-namespace:Hearthpulse.App.Main.Match"
              xmlns:mg="clr-namespace:Hearthpulse.App.Main.Migration"
              xmlns:cs="clr-namespace:Hearthpulse.Core.Stats;assembly=Hearthpulse.Core">
-    <!-- Standard and Wild: the player's decks and stats, the meta's tiers, decks and matchups. Same tree as the Avalonia ConstructedPageView.axaml. -->
+    <!-- Standard and Wild: the player's own decks and stats (the community tier lists are on the site). Same tree as the Avalonia ConstructedPageView.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -22,8 +21,7 @@
     </UserControl.Resources>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="40,0,40,120">
-            <!-- The banner, then the headline tiles of My stats rising onto its floor. On the other tabs the tiles fade out
-                 but keep their room and the banner spans their row (BannerTiles), so the tab row stays where it is. -->
+            <!-- The banner, then the headline tiles of My stats rising onto its floor -->
             <Grid x:Name="BannerHead" Margin="0,0,0,24">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -31,37 +29,21 @@
                 </Grid.RowDefinitions>
                 <c:PageBanner x:Name="Banner" Title="{Binding ConstructedTitle}" Subtitle="{i:Loc Banner.Constructed.Subtitle}" />
                 <!-- The four headline numbers of the page's format -->
-                <c:KpiRow x:Name="TilesOverlap" Grid.Row="1" Style="{StaticResource BannerOverlap}" i:ContentMotion.Lit="{Binding IsChecked, ElementName=TabMyDecks}">
+                <Border x:Name="TilesOverlap" Grid.Row="1" Style="{StaticResource BannerOverlap}">
                     <ItemsControl x:Name="CtStatTiles" ItemsSource="{Binding CtStatTiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" Margin="0,0,-12,-12" />
-                </c:KpiRow>
+                </Border>
             </Grid>
 
-            <!-- The tabs and, on their right, the period (TabRowPanel: a line of its own when the window is too narrow, d1) -->
-            <c:TabRowPanel x:Name="CtTabRow" Margin="0,0,0,14">
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Style="{StaticResource SegmentBar}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="TabMyDecks" Style="{StaticResource Tab}" Content="{i:Loc Main.Ct.MyStats}" GroupName="CtTab" IsChecked="True" Checked="OnTab"
-                                     ToolTip="{i:Loc Main.Ct.MyStatsTip}" />
-                        <RadioButton x:Name="TabMetaTiers" Style="{StaticResource Tab}" Content="{i:Loc Main.Ct.MetaTiers}" GroupName="CtTab" Checked="OnTab"
-                                     ToolTip="{i:Loc Main.Ct.MetaTiersTip}" />
-                        <RadioButton x:Name="TabMetaDecks" Style="{StaticResource Tab}" Content="{i:Loc Main.Ct.TopDecks}" GroupName="CtTab" Checked="OnTab"
-                                     ToolTip="{i:Loc Main.Ct.TopDecksTip}" />
-                        <RadioButton x:Name="TabMetaMatchups" Style="{StaticResource Tab}" Content="{i:Loc Main.Ct.MetaMatchups}" GroupName="CtTab" Checked="OnTab"
-                                     ToolTip="{i:Loc Main.Ct.MetaMatchupsTip}" />
-                    </StackPanel>
-                </Border>
-                <!-- The period of My stats, in the tab row (one filter row for the page) -->
-                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource SegmentBar}" ToolTip="{i:Loc Stats.Period.Tip}"
-                        Visibility="{Binding IsChecked, ElementName=TabMyDecks, Converter={StaticResource Vis}}">
-                    <StackPanel Orientation="Horizontal">
-                        <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.All}" GroupName="CtPeriod" IsChecked="True" Command="{Binding SetCtPeriod}" CommandParameter="All" />
-                        <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.Week}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Week" />
-                        <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.Month}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Month" />
-                        <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.Season}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Season"
-                                     ToolTip="{i:Loc Stats.Period.SeasonTip}" />
-                    </StackPanel>
-                </Border>
-            </c:TabRowPanel>
+            <!-- The period of My stats, on the right of its own row -->
+            <Border x:Name="CtPeriodBar" HorizontalAlignment="Right" Margin="0,0,0,14" Style="{StaticResource SegmentBar}" ToolTip="{i:Loc Stats.Period.Tip}">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.All}" GroupName="CtPeriod" IsChecked="True" Command="{Binding SetCtPeriod}" CommandParameter="All" />
+                    <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.Week}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Week" />
+                    <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.Month}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Month" />
+                    <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Stats.Period.Season}" GroupName="CtPeriod" Command="{Binding SetCtPeriod}" CommandParameter="Season"
+                                 ToolTip="{i:Loc Stats.Period.SeasonTip}" />
+                </StackPanel>
+            </Border>
 
             <!-- My stats: your decks (the way into a deck page), then the rank and the rest (Main/Stats ConstructedStatsView);
                  the headline numbers are under the banner -->
@@ -137,8 +119,6 @@
                 </Border>
             </StackPanel>
             <s:ConstructedStatsView x:Name="CtStats" />
-            <!-- Community tabs (Main/Meta): tier list, top decks, matchup heat map -->
-            <mm:ConstructedMetaView x:Name="CtMeta" Visibility="Collapsed" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

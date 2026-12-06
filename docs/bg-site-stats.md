@@ -1,12 +1,13 @@
-# Battlegrounds tabs: statistics from the site's open service
+# Battlegrounds lists from the site's open service
 
-The main window's Battlegrounds tabs (Heroes, Trinkets, Cards, Comps) are to show the lists hearthpulse.net shows.
-The site proxies an open service, `https://bg.hs-manacost.ru`, and the app reads that service directly (owner's
-decision, 2026-11-09). This document is the contract of the Core client and of the tabs that show its lists (section
-6). Both hosts load the lists beside the other community stats, at start and every six hours. Since 2026-11-15 the
-in-game advisor reads two of them as well, through `BattlegroundsMeta` ([bg-meta-sources.md](bg-meta-sources.md),
-section 4): the comps and the trinket tier list of each MMR slice (three more slice requests a refresh, cached like
-any slice). Of that meta the tabs read only the pool's tribes, the stand-in of the Comps tab.
+The site's open service, `https://bg.hs-manacost.ru` (hearthpulse.net proxies it), gives the Battlegrounds lists the
+site shows; the app reads that service directly (owner's decision, 2026-11-09). This document is the contract of the
+Core client. Both hosts load the lists beside the other community stats, at start and every six hours. The in-game
+advisor reads two of them through `BattlegroundsMeta` ([bg-meta-sources.md](bg-meta-sources.md), section 4): the
+comps and the trinket tier list of each MMR slice (three more slice requests a refresh, cached like any slice).
+
+The main window no longer shows these lists (owner's decision, 2026-12-06; section 6): its Battlegrounds page shows
+the player's own stats, and the community tier lists are on hearthpulse.net.
 
 Answers were captured on **2026-11-09 23:06 UTC** with one plain `GET` per address, no sign-in, no cookie; five more
 probes for Duos and MMR slices on 2026-11-09 23:35 UTC and six on 23:58 UTC (section 2). Trimmed copies are the test fixtures in
@@ -41,7 +42,7 @@ Code: `src/Hearthpulse.Core/Battlegrounds/Site/` (`BgSiteClient`, `BgSiteStats`)
   slice is "no data": the service can ignore a parameter and send its default (it does for `minion-stats`), and that
   must not be cached and shown under another slice's name.
 - Parts load independently: one address failing leaves its part `null` / empty and the others loaded. When nothing to
-  show could be had, from the service or the cache, `LoadAsync` returns `null` (the tabs say "unavailable"), never an
+  show could be had, from the service or the cache, `LoadAsync` returns `null`, never an
   empty `BgSiteStats`. The answer of `/api/bg/heroes` alone is nothing to show: it only gives card ids to the tier
   list and vouches for the slices.
 - An answer over 8 MB, unreadable JSON, an unknown tier letter or an entry without a card id is dropped with a line in
@@ -378,8 +379,8 @@ Records as in the task card's contract, plus these members at the end (nullable,
 | `Task<BgSiteTierList?> LoadHeroesAsync(bool duos, string mmr, ct)` | One heroes slice on demand, cache `bgsite-heroes-<solo\|duos>-<mmr>.json`; one request, plus `/api/bg/heroes` when its file is not fresh. `null` = no data for the slice. |
 | `Task<BgSiteTierList?> LoadTrinketsAsync(string mmr, ct)` | One trinket slice on demand (last 7 days), cache `bgsite-trinkets-<mmr>.json`. `null` = no data for the slice. |
 
-The tabs show the default slices from `LoadAsync`; when the player picks another slice, the tab calls the slice method
-and, on the refresh timer, calls it again for the slice still selected (it answers from its cache file for 6 h).
+The advisor reads the trinket slices through `BattlegroundsMeta.LoadExternalAsync` (it answers from its cache file
+for 6 h).
 **Call a slice method after `LoadAsync` has completed, not beside it**: loads that run at the same time do not share
 requests, so a slice asked for in the same tick would fetch `/api/bg/heroes` (125 KB) or `/api/bg/tier-lists`
 (950 KB) a second time. In order, a refresh with a selected heroes slice and a selected trinket slice is 5 + 1 + 1
@@ -403,53 +404,13 @@ Per list:
 `BgSiteStats.Updated` is the latest `FetchedAt` of the loaded lists and comps (minion stats: `latest_run.completed_at`).
 A time is when the server fetched the data from its origin, not when the app downloaded the answer.
 
-## 6. The tabs (`MainViewModel.BgSite.cs`, `BattlegroundsTiersView` in both UIs)
+## 6. Not in the main window
 
-`MainViewModel.SetBgSiteStats(BgSiteStats?)` is called by both hosts (`App.LoadBgSiteAsync`, `AppHost.LoadBgSiteAsync`)
-on the UI thread after every `LoadAsync`; the hosts give the view model the slice methods once
-(`BgSiteSlices`, a `BgSiteSliceLoader`) and pass the client `BgSiteClient.CreateHttp()`.
+Until 2026-12-06 the Battlegrounds page had four tabs on these lists (Heroes, Comps, Trinkets, Cards: tier lists by
+MMR slice, Solo and Duos). The owner removed them: the app shows the player's own statistics, and the community tier
+lists stay on the site. The Battlegrounds page is My stats alone (`BattlegroundsPage` in both UIs), and nothing in the
+view models reads `BgSiteStats` any more.
 
-- **One flat list a tab** (`HeroTierRows`, `TrinketTierRows`, `CardTierRows`, `CompTiers`: `SyncList<object>` of a
-  `TierHeadRow` and the tier's rows), in the service's tiers. The tier letter is the service's; the advisor's `TierOf`
-  is not used on the tabs, so a tab's letter and the overlay's can differ. A tier with no shown row (empty in the
-  service's own list, or emptied by the tavern tier filter) gets no head, as on the Constructed tier list.
-- **Order inside a tier is hearthpulse.net's** (`BgSiteOrder`, read from the site's pages and code on 2026-12-04;
-  pinned by `SiteTierParityTests` on `Fixtures/BgSite/site-heroes-order.json`): heroes by average place at the two
-  decimals shown, then dbfId (the service sends them by pick rate); trinkets by average place, then pick rate high to
-  low, then name; minions and comps as the service sends them, as the site does. The `#` column numbers the rows in
-  that order. Heroes show top 4, first place and pick rate to one decimal, as the site writes them.
-- **Comp titles** read as the site writes them: the service's "Нежить - Переполнение" is "Нежить: Переполнение"
-  (`BgSiteComp.SiteName`; `NameRu` stays as sent, the advisor reads the tribe from it). The site's Comps page opens on Firestone comps, which the app does not read (section 4);
-  its HSReplay view is the same 13 comps, tiers and order as the tab.
-- **The line above a list** (`BgTabState.Source`): `Hearthpulse data`, then what the shown list itself names -
-  Solo / Duos (heroes), the MMR slice, the period - then `updated <date>` of its `FetchedAt` (local time). A slice or
-  period the app does not know is left out, never shown as the service's code word. Minions take the slice of
-  `BgSiteStats.Run`; comps have no slice, only `CompsFetchedAt`.
-- **Old numbers.** The cache's old file answers for as long as the service fails or stops giving a list, so the date
-  is always in the line, and numbers fetched more than 14 days ago (`MainViewModel.BgStaleAfter`) are marked
-  "out of date" (`Main.Bg.Stale`). When the data API's own summary says a list's collector is late or failed
-  (`Core/Api/DataHealth.cs`, sections `BgHeroes`, `BgMinions`, `BgTrinkets`, `BgComps`), the tab's line gets a second
-  line, "Data from <date>: the update is delayed.", in place of that mark; the rows stay.
-- **Slices.** Heroes and trinkets have a picker of `BgSiteClient.HeroSlices(duos)` / `TrinketSlices`; the default
-  slice is the refresh's own list, another one is asked for when picked (the shown rows stay meanwhile, the line says
-  "loading top 5 %..."; for heroes with the mode asked for, "loading Duos, top 20 %..."), and again after each refresh while it stays picked. `null` from a slice method is one neutral
-  empty state ("no data right now"), the picker stays. The percent is one for Solo and Duos; where Duos has no such
-  slice the choice becomes the default one.
-- **Solo / Duos** changes the heroes list only when `HeroesDuos` is there; without it the switch shows on My stats
-  only and Heroes stays solo, with the player's solo games in the "You" column.
-- **Trinkets of a tribe.** A row's tribe is the first part of the line under its name ("Mech · Greater · cost 2"),
-  in the interface's language (`Races`; a name the app does not know is shown as sent). Rows of one trinket are
-  ordered like any other row (the site does not keep them together).
-- **Long names.** A name that does not fit is cut with an ellipsis; its tooltip and its accessible name are the full name.
-- **Not shown:** `Games` of a trinket (a lower bound, not a sample), the list's `Source`, anything of Firestone
-  (Spells is an empty state while `Spells` is `null`).
-- **Comp tips.** `BgSiteComp.Tip` is the comp's text as the site has it: the origin's own writing, not a number.
-  Whether it is shown is the owner's decision (`LEGAL-HeartLens-bg-site-stats.md`, L-M1); until the owner answers it
-  is **off**: the one constant `MainViewModel.CompTipsByDefault` is `false`, and a comp shows its name, difficulty
-  and core cards, with no room left for the tip. Both positions are tested (`BgSiteTabsTests`).
-- **States:** before the first load every tab says "loading"; `LoadAsync` = `null` - "unavailable"; one part `null` -
-  that tab alone says its list is unavailable. Comps: without comps of the service the pool's tribes stand in, when a
-  pool gave any - but only once the service's load is in, so the tab does not open as "Tribes" and turn into "Comps".
-  The hosts start the load beside the community stats, not after them.
-- Tests: `BgSiteTabsTests`, `BgTabsVirtualizationTests` (Avalonia), `BgSiteTabsContractTests` (both view models and
-  the WPF window). Render scenes: `HEARTHPULSE_RENDER_ONLY=bgtabs` (`main-bg-*.png`, both UIs).
+The client and its refresh stay for the advisor (section intro). The refresh still reads every list in its default
+slice (section 2), heroes and minion stats included, which the app now reads nothing from: dropping those requests is
+a change of the client and its tests of its own.

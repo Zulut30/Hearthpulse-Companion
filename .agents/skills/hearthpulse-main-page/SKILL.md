@@ -1,6 +1,6 @@
 ---
 name: hearthpulse-main-page
-description: Use when adding or changing a page, tab, section or settings card in the Hearthpulse main window - WPF MainWindow.xaml(.cs) and Avalonia MainView.axaml(.cs) - including sidebar navigation (NavItem/ShowPage), MainViewModel.Feature.cs partials, My Stats views in Main/Stats, the account card, Constructed meta tabs, WPF/Avalonia parity, compact mode, and the page's render scene. Triggers - "новая страница/вкладка", "add a tab", "settings section", "My Stats", "History page", "Arena page", "main window".
+description: Use when adding or changing a page, tab, section or settings card in the Hearthpulse main window - WPF MainWindow.xaml(.cs) and Avalonia MainView.axaml(.cs) - including sidebar navigation (NavItem/ShowPage), MainViewModel.Feature.cs partials, My Stats views in Main/Stats, the account card, WPF/Avalonia parity, compact mode, and the page's render scene. Triggers - "новая страница/вкладка", "add a tab", "settings section", "My Stats", "History page", "Arena page", "main window".
 ---
 
 Open `.claude/skills/hearthpulse-main-page/SKILL.md` (path from the repository root) and follow it. Relative links in it resolve

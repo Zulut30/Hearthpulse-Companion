@@ -124,6 +124,8 @@
   "Settings.Counters.Opponent": "Показывать и счётчики соперника",
   "Settings.Counters.Mulligan": "Статистика муллигана",
   "Settings.Counters.MulliganTip": "Процент оставления и винрейт с картой в руке для архетипа, на который похожа ваша колода",
+  "Settings.Counters.MulliganRank": "Ранг муллигана",
+  "Settings.Counters.MulliganRankTip": "Ранг для чисел муллигана на оверлее. У Легенды больше всего игр; у других рангов меньше чисел по картам.",
   "Settings.Counters.Battlegrounds": "Поля сражений",
   "Settings.Counters.BgCaption": "«Авто» показывает счётчик, когда нужная ему карта есть в таверне, руке, на столе, среди безделушек или в силе героя.",
   "Settings.Counters.Auto": "Авто",

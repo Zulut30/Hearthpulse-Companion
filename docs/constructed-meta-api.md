@@ -8,16 +8,17 @@ Checked against the live API on 2026-10-23.
 
 | What the app shows | Endpoint | Notes |
 |---|---|---|
-| Tier list: win rate, popularity, games per archetype | `GET /v1/hsguru/meta?format=&rank=&period=&min_games=100` | Follows the page's format, rank and period filters. `coin` is `any_player` only, so the 1st / Coin columns show "—". |
+| Archetypes: win rate, popularity, games (the deck page's comparison, My stats, the card page, the overlay) | `GET /v1/hsguru/meta?format=&rank=&period=&min_games=100` | Follows the format, and the saved `MetaRank` / `MetaPeriod` (no filter on screen since 2026-12-06). `coin` is `any_player` only, so the 1st / Coin columns show "—". |
 | Class of each archetype | the HSGuru lists' `class` (`/v1/hsguru/archetypes`), else the name (`ArchetypeNames.ClassOf`: "DH", "DK", "-lock", class words) | Archetypes with no class from either are skipped. |
-| Top decks tab, an archetype's best lists | `GET /v1/hsguru/archetypes?format=&min_games=50&limit=500`, then `&offset=` at the archetypes held until `meta.count` (up to 30 lists per archetype) | Always the **current expansion, all ranks**: the API publishes lists for no other rank or period. One page held 500 of Wild's 688 archetypes (2026-11-26). A catalogue whose pages do not join up (a failed or short page; an offset, count or `meta.fetched_at` that does not match; an archetype listed twice) is not cached; the older copy stays. |
+| An archetype's lists (core cards, the card page) | `GET /v1/hsguru/archetypes?format=&min_games=50&limit=500`, then `&offset=` at the archetypes held until `meta.count` (up to 30 lists per archetype) | Always the **current expansion, all ranks**: the API publishes lists for no other rank or period. One page held 500 of Wild's 688 archetypes (2026-11-26). A catalogue whose pages do not join up (a failed or short page; an offset, count or `meta.fetched_at` that does not match; an archetype listed twice) is not cached; the older copy stays. |
 | Core cards (`ConstructedMeta.Match`: your decks → archetype, overlay fallback) | the same lists: cards in ≥ 60% of an archetype's lists, weighted by games | |
-| Mulligan guide on the page, overlay fallback | `/api/db/archetypes` + `/{id}/decks` + `/{id}/mulligan` (HSReplay, Standard, Legend, EU) | Per HSGuru archetype, matched as described in section 2. |
+| Mulligan numbers: the card page, overlay fallback | `/api/db/archetypes` + `/{id}/decks` + `/{id}/mulligan` (HSReplay, Standard, Legend, EU) | Per HSGuru archetype, matched as described in section 2. |
 | Mulligan for Wild and for archetypes HSReplay lacks | `GET /v1/hsguru/archetypes/analysis?archetype=&format=` (HSGuru, Legend, past week): per card `mulligan_count`, `kept_count`, `kept_impact`; `class_matchups` | Loaded for the 30 most played such archetypes per meta load. Keep rate = kept / in mulligan, win rate when kept = the archetype's (class results weighted by games) + `kept_impact`. HSGuru names cards by their original id (`CS1_130`), so a row goes to the list's card of the same name (`CORE_CS1_130`). |
 | Russian archetype names | `ArchetypeNames.RussianLabel`, a port of the HeartPulse site's `fallbackTranslations.ts` and `archetypeLabel.ts` | Used when the card language is ruRU: the exact label, else the longest contained label with the other words in brackets, else the English name. Two archetypes sharing a label get the English name in brackets. A game keeps the English name; the match page, the History card and the deck page show it, and an older game's Russian label of one archetype, in the interface language (`ArchetypeTranslations.DisplaySaved`) and count matchups by it, every archetype of a shared label with the English name in brackets, since a game saved before 2026-11-30 may hold the bare label of any of them. |
 
-Loading: the tier list, lists and core cards are shown first (`IProgress`), then the mulligan numbers follow; a newer
-filter change cancels the older load. An empty slice (no archetype with 100 games) shows as "No meta stats", not as a
+Loading: the archetypes, lists and core cards come first (`IProgress`), then the mulligan numbers follow; a newer
+load cancels the older one. The main window shows no tier list, top decks or matchups since 2026-12-06 (owner's
+decision: they are on hearthpulse.net). An empty slice (no archetype with 100 games) shows as "No meta stats", not as a
 failure. HSGuru lists marked "Neutral" do not count as a class.
 
 Filters: the API's own keys. Ranks: `all`, `diamond`, `diamond_to_legend`, `legend`, `top_legend`, `top_5k`, `top_500`,
@@ -70,8 +71,7 @@ played such archetypes and HSGuru has one. Otherwise it has no mulligan data, an
 HSReplay does not have, are among the 20. In Wild, the 30 most played archetypes got HSGuru numbers.
 
 Mulligan deltas compare against the HSReplay sample's own baseline (`MetaArchetype.MulliganBaseline`), not against
-HSGuru's win rate, which comes from other games. The page's mulligan list does the same (one line in
-`Presentation/Main/MainViewModel.Meta.cs`).
+HSGuru's win rate, which comes from other games.
 
 ## 3. What is lost compared with Firestone
 

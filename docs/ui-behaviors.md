@@ -56,13 +56,14 @@ item ("3 of 30", ARIA's `aria-posinset` / `aria-setsize`). Names stay `Automatio
 
 | Place | Behaviors | WPF | Avalonia |
 |---|---|---|---|
-| Card rows (deck page, meta deck lists, mulligan guide) | `ListNavigation` (Up/Down, focus stays at the ends, Home/End left to the page), `Typeahead` (type a card's first letters), PositionInSet/SizeOfSet | `Controls/CardLink.cs` | `Controls/CardLink.cs` |
+| Card rows (deck page) | `ListNavigation` (Up/Down, focus stays at the ends, Home/End left to the page), `Typeahead` (type a card's first letters), PositionInSet/SizeOfSet | `Controls/CardLink.cs` | `Controls/CardLink.cs` |
 | Card page focus (back to the row it was opened from, else the same card's row, else the list's first row, else the sidebar button) | `FocusRecovery` | `Main/MainWindow.CardFocus.cs` | `Main/MainView.CardFocus.cs` |
-| Missing cards of a deck's build label | `PopupState` + `Dismissal` | `Main/Meta/ConstructedMetaView.Collection.cs` (`PopupFocus` for its code-made `Popup`; Escape, Enter, Space close it) | `b:PopupFocus.ReturnFocus="True"` on the `Flyout` in `ConstructedMetaView.axaml` |
 | History (replay library) list: Up/Down between games, Right/Left along a game's buttons | `ListNavigation` | `Main/Match/ReplayLibraryView.xaml.cs` | `Main/Match/ReplayLibraryView.axaml.cs` |
 
-`SelectionModel` has no user yet: no list in either UI selects more than one item, and the one single choice
-(`MainViewModel.SelectedArchetype`) is a two-line setter. It is ready, with tests, for the first multi-select list.
+`SelectionModel` has no user yet: no list in either UI selects more than one item. It is ready, with tests, for the
+first multi-select list. `PopupState` + `Dismissal` and the adapters `Behaviors/PopupFocus` have had no user since the
+main window's community tabs went (2026-12-06; their one popup was the missing cards of a top deck's build label):
+ready, with tests, for the next popup or flyout.
 
 ## Using it in a new control
 

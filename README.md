@@ -20,8 +20,6 @@
 
 </div>
 
-![Meta tier list in Hearthpulse](docs/images/readme/meta-tiers.webp)
-
 Hearthpulse reads the Hearthstone log while you play and shows your deck, mulligan advice, Battlegrounds combat
 odds and game counters right over the game. After the game it keeps the match in your history as a turn-by-turn
 replay. It runs on Windows, macOS and Linux, in English and Russian.
@@ -30,11 +28,11 @@ replay. It runs on Windows, macOS and Linux, in English and Russian.
 
 - 🎯 **In-game overlay.** Deck tracker, mulligan advice, card pool for Discover and random effects, counters, the
   opponent's Secrets and Battlegrounds combat odds. Unlock the panels to move them with the mouse during a game.
-- 📊 **Meta for your rank.** Tier lists, top decks and matchups filtered by rank, period and class. The mulligan
-  guide matches your exact decklist.
-- 🍺 **Battlegrounds.** Hero, comp, trinket and card tiers by MMR for Solo and Duos, win/tie/loss odds with damage
-  ranges, a lobby table with your fight results, the Duos partner's board.
-- 💎 **Collection and dust.** See which top decks you can already build and how much dust is missing. The
+- 📊 **Your own stats.** Win rate, rank and matchups of your decks for Standard and Wild, by period. The community
+  tier lists are on [hearthpulse.net](https://hearthpulse.net). The mulligan guide matches your exact decklist.
+- 🍺 **Battlegrounds.** Hero and trinket picks rated by MMR on the overlay, win/tie/loss odds with damage ranges, a
+  lobby table with your fight results, the Duos partner's board, your own hero stats for Solo and Duos.
+- 💎 **Collection and dust.** See which cards each of your decks is missing and how much dust they cost. The
   collection stays on your PC.
 - 🎬 **History and replays.** Every game is a turn-by-turn replay: star it, import one, share a link, export
   History to CSV.
@@ -73,10 +71,9 @@ fights from game logs, and coverage grows with each patch: [docs/bg-combat-sim.m
 
 ## Hearthstone stats and meta
 
-| Every card in detail | Battlegrounds by MMR |
-|---|---|
-| ![Card page](docs/images/readme/card-page.webp) | ![Battlegrounds hero tiers](docs/images/readme/bg-heroes.webp) |
-| Play rate, win rate when drawn and played, mulligan and the archetypes that run it. | Hero, comp, trinket and card tiers for Solo and Duos, and your own hero stats. |
+![Card page](docs/images/readme/card-page.webp)
+
+Every card in detail: play rate, win rate when drawn and played, mulligan and the archetypes that run it.
 
 - **My Stats:** win rate, rank and MMR over time, Battlegrounds placements, your best decks and heroes.
 - **Arena and Tavern Brawl:** rewards for each run, Arena and Underground Arena counted apart, the best classes of
