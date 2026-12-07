@@ -29,6 +29,11 @@ internal static partial class OffscreenRenderer
         double.TryParse(Environment.GetEnvironmentVariable("HEARTHPULSE_RENDER_WIDTH"), System.Globalization.NumberStyles.Number,
             System.Globalization.CultureInfo.InvariantCulture, out var width) && width >= 400 ? width : null;
 
+    /// <summary><c>HEARTHPULSE_RENDER_HEIGHT=660</c>: the main window's height for the History list (the minimum is 660), else as it is.</summary>
+    private static double? RenderHeight =>
+        double.TryParse(Environment.GetEnvironmentVariable("HEARTHPULSE_RENDER_HEIGHT"), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture, out var height) && height >= 400 ? height : null;
+
     /// <summary><c>HEARTHPULSE_RENDER_ACCOUNT</c>: the sample account's state in the <c>account</c> group (connected, offline, ended).</summary>
     private static string RenderAccountState =>
         Environment.GetEnvironmentVariable("HEARTHPULSE_RENDER_ACCOUNT")?.Trim().ToLowerInvariant() switch
@@ -297,6 +302,11 @@ internal static partial class OffscreenRenderer
             if (RenderWidth is { } width)
             {
                 main.Width = width;
+            }
+
+            if (RenderHeight is { } tall)
+            {
+                main.Height = tall;
             }
 
             view.ShowPage("History");

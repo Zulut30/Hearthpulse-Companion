@@ -184,7 +184,7 @@ Buttons are rounded rectangles (r8), never stretched ovals; icon buttons stay ci
 ## Page layout
 
 - WPF pages: `ScrollViewer x:Name="Page<Name>"` > `StackPanel Margin="40,0,40,120"`; History is a `Grid` with
-  `Margin="40,0,40,110"`. Avalonia: `ScrollViewer Classes="page"` (padding `40,0,40,120`; compact `16,0,16,120`).
+  `Margin="40,0,40,24"` (Avalonia `Grid.historyPage`, compact `16,0,16,16`): its list scrolls inside and fills the page. Avalonia: `ScrollViewer Classes="page"` (padding `40,0,40,120`; compact `16,0,16,120`).
 - No bottom bar: the game's status is a card under the logo, the overlay switch and panel buttons a card at the sidebar's foot.
 - Settings content: `MaxWidth="780"` `HorizontalAlignment="Left"`.
 - Header: a `PageBanner` first (title, subtitle, the mode switch in its `Actions`), the KPI row overlapping its bottom

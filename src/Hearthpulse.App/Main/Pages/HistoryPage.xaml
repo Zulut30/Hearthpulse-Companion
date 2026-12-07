@@ -13,7 +13,8 @@
     <UserControl.Resources>
         <ResourceDictionary Source="/Hearthpulse;component/Main/MainPages.xaml" />
     </UserControl.Resources>
-    <Grid Margin="40,0,40,110">
+    <!-- Bottom 24: the list fills the page and scrolls inside; no bar lies under the page since 5159f021. -->
+    <Grid Margin="40,0,40,24">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />

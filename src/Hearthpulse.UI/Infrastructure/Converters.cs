@@ -104,9 +104,11 @@ public sealed class LeftMargin : IValueConverter
 /// <summary>
 /// A History card's final board for the width of its room: [room width, <see cref="LibrarySummary"/>] to the
 /// <see cref="LibraryBoardView"/> of whole minions and "+N" (<see cref="LibrarySummary.BoardAt"/>).
+/// A room of 0 is one not laid out yet: the whole board, so a new row of the virtualizing list is measured at its final
+/// height (a "+7" pill there made it 28 px shorter until arranged, and the list never reached its last game).
 /// </summary>
 public sealed class BoardFit : IMultiValueConverter
 {
     public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture) =>
-        values.Count == 2 && values[1] is LibrarySummary summary ? summary.BoardAt(values[0] is double width ? width : double.NaN) : null;
+        values.Count == 2 && values[1] is LibrarySummary summary ? summary.BoardAt(values[0] is double width and > 0 ? width : double.NaN) : null;
 }
