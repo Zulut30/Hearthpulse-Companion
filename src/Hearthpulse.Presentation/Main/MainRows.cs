@@ -73,7 +73,6 @@ public sealed record DeckRow(
 #if HEARTHPULSE_WPF
     string ClassKey = "",
 #endif
-    string Meta = "",
     string Versions = "") : IImmutableView
 {
     /// <summary>Too few games to tell: the win bar is faded.</summary>

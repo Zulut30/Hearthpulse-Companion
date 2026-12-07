@@ -1,7 +1,5 @@
-using System.Globalization;
 using Hearthpulse.Core.Constructed;
 using Hearthpulse.Core.Localization;
-using Hearthpulse.Core.Stats;
 
 #if HEARTHPULSE_WPF
 namespace Hearthpulse.App.Main;
@@ -10,8 +8,8 @@ namespace Hearthpulse.UI.Main;
 #endif
 
 /// <summary>
-/// The community Constructed stats the main window reads: the archetype of the player's own decks, the deck page's
-/// comparison, the card page and My stats. The window shows no tier list of its own (the site has them).
+/// The community Constructed stats the main window reads: the deck page's comparison, the card page and My stats. The
+/// window shows no tier list of its own (the site has them).
 /// </summary>
 public sealed partial class MainViewModel
 {
@@ -41,7 +39,7 @@ public sealed partial class MainViewModel
         _constructedMetas[meta.Format] = meta;
         RebuildConstructedStats();
 
-        // Your own decks show the archetype they belong to, and the deck page compares with it.
+        // The open deck page compares with the archetype its deck belongs to.
         RebuildDecks();
         RebuildCard();
     }
@@ -81,10 +79,4 @@ public sealed partial class MainViewModel
             ConstructedMetaRequested?.Invoke(key);
         }
     }
-
-    /// <summary>"Quest Priest · 58% in the meta" for one of your decks (its format's stats), or empty when it matches no archetype.</summary>
-    private string DeckMeta(string? deckCode, string? heroClass, string format) =>
-        ConstructedStats.ArchetypeOf(deckCode, heroClass, ConstructedMetaFor(format), _cards) is { } archetype
-            ? Loc.F("Main.Meta.DeckInMeta", archetype.Name, archetype.WinRate.ToString("P0", CultureInfo.CurrentCulture))
-            : string.Empty;
 }

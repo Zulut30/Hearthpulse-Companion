@@ -13,6 +13,28 @@ namespace Hearthpulse.App;
 /// </summary>
 public partial class App
 {
+    /// <summary>
+    /// <c>HEARTHPULSE_RENDER_ONLY=decks</c>: the Standard page whole (<c>main-standard-full</c>, its "Your decks" rows) and the
+    /// deck page scenes, at <c>HEARTHPULSE_RENDER_WIDTH</c> when set.
+    /// </summary>
+    private async Task RenderDecksOnlyAsync(string folder)
+    {
+        if (RenderWidth is { } width)
+        {
+            _main.Width = width;
+        }
+
+        _main.ShowPage("Standard");
+        await Task.Delay(2500);
+        _main.UpdateLayout();
+        if (_main.PageConstructed is UserControl { Content: ScrollViewer { Content: FrameworkElement content } })
+        {
+            SaveFull(content, Path.Combine(folder, "main-standard-full.png"));
+        }
+
+        await RenderDeckPageAsync(folder);
+    }
+
     private async Task RenderDeckPageAsync(string folder)
     {
         _main.ShowPage("Constructed");

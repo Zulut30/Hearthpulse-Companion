@@ -87,6 +87,9 @@ fresh output folder and check these files yourself when bypassing the wrapper.
 records switch). Use a scratch profile with a synthetic HTTPS PoolEndpoint. Render mode never starts the source
 delivery loop.
 `HEARTHPULSE_RENDER_ONLY=mystats` checks the full-length statistics scenes separately.
+`HEARTHPULSE_RENDER_ONLY=decks` renders `main-standard-full` (the Standard page whole, its "Your decks" rows) and the
+deck page scenes (`main-deck`, `-full`, `-versions*`, `-hover`, `-filtered`; Avalonia also `-compact`), WPF at
+`HEARTHPULSE_RENDER_WIDTH` when set. The version scenes merge decks in the data copy and undo it.
 `HEARTHPULSE_RENDER_ONLY=bghub` renders the Battlegrounds tab strip and lobby panel at overlay scales 0.7, 1 and 1.6
 (`overlay-bghub-folded`, `-library`, `-lobby-mmr`, at 1 also `-strategies`, `-timewarp`, `-lobby-empty`,
 `-lobby-folded`, `-off` and the crops `-strip`, `-library-panel`, `-lobby-panel`); `bglayout` renders where they sit on

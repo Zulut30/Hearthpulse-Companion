@@ -48,6 +48,7 @@ public partial class App
         if (RenderOnly("bghub")) await RenderBgHubAsync(folder);
         if (RenderOnly("timewarp")) await RenderTimewarpAsync(folder);
         if (RenderOnly("collection")) await RenderCollectionAsync(folder);
+        if (RenderOnly("decks")) await RenderDecksOnlyAsync(folder);
         if (RenderOnly("collectionpage")) await RenderCollectionPageAsync(folder);
         if (RenderOnly("sourcecapture"))
         {
