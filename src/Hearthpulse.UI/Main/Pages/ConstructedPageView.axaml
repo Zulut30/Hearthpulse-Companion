@@ -124,8 +124,6 @@
                                                     <TextBlock Text="{Binding Caption}" Classes="caption" />
                                                     <TextBlock Text="{Binding Versions}" Classes="caption" Foreground="{StaticResource Info}"
                                                                IsVisible="{Binding Versions, Converter={StaticResource Truthy}}" ToolTip.Tip="{i:Loc Main.Ct.VersionsTip}" />
-                                                    <TextBlock Text="{Binding Meta}" Classes="caption deckText" Foreground="{StaticResource Accent}"
-                                                               IsVisible="{Binding Meta, Converter={StaticResource Truthy}}" ToolTip.Tip="{i:Loc Main.Ct.MetaTip}" />
                                                 </StackPanel>
                                                 <TextBlock Text="{Binding Record}" VerticalAlignment="Center" TextAlignment="Right" Classes="caption deckRecord"
                                                            ToolTip.Tip="{i:Loc Main.Ct.RecordTip}" />

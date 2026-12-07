@@ -124,8 +124,8 @@ Twist/Classic decks (no page of their own); My stats count the page's format onl
 The page shows the player's own decks and stats only (owner's decision, 2026-12-06: the community tier lists, top
 decks and matchups are on hearthpulse.net; the Battlegrounds page likewise shows My stats alone). Both pages have no
 tab row: the period bar stands on the right under the banner's tiles. Community stats still reach the main window
-where they explain the player's own games: a deck's archetype line, the deck page's comparison, the card page and
-My stats' notes. They are kept per format, never one shared slice: the VM asks for the page's format
+where they explain the player's own games: the deck page's comparison, the card page and My stats' notes (the
+"Your decks" rows have no "archetype · N % in the meta" line, owner 2026-12-07). They are kept per format, never one shared slice: the VM asks for the page's format
 (`ConstructedMetaRequested`), the game session for the game's (`GameSession.ConstructedMetaNeeded`), and the host
 (`ConstructedMetaLoader`, created in `App.xaml.cs` / `AppHost.cs`) downloads each once and hands it to both. Navigation
 never writes `Settings.MetaFormat` (it only names the format loaded at start).

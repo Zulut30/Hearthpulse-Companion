@@ -29,7 +29,9 @@ public sealed class PageBannerDetailsTests
         Assert.Equal(name, NameOf(banner));
         Assert.Equal(title, (string?)banner.Attribute("Title"));
         Assert.Equal(subtitle, (string?)banner.Attribute("Subtitle"));
-        Assert.Equal("0,0,0,24", (string?)banner.Attribute("Margin"));
+        // A banner with KPI tiles rising onto its floor stands in a head grid, which keeps the 24 under it.
+        var head = banner.Parent!.Name.LocalName == "Grid" ? banner.Parent : banner;
+        Assert.Equal("0,0,0,24", (string?)head.Attribute("Margin"));
 
         // The page's panel: the back button first, then (the match waits for its replay: a loading line, then the loaded
         // part) the banner as the first thing shown.
@@ -38,7 +40,7 @@ public sealed class PageBannerDetailsTests
         Assert.Equal("Button", children[0].Name.LocalName);
         Assert.Equal("{Binding Back}", (string?)children[0].Attribute("Command"));
         var first = children[1].Name.LocalName == "ContentControl" ? Significant(children[2]).First() : children[1];
-        Assert.Same(banner, first);
+        Assert.Same(head, first);
 
         // No old heading left: no title style, no gold rule, no Display title of its own.
         var text = root.ToString();
@@ -63,12 +65,54 @@ public sealed class PageBannerDetailsTests
         Assert.Equal("OnRename", (string?)pencil.Attribute("Click"));
         Assert.Contains(pencil.Attributes(), a => a.Name.LocalName == "AutomationProperties.Name" && a.Value == "{i:Loc Deck.Versions.Rename}");
 
-        // The 56 portrait beside the old title is gone (the page's hero is the banner's art): the back button, the banner and
-        // straight after it the deck's facts.
-        var head = Significant(banner.Parent!).Take(3).ToList();
-        Assert.Equal(["Button", "PageBanner"], head.Take(2).Select(e => e.Name.LocalName));
-        Assert.Equal("{Binding Tiles}", (string?)head[2].Attribute("ItemsSource"));
-        Assert.DoesNotContain(head.SelectMany(e => e.DescendantsAndSelf()), e => e.Attributes().Any(a => a.Name.LocalName == "CardArt.Portrait"));
+        // The 56 portrait beside the old title is gone (the page's hero is the banner's art): the back button, then the
+        // banner with the deck's key numbers as KPI tiles rising onto its floor, as on the Standard page.
+        var grid = banner.Parent!;
+        Assert.Equal("Grid", grid.Name.LocalName);
+        Assert.Equal("Button", Significant(grid.Parent!).First().Name.LocalName);
+        var overlap = Significant(grid).Skip(1).Single();
+        Assert.True((string?)overlap.Attribute("Style") == "{DynamicResource BannerOverlap}" || (string?)overlap.Attribute("Classes") == "bannerOverlap", overlap.ToString());
+        var tiles = Significant(overlap).Single();
+        Assert.Equal("{Binding Tiles}", (string?)tiles.Attribute("ItemsSource"));
+        Assert.True((string?)tiles.Attribute("Style") == "{StaticResource StatsTiles}" || (string?)tiles.Attribute("ItemTemplate") == "{StaticResource StatsTile}", tiles.ToString());
+        Assert.DoesNotContain(grid.Descendants(), e => e.Attributes().Any(a => a.Name.LocalName == "CardArt.Portrait"));
+
+        // One rename control on the page: the banner's pencil.
+        Assert.Single(root.Descendants(), e => e.Attributes().Any(a => a.Value == "{i:Loc Deck.Versions.Rename}" && a.Name.LocalName == "AutomationProperties.Name"));
+    }
+
+    [Theory]
+    [InlineData("src/Hearthpulse.App/Main/Decks/DeckDetailsView.xaml")]
+    [InlineData("src/Hearthpulse.UI/Main/Decks/DeckDetailsView.axaml")]
+    public void The_deck_tables_share_one_card_headed_by_their_tabs(string file)
+    {
+        var root = Load(file);
+        var card = root.Descendants().Single(e => NameOf(e) == "DeckTables");
+        var head = Significant(Significant(card).Single()).First();
+        var tabs = head.Descendants().Where(e => e.Name.LocalName == "RadioButton").Select(NameOf).ToList();
+        Assert.Equal(["TabDeckMulligan", "TabDeckCards"], tabs);
+        if (file.EndsWith(".axaml", StringComparison.Ordinal))
+        {
+            // Compact (420): the «Все столбцы» switch moves under the tabs instead of over them.
+            Assert.Contains(head.Attributes(), a => a.Name.LocalName == "Tight.Below");
+            Assert.All(head.Elements().Where(e => e.Name.LocalName == "CheckBox"), c => Assert.Null(c.Attributes().FirstOrDefault(a => a.Name.LocalName is "Grid.Column" or "Margin")));
+        }
+
+        // No second heading repeats the tab's name, and every card of the page keeps 24 under it.
+        Assert.DoesNotContain(card.Descendants(), e => e.Name.LocalName == "Ornament");
+        var cards = root.Descendants().Where(e => (string?)e.Attribute("Style") == "{StaticResource Card}" || ((string?)e.Attribute("Classes"))?.Split(' ').Contains("card") == true).ToList();
+        Assert.All(cards.Where(c => c.Attribute("Margin") is not null), c => Assert.Equal("0,0,0,24", (string?)c.Attribute("Margin")));
+    }
+
+    [Theory]
+    [InlineData("src/Hearthpulse.App/Main/Pages/ConstructedPageView.xaml")]
+    [InlineData("src/Hearthpulse.UI/Main/Pages/ConstructedPageView.axaml")]
+    public void Your_decks_rows_have_no_meta_archetype_line(string file)
+    {
+        // Owner, 2026-12-07: «убери это» about the "Archetype · 53 % в мете" line under a deck's name.
+        var text = File.ReadAllText(Path.Combine(RepoFiles.Root, file));
+        Assert.DoesNotContain("{Binding Meta}", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Main.Ct.MetaTip", text, StringComparison.Ordinal);
     }
 
     [Theory]

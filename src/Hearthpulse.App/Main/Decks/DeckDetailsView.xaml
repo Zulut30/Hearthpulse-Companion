@@ -48,9 +48,9 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Bd" Background="{StaticResource Surface4}" CornerRadius="6" Padding="8,2,5,2">
+                            <Border x:Name="Bd" Background="{StaticResource Surface4}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,2,4,2">
                                 <StackPanel Orientation="Horizontal">
-                                    <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="11.5" TextElement.FontWeight="SemiBold" />
+                                    <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="{StaticResource FontSizeLabel}" TextElement.FontWeight="SemiBold" />
                                     <TextBlock Text="&#xF0140;" Style="{StaticResource Icon}" FontSize="14" Margin="3,0,0,0" Foreground="{TemplateBinding Foreground}"
                                                Visibility="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Vis}, ConverterParameter=!}" />
                                     <TextBlock Text="&#xF0143;" Style="{StaticResource Icon}" FontSize="14" Margin="3,0,0,0" Foreground="{TemplateBinding Foreground}"
@@ -145,35 +145,6 @@
                 </DataTemplate.Triggers>
             </DataTemplate>
 
-            <!-- A key fact of the header row, without a frame: label, value (green or red with its sign), a short caption -->
-            <DataTemplate x:Key="DeckFact" DataType="{x:Type m:StatTile}">
-                <StackPanel Margin="0,0,32,8" MaxWidth="240" ToolTip="{Binding Detail}">
-                    <TextBlock Text="{Binding Label}" Style="{StaticResource Label}" TextTrimming="CharacterEllipsis" />
-                    <TextBlock x:Name="Value" Text="{Binding Value}" Style="{StaticResource Stat}" FontSize="{StaticResource FontSizeHeadline}" Margin="0,2,0,0" />
-                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                </StackPanel>
-                <DataTemplate.Triggers>
-                    <DataTrigger Binding="{Binding Sign}" Value="1">
-                        <Setter TargetName="Value" Property="Foreground" Value="{StaticResource Positive}" />
-                    </DataTrigger>
-                    <DataTrigger Binding="{Binding Sign}" Value="-1">
-                        <Setter TargetName="Value" Property="Foreground" Value="{StaticResource Negative}" />
-                    </DataTrigger>
-                </DataTemplate.Triggers>
-            </DataTemplate>
-            <!-- A row of key facts that wraps where the page is narrow -->
-            <Style x:Key="DeckFacts" TargetType="ItemsControl">
-                <Setter Property="ItemTemplate" Value="{StaticResource DeckFact}" />
-                <Setter Property="Focusable" Value="False" />
-                <Setter Property="ItemsPanel">
-                    <Setter.Value>
-                        <ItemsPanelTemplate>
-                            <WrapPanel />
-                        </ItemsPanelTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
             <!-- A deck in the "add a deck" list; the picked one is filled -->
             <Style x:Key="CandidateRow" TargetType="Button" BasedOn="{StaticResource RowButton}">
                 <Style.Triggers>
@@ -211,7 +182,7 @@
 
     <StackPanel>
         <!-- Header: back, then the banner (the deck's name, its class and format; the art is the page's hero, so no portrait)
-             with the rename pencil in its actions, then the deck's key numbers in one row -->
+             with the rename pencil in its actions, and the deck's key numbers as KPI tiles rising onto its floor -->
         <Button Style="{StaticResource GhostButton}" Command="{Binding Back}" HorizontalAlignment="Left" Margin="0,0,0,16" Padding="12,8"
                 ToolTip="{i:Loc Deck.BackTip}">
             <StackPanel Orientation="Horizontal">
@@ -219,15 +190,24 @@
                 <TextBlock Text="{i:Loc Deck.Back}" VerticalAlignment="Center" />
             </StackPanel>
         </Button>
-        <c:PageBanner x:Name="DeckBanner" Title="{Binding Name}" Subtitle="{Binding Subtitle}" Margin="0,0,0,24">
-            <c:PageBanner.Actions>
-                <Border Style="{StaticResource BannerSegmentBar}">
-                    <Button Style="{StaticResource IconButton}" Content="&#xF03EB;" Click="OnRename"
-                            ToolTip="{i:Loc Deck.Versions.Rename}" AutomationProperties.Name="{i:Loc Deck.Versions.Rename}" />
-                </Border>
-            </c:PageBanner.Actions>
-        </c:PageBanner>
-        <ItemsControl ItemsSource="{Binding Tiles}" Style="{StaticResource DeckFacts}" Margin="0,0,0,8" />
+        <Grid Margin="0,0,0,24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <c:PageBanner x:Name="DeckBanner" Title="{Binding Name}" Subtitle="{Binding Subtitle}">
+                <c:PageBanner.Actions>
+                    <Border Style="{StaticResource BannerSegmentBar}">
+                        <Button Style="{StaticResource IconButton}" Content="&#xF03EB;" Click="OnRename"
+                                ToolTip="{i:Loc Deck.Versions.Rename}" AutomationProperties.Name="{i:Loc Deck.Versions.Rename}" />
+                    </Border>
+                </c:PageBanner.Actions>
+            </c:PageBanner>
+            <!-- BannerOverlap is a window resource (MainLook.xaml): found once the page joins the window -->
+            <Border Grid.Row="1" Style="{DynamicResource BannerOverlap}">
+                <ItemsControl ItemsSource="{Binding Tiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" Margin="0,0,-12,-12" />
+            </Border>
+        </Grid>
 
         <!-- Matchup filter -->
         <Border Style="{StaticResource Pill}" Background="{StaticResource SecondaryContainer}" Padding="12,4" Margin="0,0,0,12" HorizontalAlignment="Left"
@@ -243,12 +223,12 @@
         <!-- The rest of the summary, closed until asked for: going first / on the coin, win rate over time, results by length -->
         <ToggleButton x:Name="DeckMore" Style="{StaticResource MoreToggle}" />
         <StackPanel i:Motion.RevealOnShow="True" Visibility="{Binding IsChecked, ElementName=DeckMore, Converter={StaticResource Vis}}">
-            <ItemsControl ItemsSource="{Binding MoreTiles}" Style="{StaticResource DeckFacts}" Margin="0,0,0,8" />
+            <ItemsControl ItemsSource="{Binding MoreTiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" Margin="0,0,-12,12" />
             <!-- Win rate over time + results by game length -->
-            <Grid Margin="0,0,0,16">
+            <Grid Margin="0,0,0,24">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*" />
-                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="24" />
                     <ColumnDefinition Width="2*" />
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Card}">
@@ -300,19 +280,17 @@
         </StackPanel>
 
         <!-- Matchups (the filter) and versions; the main version's list and curve beside them -->
-        <Grid Margin="0,0,0,16">
+        <Grid Margin="0,0,0,24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="3*" />
-                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="2*" MinWidth="280" />
             </Grid.ColumnDefinitions>
             <StackPanel>
-                <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,24">
                     <StackPanel>
-                        <Grid Margin="0,0,0,8">
-                            <c:Ornament Text="{i:Loc Deck.Matchups.Title}" Icon="&#xF04E5;" Size="13" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                        ToolTip="{i:Loc Deck.Matchups.Hint}" />
-                        </Grid>
+                        <c:Ornament Text="{i:Loc Deck.Matchups.Title}" Icon="&#xF04E5;" Size="13" HorizontalAlignment="Left" Margin="0,0,0,8"
+                                    ToolTip="{i:Loc Deck.Matchups.Hint}" />
                         <Border Style="{StaticResource TableHead}" Visibility="{Binding Matchups, Converter={StaticResource Vis}}">
                             <Grid>
                                 <Grid.ColumnDefinitions>
@@ -376,15 +354,8 @@
 
                 <Border x:Name="VersionsCard" Style="{StaticResource Card}">
                     <StackPanel>
-                        <Grid Margin="0,0,0,8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <c:Ornament Text="{i:Loc Deck.Versions.Title}" Icon="&#xF062C;" Size="13" />
-                            <Button Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xF03EB;" Width="30" Height="30" FontSize="{StaticResource FontSizeTitle}" Margin="8,0,0,0"
-                                    Command="{Binding StartRename}" ToolTip="{i:Loc Deck.Versions.Rename}" AutomationProperties.Name="{i:Loc Deck.Versions.Rename}" />
-                        </Grid>
+                        <!-- Renamed from the banner's pencil, which opens the box below -->
+                        <c:Ornament Text="{i:Loc Deck.Versions.Title}" Icon="&#xF062C;" Size="13" Margin="0,0,0,8" />
 
                         <!-- Rename: the deck's own name; empty goes back to the main version's name -->
                         <Grid Margin="0,0,0,12" Visibility="{Binding Renaming, Converter={StaticResource Vis}}">
@@ -635,8 +606,9 @@
             <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
-                        <Button x:Name="DeckImageButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Content="{i:Loc Growth.Deck.Button}" Padding="12,4"
-                                FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" Click="OnDeckImage" ToolTip="{i:Loc Growth.Deck.ButtonTip}"
+                        <!-- An icon, as in the match page's header: a worded button left the heading «Списо…» at 1040 -->
+                        <Button x:Name="DeckImageButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xF0638;" Margin="8,0,0,0"
+                                VerticalAlignment="Center" Click="OnDeckImage" ToolTip="{i:Loc Growth.Deck.ButtonTip}"
                                 AutomationProperties.Name="{i:Loc Growth.Deck.Button}" Visibility="{Binding DeckList, Converter={StaticResource Vis}}" />
                         <c:Ornament Text="{i:Loc Deck.List.Title}" Icon="&#xF0638;" Size="13" VerticalAlignment="Center" />
                     </DockPanel>
@@ -656,7 +628,7 @@
                                     Visibility="{Binding DeckList, Converter={StaticResource Vis}, ConverterParameter=!}" />
 
                     <!-- The player's collection: can the main version be built, and which cards are missing -->
-                    <StackPanel x:Name="DeckCollection" DataContext="{Binding Collection}" Margin="0,20,0,0">
+                    <StackPanel x:Name="DeckCollection" DataContext="{Binding Collection}" Margin="0,24,0,0">
                         <c:Ornament Text="{i:Loc Collection.Title}" Icon="&#xF0638;" Size="13" Margin="0,0,0,8" />
                         <ContentControl x:Name="DeckBuild" Content="{Binding Build}" ContentTemplate="{StaticResource DeckBuildLabel}" Focusable="False" Margin="0,0,0,8"
                                         AutomationProperties.Name="{Binding Build.Name}" Visibility="{Binding HasBuild, Converter={StaticResource Vis}}" />
@@ -670,193 +642,195 @@
             </Border>
         </Grid>
 
-        <!-- The two long tables share one place: your mulligan or card performance -->
-        <Border HorizontalAlignment="Left" Style="{StaticResource SegmentBar}" Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal">
-                <RadioButton x:Name="TabDeckMulligan" Style="{StaticResource Tab}" Content="{i:Loc Deck.Mulligan.Title}" GroupName="DeckTables" IsChecked="True" />
-                <RadioButton x:Name="TabDeckCards" Style="{StaticResource Tab}" Content="{i:Loc Deck.Cards.Title}" GroupName="DeckTables" />
-            </StackPanel>
-        </Border>
-        <!-- Personal mulligan -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16" i:Motion.RevealOnShow="True" Visibility="{Binding IsChecked, ElementName=TabDeckMulligan, Converter={StaticResource Vis}}">
+        <!-- The two long tables share one card: its tabs head it (your mulligan or card performance), the switch on the right
+             shows the shown table's other columns -->
+        <Border x:Name="DeckTables" Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
-                <!-- The essential columns; the switch shows the rest -->
-                <Grid Margin="0,0,0,8">
-                    <c:Ornament Text="{i:Loc Deck.Mulligan.Title}" Icon="&#xF04E1;" Size="13" Margin="0,0,190,0" VerticalAlignment="Center" />
-                    <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Deck.AllColumns}" IsChecked="{Binding MulliganAllColumns}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                              FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}" />
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border HorizontalAlignment="Left" VerticalAlignment="Center" Style="{StaticResource SegmentBar}">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="TabDeckMulligan" Style="{StaticResource Tab}" Content="{i:Loc Deck.Mulligan.Title}" GroupName="DeckTables" IsChecked="True" />
+                            <RadioButton x:Name="TabDeckCards" Style="{StaticResource Tab}" Content="{i:Loc Deck.Cards.Title}" GroupName="DeckTables" />
+                        </StackPanel>
+                    </Border>
+                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" Content="{i:Loc Deck.AllColumns}" IsChecked="{Binding MulliganAllColumns}" VerticalAlignment="Center" Margin="16,0,0,0"
+                              FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}"
+                              Visibility="{Binding IsChecked, ElementName=TabDeckMulligan, Converter={StaticResource Vis}}" />
+                    <CheckBox Grid.Column="1" Style="{StaticResource Switch}" Content="{i:Loc Deck.AllColumns}" IsChecked="{Binding CardsAllColumns}" VerticalAlignment="Center" Margin="16,0,0,0"
+                              FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}"
+                              Visibility="{Binding IsChecked, ElementName=TabDeckCards, Converter={StaticResource Vis}}" />
                 </Grid>
-                <Border Style="{StaticResource TableHead}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="80" />
-                                <ColumnDefinition Width="72" />
-                                <ColumnDefinition Width="100" />
-                            </Grid.ColumnDefinitions>
-                            <c:SortHeader Text="{i:Loc Deck.Mulligan.Card}" Column="Card" Sort="{Binding MulliganSort}" HorizontalAlignment="Left" VerticalAlignment="Bottom" ToolTip="{i:Loc Deck.Mulligan.CardTip}" />
-                            <c:SortHeader Grid.Column="1" Text="{i:Loc Deck.Mulligan.Offered}" Column="Offered" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.OfferedTip}" />
-                            <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Mulligan.Kept}" Column="Kept" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.KeptTip}" />
-                            <c:SortHeader Grid.Column="3" Text="{i:Loc Deck.Mulligan.WrKept}" Column="KeptWinRate" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.WrKeptTip}" />
-                        </Grid>
-                        <Grid Grid.Column="1" Visibility="{Binding MulliganAllColumns, Converter={StaticResource Vis}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="100" />
-                                <ColumnDefinition Width="16" />
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="80" />
-                            </Grid.ColumnDefinitions>
-                            <c:SortHeader Text="{i:Loc Deck.Mulligan.WrReplaced}" Column="ReplacedWinRate" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.WrReplacedTip}" />
-                            <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Mulligan.MetaKept}" Column="MetaKept" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.MetaKeptTip}" />
-                            <c:SortHeader Grid.Column="3" Text="{i:Loc Deck.Mulligan.MetaWr}" Column="MetaWinRate" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.MetaWrTip}" />
-                        </Grid>
-                    </Grid>
-                </Border>
-                <ItemsControl ItemsSource="{Binding MulliganRows}" ItemsPanel="{StaticResource PageRows}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type d:DeckCardStatRow}">
-                            <Button Style="{StaticResource CardRowButton}" c:CardLink.CardId="{Binding CardId}" c:CardLink.CardName="{Binding Name}">
-                                <Border Style="{StaticResource StatsRow}" c:CardPreview.CardId="{Binding CardId}">
-                                    <Grid x:Name="Row">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="80" />
-                                                <ColumnDefinition Width="72" />
-                                                <ColumnDefinition Width="100" />
-                                            </Grid.ColumnDefinitions>
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CardCell}" Focusable="False" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Offered}" Style="{StaticResource Num}" />
-                                            <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding KeepRate}" Style="{StaticResource Num}" />
-                                                <ProgressBar Style="{StaticResource ShareUnder}" Value="{Binding KeepFraction, Mode=OneWay}" />
-                                            </StackPanel>
-                                            <Border Grid.Column="3" Style="{StaticResource MarkCell}" Tag="{Binding KeptMark}">
-                                                <TextBlock Text="{Binding KeptWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding KeptSign, Converter={StaticResource SignBrush}}" />
-                                            </Border>
-                                        </Grid>
-                                        <Grid Grid.Column="1" Visibility="{Binding DataContext.MulliganAllColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Vis}}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="100" />
-                                                <ColumnDefinition Width="16" />
-                                                <ColumnDefinition Width="84" />
-                                                <ColumnDefinition Width="80" />
-                                            </Grid.ColumnDefinitions>
-                                            <Border Style="{StaticResource MarkCell}" Tag="{Binding ReplacedMark}">
-                                                <TextBlock Text="{Binding ReplacedWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding ReplacedSign, Converter={StaticResource SignBrush}}" />
-                                            </Border>
-                                            <TextBlock Grid.Column="2" Text="{Binding MetaKeep}" Style="{StaticResource Num}" Foreground="{StaticResource Muted}" />
-                                            <TextBlock Grid.Column="3" Text="{Binding MetaWinRate}" Style="{StaticResource Num}" Foreground="{StaticResource Muted}" />
-                                        </Grid>
-                                    </Grid>
-                                </Border>
-                            </Button>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding FewMulligan}" Value="True">
-                                    <Setter TargetName="Row" Property="Opacity" Value="0.5" />
-                                    <Setter TargetName="Row" Property="ToolTip" Value="{i:Loc Deck.Mulligan.FewTip}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{Binding MulliganNote}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="2,8,0,0" TextWrapping="Wrap" />
-            </StackPanel>
-        </Border>
 
-        <!-- Card performance -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16" i:Motion.RevealOnShow="True" Visibility="{Binding IsChecked, ElementName=TabDeckCards, Converter={StaticResource Vis}}">
-            <StackPanel>
-                <!-- The essential columns; the switch shows the rest -->
-                <Grid Margin="0,0,0,8">
-                    <c:Ornament Text="{i:Loc Deck.Cards.Title}" Icon="&#xF0639;" Size="13" Margin="0,0,190,0" VerticalAlignment="Center" />
-                    <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Deck.AllColumns}" IsChecked="{Binding CardsAllColumns}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                              FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}" />
-                </Grid>
-                <Border Style="{StaticResource TableHead}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                <!-- Personal mulligan -->
+                <StackPanel i:Motion.RevealOnShow="True" Visibility="{Binding IsChecked, ElementName=TabDeckMulligan, Converter={StaticResource Vis}}">
+                    <Border Style="{StaticResource TableHead}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="64" />
-                                <ColumnDefinition Width="84" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <c:SortHeader Text="{i:Loc Deck.Mulligan.Card}" Column="Card" Sort="{Binding CardsSort}" HorizontalAlignment="Left" VerticalAlignment="Bottom" ToolTip="{i:Loc Deck.Mulligan.CardTip}" />
-                            <c:SortHeader Grid.Column="1" Text="{i:Loc Deck.Cards.Drawn}" Column="Drawn" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.DrawnTip}" />
-                            <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Cards.WrDrawn}" Column="DrawnWinRate" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.WrTip}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="72" />
+                                    <ColumnDefinition Width="100" />
+                                </Grid.ColumnDefinitions>
+                                <c:SortHeader Text="{i:Loc Deck.Mulligan.Card}" Column="Card" Sort="{Binding MulliganSort}" HorizontalAlignment="Left" VerticalAlignment="Bottom" ToolTip="{i:Loc Deck.Mulligan.CardTip}" />
+                                <c:SortHeader Grid.Column="1" Text="{i:Loc Deck.Mulligan.Offered}" Column="Offered" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.OfferedTip}" />
+                                <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Mulligan.Kept}" Column="Kept" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.KeptTip}" />
+                                <c:SortHeader Grid.Column="3" Text="{i:Loc Deck.Mulligan.WrKept}" Column="KeptWinRate" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.WrKeptTip}" />
+                            </Grid>
+                            <Grid Grid.Column="1" Visibility="{Binding MulliganAllColumns, Converter={StaticResource Vis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="100" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="80" />
+                                </Grid.ColumnDefinitions>
+                                <c:SortHeader Text="{i:Loc Deck.Mulligan.WrReplaced}" Column="ReplacedWinRate" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.WrReplacedTip}" />
+                                <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Mulligan.MetaKept}" Column="MetaKept" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.MetaKeptTip}" />
+                                <c:SortHeader Grid.Column="3" Text="{i:Loc Deck.Mulligan.MetaWr}" Column="MetaWinRate" Sort="{Binding MulliganSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Mulligan.MetaWrTip}" />
+                            </Grid>
                         </Grid>
-                        <Grid Grid.Column="1" Visibility="{Binding CardsAllColumns, Converter={StaticResource Vis}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="64" />
-                                <ColumnDefinition Width="84" />
-                                <ColumnDefinition Width="72" />
-                            </Grid.ColumnDefinitions>
-                            <c:SortHeader Text="{i:Loc Deck.Cards.Played}" Column="Played" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.PlayedTip}" />
-                            <c:SortHeader Grid.Column="1" Text="{i:Loc Deck.Cards.WrPlayed}" Column="PlayedWinRate" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.WrTip}" />
-                            <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Cards.AvgTurn}" Column="AverageTurn" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.AvgTurnTip}" />
-                        </Grid>
-                    </Grid>
-                </Border>
-                <ItemsControl ItemsSource="{Binding PerformanceRows}" ItemsPanel="{StaticResource PageRows}" Focusable="False">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="{x:Type d:DeckCardStatRow}">
-                            <Button Style="{StaticResource CardRowButton}" c:CardLink.CardId="{Binding CardId}" c:CardLink.CardName="{Binding Name}">
-                                <Border Style="{StaticResource StatsRow}" c:CardPreview.CardId="{Binding CardId}">
-                                    <Grid x:Name="Row">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="Auto" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding MulliganRows}" ItemsPanel="{StaticResource PageRows}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type d:DeckCardStatRow}">
+                                <Button Style="{StaticResource CardRowButton}" c:CardLink.CardId="{Binding CardId}" c:CardLink.CardName="{Binding Name}">
+                                    <Border Style="{StaticResource StatsRow}" c:CardPreview.CardId="{Binding CardId}">
+                                        <Grid x:Name="Row">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="64" />
-                                                <ColumnDefinition Width="84" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CardCell}" Focusable="False" />
-                                            <TextBlock Grid.Column="1" Text="{Binding Drawn}" Style="{StaticResource Num}" />
-                                            <Border Grid.Column="2" Style="{StaticResource MarkCell}" Tag="{Binding DrawnMark}">
-                                                <TextBlock Text="{Binding DrawnWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding DrawnSign, Converter={StaticResource SignBrush}}" />
-                                            </Border>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="80" />
+                                                    <ColumnDefinition Width="72" />
+                                                    <ColumnDefinition Width="100" />
+                                                </Grid.ColumnDefinitions>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CardCell}" Focusable="False" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Offered}" Style="{StaticResource Num}" />
+                                                <StackPanel Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding KeepRate}" Style="{StaticResource Num}" />
+                                                    <ProgressBar Style="{StaticResource ShareUnder}" Value="{Binding KeepFraction, Mode=OneWay}" />
+                                                </StackPanel>
+                                                <Border Grid.Column="3" Style="{StaticResource MarkCell}" Tag="{Binding KeptMark}">
+                                                    <TextBlock Text="{Binding KeptWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding KeptSign, Converter={StaticResource SignBrush}}" />
+                                                </Border>
+                                            </Grid>
+                                            <Grid Grid.Column="1" Visibility="{Binding DataContext.MulliganAllColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Vis}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="100" />
+                                                    <ColumnDefinition Width="16" />
+                                                    <ColumnDefinition Width="84" />
+                                                    <ColumnDefinition Width="80" />
+                                                </Grid.ColumnDefinitions>
+                                                <Border Style="{StaticResource MarkCell}" Tag="{Binding ReplacedMark}">
+                                                    <TextBlock Text="{Binding ReplacedWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding ReplacedSign, Converter={StaticResource SignBrush}}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="2" Text="{Binding MetaKeep}" Style="{StaticResource Num}" Foreground="{StaticResource Muted}" />
+                                                <TextBlock Grid.Column="3" Text="{Binding MetaWinRate}" Style="{StaticResource Num}" Foreground="{StaticResource Muted}" />
+                                            </Grid>
                                         </Grid>
-                                        <Grid Grid.Column="1" Visibility="{Binding DataContext.CardsAllColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Vis}}">
+                                    </Border>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding FewMulligan}" Value="True">
+                                        <Setter TargetName="Row" Property="Opacity" Value="0.5" />
+                                        <Setter TargetName="Row" Property="ToolTip" Value="{i:Loc Deck.Mulligan.FewTip}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding MulliganNote}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLabel}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                </StackPanel>
+
+                <!-- Card performance -->
+                <StackPanel i:Motion.RevealOnShow="True" Visibility="{Binding IsChecked, ElementName=TabDeckCards, Converter={StaticResource Vis}}">
+                    <Border Style="{StaticResource TableHead}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="64" />
+                                    <ColumnDefinition Width="84" />
+                                </Grid.ColumnDefinitions>
+                                <c:SortHeader Text="{i:Loc Deck.Mulligan.Card}" Column="Card" Sort="{Binding CardsSort}" HorizontalAlignment="Left" VerticalAlignment="Bottom" ToolTip="{i:Loc Deck.Mulligan.CardTip}" />
+                                <c:SortHeader Grid.Column="1" Text="{i:Loc Deck.Cards.Drawn}" Column="Drawn" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.DrawnTip}" />
+                                <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Cards.WrDrawn}" Column="DrawnWinRate" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.WrTip}" />
+                            </Grid>
+                            <Grid Grid.Column="1" Visibility="{Binding CardsAllColumns, Converter={StaticResource Vis}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="64" />
+                                    <ColumnDefinition Width="84" />
+                                    <ColumnDefinition Width="72" />
+                                </Grid.ColumnDefinitions>
+                                <c:SortHeader Text="{i:Loc Deck.Cards.Played}" Column="Played" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.PlayedTip}" />
+                                <c:SortHeader Grid.Column="1" Text="{i:Loc Deck.Cards.WrPlayed}" Column="PlayedWinRate" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.WrTip}" />
+                                <c:SortHeader Grid.Column="2" Text="{i:Loc Deck.Cards.AvgTurn}" Column="AverageTurn" Sort="{Binding CardsSort}" Style="{StaticResource Head}" ToolTip="{i:Loc Deck.Cards.AvgTurnTip}" />
+                            </Grid>
+                        </Grid>
+                    </Border>
+                    <ItemsControl ItemsSource="{Binding PerformanceRows}" ItemsPanel="{StaticResource PageRows}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type d:DeckCardStatRow}">
+                                <Button Style="{StaticResource CardRowButton}" c:CardLink.CardId="{Binding CardId}" c:CardLink.CardName="{Binding Name}">
+                                    <Border Style="{StaticResource StatsRow}" c:CardPreview.CardId="{Binding CardId}">
+                                        <Grid x:Name="Row">
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="64" />
-                                                <ColumnDefinition Width="84" />
-                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Played}" Style="{StaticResource Num}" />
-                                            <Border Grid.Column="1" Style="{StaticResource MarkCell}" Tag="{Binding PlayedMark}">
-                                                <TextBlock Text="{Binding PlayedWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding PlayedSign, Converter={StaticResource SignBrush}}" />
-                                            </Border>
-                                            <TextBlock Grid.Column="2" Text="{Binding AverageTurn}" Style="{StaticResource Num}" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="64" />
+                                                    <ColumnDefinition Width="84" />
+                                                </Grid.ColumnDefinitions>
+                                                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CardCell}" Focusable="False" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Drawn}" Style="{StaticResource Num}" />
+                                                <Border Grid.Column="2" Style="{StaticResource MarkCell}" Tag="{Binding DrawnMark}">
+                                                    <TextBlock Text="{Binding DrawnWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding DrawnSign, Converter={StaticResource SignBrush}}" />
+                                                </Border>
+                                            </Grid>
+                                            <Grid Grid.Column="1" Visibility="{Binding DataContext.CardsAllColumns, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource Vis}}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="64" />
+                                                    <ColumnDefinition Width="84" />
+                                                    <ColumnDefinition Width="72" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Played}" Style="{StaticResource Num}" />
+                                                <Border Grid.Column="1" Style="{StaticResource MarkCell}" Tag="{Binding PlayedMark}">
+                                                    <TextBlock Text="{Binding PlayedWinRate}" Style="{StaticResource Num}" FontWeight="Bold" Foreground="{Binding PlayedSign, Converter={StaticResource SignBrush}}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="2" Text="{Binding AverageTurn}" Style="{StaticResource Num}" />
+                                            </Grid>
                                         </Grid>
-                                    </Grid>
-                                </Border>
-                            </Button>
-                            <DataTemplate.Triggers>
-                                <DataTrigger Binding="{Binding FewDrawn}" Value="True">
-                                    <Setter TargetName="Row" Property="Opacity" Value="0.5" />
-                                    <Setter TargetName="Row" Property="ToolTip" Value="{i:Loc Deck.Cards.FewTip}" />
-                                </DataTrigger>
-                            </DataTemplate.Triggers>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <TextBlock Text="{Binding CardsNote}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLabel}" Foreground="{StaticResource Muted}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                                    </Border>
+                                </Button>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding FewDrawn}" Value="True">
+                                        <Setter TargetName="Row" Property="Opacity" Value="0.5" />
+                                        <Setter TargetName="Row" Property="ToolTip" Value="{i:Loc Deck.Cards.FewTip}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding CardsNote}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLabel}" Margin="2,8,0,0" TextWrapping="Wrap" />
+                </StackPanel>
             </StackPanel>
         </Border>
 
