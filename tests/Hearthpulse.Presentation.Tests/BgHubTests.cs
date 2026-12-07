@@ -260,17 +260,27 @@ public sealed class BgHubTests : IDisposable
     private static IToggleProvider Toggle(DependencyObject root, string name) =>
         (IToggleProvider)UIElementAutomationPeer.CreatePeerForElement(Named(root, name)).GetPattern(PatternInterface.Toggle);
 
-    /// <summary>The turn and every tab shown lie side by side inside the card, none cut.</summary>
+    /// <summary>
+    /// The turn and every tab shown lie side by side inside the card, none cut; the last tab's label ends as far in from
+    /// the card's right edge as the turn starts from its left one (the owner, 2026-12-07: "Хроно" read as cut off at 8).
+    /// </summary>
     private static void StripFits(FrameworkElement panel, FrameworkElement card)
     {
         var turn = (FrameworkElement)panel.FindName("TurnBlock");
         var tabs = new[] { "LibraryTab", "StrategiesTab", "TimewarpTab" }.Select(n => (FrameworkElement)panel.FindName(n)).ToList();
         Assert.All(tabs, t => Assert.Equal(Visibility.Visible, t.Visibility));
+        var turnLeft = turn.TranslatePoint(default, card).X;
         var turnRight = turn.TranslatePoint(new Point(turn.ActualWidth, 0), card).X;
         var tabsLeft = tabs[0].TranslatePoint(default, card).X;
         var tabsRight = tabs[2].TranslatePoint(new Point(tabs[2].ActualWidth, 0), card).X;
-        Assert.True(turn.TranslatePoint(default, card).X >= 0 && turnRight <= tabsLeft && tabsRight <= card.ActualWidth,
+        Assert.True(turnLeft >= 0 && turnRight <= tabsLeft && tabsRight <= card.ActualWidth,
             $"turn ends at {turnRight}, tabs {tabsLeft}-{tabsRight} in {card.ActualWidth}");
+        var lastLabel = Descendants<TextBlock>(tabs[2]).Single();
+        var labelRight = lastLabel.TranslatePoint(new Point(lastLabel.ActualWidth, 0), card).X;
+        Assert.True(labelRight <= card.ActualWidth - turnLeft + 0.5, $"the last tab's label ends at {labelRight}, the turn starts at {turnLeft} in {card.ActualWidth}");
+        turn.Measure(new Size(double.PositiveInfinity, 40));
+        var turnWants = turn.DesiredSize.Width - turn.Margin.Left - turn.Margin.Right;
+        Assert.True(turnWants <= turn.ActualWidth + 0.5, $"turn: {turnWants} > {turn.ActualWidth}");
         foreach (var tab in tabs)
         {
             tab.Measure(new Size(double.PositiveInfinity, 40));
