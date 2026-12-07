@@ -16,6 +16,19 @@ namespace Hearthpulse.Desktop;
 /// </summary>
 internal static partial class OffscreenRenderer
 {
+    /// <summary>
+    /// <c>HEARTHPULSE_RENDER_ONLY=decks</c>: the Standard page in a tall window (<c>main-standard-full</c>, its "Your decks"
+    /// rows) and the deck page scenes.
+    /// </summary>
+    private static async Task RenderDecksOnlyAsync(Window main, MainView view, AppHost host, string folder)
+    {
+        main.Height = 2000;
+        view.ShowPage("Standard");
+        await Save(main, Path.Combine(folder, "main-standard-full.png"));
+        main.Height = 840;
+        await RenderDeckPageAsync(main, view, host, folder);
+    }
+
     private static async Task RenderDeckPageAsync(Window main, MainView view, AppHost host, string folder)
     {
         view.ShowPage("Constructed");
