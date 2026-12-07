@@ -7,8 +7,8 @@ using System.Windows.Threading;
 namespace Hearthpulse.Presentation.Tests;
 
 /// <summary>
-/// The Collection page's filter segment (MetaSegment: one plate and a label) is drawn as the theme's Segment (a Grid
-/// and three Borders) is: the same size, and the same pixels for a plain and for a chosen segment, antialiased edges aside.
+/// The Collection page's filter segment (MetaSegment: one plate and a label) is drawn as the theme's Segment (two Grids
+/// and four Borders) is: the same size, and the same pixels for a plain and for a chosen segment, antialiased edges aside.
 /// </summary>
 public sealed class MetaSegmentLookTests
 {
@@ -39,20 +39,16 @@ public sealed class MetaSegmentLookTests
             different += apart > 48 ? 1 : 0;
         }
 
-        // The chosen segment's line is there in both, full length (the segment less 4 on each side), on the pixel row
-        // of the segment's bottom edge; a plain segment has none.
-        var stride = expected.Length / (int)Math.Ceiling(size.Height + 12);
-        var bottom = (int)Math.Round(6 + size.Height);
-        foreach (var pixels in new[] { expected, actual })
+        // The chosen segment's plate, and the tint under the pointer, fill the segment (its rounded corners aside); a
+        // plain segment draws only its label. The pixels of both are compared below.
+        var area = size.Width * size.Height;
+        if (chosen || pointer.Length > 0)
         {
-            var line = Enumerable.Range(bottom - 3, 5).Max(row => Enumerable.Range(0, stride / 4).Count(x => pixels[(row * stride) + (x * 4) + 3] > 128));
-            Assert.True(chosen ? line >= size.Width - 12 && line <= size.Width - 6 : line == 0, $"the line is {line} pixels long, the segment {size.Width} wide");
+            Assert.True(lit > area * 0.9, $"{lit} pixels drawn of {area:0}");
         }
-
-        // Under the pointer the tint fills the segment in both (its rounded top corners aside).
-        if (pointer.Length > 0)
+        else
         {
-            Assert.True(lit > size.Width * size.Height * 0.9, $"{lit} pixels drawn of {size.Width * size.Height:0}");
+            Assert.True(lit < area * 0.5, $"{lit} pixels drawn of {area:0}, a plain segment has no plate");
         }
 
         // Something is drawn at all (the label; the line when chosen), and no more than a few edge pixels differ.
@@ -60,7 +56,7 @@ public sealed class MetaSegmentLookTests
         Assert.True(different <= lit / 50, $"{different} of {lit} drawn pixels differ");
     });
 
-    /// <summary>The segment alone on a transparent ground with room around it (the line lies a pixel under it), after its motion.</summary>
+    /// <summary>The segment alone on a transparent ground with room around it, after its motion.</summary>
     private static (byte[] Pixels, Size Size) Shot(Style style, bool chosen, string label, string pointer)
     {
         var segment = new RadioButton { Style = style, Content = label };
@@ -69,7 +65,7 @@ public sealed class MetaSegmentLookTests
         ground.Measure(new Size(400, 200));
         ground.Arrange(new Rect(ground.DesiredSize));
 
-        // Chosen once its template is there, as a click does: the template's trigger starts the line's motion.
+        // Chosen once its template is there, as a click does: the template's trigger starts the plate's fade.
         segment.IsChecked = chosen;
 
         // The pointer cannot be put over a segment in a test: what the template's triggers do under it, and when
@@ -95,7 +91,7 @@ public sealed class MetaSegmentLookTests
             }
         }
 
-        // The line grows over the theme's settle time: let it finish, then lay out and draw what it left.
+        // The plate fades in over the theme's settle time: let it finish, then lay out and draw what it left.
         var frame = new DispatcherFrame();
         var timer = new DispatcherTimer(TimeSpan.FromMilliseconds(700), DispatcherPriority.Normal, (_, _) => frame.Continue = false, Dispatcher.CurrentDispatcher);
         timer.Start();

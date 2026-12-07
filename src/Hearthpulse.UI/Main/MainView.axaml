@@ -145,12 +145,12 @@
             <Setter Property="HorizontalAlignment" Value="Center" />
         </Style>
 
-        <!-- The overlay card's tiles: an overlay panel's show/hide button. On: the accent plate; off: only a faint glyph; on
-             while the overlay is off: a neutral plate, the panel waits for the overlay (the tile still switches). Same as WPF. -->
+        <!-- The overlay card's tiles: an overlay panel's show/hide button. On: a gold glyph on a soft accent plate, no edge;
+             off: only a faint glyph; on while the overlay is off: a neutral plate, the panel waits for the overlay (the tile
+             still switches). Same as WPF. -->
         <Style Selector="ToggleButton.panelTile">
             <Setter Property="Foreground" Value="{StaticResource Faint}" />
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="Height" Value="30" />
             <Setter Property="Margin" Value="2,1" />
             <Setter Property="Padding" Value="0" />
@@ -166,7 +166,7 @@
             <Setter Property="Template">
                 <ControlTemplate>
                     <Panel>
-                        <Border Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" />
+                        <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6" />
                         <Border Name="State" Background="{StaticResource Hover}" CornerRadius="6" Opacity="0" />
                         <ContentPresenter Name="Presenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Panel>
@@ -185,12 +185,10 @@
         <Style Selector="ToggleButton.panelTile:checked">
             <Setter Property="Foreground" Value="{StaticResource Accent}" />
             <Setter Property="Background" Value="{StaticResource AccentSoft}" />
-            <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
         </Style>
         <Style Selector="ToggleButton.panelTile.overlayOff:checked">
             <Setter Property="Foreground" Value="{StaticResource Muted}" />
             <Setter Property="Background" Value="{StaticResource Hover}" />
-            <Setter Property="BorderBrush" Value="{StaticResource Border}" />
         </Style>
         <!-- The card's actions: a glyph and a short label on a plain plate, lit under the pointer -->
         <Style Selector="Button.cardAction">
@@ -277,7 +275,7 @@
             <Setter Property="Margin" Value="0,8,0,0" />
         </Style>
         <Style Selector="m|MainView.compact Grid.choiceRow RadioButton.segment /template/ Border#Bd">
-            <Setter Property="Padding" Value="9,5" />
+            <Setter Property="Padding" Value="9,6" />
         </Style>
         <!-- Make your own theme: the preview left of the sliders; narrow, the sliders drop under it. -->
         <Style Selector="Grid.themeCustom StackPanel.themeSliders">
@@ -332,7 +330,7 @@
             <Setter Property="IsVisible" Value="True" />
         </Style>
         <Style Selector="m|MainView.compact Border.statsBar RadioButton.segment /template/ Border#Bd">
-            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="Padding" Value="8,6" />
         </Style>
         <Style Selector="m|MainView.compact Grid.statsHead Border.statsFilter">
             <Setter Property="Grid.Row" Value="1" />

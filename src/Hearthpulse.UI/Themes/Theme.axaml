@@ -715,21 +715,13 @@
         <Setter Property="CornerRadius" Value="{StaticResource RadiusSmall}" />
         <Setter Property="Padding" Value="8,2" />
     </Style>
-    <!-- A segmented group: a thin common line under its tabs (see RadioButton.segment) -->
+    <!-- A segmented group: a groove track holding its choices (see RadioButton.segment). Same as the WPF SegmentBar. -->
     <Style Selector="Border.segmentBar">
-        <Setter Property="Background" Value="{StaticResource SegmentBand}" />
-        <Setter Property="CornerRadius" Value="8,8,0,0" />
-        <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
-        <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Padding" Value="0" />
-    </Style>
-    <!-- Segments and icons in a PageBanner's actions stand on an opaque groove, never on the art -->
-    <Style Selector="Border.segmentBar.banner">
         <Setter Property="Background" Value="{StaticResource GrooveFill}" />
         <Setter Property="BorderBrush" Value="{StaticResource GrooveEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
-        <Setter Property="Padding" Value="{StaticResource Space4}" />
+        <Setter Property="Padding" Value="2" />
     </Style>
     <!-- The row of KPI tiles under a PageBanner rises 48 onto its dark floor, its sides in line with the title -->
     <Style Selector="Border.bannerOverlap">
@@ -938,7 +930,8 @@
     </Style>
 
     <!-- ===== Navigation: the active item is a raised plate with a gold edge and a gold bar on the left (the WPF pill's
-         look); plate, bar and lit glyph fade in, hover fades, a press gives a little. ===== -->
+         look); plate, bar and lit glyph fade in, hover fades, a press gives a little. Plate and hover stand 12 in from the
+         sidebar's sides, in line with the status and overlay cards. ===== -->
     <Style Selector="RadioButton.nav">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -949,20 +942,20 @@
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusAdorner">
             <FocusAdornerTemplate>
-                <Border Margin="8,2" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Accent}" />
+                <Border Margin="10,2" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Accent}" />
             </FocusAdornerTemplate>
         </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel Background="Transparent">
-                    <Border Name="Bd" CornerRadius="8" Margin="10,2" Background="Transparent">
+                    <Border Name="Bd" CornerRadius="8" Margin="12,2" Background="Transparent">
                         <Border.Transitions>
                             <Transitions>
                                 <BrushTransition Property="Background" Duration="{StaticResource MotionFast}" Easing="CubicEaseOut" />
                             </Transitions>
                         </Border.Transitions>
                     </Border>
-                    <Border Name="Selected" CornerRadius="8" Margin="10,2" Background="{StaticResource NavSelectedFill}"
+                    <Border Name="Selected" CornerRadius="8" Margin="12,2" Background="{StaticResource NavSelectedFill}"
                             BorderBrush="{StaticResource NavSelectedEdge}" BorderThickness="1" Opacity="0">
                         <Border.Transitions>
                             <Transitions>
@@ -1022,37 +1015,43 @@
         <Setter Property="Foreground" Value="{StaticResource Text}" />
     </Style>
 
-    <!-- ===== Segmented choices: underline tabs (owner, 2026-11-05). No frame, no check mark: the group sits on a thin
-         common line on a soft band (Border.segmentBar), the choices in muted text; the chosen one is gold with a 2 px gold line over that
-         line. Hover lights the text and a soft tint; the width never changes. Same as the WPF Segment. ===== -->
+    <!-- ===== Segmented choices (owner, 2026-12-07): a groove track (Border.segmentBar); the chosen one gold on a raised
+         plate, no frame, line or check. Focus is a parchment ring, never gold, so it never reads as the choice. The
+         plate's radius nests in the bar's: 8 = 5 + 2 padding + 1 edge. Same as the WPF Segment. ===== -->
     <Style Selector="RadioButton.segment">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="FontFeatures">
+            <FontFeatureCollection>
+                <FontFeature Tag="tnum" Value="1" />
+            </FontFeatureCollection>
+        </Setter>
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusAdorner">
             <FocusAdornerTemplate>
-                <Border CornerRadius="4" BorderThickness="1" BorderBrush="{StaticResource Accent}" />
+                <Border CornerRadius="5" BorderThickness="1" BorderBrush="{StaticResource Text}" />
             </FocusAdornerTemplate>
         </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
-                    <Border Name="Bd" CornerRadius="6,6,0,0" Padding="12,6,12,8" Background="Transparent">
+                    <Panel Name="Plate" Opacity="0">
+                        <Panel.Transitions>
+                            <Transitions>
+                                <DoubleTransition Property="Opacity" Duration="{StaticResource MotionSettle}" Easing="CubicEaseOut" />
+                            </Transitions>
+                        </Panel.Transitions>
+                        <Border CornerRadius="5" Background="{StaticResource SelectedFill}" />
+                        <Border Height="1" Margin="6,0" VerticalAlignment="Top" Background="{StaticResource EdgeLight}" Opacity="0.5" />
+                    </Panel>
+                    <Border Name="Bd" CornerRadius="5" Padding="12,6" Background="Transparent">
                         <Border.Transitions>
                             <Transitions>
                                 <BrushTransition Property="Background" Duration="{StaticResource MotionFast}" Easing="CubicEaseOut" />
                             </Transitions>
                         </Border.Transitions>
-                        <ContentPresenter Name="Presenter" Content="{TemplateBinding Content}" VerticalAlignment="Center" />
-                    </Border>
-                    <Border Name="Underline" Height="2" CornerRadius="1" Margin="4,0,4,-1" VerticalAlignment="Bottom" Background="{StaticResource Accent}"
-                            RenderTransform="scaleX(0)">
-                        <Border.Transitions>
-                            <Transitions>
-                                <TransformOperationsTransition Property="RenderTransform" Duration="{StaticResource MotionSettle}" Easing="CubicEaseOut" />
-                            </Transitions>
-                        </Border.Transitions>
+                        <ContentPresenter Name="Presenter" Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                 </Panel>
             </ControlTemplate>
@@ -1067,8 +1066,8 @@
     <Style Selector="RadioButton.segment:pressed /template/ Border#Bd">
         <Setter Property="Background" Value="{StaticResource Pressed}" />
     </Style>
-    <Style Selector="RadioButton.segment:checked /template/ Border#Underline">
-        <Setter Property="RenderTransform" Value="scaleX(1)" />
+    <Style Selector="RadioButton.segment:checked /template/ Panel#Plate">
+        <Setter Property="Opacity" Value="1" />
     </Style>
     <Style Selector="RadioButton.segment:checked">
         <Setter Property="Foreground" Value="{StaticResource Accent}" />
@@ -1259,7 +1258,10 @@
     <Style Selector=".sharp Border.kpiTile">
         <Setter Property="CornerRadius" Value="2" />
     </Style>
-    <Style Selector=".sharp Border.segmentBar.banner">
+    <Style Selector=".sharp Border.segmentBar">
+        <Setter Property="CornerRadius" Value="2" />
+    </Style>
+    <Style Selector=".sharp RadioButton.segment /template/ Border">
         <Setter Property="CornerRadius" Value="2" />
     </Style>
     <Style Selector=".dense c|PageBanner">

@@ -118,7 +118,7 @@ public sealed class PageBannerTests
         var plate = Part(Template(AvaloniaTheme), "PART_Plate");
         Assert.Equal("{TemplateBinding CornerRadius}", (string?)plate.Attribute("CornerRadius"));
         Assert.Equal("True", (string?)plate.Attribute("ClipToBounds"));
-        foreach (var selector in new[] { ".sharp c|PageBanner", ".sharp Border.kpiTile", ".sharp Border.segmentBar.banner", ".dense c|PageBanner" })
+        foreach (var selector in new[] { ".sharp c|PageBanner", ".sharp Border.kpiTile", ".sharp Border.segmentBar", ".dense c|PageBanner" })
         {
             Assert.Single(avalonia.Elements(), e => (string?)e.Attribute("Selector") == selector);
         }
@@ -142,7 +142,7 @@ public sealed class PageBannerTests
         var wpf = Load(WpfTheme);
         Assert.Null(Setter(Keyed(wpf, "KpiTile"), "Effect"));
         Assert.Equal("{StaticResource Surface2}", Setter(Keyed(wpf, "KpiTile"), "Background"));
-        Assert.Equal("{StaticResource GrooveFill}", Setter(Keyed(wpf, "BannerSegmentBar"), "Background"));
+        Assert.Equal("{StaticResource GrooveFill}", Setter(Keyed(wpf, "SegmentBar"), "Background"));
 
         var avalonia = Load(AvaloniaTheme);
         XElement Styled(string selector) => avalonia.Elements().Single(e => (string?)e.Attribute("Selector") == selector);
@@ -151,7 +151,7 @@ public sealed class PageBannerTests
         Assert.Null(Setter(Styled("Border.kpiTile"), "BoxShadow"));
         Assert.Equal("24,-48,24,0", Setter(Styled("Border.bannerOverlap"), "Margin"));
         Assert.Equal("{StaticResource Surface2}", Setter(Styled("Border.kpiTile"), "Background"));
-        Assert.Equal("{StaticResource GrooveFill}", Setter(Styled("Border.segmentBar.banner"), "Background"));
+        Assert.Equal("{StaticResource GrooveFill}", Setter(Styled("Border.segmentBar"), "Background"));
     }
 
     /// <summary>

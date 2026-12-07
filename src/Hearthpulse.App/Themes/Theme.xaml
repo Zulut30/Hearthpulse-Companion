@@ -557,7 +557,7 @@
         <Setter Property="Control.Template">
             <Setter.Value>
                 <ControlTemplate>
-                    <Border CornerRadius="8" Margin="10,2" BorderBrush="{StaticResource Accent}" BorderThickness="1" SnapsToDevicePixels="True" />
+                    <Border CornerRadius="8" Margin="12,2" BorderBrush="{StaticResource Accent}" BorderThickness="1" SnapsToDevicePixels="True" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -963,7 +963,8 @@
         </Setter>
     </Style>
 
-    <!-- ===== Navigation: the active item is a raised plate with a gold edge and a gold bar on the left ===== -->
+    <!-- ===== Navigation: the active item is a raised plate with a gold edge and a gold bar on the left. Plate, hover and focus
+         ring stand 12 in from the sidebar's sides, in line with the status and overlay cards. ===== -->
     <Style x:Key="NavItem" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -977,8 +978,8 @@
                 <!-- The selected look is the sliding pill behind the sidebar (MainWindow.NavPill) -->
                 <ControlTemplate TargetType="RadioButton">
                     <Grid Background="Transparent">
-                        <Border x:Name="Bd" CornerRadius="8" Margin="10,2" Background="Transparent" SnapsToDevicePixels="True" />
-                        <Border x:Name="HoverLayer" CornerRadius="8" Margin="10,2" Background="{StaticResource Hover}" Opacity="0" SnapsToDevicePixels="True" />
+                        <Border x:Name="Bd" CornerRadius="8" Margin="12,2" Background="Transparent" SnapsToDevicePixels="True" />
+                        <Border x:Name="HoverLayer" CornerRadius="8" Margin="12,2" Background="{StaticResource Hover}" Opacity="0" SnapsToDevicePixels="True" />
                         <!-- Glyph and label share one column grid, so every item's text starts at the same x whatever its glyph -->
                         <Grid x:Name="Face" Margin="26,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0,0.5">
                             <Grid.RenderTransform>
@@ -1055,28 +1056,36 @@
         </Setter>
     </Style>
 
-    <!-- ===== Segmented choices: underline tabs (owner, 2026-11-05). No frame, no check mark: the group sits on a thin
-         common line on a soft band (SegmentBar), the choices in muted text; the chosen one is gold with a 2 px gold line over that
-         line, which grows from its middle. Hover lights the text and a soft tint; the width never changes. ===== -->
+    <!-- ===== Segmented choices (owner, 2026-12-07): a groove track (SegmentBar); the chosen one gold on a raised plate, no
+         frame, line or check. Focus is a parchment ring, never gold, so it never reads as the choice. The plate's
+         radius nests in the bar's: 8 = 5 + 2 padding + 1 edge. ===== -->
+    <Style x:Key="FocusRingSegment">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border CornerRadius="5" BorderBrush="{StaticResource Text}" BorderThickness="1" SnapsToDevicePixels="True" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="Segment" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingChip}" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingSegment}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid>
-                        <Border x:Name="HoverLayer" CornerRadius="6,6,0,0" Background="{StaticResource Hover}" Opacity="0" SnapsToDevicePixels="True" />
-                        <Border x:Name="Bd" Padding="12,6,12,8" Background="Transparent" SnapsToDevicePixels="True">
-                            <ContentPresenter VerticalAlignment="Center" />
-                        </Border>
-                        <Border x:Name="Underline" Height="2" CornerRadius="1" Margin="4,0,4,-1" VerticalAlignment="Bottom" Background="{StaticResource Accent}"
-                                SnapsToDevicePixels="True" RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform ScaleX="0" />
-                            </Border.RenderTransform>
+                        <Grid x:Name="Plate" Opacity="0">
+                            <Border CornerRadius="5" Background="{StaticResource SelectedFill}" SnapsToDevicePixels="True" />
+                            <Border Height="1" Margin="6,0" VerticalAlignment="Top" Background="{StaticResource EdgeLight}" Opacity="0.5" SnapsToDevicePixels="True" />
+                        </Grid>
+                        <Border x:Name="HoverLayer" CornerRadius="5" Background="{StaticResource Hover}" Opacity="0" SnapsToDevicePixels="True" />
+                        <Border x:Name="Bd" Padding="12,6" Background="Transparent" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -1104,14 +1113,14 @@
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Underline" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
+                                        <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="Opacity" To="1" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
                             <Trigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Underline" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="0" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
+                                        <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="Opacity" To="0" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
@@ -1122,23 +1131,17 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- Page tabs (Settings, the match page): the same look -->
+    <!-- Page tabs (Settings, the match page, the deck page): the same look -->
     <Style x:Key="Tab" TargetType="RadioButton" BasedOn="{StaticResource Segment}" />
     <Style x:Key="SegmentBar" TargetType="Border">
-        <Setter Property="Background" Value="{StaticResource SegmentBand}" />
-        <Setter Property="CornerRadius" Value="8,8,0,0" />
-        <Setter Property="BorderBrush" Value="{StaticResource Outline}" />
-        <Setter Property="BorderThickness" Value="0,0,0,1" />
-        <Setter Property="Padding" Value="0" />
-    </Style>
-    <!-- Segments and icons in a PageBanner's actions stand on an opaque groove, never on the art -->
-    <Style x:Key="BannerSegmentBar" TargetType="Border" BasedOn="{StaticResource SegmentBar}">
         <Setter Property="Background" Value="{StaticResource GrooveFill}" />
         <Setter Property="BorderBrush" Value="{StaticResource GrooveEdge}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource RadiusMedium}" />
-        <Setter Property="Padding" Value="{StaticResource Space4}" />
+        <Setter Property="Padding" Value="2" />
     </Style>
+    <!-- Segments and icons in a PageBanner's actions: the same opaque groove, never on the art -->
+    <Style x:Key="BannerSegmentBar" TargetType="Border" BasedOn="{StaticResource SegmentBar}" />
 
     <!-- ===== Switch: a slim pill track (radius half its height: WPF draws a larger one as an oval), a round knob that slides;
          gold with a dark knob when on, dark with a muted knob when off. No tick: the side says it. ===== -->

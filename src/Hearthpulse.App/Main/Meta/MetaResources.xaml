@@ -41,21 +41,22 @@
         </Setter>
     </Style>
 
-    <!-- The theme's Segment (underline tabs) with the same look and motion in three visuals instead of seven: one plate
-         draws the hover tint, the padding and the line (Controls/SegmentPlate), and the label is a text of its own. For
+    <!-- The theme's Segment with the same look and motion in two visuals instead of seven: one plate draws the chosen
+         plate, the hover tint and the padding (Controls/SegmentPlate), and the label is a text of its own. For
          bars of many choices built from data (the Collection page's filters). The label must be a text. -->
     <Style x:Key="MetaSegment" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
         <Setter Property="FontSize" Value="{StaticResource FontSizeLabel}" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Cursor" Value="Hand" />
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingChip}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingSegment}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <c:SegmentPlate x:Name="Plate" Padding="12,6,12,8" Background="Transparent" SnapsToDevicePixels="True"
-                                    HoverBrush="{StaticResource Hover}" LineBrush="{StaticResource Accent}">
-                        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" VerticalAlignment="Center" />
+                    <c:SegmentPlate x:Name="Plate" Padding="12,6" Background="Transparent" SnapsToDevicePixels="True"
+                                    HoverBrush="{StaticResource Hover}" PlateBrush="{StaticResource SelectedFill}" PlateEdge="{StaticResource EdgeLight}">
+                        <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </c:SegmentPlate>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -82,14 +83,14 @@
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="LineScale" To="1" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
+                                        <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="PlateOpacity" To="1" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.EnterActions>
                             <Trigger.ExitActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="LineScale" To="0" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
+                                        <DoubleAnimation Storyboard.TargetName="Plate" Storyboard.TargetProperty="PlateOpacity" To="0" Duration="{StaticResource MotionSettle}" EasingFunction="{StaticResource MotionEase}" />
                                     </Storyboard>
                                 </BeginStoryboard>
                             </Trigger.ExitActions>
