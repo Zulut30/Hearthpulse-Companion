@@ -212,6 +212,17 @@ class VisualToolsTests(unittest.TestCase):
         self.assertTrue((self.root / "scratch/settings.json").is_file())
         self.assertFalse((self.root / "scratch/account.dat").exists())
 
+    def test_data_copy_carries_what_was_read_from_the_client(self):
+        source = self.root / "live"
+        source.mkdir()
+        (source / "settings.json").write_text("{}")
+        for name in ("collection.json", "cosmetics.json", "achievements.json"):
+            (source / name).write_text('{"version":1}')
+        with patch.object(render, "real_data_dir", return_value=source), redirect_stdout(StringIO()):
+            render.ensure_copy(self.root / "scratch")
+        for name in ("collection.json", "cosmetics.json", "achievements.json"):
+            self.assertEqual('{"version":1}', (self.root / "scratch" / name).read_text(), name)
+
 
 if __name__ == "__main__":
     unittest.main()

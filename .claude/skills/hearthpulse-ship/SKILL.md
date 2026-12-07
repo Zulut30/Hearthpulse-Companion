@@ -102,11 +102,20 @@ powershell -File tools/dev/check.ps1 -All -Configuration Release  # once on the 
 
 ## 5. Restart the app
 
+The owner's app runs on **one** data folder, the same on every restart: `%LOCALAPPDATA%\Hearthpulse-dev`. Never a
+fresh scratch copy per task and never a render's copy (`%TEMP%\hpd`, which renders fill with made-up games): what the
+app reads from the running game (`collection.json`, `cosmetics.json`, `achievements.json`), its history and replays
+stay in the folder it wrote them to, and a restart on another folder shows empty Collection and Achievements pages
+(owner, 2026-12-07: "коллекция и достижения не сохраняются" was this; the app had hopped over several scratch folders).
+
 ```powershell
 $exe = "$repo\src\Hearthpulse.App\bin\Release\net10.0-windows\Hearthpulse.exe"
-# Set HEARTHPULSE_DATA to a scratch copy before starting; do not open the real data folder.
+$env:HEARTHPULSE_DATA = "$env:LOCALAPPDATA\Hearthpulse-dev"   # this call's process only; the app inherits it
 Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden
 ```
+
+Only when that folder does not exist yet: stop the app, then create it from the folder the app ran on, every file
+except `account.dat`, `hearthpulse*.log` and `updates\`. Never the real `%APPDATA%\Hearthpulse`.
 
 After ~10 s: the process `Responding`, and the copied data folder's `hearthpulse.log` has no new errors.
 

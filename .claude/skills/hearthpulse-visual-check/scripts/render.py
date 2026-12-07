@@ -5,7 +5,8 @@ Usage (from the repository root, isolated interpreter):
   python -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir> [wpf|ava|both] [--theme NAME]
       [--data <data-copy-dir>] [--artifacts <short-build-dir>]
 
-- Copies settings.json, history.db and cache/ from the real data folder into <data-copy-dir> once (default
+- Copies settings.json, history.db, cache/ and what was read from the game client (collection.json, cosmetics.json,
+  achievements.json) from the real data folder into <data-copy-dir> once (default
   %TEMP%/hpd, or $TMPDIR/hpd); account.dat (the signed-in session), logs, backups and updates are never copied.
   Delete the copy to refresh it.
 - Sets HEARTHPULSE_DATA to the copy for the child process only, so the real folder is never written.
@@ -59,7 +60,9 @@ def ensure_copy(target: Path) -> None:
     if (target / "settings.json").exists():
         return
     target.mkdir(parents=True, exist_ok=True)
-    for name in ("settings.json", "history.db"):
+    # The client-read files exist only where the app ran while the game did; a copy without them shows empty
+    # Collection and Achievements pages until the next read (the owner's report of 2026-12-07).
+    for name in ("settings.json", "history.db", "collection.json", "cosmetics.json", "achievements.json"):
         if (source / name).exists():
             shutil.copy2(source / name, target / name)
     if (source / "cache").is_dir():
