@@ -21,4 +21,7 @@ public partial class TrackerSettings : UserControl
         get => (bool)GetValue(OverlayOnProperty);
         set => SetValue(OverlayOnProperty, value);
     }
+
+    /// <summary>Opening "Each counter's mode" is not a setting: the page's OnSettingChanged must not see it.</summary>
+    private void OnDisclosure(object sender, RoutedEventArgs e) => e.Handled = true;
 }

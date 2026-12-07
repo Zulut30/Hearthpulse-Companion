@@ -69,6 +69,22 @@ public partial class App
         _main.PageSettings.ScrollToTop();
     }
 
+    /// <summary>Each Settings tab whole, below the fold included (<c>main-settings-&lt;tab&gt;-full.png</c>).</summary>
+    private async Task RenderSettingsTabsFullAsync(string folder)
+    {
+        _main.ShowPage("Settings");
+        foreach (var tab in SettingsTabs)
+        {
+            _main.ShowSettingsTab(tab);
+            await Task.Delay(800);
+            _main.UpdateLayout();
+            if (_main.PageSettings.Content is FrameworkElement content)
+            {
+                SaveFull(content, Path.Combine(folder, $"main-settings-{tab.ToLowerInvariant()}-full.png"));
+            }
+        }
+    }
+
     /// <summary>
     /// HEARTHPULSE_RENDER_ONLY=settings: every tab (<c>main-settings-general.png</c>...), the Appearance tab (gallery,
     /// accent, background, shape) and the search with "size" typed in the interface language
@@ -82,6 +98,7 @@ public partial class App
         }
 
         await RenderSettingsTabsAsync(folder);
+        await RenderSettingsTabsFullAsync(folder);
         _main.ShowPage("Settings");
         _main.ShowSettingsTab("Appearance");
         await Task.Delay(2500);

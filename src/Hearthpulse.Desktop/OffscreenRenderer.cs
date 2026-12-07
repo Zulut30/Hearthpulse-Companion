@@ -112,10 +112,16 @@ internal static partial class OffscreenRenderer
 
         await RenderSettingsTabsAsync(main, view, folder);
 
-        // The Battlegrounds counters list sits far down the Tracker tab of the settings page.
+        // The Battlegrounds counters list sits far down the Tracker tab of the settings page, under "Each counter's mode".
         view.ShowPage("Settings");
         view.ShowSettingsTab("Tracker");
         // In the Tracker settings tab (Main/SettingsTabs): a name in the tab's own scope.
+        if (view.GetLogicalDescendants().OfType<Avalonia.Controls.Primitives.ToggleButton>().FirstOrDefault(c => c.Name == "EachCounterToggle") is { } each)
+        {
+            each.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+        }
+
         if (view.GetLogicalDescendants().OfType<Control>().FirstOrDefault(c => c.Name == "BgCountersHeading") is { } heading)
         {
             heading.BringIntoView(new Rect(0, 0, heading.Bounds.Width, 640));

@@ -100,10 +100,48 @@
             </StackPanel>
         </Border>
 
-        <!-- Page background -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <!-- The interface in one card, its size first -->
+        <Border Style="{StaticResource Card}">
             <StackPanel>
-                <c:Ornament Text="{i:Loc Settings.Background.Title}" Icon="&#xF02E9;" Size="13" Margin="0,0,0,16" />
+                <c:Ornament Text="{i:Loc Settings.Shape.Title}" Icon="&#xF0E6F;" Size="13" Margin="0,0,0,16" />
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="56" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{i:Loc Settings.Shape.Scale}" Style="{StaticResource SettingLabel}" ToolTip="{i:Loc Settings.Shape.ScaleTip}" />
+                    <Slider Grid.Column="1" Minimum="{x:Static core:AppSettings.MinInterfaceScale}" Maximum="{x:Static core:AppSettings.MaxInterfaceScale}"
+                            Value="{Binding InterfaceScale}" ValueChanged="OnSliderChanged" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                            AutomationProperties.Name="{i:Loc Settings.Shape.Scale}" />
+                    <TextBlock Grid.Column="2" Text="{Binding InterfaceScaleText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{i:Loc Settings.Shape.Density}" Style="{StaticResource SettingLabel}" />
+                    <Border Grid.Column="1" Style="{StaticResource SegmentBar}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Comfortable}" GroupName="Density" IsChecked="{Binding InterfaceComfortable}" />
+                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Compact}" GroupName="Density" IsChecked="{Binding InterfaceCompact}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <Grid Margin="0,0,0,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="180" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{i:Loc Settings.Shape.Corners}" Style="{StaticResource SettingLabel}" />
+                    <Border Grid.Column="1" Style="{StaticResource SegmentBar}" HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Rounded}" GroupName="Corners" IsChecked="{Binding CornersRounded}" />
+                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Sharp}" GroupName="Corners" IsChecked="{Binding CornersSharp}" />
+                        </StackPanel>
+                    </Border>
+                </Grid>
                 <Grid Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="180" />
@@ -142,7 +180,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Grid Visibility="{Binding BackgroundOff, Converter={StaticResource Vis}, ConverterParameter=!}">
+                <Grid Margin="0,0,0,16" Visibility="{Binding BackgroundOff, Converter={StaticResource Vis}, ConverterParameter=!}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="180" />
                         <ColumnDefinition Width="*" />
@@ -152,51 +190,6 @@
                     <Slider Grid.Column="1" Minimum="{x:Static core:AppSettings.MinBackgroundIntensity}" Maximum="1" Value="{Binding BackgroundIntensity}" ValueChanged="OnSliderChanged"
                             SmallChange="0.05" LargeChange="0.25" AutomationProperties.Name="{i:Loc Settings.Background.Strength}" />
                     <TextBlock Grid.Column="2" Text="{Binding BackgroundIntensityText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!-- Shape and size -->
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-                <c:Ornament Text="{i:Loc Settings.Shape.Title}" Icon="&#xF0E6F;" Size="13" Margin="0,0,0,16" />
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="180" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{i:Loc Settings.Shape.Corners}" Style="{StaticResource SettingLabel}" />
-                    <Border Grid.Column="1" Style="{StaticResource SegmentBar}" HorizontalAlignment="Left">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Rounded}" GroupName="Corners" IsChecked="{Binding CornersRounded}" />
-                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Sharp}" GroupName="Corners" IsChecked="{Binding CornersSharp}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
-                <Grid Margin="0,0,0,12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="180" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{i:Loc Settings.Shape.Density}" Style="{StaticResource SettingLabel}" />
-                    <Border Grid.Column="1" Style="{StaticResource SegmentBar}" HorizontalAlignment="Left">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Comfortable}" GroupName="Density" IsChecked="{Binding InterfaceComfortable}" />
-                            <RadioButton Style="{StaticResource Segment}" Content="{i:Loc Settings.Shape.Compact}" GroupName="Density" IsChecked="{Binding InterfaceCompact}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
-                <Grid Margin="0,0,0,16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="180" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="56" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{i:Loc Settings.Shape.Scale}" Style="{StaticResource SettingLabel}" ToolTip="{i:Loc Settings.Shape.ScaleTip}" />
-                    <Slider Grid.Column="1" Minimum="{x:Static core:AppSettings.MinInterfaceScale}" Maximum="{x:Static core:AppSettings.MaxInterfaceScale}"
-                            Value="{Binding InterfaceScale}" ValueChanged="OnSliderChanged" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                            AutomationProperties.Name="{i:Loc Settings.Shape.Scale}" />
-                    <TextBlock Grid.Column="2" Text="{Binding InterfaceScaleText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.App.ReduceMotion}" IsChecked="{Binding Settings.ReduceMotion}" ToolTip="{i:Loc Settings.App.ReduceMotionTip}" />
             </StackPanel>

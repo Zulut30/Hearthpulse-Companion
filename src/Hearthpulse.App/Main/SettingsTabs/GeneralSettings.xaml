@@ -17,10 +17,15 @@
         <ResourceDictionary Source="/Hearthpulse;component/Main/SettingsTabs/SettingsLook.xaml" />
     </UserControl.Resources>
     <StackPanel>
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <!-- One card: the language first (its reset is this card's, SettingsGroups.General), then how the app starts and closes -->
+        <Border Style="{StaticResource Card}">
             <StackPanel>
-                <c:Ornament Text="{i:Loc Settings.Language.Title}" Icon="&#xF05CA;" Size="13" Margin="0,0,0,14" />
-                <Grid DataContext="{Binding Settings}">
+                <Grid Margin="0,0,0,12">
+                    <c:Ornament Text="{i:Loc Settings.App.Title}" Icon="&#xF0614;" Size="13" />
+                    <Button Style="{StaticResource ResetButton}" Command="{Binding ResetSettingsGroup}" CommandParameter="{x:Static core:SettingsGroups.General}"
+                            AutomationProperties.Name="{i:Loc Settings.Reset.GroupTip}" />
+                </Grid>
+                <Grid DataContext="{Binding Settings}" Margin="0,0,0,12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -34,18 +39,8 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-                <TextBlock Text="{Binding LanguageRestartHint}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0"
+                <TextBlock Text="{Binding LanguageRestartHint}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
                            Visibility="{Binding LanguageRestartHint, Converter={StaticResource Vis}}" />
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Card}">
-            <StackPanel>
-                <Grid Margin="0,0,0,12">
-                    <c:Ornament Text="{i:Loc Settings.App.Title}" Icon="&#xF0614;" Size="13" />
-                    <Button Style="{StaticResource ResetButton}" Command="{Binding ResetSettingsGroup}" CommandParameter="{x:Static core:SettingsGroups.General}"
-                            AutomationProperties.Name="{i:Loc Settings.Reset.GroupTip}" />
-                </Grid>
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.App.AutoUpdate}" IsChecked="{Binding Settings.AutoUpdate}" Click="RaiseSettingClicked"
                           ToolTip="{i:Loc Settings.App.AutoUpdateTip}" Margin="0,0,0,12" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.App.StartWithWindows}" IsChecked="{Binding Settings.StartWithWindows}" Click="RaiseSettingClicked" Margin="0,0,0,12" />

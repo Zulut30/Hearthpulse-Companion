@@ -47,8 +47,8 @@ public sealed partial class LocBindingTests
         // calibration has its cross-platform wording here.
         string[] cards =
         [
-            "Settings.Gallery.Hint", "Overlay.Move.SettingsWindows", "Settings.Leaderboard.CaptionCrossPlatform", "Stream.Mode.Note",
-            "Twitch.Note", "Stream.Windows.Note", "Migration.Settings.Note", "Source.Health.Caption", "Settings.File.Caption",
+            "Settings.Gallery.Hint", "Overlay.Move.SettingsWindows", "Settings.Leaderboard.CaptionCrossPlatform",
+            "Twitch.Note", "Stream.Windows.Note", "Source.Health.Caption", "Settings.File.Caption", "Migration.Settings.Note",
         ];
         var notes = view.FindControl<ScrollViewer>("PageSettings")!.GetLogicalDescendants().OfType<TextBlock>()
             .Where(t => t.Classes.Contains("cardNote")).ToList();
@@ -159,7 +159,7 @@ public sealed partial class LocBindingTests
         var note = Named<TextBlock>(view, "OverlayOffNote")!;
         var switches = groups.SelectMany(g => g.GetLogicalDescendants().OfType<CheckBox>()).ToList();
         var headings = groups[0].GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("settingGroup")).ToList();
-        string[] sections = ["Settings.Tracker.Title", "Widgets.Settings.Section", "Settings.Overlay.Constructed", "Settings.Overlay.Battlegrounds"];
+        string[] sections = ["Settings.Tracker.Title", "Settings.Overlay.Battlegrounds", "Widgets.Settings.Section", "Settings.Overlay.Constructed", "Settings.Overlay.BgPanels"];
         Assert.Equal(sections.Select(Loc.T), headings.Select(h => h.Text));
         Assert.All(banners, b => Assert.False(b.IsVisible));
         Assert.All(headings, h => Assert.Equal(1, Opacity(h, groups[0].Parent!)));

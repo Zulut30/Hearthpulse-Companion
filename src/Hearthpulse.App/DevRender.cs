@@ -85,9 +85,14 @@ public partial class App
 
             await RenderSettingsTabsAsync(folder);
 
-            // The Battlegrounds counters list sits far down the Tracker tab of the settings page.
+            // The Battlegrounds counters list sits far down the Tracker tab of the settings page, under "Each counter's mode".
             _main.ShowPage("Settings");
             _main.ShowSettingsTab("Tracker");
+            if (_main.SettingsTracker.FindName("EachCounterToggle") is System.Windows.Controls.Primitives.ToggleButton each)
+            {
+                each.IsChecked = true;
+            }
+
             if (_main.SettingsTracker.FindName("BgCountersHeading") is FrameworkElement heading)
             {
                 await Task.Delay(500);

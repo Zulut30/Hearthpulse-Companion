@@ -57,8 +57,8 @@ public sealed partial class UxPolishContractTests
     /// </summary>
     private static readonly string[] CardNotes =
     [
-        "Settings.Gallery.Hint", "Overlay.Move.Settings", "Settings.Leaderboard.Caption", "Stream.Mode.Note", "Twitch.Note",
-        "Stream.Windows.Note", "Migration.Settings.Note", "Source.Health.Caption", "Settings.File.Caption",
+        "Settings.Gallery.Hint", "Overlay.Move.Settings", "Settings.Leaderboard.Caption", "Twitch.Note",
+        "Stream.Windows.Note", "Source.Health.Caption", "Settings.File.Caption", "Migration.Settings.Note",
     ];
 
     [Fact]
@@ -215,7 +215,7 @@ public sealed partial class UxPolishContractTests
         Assert.Contains(window.SettingsTracker, Ancestors(banners[1]));
         var note = Named<TextBlock>(window, "OverlayOffNote");
         var switches = groups.SelectMany(Logical<CheckBox>).ToList();
-        string[] sections = ["Settings.Tracker.Title", "Widgets.Settings.Section", "Settings.Overlay.Constructed", "Settings.Overlay.Battlegrounds"];
+        string[] sections = ["Settings.Tracker.Title", "Settings.Overlay.Battlegrounds", "Widgets.Settings.Section", "Settings.Overlay.Constructed", "Settings.Overlay.BgPanels"];
         var headings = Logical<TextBlock>(groups[0]).Where(t => ReferenceEquals(t.Style, t.TryFindResource("SettingGroup"))).ToList();
         Assert.Equal(sections.Select(Loc.T), headings.Select(h => h.Text));
         // The dimmed heading style is gone: headings read at Muted on the card (AA in every preset) whatever the switch.

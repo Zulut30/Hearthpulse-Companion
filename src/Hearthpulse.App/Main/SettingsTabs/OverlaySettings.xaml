@@ -13,8 +13,8 @@
              xmlns:pg="clr-namespace:Hearthpulse.App.Main.Pages"
              xmlns:st="clr-namespace:Hearthpulse.App.Main.SettingsTabs"
              xmlns:core="clr-namespace:Hearthpulse.Core;assembly=Hearthpulse.Core">
-    <!-- Settings, Overlay: what is drawn over the game (the deck tracker's panels first), its size, panel layout. Same tree
-         as the Avalonia OverlaySettings.axaml. -->
+    <!-- Settings, Overlay: what is drawn over the game (the deck tracker's panels first, then Battlegrounds, the rarely
+         changed panels under "More panels"), its size, panel layout. Same tree as the Avalonia OverlaySettings.axaml. -->
     <UserControl.Resources>
         <ResourceDictionary Source="/Hearthpulse;component/Main/SettingsTabs/SettingsLook.xaml" />
     </UserControl.Resources>
@@ -116,6 +116,8 @@
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Tracker.DrawChance}" IsChecked="{Binding ShowDrawChance}" Margin="0,0,0,14" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Tracker.Opponent}" IsChecked="{Binding ShowOpponentTracker}" Margin="0,0,0,14"
                           ToolTip="{i:Loc Settings.Tracker.OpponentTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Secrets}" IsChecked="{Binding ShowSecrets}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc Settings.Overlay.SecretsTip}" />
                 <CheckBox x:Name="CardPoolSetting" Style="{StaticResource Switch}" Content="{i:Loc Settings.Tracker.CardPool}" IsChecked="{Binding ShowCardPool}" Margin="0,0,0,14"
                           ToolTip="{i:Loc Settings.Tracker.CardPoolTip}" />
                 <!-- Both rows go off with the switch above, the choice row dimmed as Avalonia's Grid.choiceRow. The hover row
@@ -153,41 +155,12 @@
                            Visibility="{Binding DataContext.GameMemoryOff, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Vis}}" />
                 </StackPanel>
                 <CheckBox x:Name="CardPoolDiscoverSetting" Style="{StaticResource Switch}" Content="{i:Loc Settings.Tracker.CardPoolDiscover}" IsChecked="{Binding CardPoolOnDiscover}"
-                          Margin="0,0,0,16" IsEnabled="{Binding IsChecked, ElementName=CardPoolSetting}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Arena.Settings.Show}" IsChecked="{Binding ShowArenaDraft}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Arena.Settings.ShowTip}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Tracker.Summary}" IsChecked="{Binding ShowGameToasts}" />
+                          IsEnabled="{Binding IsChecked, ElementName=CardPoolSetting}" />
                 </StackPanel>
-                <TextBlock Text="{i:Loc Widgets.Settings.Section}" Style="{StaticResource SettingGroup}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Widgets.Turn.Setting}" IsChecked="{Binding ShowTurnTimer}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Widgets.Turn.SettingTip}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Widgets.Archetype.Setting}" IsChecked="{Binding ShowOpponentArchetype}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Widgets.Archetype.SettingTip}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Widgets.Ladder.Setting}" IsChecked="{Binding ShowLadderSession}" Margin="0,0,0,10"
-                          ToolTip="{i:Loc Widgets.Ladder.SettingTip}" />
-                <Grid Margin="0,0,0,14">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="160" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="56" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Text="{i:Loc Widgets.Ladder.Break}" Style="{StaticResource SettingLabel}" ToolTip="{i:Loc Widgets.Ladder.BreakTip}" />
-                    <Slider Grid.Column="1" Minimum="1" Maximum="12" Value="{Binding LadderSessionBreakHours}" SmallChange="1" LargeChange="2"
-                            IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="RaiseSliderChanged" />
-                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Caption}">
-                        <Run Text="{Binding LadderSessionBreakHours, Mode=OneWay}" /><Run Text=" " /><Run Text="{i:Loc Widgets.Ladder.HoursUnit}" />
-                    </TextBlock>
-                </Grid>
-                <TextBlock Text="{i:Loc Settings.Overlay.Constructed}" Style="{StaticResource SettingGroup}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Secrets}" IsChecked="{Binding ShowSecrets}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Settings.Overlay.SecretsTip}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Related.Graveyard.Setting}" IsChecked="{Binding ShowGraveyard}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Related.Graveyard.SettingTip}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc OpponentDeck.Setting}" IsChecked="{Binding ShowLikelyDeck}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc OpponentDeck.SettingTip}" />
+                <!-- Battlegrounds: the panels most players keep on; the rest is under "More panels" -->
                 <TextBlock Text="{i:Loc Settings.Overlay.Battlegrounds}" Style="{StaticResource SettingGroup}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Timewarped}" IsChecked="{Binding ShowTimewarpPool}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Settings.Overlay.TimewarpedTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Odds}" IsChecked="{Binding ShowCombatOdds}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc Settings.Overlay.OddsTip}" />
                 <!-- Pick suggestions: badges over heroes, trinkets, tavern minions and every Discover -->
                 <Grid Margin="0,0,0,14">
                     <Grid.ColumnDefinitions>
@@ -206,10 +179,46 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.TripleGlow}" IsChecked="{Binding ShowTripleGlow}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Settings.Overlay.TripleGlowTip}" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Boards}" IsChecked="{Binding ShowOpponentBoards}" Margin="0,0,0,14"
                           ToolTip="{i:Loc Settings.Overlay.BoardsTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.TripleGlow}" IsChecked="{Binding ShowTripleGlow}"
+                          ToolTip="{i:Loc Settings.Overlay.TripleGlowTip}" />
+                <!-- Panels players rarely change: closed until opened (the search opens it, the panel names its toggle in Tag) -->
+                <ToggleButton x:Name="MorePanelsToggle" Style="{StaticResource AdvancedToggle}" Content="{i:Loc Settings.Overlay.MorePanels}" Checked="OnDisclosure" Unchecked="OnDisclosure"
+                              AutomationProperties.Name="{i:Loc Settings.Overlay.MorePanels}" />
+                <StackPanel x:Name="MorePanels" Margin="0,8,0,0" Tag="{Binding ElementName=MorePanelsToggle}" i:Motion.RevealOnShow="True"
+                            Visibility="{Binding IsChecked, ElementName=MorePanelsToggle, Converter={StaticResource Vis}}">
+                <TextBlock Text="{i:Loc Widgets.Settings.Section}" Style="{StaticResource SettingGroup}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Widgets.Archetype.Setting}" IsChecked="{Binding ShowOpponentArchetype}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc Widgets.Archetype.SettingTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Widgets.Turn.Setting}" IsChecked="{Binding ShowTurnTimer}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc Widgets.Turn.SettingTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Widgets.Ladder.Setting}" IsChecked="{Binding ShowLadderSession}" Margin="0,0,0,10"
+                          ToolTip="{i:Loc Widgets.Ladder.SettingTip}" />
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="160" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="56" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{i:Loc Widgets.Ladder.Break}" Style="{StaticResource SettingLabel}" ToolTip="{i:Loc Widgets.Ladder.BreakTip}" />
+                    <Slider Grid.Column="1" Minimum="1" Maximum="12" Value="{Binding LadderSessionBreakHours}" SmallChange="1" LargeChange="2"
+                            IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="RaiseSliderChanged" />
+                    <TextBlock Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Style="{StaticResource Caption}">
+                        <Run Text="{Binding LadderSessionBreakHours, Mode=OneWay}" /><Run Text=" " /><Run Text="{i:Loc Widgets.Ladder.HoursUnit}" />
+                    </TextBlock>
+                </Grid>
+                <TextBlock Text="{i:Loc Settings.Overlay.Constructed}" Style="{StaticResource SettingGroup}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Related.Graveyard.Setting}" IsChecked="{Binding ShowGraveyard}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc Related.Graveyard.SettingTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc OpponentDeck.Setting}" IsChecked="{Binding ShowLikelyDeck}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc OpponentDeck.SettingTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Arena.Settings.Show}" IsChecked="{Binding ShowArenaDraft}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc Arena.Settings.ShowTip}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Tracker.Summary}" IsChecked="{Binding ShowGameToasts}" Margin="0,0,0,14" />
+                <TextBlock Text="{i:Loc Settings.Overlay.BgPanels}" Style="{StaticResource SettingGroup}" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Timewarped}" IsChecked="{Binding ShowTimewarpPool}" Margin="0,0,0,14"
+                          ToolTip="{i:Loc Settings.Overlay.TimewarpedTip}" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Lobby}" IsChecked="{Binding ShowLobbyPanel}" Margin="0,0,0,14"
                           ToolTip="{i:Loc Settings.Overlay.LobbyTip}" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.BgHub}" IsChecked="{Binding ShowBgHub}" Margin="0,0,0,14"
@@ -220,10 +229,9 @@
                           ToolTip="{i:Loc Settings.Overlay.BgBadgesTip}" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.BgOpponentMmr}" IsChecked="{Binding ShowBgOpponentMmr}" Margin="0,0,0,14"
                           ToolTip="{i:Loc Settings.Overlay.BgOpponentMmrTip}" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Odds}" IsChecked="{Binding ShowCombatOdds}" Margin="0,0,0,14"
-                          ToolTip="{i:Loc Settings.Overlay.OddsTip}" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Overlay.Session}" IsChecked="{Binding ShowSessionPanel}"
                           ToolTip="{i:Loc Settings.Overlay.SessionTip}" />
+                </StackPanel>
                 </StackPanel>
             </StackPanel>
         </Border>

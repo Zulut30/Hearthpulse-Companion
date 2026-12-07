@@ -71,6 +71,22 @@ internal static partial class OffscreenRenderer
         view.PageSettings.ScrollToHome();
     }
 
+    /// <summary>Each Settings tab whole, below the fold included, in a tall frame (<c>main-settings-&lt;tab&gt;-full.png</c>).</summary>
+    private static async Task RenderSettingsTabsFullAsync(Window main, MainView view, string folder)
+    {
+        var height = main.Height;
+        main.Height = 3200;
+        view.ShowPage("Settings");
+        foreach (var tab in SettingsTabs)
+        {
+            view.ShowSettingsTab(tab);
+            Dispatcher.UIThread.RunJobs();
+            await Save(main, Path.Combine(folder, $"main-settings-{tab.ToLowerInvariant()}-full.png"));
+        }
+
+        main.Height = height;
+    }
+
     /// <summary>
     /// HEARTHPULSE_RENDER_ONLY=settings: every tab (<c>main-settings-general.png</c>...), the Appearance tab (gallery,
     /// accent, background, shape) and the search with "size" typed in the interface language
@@ -90,6 +106,7 @@ internal static partial class OffscreenRenderer
         }
 
         await RenderSettingsTabsAsync(main, view, folder);
+        await RenderSettingsTabsFullAsync(main, view, folder);
         view.ShowPage("Settings");
         view.ShowSettingsTab("Appearance");
         await Task.Delay(2500);

@@ -24,9 +24,9 @@
                     <Button Style="{StaticResource ResetButton}" CommandParameter="{x:Static core:SettingsGroups.Stream}" AutomationProperties.Name="{i:Loc Settings.Reset.GroupTip}"
                             Command="{Binding DataContext.ResetSettingsGroup, RelativeSource={RelativeSource AncestorType=UserControl}}" />
                 </Grid>
-                <TextBlock Text="{i:Loc Stream.Mode.Note}" Style="{StaticResource CardNote}" />
-                <CheckBox x:Name="StreamerModeSetting" Style="{StaticResource Switch}" Content="{i:Loc Stream.Mode.Switch}" IsChecked="{Binding StreamerMode}" Margin="0,0,0,12"
+                <CheckBox x:Name="StreamerModeSetting" Style="{StaticResource Switch}" Content="{i:Loc Stream.Mode.Switch}" IsChecked="{Binding StreamerMode}" Margin="0,0,0,8"
                           ToolTip="{i:Loc Stream.Mode.SwitchTip}" />
+                <TextBlock Text="{i:Loc Stream.Mode.Note}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,12" />
                 <!-- What it hides: a description, not a state, so the same with the mode off -->
                 <Grid Margin="0,0,0,6">
                     <Grid.ColumnDefinitions>
@@ -87,16 +87,15 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-                <CheckBox x:Name="StreamOnTopSetting" Style="{StaticResource Switch}" Content="{i:Loc Stream.OnTop}" IsChecked="{Binding StreamWindowsOnTop}" Margin="0,0,0,18"
+                <CheckBox x:Name="StreamOnTopSetting" Style="{StaticResource Switch}" Content="{i:Loc Stream.OnTop}" IsChecked="{Binding StreamWindowsOnTop}"
                           ToolTip="{i:Loc Stream.OnTopTip}" />
-                <!-- How to add a window to OBS: the names of OBS's own menus, as in OBS 30 -->
-                <Border Background="{StaticResource SecondaryContainer}" CornerRadius="8" Padding="14,12">
+                <!-- How to add a window to OBS: the names of OBS's own menus, as in OBS 30; closed until opened -->
+                <ToggleButton x:Name="ObsHelpToggle" Style="{StaticResource AdvancedToggle}" Content="{i:Loc Stream.Help.Title}" Checked="OnDisclosure" Unchecked="OnDisclosure"
+                              AutomationProperties.Name="{i:Loc Stream.Help.Title}" />
+                <Border Background="{StaticResource SecondaryContainer}" CornerRadius="8" Padding="14,12" Margin="0,12,0,0" Tag="{Binding ElementName=ObsHelpToggle}" i:Motion.RevealOnShow="True"
+                        Visibility="{Binding IsChecked, ElementName=ObsHelpToggle, Converter={StaticResource Vis}}">
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xF02FD;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{i:Loc Stream.Help.Title}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Text}" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <Grid Margin="0,6,0,0">
+                        <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="18" />
                                 <ColumnDefinition Width="*" />

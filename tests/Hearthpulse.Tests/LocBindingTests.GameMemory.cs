@@ -59,6 +59,16 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
 
+            // A one-line hint under the switch; the full note under its disclosure, which names what it opens.
+            var more = Named<Avalonia.Controls.Primitives.ToggleButton>(view, "GameMemoryMoreToggle")!;
+            Assert.Equal(Loc.T("Settings.Data.GameMemoryMore"), more.Content);
+            var hidden = card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+            Assert.Contains(Loc.T("Settings.Data.GameMemoryHint"), hidden);
+            Assert.DoesNotContain(Loc.T("Settings.Data.GameMemoryNote"), hidden);
+            more.IsChecked = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
             var texts = card.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible && !string.IsNullOrEmpty(t.Text)).ToList();
             Assert.Contains(texts, t => t.Text == Loc.T("Settings.Data.GameMemoryNote"));
             Assert.Equal(Loc.T("Settings.Data.ClientTitle"), card.GetVisualDescendants().OfType<Hearthpulse.UI.Controls.Ornament>().Single().Text);

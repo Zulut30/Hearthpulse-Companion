@@ -42,7 +42,7 @@
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Counters.Opponent}" IsChecked="{Binding Settings.ShowOpponentCounters}" Margin="0,0,0,14" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Counters.Mulligan}" IsChecked="{Binding Settings.ShowMulligan}" Margin="0,0,0,8"
                           ToolTip="{i:Loc Settings.Counters.MulliganTip}" />
-                <Grid x:Name="MulliganRankRow" Margin="0,0,0,8" ToolTip="{i:Loc Settings.Counters.MulliganRankTip}">
+                <Grid x:Name="MulliganRankRow" ToolTip="{i:Loc Settings.Counters.MulliganRankTip}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -64,7 +64,12 @@
                         </ItemsControl>
                     </Border>
                 </Grid>
-                <ItemsControl ItemsSource="{Binding CounterRows}" ItemsPanel="{StaticResource PageRows}" Margin="0,8,0,0" Focusable="False">
+                <!-- Every counter's own mode: a long list few players change, closed until opened (the panel names its toggle in Tag) -->
+                <ToggleButton x:Name="EachCounterToggle" Style="{StaticResource AdvancedToggle}" Content="{i:Loc Settings.Counters.Each}" Margin="0,8,0,0"
+                              Checked="OnDisclosure" Unchecked="OnDisclosure" AutomationProperties.Name="{i:Loc Settings.Counters.Each}" />
+                <StackPanel x:Name="EachCounterPanel" Margin="0,12,0,0" Tag="{Binding ElementName=EachCounterToggle}" i:Motion.RevealOnShow="True"
+                            Visibility="{Binding IsChecked, ElementName=EachCounterToggle, Converter={StaticResource Vis}}">
+                <ItemsControl ItemsSource="{Binding CounterRows}" ItemsPanel="{StaticResource PageRows}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate DataType="{x:Type m:CounterSettingRow}">
                             <Grid Margin="0,0,0,8" ToolTip="{Binding Description}">
@@ -120,6 +125,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
+                </StackPanel>
             </StackPanel>
         </Border>
     </StackPanel>

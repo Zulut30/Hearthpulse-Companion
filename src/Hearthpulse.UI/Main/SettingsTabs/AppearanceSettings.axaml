@@ -97,10 +97,39 @@
             </StackPanel>
         </Border>
 
-        <!-- Page background -->
-        <Border Classes="card" Margin="0,0,0,16">
+        <!-- The interface in one card, its size first -->
+        <Border Classes="card">
             <StackPanel>
-                <c:Ornament Text="{i:Loc Settings.Background.Title}" Icon="&#xF02E9;" Size="13" Margin="0,0,0,16" />
+                <c:Ornament Text="{i:Loc Settings.Shape.Title}" Icon="&#xF0E6F;" Size="13" Margin="0,0,0,16" />
+                <Grid ColumnDefinitions="180,*,56" Margin="0,0,0,12">
+                    <TextBlock Text="{i:Loc Settings.Shape.Scale}" Classes="settingLabel" ToolTip.Tip="{i:Loc Settings.Shape.ScaleTip}" />
+                    <Slider Grid.Column="1" Minimum="{x:Static core:AppSettings.MinInterfaceScale}" Maximum="{x:Static core:AppSettings.MaxInterfaceScale}"
+                            Value="{Binding InterfaceScale}" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True"
+                            AutomationProperties.Name="{i:Loc Settings.Shape.Scale}" />
+                    <TextBlock Grid.Column="2" Text="{Binding InterfaceScaleText}" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                </Grid>
+                <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
+                    <TextBlock Text="{i:Loc Settings.Shape.Density}" Classes="settingLabel" />
+                    <Border Classes="segmentBar choice">
+                        <WrapPanel>
+                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Comfortable}" GroupName="Density" IsChecked="{Binding InterfaceComfortable, Mode=OneWay}"
+                                         Command="{Binding ChooseAppearance}" CommandParameter="Density.Comfortable" />
+                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Compact}" GroupName="Density" IsChecked="{Binding InterfaceCompact, Mode=OneWay}"
+                                         Command="{Binding ChooseAppearance}" CommandParameter="Density.Compact" />
+                        </WrapPanel>
+                    </Border>
+                </Grid>
+                <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
+                    <TextBlock Text="{i:Loc Settings.Shape.Corners}" Classes="settingLabel" />
+                    <Border Classes="segmentBar choice">
+                        <WrapPanel>
+                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Rounded}" GroupName="Corners" IsChecked="{Binding CornersRounded, Mode=OneWay}"
+                                         Command="{Binding ChooseAppearance}" CommandParameter="Corners.Rounded" />
+                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Sharp}" GroupName="Corners" IsChecked="{Binding CornersSharp, Mode=OneWay}"
+                                         Command="{Binding ChooseAppearance}" CommandParameter="Corners.Sharp" />
+                        </WrapPanel>
+                    </Border>
+                </Grid>
                 <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
                     <TextBlock Text="{i:Loc Settings.Background.Title}" Classes="settingLabel" />
                     <Border Classes="segmentBar choice">
@@ -132,47 +161,11 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <Grid ColumnDefinitions="180,*,56" IsVisible="{Binding !BackgroundOff}">
+                <Grid ColumnDefinitions="180,*,56" Margin="0,0,0,16" IsVisible="{Binding !BackgroundOff}">
                     <TextBlock Text="{i:Loc Settings.Background.Strength}" Classes="settingLabel" />
                     <Slider Grid.Column="1" Minimum="{x:Static core:AppSettings.MinBackgroundIntensity}" Maximum="1" Value="{Binding BackgroundIntensity}"
                             SmallChange="0.05" LargeChange="0.25" AutomationProperties.Name="{i:Loc Settings.Background.Strength}" />
                     <TextBlock Grid.Column="2" Text="{Binding BackgroundIntensityText}" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                </Grid>
-            </StackPanel>
-        </Border>
-
-        <!-- Shape and size -->
-        <Border Classes="card">
-            <StackPanel>
-                <c:Ornament Text="{i:Loc Settings.Shape.Title}" Icon="&#xF0E6F;" Size="13" Margin="0,0,0,16" />
-                <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
-                    <TextBlock Text="{i:Loc Settings.Shape.Corners}" Classes="settingLabel" />
-                    <Border Classes="segmentBar choice">
-                        <WrapPanel>
-                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Rounded}" GroupName="Corners" IsChecked="{Binding CornersRounded, Mode=OneWay}"
-                                         Command="{Binding ChooseAppearance}" CommandParameter="Corners.Rounded" />
-                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Sharp}" GroupName="Corners" IsChecked="{Binding CornersSharp, Mode=OneWay}"
-                                         Command="{Binding ChooseAppearance}" CommandParameter="Corners.Sharp" />
-                        </WrapPanel>
-                    </Border>
-                </Grid>
-                <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12">
-                    <TextBlock Text="{i:Loc Settings.Shape.Density}" Classes="settingLabel" />
-                    <Border Classes="segmentBar choice">
-                        <WrapPanel>
-                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Comfortable}" GroupName="Density" IsChecked="{Binding InterfaceComfortable, Mode=OneWay}"
-                                         Command="{Binding ChooseAppearance}" CommandParameter="Density.Comfortable" />
-                            <RadioButton Classes="segment" Content="{i:Loc Settings.Shape.Compact}" GroupName="Density" IsChecked="{Binding InterfaceCompact, Mode=OneWay}"
-                                         Command="{Binding ChooseAppearance}" CommandParameter="Density.Compact" />
-                        </WrapPanel>
-                    </Border>
-                </Grid>
-                <Grid ColumnDefinitions="180,*,56" Margin="0,0,0,16">
-                    <TextBlock Text="{i:Loc Settings.Shape.Scale}" Classes="settingLabel" ToolTip.Tip="{i:Loc Settings.Shape.ScaleTip}" />
-                    <Slider Grid.Column="1" Minimum="{x:Static core:AppSettings.MinInterfaceScale}" Maximum="{x:Static core:AppSettings.MaxInterfaceScale}"
-                            Value="{Binding InterfaceScale}" SmallChange="0.05" LargeChange="0.1" TickFrequency="0.05" IsSnapToTickEnabled="True"
-                            AutomationProperties.Name="{i:Loc Settings.Shape.Scale}" />
-                    <TextBlock Grid.Column="2" Text="{Binding InterfaceScaleText}" Classes="caption" HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </Grid>
                 <CheckBox Classes="switch" Content="{i:Loc Settings.App.ReduceMotion}" IsChecked="{Binding Settings.ReduceMotion}" ToolTip.Tip="{i:Loc Settings.App.ReduceMotionTip}" />
             </StackPanel>
