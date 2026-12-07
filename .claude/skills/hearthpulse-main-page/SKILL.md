@@ -150,10 +150,11 @@ never writes `Settings.MetaFormat` (it only names the format loaded at start).
 ## Recipe: a settings card
 
 The Settings page has tabs (a `SegmentBar` of `Tab` radios in WPF, `segment` radios in Avalonia; the shown tab is kept in
-`AppSettings.SettingsTab`, `ShowSettingsTab(tag)` on `MainWindow`/`MainView`): **General** (Language, Theme - WPF
-only, App), **Overlay** (In-game overlay with the deck tracker's switches as its first group, Panel layout +
-Leaderboard hover), **Tracker** (labelled Counters: Counters and mulligan, with the overlay mulligan's rank `MulliganRanks`), **Account**, **Data** (Your data, Data
-sources), **About**. Each tab is a control `Main/SettingsTabs/<Tag>Settings`
+`AppSettings.SettingsTab`, `ShowSettingsTab(tag)` on `MainWindow`/`MainView`): **General** (App with the language
+first, Shortcuts), **Appearance** (Theme, Interface), **Overlay** (In-game overlay: the deck tracker's switches, then
+Battlegrounds, the rest under "More panels"; Panel layout + Leaderboard hover), **Tracker** (labelled Counters: Counters
+and mulligan, with the overlay mulligan's rank `MulliganRanks`, each counter's mode under a disclosure), **Stream**,
+**Account**, **Data** (Your data, Game client, Data status, Settings file, moving over from other trackers), **About**. Each tab is a control `Main/SettingsTabs/<Tag>Settings`
 whose tag in the window is named `Settings<Tag>`; a new card goes into the tab that fits. Content `MaxWidth="780"`, left aligned. Renders: `main-settings-<tab>.png`.
 
 - New setting: property + default + `/// <summary>` in `src/Hearthpulse.Core/AppSettings.cs`; bind in both UIs
@@ -162,6 +163,10 @@ whose tag in the window is named `Settings<Tag>`; a new card goes into the tab t
   the host saves settings.
 - Choice rows: WPF segment buttons bound to commands; Avalonia radios with `Tag="PickHints.X"` applied in
   `ApplyChoice`.
+- Most used rows first; rarely changed ones and long notices go under a disclosure (WPF `AdvancedToggle` with
+  `Checked/Unchecked="OnDisclosure"`, Avalonia `ToggleButton.advanced`) whose text names what it opens and is unique in
+  the view. Its panel carries `Tag` = the toggle, so the settings search opens it on a jump. A one-line hint stays
+  beside a sending switch. `SettingsTabsCoverageTests` lists what each tab binds: a regrouping keeps every entry.
 - Account card: shared `Presentation/Main/MainViewModel.Account.cs` (`Account*`, `SignIn`/`SignOut`) with local
   account partials for dispatch and clipboard behavior (WPF `CopyAccountCode`, Avalonia `AccountCodeCopied`);
   states signed out / waiting for code / signed in / session ending soon. Contract:

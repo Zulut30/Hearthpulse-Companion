@@ -13,45 +13,59 @@
              xmlns:st="clr-namespace:Hearthpulse.App.Main.SettingsTabs">
     <!-- Settings, Data: history, the data folder, where the numbers come from. Same tree as the Avalonia DataSettings.axaml. -->
     <UserControl.Resources>
-        <ResourceDictionary Source="/Hearthpulse;component/Main/MainPages.xaml" />
+        <ResourceDictionary Source="/Hearthpulse;component/Main/SettingsTabs/SettingsLook.xaml" />
     </UserControl.Resources>
     <StackPanel>
-        <!-- Moving over from HDT / Firestone (Main/Migration) -->
-        <mg:MigrationCard DataContext="{Binding Migration}" Full="True" Margin="0,0,0,16" />
+        <!-- Each sending switch has a one-line hint; its full notice (what goes, how long it is kept, how it is deleted) is
+             one click away under it, in a disclosure that names what it opens -->
+        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <StackPanel>
+                <c:Ornament Text="{i:Loc Settings.Data.Title}" Icon="&#xF01BC;" Size="13" Margin="0,0,0,14" />
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.PoolSharing}" IsChecked="{Binding PoolSharing}"
+                          Visibility="{Binding PoolAvailable, Converter={StaticResource Vis}}" Margin="0,0,0,16"
+                          ToolTip="{i:Loc Settings.Data.PoolSharingTip}" />
+                <!-- Game records of every mode for Hearthpulse's statistics (docs/game-stats.md) -->
+                <StackPanel Margin="0,0,0,16" Visibility="{Binding GameStatsAvailable, Converter={StaticResource Vis}}">
+                    <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.GameStats}" IsChecked="{Binding GameStatsSharing}" Margin="0,0,0,4"
+                              ToolTip="{i:Loc Settings.Data.GameStatsTip}" />
+                    <TextBlock Text="{i:Loc Settings.Data.GameStatsHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding SourceCaptureStatusText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    <ToggleButton x:Name="GameStatsMoreToggle" Style="{StaticResource AdvancedToggle}" Content="{i:Loc Settings.Data.GameStatsMore}" Margin="0,4,0,0"
+                                  Checked="OnDisclosure" Unchecked="OnDisclosure" AutomationProperties.Name="{i:Loc Settings.Data.GameStatsMore}" />
+                    <TextBlock Text="{i:Loc Settings.Data.GameStatsNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Tag="{Binding ElementName=GameStatsMoreToggle}" i:Motion.RevealOnShow="True"
+                               Visibility="{Binding IsChecked, ElementName=GameStatsMoreToggle, Converter={StaticResource Vis}}" />
+                </StackPanel>
+                <!-- Plan 0.5: crash reports without asking; off by default -->
+                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.CrashReports}" IsChecked="{Binding CrashReports}" Margin="0,0,0,4" />
+                <TextBlock Text="{i:Loc Settings.Data.CrashReportsHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                <ToggleButton x:Name="CrashReportsMoreToggle" Style="{StaticResource AdvancedToggle}" Content="{i:Loc Settings.Data.CrashReportsMore}" Margin="0,4,0,0"
+                              Checked="OnDisclosure" Unchecked="OnDisclosure" AutomationProperties.Name="{i:Loc Settings.Data.CrashReportsMore}" />
+                <TextBlock Text="{i:Loc Settings.Data.CrashReportsNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Tag="{Binding ElementName=CrashReportsMoreToggle}" i:Motion.RevealOnShow="True"
+                           Visibility="{Binding IsChecked, ElementName=CrashReportsMoreToggle, Converter={StaticResource Vis}}" />
+                <WrapPanel Margin="0,16,0,0">
+                    <Button Style="{StaticResource GhostButton}" Content="{i:Loc Settings.Data.Import}" Click="RaiseReimportClicked" Margin="0,0,8,8"
+                            ToolTip="{i:Loc Settings.Data.ImportTip}" />
+                    <Button Style="{StaticResource GhostButton}" Content="{i:Loc Settings.Data.OpenFolder}" Click="RaiseOpenDataClicked" Margin="0,0,0,8" ToolTip="{i:Loc Settings.Data.OpenFolderTip}" />
+                </WrapPanel>
+                <TextBlock Text="{Binding DataFolder}" Style="{StaticResource Caption}" FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap" />
+                <!-- The replay rule was only in the folder path's tip: it decides what is deleted, so it is a visible line -->
+                <TextBlock x:Name="ReplayLimitNote" Text="{i:Loc Match.Settings.ReplayLimit}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+        </Border>
         <!-- Reading the game client (AppSettings.ReadGameMemory, docs/adr/0006-client-read-only.md): on by default; off, the
              pages that need it say so and send the player here -->
         <Border x:Name="GameClientCard" Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding GameMemorySwitchShown, Converter={StaticResource Vis}}">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.Data.ClientTitle}" Icon="&#xF0208;" Size="13" Margin="0,0,0,14" />
                 <CheckBox x:Name="GameMemorySwitch" Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.GameMemory}" IsChecked="{Binding ReadGameMemory}" Margin="0,0,0,4" />
-                <TextBlock Text="{i:Loc Settings.Data.GameMemoryNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-            </StackPanel>
-        </Border>
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-            <StackPanel>
-                <c:Ornament Text="{i:Loc Settings.Data.Title}" Icon="&#xF01BC;" Size="13" Margin="0,0,0,14" />
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.PoolSharing}" IsChecked="{Binding PoolSharing}"
-                          Visibility="{Binding PoolAvailable, Converter={StaticResource Vis}}" Margin="0,0,0,18"
-                          ToolTip="{i:Loc Settings.Data.PoolSharingTip}" />
-                <!-- Game records of every mode for Hearthpulse's statistics (docs/game-stats.md); off until the player agrees -->
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.GameStats}" IsChecked="{Binding GameStatsSharing}"
-                          Visibility="{Binding GameStatsAvailable, Converter={StaticResource Vis}}" Margin="0,0,0,4"
-                          ToolTip="{i:Loc Settings.Data.GameStatsTip}" />
-                <TextBlock Text="{i:Loc Settings.Data.GameStatsNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,16"
-                           Visibility="{Binding GameStatsAvailable, Converter={StaticResource Vis}}" />
-                <TextBlock Text="{Binding SourceCaptureStatusText}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,16"
-                           Visibility="{Binding GameStatsAvailable, Converter={StaticResource Vis}}" />
-                <!-- Plan 0.5: crash reports without asking; off by default -->
-                <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.CrashReports}" IsChecked="{Binding CrashReports}" Margin="0,0,0,4" />
-                <TextBlock Text="{i:Loc Settings.Data.CrashReportsNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,18" />
-                <StackPanel Orientation="Horizontal">
-                    <Button Style="{StaticResource GhostButton}" Content="{i:Loc Settings.Data.Import}" Click="RaiseReimportClicked" Margin="0,0,8,0"
-                            ToolTip="{i:Loc Settings.Data.ImportTip}" />
-                    <Button Style="{StaticResource GhostButton}" Content="{i:Loc Settings.Data.OpenFolder}" Click="RaiseOpenDataClicked" ToolTip="{i:Loc Settings.Data.OpenFolderTip}" />
-                </StackPanel>
-                <TextBlock Text="{Binding DataFolder}" Style="{StaticResource Caption}" FontSize="11" Margin="0,10,0,0" TextWrapping="Wrap" />
-                <!-- The replay rule was only in the folder path's tip: it decides what is deleted, so it is a visible line -->
-                <TextBlock x:Name="ReplayLimitNote" Text="{i:Loc Match.Settings.ReplayLimit}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                <TextBlock Text="{i:Loc Settings.Data.GameMemoryHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                <ToggleButton x:Name="GameMemoryMoreToggle" Style="{StaticResource AdvancedToggle}" Content="{i:Loc Settings.Data.GameMemoryMore}" Margin="0,4,0,0"
+                              Checked="OnDisclosure" Unchecked="OnDisclosure" AutomationProperties.Name="{i:Loc Settings.Data.GameMemoryMore}" />
+                <TextBlock Text="{i:Loc Settings.Data.GameMemoryNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
+                           Tag="{Binding ElementName=GameMemoryMoreToggle}" i:Motion.RevealOnShow="True"
+                           Visibility="{Binding IsChecked, ElementName=GameMemoryMoreToggle, Converter={StaticResource Vis}}" />
             </StackPanel>
         </Border>
 
@@ -87,7 +101,7 @@
         </Border>
 
         <!-- The settings file (export / import) and "reset everything", which asks first in place -->
-        <Border x:Name="SettingsFileCard" Style="{StaticResource Card}">
+        <Border x:Name="SettingsFileCard" Style="{StaticResource Card}" Margin="0,0,0,16">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.File.Title}" Icon="&#xF0219;" Size="13" Margin="0,0,0,14" />
                 <TextBlock Text="{i:Loc Settings.File.Caption}" Style="{StaticResource CardNote}" />
@@ -109,5 +123,7 @@
                            Visibility="{Binding SettingsFileNote, Converter={StaticResource Vis}}" />
             </StackPanel>
         </Border>
+        <!-- Moving over from HDT / Firestone (Main/Migration): done once, so last -->
+        <mg:MigrationCard DataContext="{Binding Migration}" Full="True" />
     </StackPanel>
 </UserControl>

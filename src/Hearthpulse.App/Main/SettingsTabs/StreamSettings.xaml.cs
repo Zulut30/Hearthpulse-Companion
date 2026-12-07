@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 
 namespace Hearthpulse.App.Main.SettingsTabs;
@@ -6,4 +7,7 @@ namespace Hearthpulse.App.Main.SettingsTabs;
 public partial class StreamSettings : UserControl
 {
     public StreamSettings() => InitializeComponent();
+
+    /// <summary>Opening the OBS help is not a setting: the page's OnSettingChanged must not see it.</summary>
+    private void OnDisclosure(object sender, RoutedEventArgs e) => e.Handled = true;
 }

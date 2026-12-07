@@ -31,4 +31,7 @@ public partial class DataSettings : UserControl
     public event Action? ImportSettingsClicked;
 
     private void RaiseImportSettingsClicked(object sender, RoutedEventArgs e) => ImportSettingsClicked?.Invoke();
+
+    /// <summary>Opening a notice is not a setting: the page's OnSettingChanged must not see it.</summary>
+    private void OnDisclosure(object sender, RoutedEventArgs e) => e.Handled = true;
 }

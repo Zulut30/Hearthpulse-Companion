@@ -25,11 +25,17 @@
         <StyleInclude Source="avares://Hearthpulse.UI/Main/SettingsTabs/SettingsStyles.axaml" />
     </UserControl.Styles>
     <StackPanel>
-        <Border Classes="card" Margin="0,0,0,16">
+        <!-- One card: the language first (its reset is this card's, SettingsGroups.General), then how the app starts and closes -->
+        <Border Classes="card">
             <StackPanel>
-                <c:Ornament Text="{i:Loc Settings.Language.Title}" Icon="&#xF05CA;" Size="13" Margin="0,0,0,14" />
+                <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto">
+                    <c:Ornament Text="{i:Loc Settings.App.Title}" Icon="&#xF0614;" Size="13" />
+                    <Button Grid.Column="1" Margin="12,0,0,0" Classes="ghost reset" Content="{i:Loc Settings.Reset.Group}" ToolTip.Tip="{i:Loc Settings.Reset.GroupTip}"
+                            AutomationProperties.Name="{i:Loc Settings.Reset.GroupTip}" Command="{Binding ResetSettingsGroup}"
+                            CommandParameter="{x:Static core:SettingsGroups.General}" />
+                </Grid>
                 <!-- Each radio's Tag is applied in MainView.Settings.cs (ApplyChoice) -->
-                <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" DataContext="{Binding Settings}" x:DataType="core:AppSettings">
+                <Grid Classes="choiceRow" ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,0,0,12" DataContext="{Binding Settings}" x:DataType="core:AppSettings">
                     <TextBlock Text="{i:Loc Settings.Language.Label}" Classes="settingLabel" ToolTip.Tip="{i:Loc Settings.Language.Caption}" />
                     <Border Classes="segmentBar choice">
                         <WrapPanel>
@@ -42,19 +48,8 @@
                         </WrapPanel>
                     </Border>
                 </Grid>
-                <TextBlock Text="{Binding LanguageRestartHint}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,12,0,0"
+                <TextBlock Text="{Binding LanguageRestartHint}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
                            IsVisible="{Binding LanguageRestartHint, Converter={StaticResource Truthy}}" />
-            </StackPanel>
-        </Border>
-
-        <Border Classes="card">
-            <StackPanel>
-                <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto">
-                    <c:Ornament Text="{i:Loc Settings.App.Title}" Icon="&#xF0614;" Size="13" />
-                    <Button Grid.Column="1" Margin="12,0,0,0" Classes="ghost reset" Content="{i:Loc Settings.Reset.Group}" ToolTip.Tip="{i:Loc Settings.Reset.GroupTip}"
-                            AutomationProperties.Name="{i:Loc Settings.Reset.GroupTip}" Command="{Binding ResetSettingsGroup}"
-                            CommandParameter="{x:Static core:SettingsGroups.General}" />
-                </Grid>
                 <CheckBox Classes="switch" Content="{i:Loc Settings.App.AutoUpdate}" IsChecked="{Binding Settings.AutoUpdate}" Margin="0,0,0,12"
                           ToolTip.Tip="{i:Loc Settings.App.AutoUpdateTip}" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.App.StartWithSignIn}" IsChecked="{Binding Settings.StartWithWindows}" Margin="0,0,0,12" />
