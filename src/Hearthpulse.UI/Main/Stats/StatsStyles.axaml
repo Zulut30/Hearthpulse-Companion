@@ -48,9 +48,9 @@
         <Setter Property="TextWrapping" Value="Wrap" />
     </Style>
     <!-- The hero table's sort bar has four long segments: compact, a little less padding keeps the last one's right
-         edge inside the card (bug-hunt #25; MainView gives every compact stats bar 8,5) -->
+         edge inside the card (bug-hunt #25; MainView gives every compact stats bar 8,6) -->
     <Style Selector="m|MainView.compact Border.sortBar RadioButton.segment /template/ Border#Bd">
-        <Setter Property="Padding" Value="6,5" />
+        <Setter Property="Padding" Value="6,6" />
     </Style>
 
     <!-- Group rows (StatGroupRowTemplate) -->

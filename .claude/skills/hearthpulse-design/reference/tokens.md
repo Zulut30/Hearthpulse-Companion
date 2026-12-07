@@ -169,8 +169,8 @@ scale; there is no token per side. `CardPadding` is not a `Space*` alias: densit
 | `Card` (Border) | `Border.card` | `RadiusLarge` 12, `CardPadding` 24, 1px edge, `CardFill`/`CardEdge` |
 | `OverlayCard` | `Border.overlayCard` | `RadiusMedium` 8, 1px edge, `OverlayCardFill`/`OverlayEdge` |
 | `Pill` | `Border.pill` | Surface4, `RadiusSmall` 4, padding 8,2 |
-| `SegmentBar` | `Border.segmentBar` | r8, padding 4, `GrooveFill`/`GrooveEdge` |
-| `BannerSegmentBar` (BasedOn SegmentBar) | `Border.segmentBar.banner` | opaque `GrooveFill`/`GrooveEdge` plate, 1 px all round, `RadiusMedium`, `Space4`: segments and icons in a `PageBanner`'s actions |
+| `SegmentBar` | `Border.segmentBar` | groove track: `RadiusMedium` (sharp 2), padding 2, 1 px `GrooveEdge` on `GrooveFill` |
+| `BannerSegmentBar` (BasedOn SegmentBar) | `Border.segmentBar.banner` | the same groove (the class marks a `PageBanner`'s actions: segments and icons) |
 | implicit `c:PageBanner` in `Main/MainLook.xaml` (the theme file is parsed without the app's types) | `ControlTheme` `c:PageBanner` | `CardFill`/`CardEdge`, `RadiusLarge` (sharp 2), `CardPadding` (dense or narrow 16), `MinHeight` 200, 48 free at the bottom; title `Display` in `Text`, subtitle 14 `Muted`; parts `PART_GlowA/ArtA/GlowB/ArtB` (its `HeroSwap`), `PART_Text`, `PART_ArtBox`, `PART_Actions` |
 | `BannerOverlap` (Border, `Main/MainLook.xaml`) | `Border.bannerOverlap` | margin 24,-48,24,0, ZIndex 1: the KPI row overlapping the banner's floor |
 | `KpiTile` (BasedOn Card) | `Border.kpiTile` | `Surface2`, edge `Border`, `RadiusLarge`, padding 16,12, no gold rule |
@@ -179,11 +179,11 @@ scale; there is no token per side. `CardPadding` is not a `Space*` alias: densit
 | `IconButton` | `Button.icon` | 32x32 circle, IconFont 17, Muted |
 | `CaptionButton`, `CloseCaptionButton` | - | window controls (WPF only) |
 | - | `Button.bare` | unstyled button (Avalonia) |
-| `NavItem` (RadioButton) | `RadioButton.nav` | height 46, SemiBold 14, `Tag` = a `GameIcons` geometry drawn by `GoldGlyph` (22 px); WPF selected look is the sliding `NavPill` in MainWindow |
-| `Segment` (RadioButton) | `RadioButton.segment` | chip inside a SegmentBar, 12 SemiBold |
-| `Tab` (BasedOn Segment, 2px gold underline) | - (Avalonia tabs use `segment`) | page tabs |
+| `NavItem` (RadioButton) | `RadioButton.nav` | height 40, plate 12 in from the sidebar's sides, SemiBold 14, `Tag` = a `GameIcons` geometry drawn by `GoldGlyph` (22 px); WPF selected look is the sliding `NavPill` in MainWindow |
+| `Segment` (RadioButton) | `RadioButton.segment` | choice inside a SegmentBar: 12 SemiBold `Muted`, padding 12,6, tabular numbers; chosen: `Accent` on a `SelectedFill` plate r5 with an `EdgeLight` hairline at half strength (fades over `MotionSettle`); hover `Hover`, press `Pressed`; focus `FocusRingSegment` (1 px `Text`, r5). WPF `MetaSegment` + `SegmentPlate` draw the same in one element |
+| `Tab` (BasedOn Segment) | - (Avalonia tabs use `segment`) | page tabs |
 | `Switch` (CheckBox) | `CheckBox.switch` | Surface4 track with a Muted rim, `PrimaryFill` when on; the knob slides and grows |
-| `FocusRing*` | Fluent focus | thin gold outline per shape (Chip, Nav, Row, Round, Switch) |
+| `FocusRing*` | Fluent focus | thin gold outline per shape (Chip, Nav, Row, Round, Switch); `FocusRingSegment` is parchment (`Text`), so it never reads as the chosen segment |
 | implicit `Slider`, `ScrollBar`, `TextBox`, `ToolTip` | `TextBox`, `ToolTip`, Fluent slider/scrollbar overrides | |
 | - | `Border.row`, `ListBox.plain`, `ListBox.selectable` | Avalonia list rows |
 

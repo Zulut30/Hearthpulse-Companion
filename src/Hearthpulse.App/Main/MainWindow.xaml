@@ -72,7 +72,7 @@
             <Grid x:Name="Sidebar" SizeChanged="OnSidebarSize">
             <!-- The selected item's pill slides between items -->
             <Canvas x:Name="NavPillLayer" IsHitTestVisible="False">
-                <Border x:Name="NavPill" Canvas.Left="10" Width="230" Height="42" CornerRadius="8" Opacity="0" SnapsToDevicePixels="True"
+                <Border x:Name="NavPill" Canvas.Left="12" Width="226" Height="42" CornerRadius="8" Opacity="0" SnapsToDevicePixels="True"
                         Background="{StaticResource NavSelectedFill}" BorderBrush="{StaticResource NavSelectedEdge}" BorderThickness="1">
                     <Border.RenderTransform>
                         <TranslateTransform x:Name="NavPillShift" />
@@ -80,11 +80,7 @@
                     <Grid>
                         <!-- A gold glow round the open page's icon -->
                         <Border CornerRadius="{StaticResource RadiusMedium}" Background="{StaticResource NavSelectedGlow}" />
-                        <Border Width="3" CornerRadius="1.5" Margin="0,8" HorizontalAlignment="Left" Background="{StaticResource Accent}">
-                            <Border.Effect>
-                                <DropShadowEffect Color="{StaticResource AccentColor}" BlurRadius="12" ShadowDepth="0" Opacity="0.9" />
-                            </Border.Effect>
-                        </Border>
+                        <Border Width="3" CornerRadius="1.5" Margin="0,8" HorizontalAlignment="Left" Background="{StaticResource Accent}" />
                     </Grid>
                 </Border>
             </Canvas>
@@ -190,15 +186,15 @@
                 <StackPanel Grid.Row="1" Margin="0,0,0,16">
                     <!-- The overlay (owner's pick B, 2026-11-05; tiles 2026-12-04): its switch, the main panels as a row of tiles
                          (the same settings as Settings -> Overlay / Tracker), then the card's actions under a rule: every panel in a
-                         menu, arrange and streamer mode. A tile on: the accent plate; off: only a faint glyph. With the overlay off an
-                         on tile loses the accent (the panel waits for the overlay) and still switches, to set panels up ahead. -->
+                         menu, arrange and streamer mode. A tile on: a gold glyph on a soft accent plate, no edge; off: only a faint
+                         glyph. With the overlay off an on tile loses the accent (the panel waits for the overlay) and still switches,
+                         to set panels up ahead. -->
                     <Border x:Name="OverlayCard" Margin="12,0,12,10" Background="{StaticResource GrooveFill}" BorderBrush="{StaticResource GrooveEdge}" BorderThickness="1"
                             CornerRadius="{StaticResource RadiusMedium}" Padding="8,6,8,4">
                         <Border.Resources>
                             <Style x:Key="PanelTile" TargetType="ToggleButton">
                                 <Setter Property="Foreground" Value="{StaticResource Faint}" />
                                 <Setter Property="Background" Value="Transparent" />
-                                <Setter Property="BorderBrush" Value="Transparent" />
                                 <Setter Property="Height" Value="30" />
                                 <Setter Property="Margin" Value="2,1" />
                                 <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
@@ -209,7 +205,7 @@
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ToggleButton">
                                             <Grid>
-                                                <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" />
+                                                <Border Background="{TemplateBinding Background}" CornerRadius="6" />
                                                 <Border x:Name="State" Background="{StaticResource Hover}" CornerRadius="6" Opacity="0" />
                                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Grid>
@@ -231,7 +227,6 @@
                                     <Trigger Property="IsChecked" Value="True">
                                         <Setter Property="Foreground" Value="{StaticResource Accent}" />
                                         <Setter Property="Background" Value="{StaticResource AccentSoft}" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource AccentLine}" />
                                     </Trigger>
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>
@@ -240,7 +235,6 @@
                                         </MultiDataTrigger.Conditions>
                                         <Setter Property="Foreground" Value="{StaticResource Muted}" />
                                         <Setter Property="Background" Value="{StaticResource Hover}" />
-                                        <Setter Property="BorderBrush" Value="{StaticResource Border}" />
                                     </MultiDataTrigger>
                                 </Style.Triggers>
                             </Style>

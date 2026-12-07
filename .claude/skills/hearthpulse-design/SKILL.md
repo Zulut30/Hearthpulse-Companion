@@ -127,8 +127,8 @@ with the motif), `Motif<Name>` geometries.
 | Primary (one per area) | `PrimaryButton` | `ghost primary` |
 | Round icon button | `IconButton` (32x32) | `icon` |
 | Sidebar item | `NavItem` (h40, glyph in `Tag`; the page list scrolls above the foot when the window is short) | `nav` |
-| Segmented choices (underline tabs: muted text on a thin line, the chosen one gold with a 2 px gold line; no frame, no check) | `Segment` / `Tab` inside `SegmentBar` | `segment` inside `segmentBar` |
-| Page tabs | `Tab` (Segment + 2px gold underline) | `segment` (no tab class) |
+| Segmented choices (a groove track, muted text; the chosen one gold on a raised `SelectedFill` plate (r5 in the bar's r8), no frame, line or check; focus a parchment ring, never gold) | `Segment` / `Tab` inside `SegmentBar` | `segment` inside `segmentBar` |
+| Page tabs | `Tab` (the same look as Segment) | `segment` (no tab class) |
 | Toggle | `Switch` (CheckBox) | `switch` |
 | List row | `RowBorder` (`Main/MainLook.xaml`) | `row` |
 
@@ -148,7 +148,7 @@ Buttons are rounded rectangles (r8), never stretched ovals; icon buttons stay ci
   hero through its own `HeroSwap`. The code keeps the text column 8 clear of the art box (no text over art), and under
   640 of its own width the banner is narrow (WPF `IsNarrow`, Avalonia `:tight`). The KPI row under it goes into
   `BannerOverlap` / `bannerOverlap` (tiles `KpiTile` / `kpiTile`), segments in its actions into `BannerSegmentBar` /
-  `segmentBar banner`. Look and tokens: [reference/tokens.md](reference/tokens.md).
+  `segmentBar banner` (the same groove as any segment bar). Look and tokens: [reference/tokens.md](reference/tokens.md).
 - `ManaCost` - every card cost badge: Hearthstone's mana gem `Assets/mana-gem.png` (`Resource` in App,
   `AvaloniaResource` in UI) with `Text` as a white digit in a thick dark outline, as in the game; empty `Text` = the gem alone (Match page
   mana pill). Set only `Width`/`Height` (gem fills the smaller side, digit scales with it); no Border, CornerRadius or
