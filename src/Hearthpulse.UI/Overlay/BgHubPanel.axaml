@@ -176,9 +176,9 @@
     <Border Name="HubCard" Classes="overlayCard solid" Width="272" CornerRadius="0,0,8,8" BorderThickness="1,0,1,1" HorizontalAlignment="Right"
             o:OverlayHit.Interactive="True">
         <DockPanel>
-            <!-- The strip: the turn, then the tabs at the right edge -->
+            <!-- The strip: the turn, then the tabs at the right edge; the last label ends as far in from the edge as the turn starts -->
             <DockPanel Name="Strip" DockPanel.Dock="Top" Height="40">
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,4,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,8,0">
                     <ToggleButton Name="LibraryTab" Classes="hubTab" Content="{i:Loc Overlay.BgHub.Tab.Library}" IsChecked="{Binding HubOnLibrary, Mode=TwoWay}"
                                   AutomationProperties.Name="{i:Loc Overlay.BgHub.Tab.Library}" />
                     <ToggleButton Name="StrategiesTab" Classes="hubTab" Content="{i:Loc Overlay.BgHub.Tab.Strategies}" IsChecked="{Binding HubOnStrategies, Mode=TwoWay}"

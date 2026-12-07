@@ -63,17 +63,26 @@ public sealed class BgHubAvaloniaLayoutTests
         }
     });
 
-    /// <summary>The turn and the three tabs lie side by side inside the card, no tab narrower than its label wants.</summary>
+    /// <summary>
+    /// The turn and the three tabs lie side by side inside the card, no tab narrower than its label wants; the last tab's
+    /// label ends as far in from the card's right edge as the turn starts from its left one (the owner, 2026-12-07).
+    /// </summary>
     private static void StripFits(BgHubPanel panel, Border card)
     {
         var turn = panel.FindControl<StackPanel>("TurnBlock")!;
         var tabs = new[] { "LibraryTab", "StrategiesTab", "TimewarpTab" }.Select(n => panel.FindControl<ToggleButton>(n)!).ToList();
         Assert.All(tabs, t => Assert.True(t.IsVisible));
+        var turnLeft = turn.TranslatePoint(default, card)!.Value.X;
         var turnRight = turn.TranslatePoint(new Point(turn.Bounds.Width, 0), card)!.Value.X;
         var tabsLeft = tabs[0].TranslatePoint(default, card)!.Value.X;
         var tabsRight = tabs[2].TranslatePoint(new Point(tabs[2].Bounds.Width, 0), card)!.Value.X;
-        Assert.True(turn.TranslatePoint(default, card)!.Value.X >= 0 && turnRight <= tabsLeft && tabsRight <= card.Bounds.Width,
+        Assert.True(turnLeft >= 0 && turnRight <= tabsLeft && tabsRight <= card.Bounds.Width,
             $"turn ends at {turnRight}, tabs {tabsLeft}-{tabsRight} in {card.Bounds.Width}");
+        var lastLabel = tabs[2].GetVisualDescendants().OfType<TextBlock>().Single();
+        var labelRight = lastLabel.TranslatePoint(new Point(lastLabel.Bounds.Width, 0), card)!.Value.X;
+        Assert.True(labelRight <= card.Bounds.Width - turnLeft + 0.5, $"the last tab's label ends at {labelRight}, the turn starts at {turnLeft} in {card.Bounds.Width}");
+        var turnWants = turn.Children.Sum(c => { c.Measure(Size.Infinity); return c.DesiredSize.Width; });
+        Assert.True(turnWants <= turn.Bounds.Width + 0.5, $"turn: {turnWants} > {turn.Bounds.Width}");
         foreach (var tab in tabs)
         {
             var label = tab.GetVisualDescendants().OfType<TextBlock>().Single();
