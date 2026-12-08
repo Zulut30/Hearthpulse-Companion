@@ -351,7 +351,7 @@ public sealed partial class OverlayViewModel : Observable
         UpdateBgStrategies(overlayBg, settings);
         UpdateMinionPins(settings);
         UpdateArena(snapshot.ArenaDraft, settings);
-        ShowBattlegrounds = bg is { IsHeroSelection: false };
+        ShowBattlegrounds = PastHeroPick(bg);
         ApplyPickSettings(settings);
         UpdatePickRows(settings);
         ShowHeroPick = overlayBg is { IsHeroSelection: true } && ShowPickPanels && overlayBg.HeroOptions.Count > 0;
@@ -391,6 +391,12 @@ public sealed partial class OverlayViewModel : Observable
             Lobby = null;
         }
     }
+
+    /// <summary>
+    /// The player has a hero: not while picking one, and not in the second at the start of a game before the offer is
+    /// dealt, when the game has no hero and no options yet (the strip and lobby panels would flash in and out).
+    /// </summary>
+    private static bool PastHeroPick(BattlegroundsView? view) => view is { IsHeroSelection: false, HeroCardId: not null };
 
     private void ApplyPickSettings(AppSettings settings)
     {

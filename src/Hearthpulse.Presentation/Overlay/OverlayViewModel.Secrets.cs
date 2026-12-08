@@ -83,8 +83,10 @@ public sealed partial class OverlayViewModel
         ShowSecrets = settings.ShowSecrets && secrets is { Slots.Count: > 0 };
         if (!ShowSecrets)
         {
+            // The next Secret opens folded: its rows are built again even when they read as the last one's did.
             _secretsExpanded = false;
             _secrets = null;
+            _fingerprints.Remove("secret-rows");
             return;
         }
 

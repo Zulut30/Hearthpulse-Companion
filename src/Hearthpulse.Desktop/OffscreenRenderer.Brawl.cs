@@ -332,6 +332,9 @@ internal static partial class OffscreenRenderer
                 host.Main.MatchPage.Back.Execute(null);
             }
         }
+
+        // Alone, "overlay" is taken before the groups (OffscreenRenderer.cs); listed with others it is one of them, as in WPF.
+        if (RenderOnly("overlay")) await RenderOverlayCheckAsync(host, host.Settings, folder);
     }
 
     /// <summary><c>main-brawl.png</c> and <c>main-brawl-compact.png</c>: this week's classes and the data copy's Brawl games.</summary>

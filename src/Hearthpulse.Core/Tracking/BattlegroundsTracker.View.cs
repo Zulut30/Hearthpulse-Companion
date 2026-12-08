@@ -90,8 +90,9 @@ public sealed partial class BattlegroundsTracker
                 .ToList();
         }
 
+        // The server writes the next round's TURN as soon as it resolves the fight; on screen it is still this round's.
         return new BattlegroundsView(
-            game.BattlegroundsTurn,
+            combat && _combatTurn > 0 ? Math.Min(_combatTurn, game.BattlegroundsTurn) : game.BattlegroundsTurn,
             Math.Max(1, techLevel),
             maxTier > 0 ? maxTier : 6,
             heroChosen ? localHero!.CardId : null,
