@@ -98,7 +98,7 @@
                             </Grid>
                             <Grid Margin="{TemplateBinding Padding}">
                                 <!-- 48 kept free at the bottom: the overlapping KPI tiles never cover the text -->
-                                <Grid Margin="0,0,0,48">
+                                <Grid x:Name="PART_Body" Margin="0,0,0,48">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
@@ -142,6 +142,10 @@
                             <Setter TargetName="PART_Actions" Property="HorizontalAlignment" Value="Left" />
                             <Setter TargetName="PART_Actions" Property="Margin" Value="0,12,0,0" />
                         </Trigger>
+                        <!-- Low: no tiles overlap it, no floor kept for them -->
+                        <Trigger Property="IsLow" Value="True">
+                            <Setter TargetName="PART_Body" Property="Margin" Value="0" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -149,6 +153,9 @@
         <Style.Triggers>
             <Trigger Property="IsNarrow" Value="True">
                 <Setter Property="Padding" Value="{StaticResource Space16}" />
+            </Trigger>
+            <Trigger Property="IsLow" Value="True">
+                <Setter Property="MinHeight" Value="0" />
             </Trigger>
         </Style.Triggers>
     </Style>

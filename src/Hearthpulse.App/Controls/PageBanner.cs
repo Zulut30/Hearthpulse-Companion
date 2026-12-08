@@ -69,6 +69,9 @@ public sealed class PageBanner : ContentControl
 
     public static readonly DependencyProperty IsNarrowProperty = IsNarrowKey.DependencyProperty;
 
+    public static readonly DependencyProperty IsLowProperty = DependencyProperty.Register(
+        nameof(IsLow), typeof(bool), typeof(PageBanner), new FrameworkPropertyMetadata(false));
+
     private DependencyObject? _host;
     private HeroSwap? _swap;
 
@@ -118,6 +121,12 @@ public sealed class PageBanner : ContentControl
 
     /// <summary>Whether the banner is narrower than <see cref="NarrowWidth"/>.</summary>
     public bool IsNarrow => (bool)GetValue(IsNarrowProperty);
+
+    /// <summary>
+    /// Only as tall as its text: no KPI tiles overlap it, so it keeps no floor for them (History in a short window, where
+    /// the full banner and the filters left about two games in view).
+    /// </summary>
+    public bool IsLow { get => (bool)GetValue(IsLowProperty); set => SetValue(IsLowProperty, value); }
 
     /// <summary>The banner's own hero swap, built on its template parts (for tests).</summary>
     internal HeroSwap? Swap => _swap;

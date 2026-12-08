@@ -44,9 +44,9 @@ public sealed class HistoryListLayoutTests
     }
 
     [Theory]
-    [InlineData(1040, 660)]
-    [InlineData(1260, 840)]
-    public void The_list_fills_the_page_and_scrolls_to_the_last_game(double width, double height) => WpfThread.RunFresh(() =>
+    [InlineData(1040, 660, true)]
+    [InlineData(1260, 840, false)]
+    public void The_list_fills_the_page_and_scrolls_to_the_last_game(double width, double height, bool lowBanner) => WpfThread.RunFresh(() =>
     {
         var model = new WpfMain(History(), new AppSettings { SetupDone = true }, TestApp.Data);
         var window = new WpfWindow(model)
@@ -68,6 +68,10 @@ public sealed class HistoryListLayoutTests
             var card = Ancestors(list).OfType<Border>().First();
             var bottom = card.TranslatePoint(new Point(0, card.ActualHeight), page).Y;
             Assert.InRange(page.ActualHeight - bottom, 23.5, 24.5);
+
+            // A short window: the banner is only as tall as its text (owner, 2026-12-08), else the full 200.
+            Assert.Equal(lowBanner, page.Banner.IsLow);
+            Assert.True(lowBanner ? page.Banner.ActualHeight < 160 : page.Banner.ActualHeight >= 200, $"banner {page.Banner.ActualHeight}");
 
             // The list's own viewport is bounded by the page: it scrolls, the page does not.
             var scroller = Descendants(list).OfType<ScrollViewer>().First();

@@ -8,5 +8,12 @@ namespace Hearthpulse.UI.Main.Pages;
 /// </summary>
 public partial class HistoryPage : UserControl
 {
-    public HistoryPage() => InitializeComponent();
+    /// <summary>Lower than this the banner is only as tall as its text: the full one and the filters left about two games in view.</summary>
+    internal const double LowBannerBelow = 720;
+
+    public HistoryPage()
+    {
+        InitializeComponent();
+        SizeChanged += (_, e) => Banner.IsLow = e.NewSize.Height < LowBannerBelow;
+    }
 }

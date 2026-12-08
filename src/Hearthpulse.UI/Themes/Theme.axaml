@@ -632,6 +632,13 @@
                     <Setter Property="HorizontalAlignment" Value="Right" />
                     <Setter Property="Margin" Value="8,4,0,0" />
                 </Style>
+                <!-- Low: no tiles overlap it, no floor kept for them -->
+                <Style Selector="^:low">
+                    <Setter Property="MinHeight" Value="0" />
+                </Style>
+                <Style Selector="^:low /template/ Grid#PART_Body">
+                    <Setter Property="Margin" Value="0" />
+                </Style>
                 <!-- Narrow (own width under 640): a smaller title, padding and line, the actions under the subtitle -->
                 <Style Selector="^:tight">
                     <Setter Property="Padding" Value="{StaticResource Space16}" />

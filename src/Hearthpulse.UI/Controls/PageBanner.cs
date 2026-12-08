@@ -43,6 +43,8 @@ public sealed class PageBanner : ContentControl
 
     public static readonly StyledProperty<string> GlyphProperty = AvaloniaProperty.Register<PageBanner, string>(nameof(Glyph), string.Empty);
 
+    public static readonly StyledProperty<bool> IsLowProperty = AvaloniaProperty.Register<PageBanner, bool>(nameof(IsLow));
+
     /// <summary>
     /// The page's hero (card id): the view sets it once on its content grid (the host), and every banner under the host
     /// takes it from there (<see cref="OnAttachedToVisualTree"/>). Not an inherited value: inheriting walked every
@@ -83,6 +85,7 @@ public sealed class PageBanner : ContentControl
     {
         HeroProperty.Changed.AddClassHandler<Control>((host, e) => Share(host, HeroProperty, e.NewValue));
         HeroStrengthProperty.Changed.AddClassHandler<Control>((host, e) => Share(host, HeroStrengthProperty, e.NewValue));
+        IsLowProperty.Changed.AddClassHandler<PageBanner>((banner, e) => banner.PseudoClasses.Set(":low", e.GetNewValue<bool>()));
     }
 
 
@@ -100,6 +103,12 @@ public sealed class PageBanner : ContentControl
 
     /// <summary>Whether the banner is narrower than <see cref="NarrowWidth"/> (pseudo-class <c>:tight</c>).</summary>
     public bool IsNarrow => PseudoClasses.Contains(":tight");
+
+    /// <summary>
+    /// Only as tall as its text (pseudo-class <c>:low</c>): no KPI tiles overlap it, so it keeps no floor for them
+    /// (History in a short window, where the full banner and the filters left about two games in view).
+    /// </summary>
+    public bool IsLow { get => GetValue(IsLowProperty); set => SetValue(IsLowProperty, value); }
 
     /// <summary>The banner's own hero swap, built on its template parts (for tests).</summary>
     internal HeroSwap? Swap => _swap;

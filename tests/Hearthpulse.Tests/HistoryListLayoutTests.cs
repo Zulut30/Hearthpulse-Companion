@@ -42,10 +42,10 @@ public sealed class HistoryListLayoutTests
     }
 
     [Theory]
-    [InlineData(1040, 660, 24)]
-    [InlineData(1260, 840, 24)]
-    [InlineData(420, 700, 16)]
-    public void The_list_fills_the_page_and_scrolls_to_the_last_game(double width, double height, double gap) => LocBindingTests.Headless.Run(() =>
+    [InlineData(1040, 660, 24, true)]
+    [InlineData(1260, 840, 24, false)]
+    [InlineData(420, 700, 16, true)]
+    public void The_list_fills_the_page_and_scrolls_to_the_last_game(double width, double height, double gap, bool lowBanner) => LocBindingTests.Headless.Run(() =>
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
         var model = new MainViewModel(HistoryStore.InMemory(), new AppSettings { SetupDone = true }, TestDataFolder.App)
@@ -69,6 +69,11 @@ public sealed class HistoryListLayoutTests
             var card = list.GetVisualAncestors().OfType<Border>().First(b => b.Classes.Contains("card"));
             var bottom = card.TranslatePoint(new Point(0, card.Bounds.Height), page)!.Value.Y;
             Assert.InRange(page.Bounds.Height - bottom, gap - 0.5, gap + 0.5);
+
+            // A short window: the banner is only as tall as its text (owner, 2026-12-08), else the full 200.
+            var banner = page.GetVisualDescendants().OfType<Hearthpulse.UI.Controls.PageBanner>().Single();
+            Assert.Equal(lowBanner, banner.IsLow);
+            Assert.True(lowBanner ? banner.Bounds.Height < 160 : banner.Bounds.Height >= 200, $"banner {banner.Bounds.Height}");
 
             // The list's own viewport is bounded by the page: it scrolls, the page does not.
             var scroller = list.GetVisualDescendants().OfType<ScrollViewer>().First();
