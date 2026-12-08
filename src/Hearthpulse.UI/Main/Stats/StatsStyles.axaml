@@ -19,7 +19,7 @@
             <ControlTemplate>
                 <Border Name="Bd" Background="Transparent" BorderBrush="{StaticResource GhostEdge}" BorderThickness="1" CornerRadius="8" Padding="12,7">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Name="Glyph" Classes="icon" Text="&#xF0140;" FontSize="16" Foreground="{TemplateBinding Foreground}" Margin="0,0,6,0" />
+                        <TextBlock Name="Glyph" Classes="icon" Text="&#xF0140;" FontSize="{StaticResource FontSizeTitle}" Foreground="{TemplateBinding Foreground}" Margin="0,0,6,0" />
                         <TextBlock Name="Label" Text="{i:Loc Stats.More}" VerticalAlignment="Center" />
                     </StackPanel>
                 </Border>

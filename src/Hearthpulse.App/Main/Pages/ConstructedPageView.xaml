@@ -68,10 +68,10 @@
                                                 <TextBlock Text="{Binding Detail}" Style="{StaticResource Caption}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Style="{StaticResource PrimaryButton}" Content="{i:Loc Main.Ct.Merge}" Padding="12,5" FontSize="12" Margin="8,0,6,0"
+                                                <Button Style="{StaticResource PrimaryButton}" Content="{i:Loc Main.Ct.Merge}" Padding="12,5" FontSize="{StaticResource FontSizeLabel}" Margin="8,0,6,0"
                                                         Command="{Binding DataContext.MergeSuggested, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}"
                                                         ToolTip="{i:Loc Main.Ct.MergeTip}" />
-                                                <Button Style="{StaticResource GhostButton}" Content="{i:Loc Main.Ct.NotSame}" Padding="10,5" FontSize="12"
+                                                <Button Style="{StaticResource GhostButton}" Content="{i:Loc Main.Ct.NotSame}" Padding="10,5" FontSize="{StaticResource FontSizeLabel}"
                                                         Command="{Binding DataContext.DismissSuggested, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" />
                                             </StackPanel>
                                         </Grid>
@@ -103,7 +103,7 @@
                                                 <c:WinBar Width="80" Height="8" VerticalAlignment="Center" Fraction="{Binding WinFraction}" Games="{Binding Games}" Few="{Binding Few}" />
                                                 <TextBlock Text="{Binding WinRate}" Width="50" TextAlignment="Right" FontWeight="Bold" />
                                             </StackPanel>
-                                            <TextBlock Grid.Column="3" Text="&#xF0142;" Style="{StaticResource Icon}" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Column="3" Text="&#xF0142;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeTitle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                         </Grid>
                                     </Button>
                                 </DataTemplate>

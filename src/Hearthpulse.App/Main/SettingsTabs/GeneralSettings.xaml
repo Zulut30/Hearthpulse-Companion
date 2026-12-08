@@ -62,7 +62,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{i:Loc Settings.Shortcuts.Pages}" Style="{StaticResource SettingLabel}" TextWrapping="Wrap" Margin="0,0,16,0" />
                     <Border Grid.Column="1" Style="{StaticResource Pill}" VerticalAlignment="Center">
-                        <TextBlock Text="{i:Loc Settings.Shortcuts.PagesKeys}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="{i:Loc Settings.Shortcuts.PagesKeys}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" />
                     </Border>
                 </Grid>
                 <Grid Margin="0,0,0,10">
@@ -72,7 +72,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{i:Loc Settings.Shortcuts.Back}" Style="{StaticResource SettingLabel}" TextWrapping="Wrap" Margin="0,0,16,0" />
                     <Border Grid.Column="1" Style="{StaticResource Pill}" VerticalAlignment="Center">
-                        <TextBlock Text="{i:Loc Settings.Shortcuts.BackKeys}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="{i:Loc Settings.Shortcuts.BackKeys}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" />
                     </Border>
                 </Grid>
                 <Grid Margin="0,0,0,10">
@@ -82,7 +82,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{i:Loc Settings.Shortcuts.Hide}" Style="{StaticResource SettingLabel}" TextWrapping="Wrap" Margin="0,0,16,0" />
                     <Border Grid.Column="1" Style="{StaticResource Pill}" VerticalAlignment="Center">
-                        <TextBlock Text="{i:Loc Settings.Shortcuts.HideKeys}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="{i:Loc Settings.Shortcuts.HideKeys}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" />
                     </Border>
                 </Grid>
                 <Grid Margin="0,0,0,10">
@@ -92,7 +92,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{i:Loc Settings.Shortcuts.Layout}" Style="{StaticResource SettingLabel}" TextWrapping="Wrap" Margin="0,0,16,0" />
                     <Border Grid.Column="1" Style="{StaticResource Pill}" VerticalAlignment="Center">
-                        <TextBlock Text="{i:Loc Settings.Shortcuts.LayoutKeys}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="{i:Loc Settings.Shortcuts.LayoutKeys}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" />
                     </Border>
                 </Grid>
                 <Grid Margin="0">
@@ -102,7 +102,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{i:Loc Settings.Shortcuts.Refresh}" Style="{StaticResource SettingLabel}" TextWrapping="Wrap" Margin="0,0,16,0" />
                     <Border Grid.Column="1" Style="{StaticResource Pill}" VerticalAlignment="Center">
-                        <TextBlock Text="{i:Loc Settings.Shortcuts.RefreshKeys}" FontSize="12" FontWeight="SemiBold" />
+                        <TextBlock Text="{i:Loc Settings.Shortcuts.RefreshKeys}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" />
                     </Border>
                 </Grid>
             </StackPanel>

@@ -362,7 +362,7 @@
                                         </ContextMenu>
                                     </Button.ContextMenu>
                                 </Button>
-                                <Button x:Name="ArrangeButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xF01BE;" Width="30" Height="30" FontSize="16"
+                                <Button x:Name="ArrangeButton" Grid.Column="1" Style="{StaticResource IconButton}" Content="&#xF01BE;" Width="30" Height="30" FontSize="{StaticResource FontSizeTitle}"
                                         Click="OnArrangeOverlay" ToolTip="{i:Loc Main.Live.ArrangeTip}" AutomationProperties.Name="{i:Loc Main.Live.ArrangeTipShort}" />
                                 <!-- Streamer mode: on, the glyph sits on a filled circle so the state reads at a glance. Only here, the tray and
                                      Settings: never on the overlay or in the OBS windows. -->
@@ -373,7 +373,7 @@
                     </Border>
                     <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Content="{i:Loc Main.Nav.Settings}" Tag="{x:Static c:GameIcons.Settings}" GroupName="Nav" AutomationProperties.AcceleratorKey="Ctrl+8" Checked="OnNavigate"
                                  ToolTip="{i:Loc Main.Nav.SettingsTip}" />
-                    <TextBlock Text="{Binding Version}" Style="{StaticResource Caption}" FontSize="11" Foreground="{StaticResource Muted}" Margin="28,8,0,0" />
+                    <TextBlock Text="{Binding Version}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeSmall}" Foreground="{StaticResource Muted}" Margin="28,8,0,0" />
                 </StackPanel>
                 </Grid>
             </DockPanel>
@@ -400,7 +400,7 @@
                                 <TextBlock Text="{i:Loc Main.Busy.Tip}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
                             </StackPanel>
                         </DockPanel.ToolTip>
-                        <TextBlock Text="&#xF04E6;" Style="{StaticResource Icon}" FontSize="14" Foreground="{StaticResource Accent2}" Margin="0,0,8,0" />
+                        <TextBlock Text="&#xF04E6;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Accent2}" Margin="0,0,8,0" />
                         <TextBlock Text="{Binding Busy}" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,22,0">
@@ -412,7 +412,7 @@
                             <Button.Template>
                                 <ControlTemplate TargetType="Button">
                                     <Border Background="{StaticResource Accent}" CornerRadius="10" Padding="12,5">
-                                        <TextBlock Text="{i:Loc Main.Update.Ready}" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource OnAccent}" />
+                                        <TextBlock Text="{i:Loc Main.Update.Ready}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource OnAccent}" />
                                     </Border>
                                 </ControlTemplate>
                             </Button.Template>

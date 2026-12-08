@@ -37,15 +37,15 @@
                 <TextBlock Text="{i:Loc Stream.Mode.Note}" Classes="caption" TextWrapping="Wrap" Margin="0,0,0,12" />
                 <!-- What it hides: a description, not a state, so the same with the mode off -->
                 <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
-                    <TextBlock Text="&#xF0209;" Classes="icon" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                    <TextBlock Text="&#xF0209;" Classes="icon" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{i:Loc Stream.Mode.HideNames}" Classes="caption" TextWrapping="Wrap" />
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
-                    <TextBlock Text="&#xF0209;" Classes="icon" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                    <TextBlock Text="&#xF0209;" Classes="icon" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{i:Loc Stream.Mode.HideRatings}" Classes="caption" TextWrapping="Wrap" />
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,6">
-                    <TextBlock Text="&#xF0209;" Classes="icon" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                    <TextBlock Text="&#xF0209;" Classes="icon" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{i:Loc Stream.Mode.HideOwn}" Classes="caption" TextWrapping="Wrap" />
                 </Grid>
                 <TextBlock Text="{i:Loc Stream.Mode.Keeps}" Classes="caption" TextWrapping="Wrap" Margin="0,4,0,0" />

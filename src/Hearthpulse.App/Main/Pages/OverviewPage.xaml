@@ -56,9 +56,9 @@
                             <ColumnDefinition Width="28" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xF05E0;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource Accent}" VerticalAlignment="Top"
+                        <TextBlock Text="&#xF05E0;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeTitle}" Foreground="{StaticResource Accent}" VerticalAlignment="Top"
                                    Visibility="{Binding HearthstoneRunning, Converter={StaticResource Vis}}" />
-                        <TextBlock Text="&#xF0766;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource Muted}" VerticalAlignment="Top" Visibility="{Binding HearthstoneRunning, Converter={StaticResource Vis}, ConverterParameter=!}" />
+                        <TextBlock Text="&#xF0766;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeTitle}" Foreground="{StaticResource Muted}" VerticalAlignment="Top" Visibility="{Binding HearthstoneRunning, Converter={StaticResource Vis}, ConverterParameter=!}" />
                         <TextBlock Grid.Column="1" Text="{i:Loc Main.Home.Start.Step1}" TextWrapping="Wrap" VerticalAlignment="Center" />
                     </Grid>
                     <Grid Margin="0,0,0,8">
@@ -66,9 +66,9 @@
                             <ColumnDefinition Width="28" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xF05E0;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource Accent}" VerticalAlignment="Top"
+                        <TextBlock Text="&#xF05E0;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeTitle}" Foreground="{StaticResource Accent}" VerticalAlignment="Top"
                                    Visibility="{Binding LogsReady, Converter={StaticResource Vis}}" />
-                        <TextBlock Text="&#xF0766;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource Muted}" VerticalAlignment="Top" Visibility="{Binding LogsReady, Converter={StaticResource Vis}, ConverterParameter=!}" />
+                        <TextBlock Text="&#xF0766;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeTitle}" Foreground="{StaticResource Muted}" VerticalAlignment="Top" Visibility="{Binding LogsReady, Converter={StaticResource Vis}, ConverterParameter=!}" />
                         <TextBlock Grid.Column="1" Text="{i:Loc Main.Home.Start.Step2}" TextWrapping="Wrap" VerticalAlignment="Center" ToolTip="{i:Loc Main.Home.Start.Step2Tip}" />
                     </Grid>
                     <Grid Margin="0,0,0,14">
@@ -76,7 +76,7 @@
                             <ColumnDefinition Width="28" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="&#xF0766;" Style="{StaticResource Icon}" FontSize="16" Foreground="{StaticResource Muted}" VerticalAlignment="Top" />
+                        <TextBlock Text="&#xF0766;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeTitle}" Foreground="{StaticResource Muted}" VerticalAlignment="Top" />
                         <TextBlock Grid.Column="1" Text="{i:Loc Main.Home.Start.Step3}" TextWrapping="Wrap" VerticalAlignment="Center" />
                     </Grid>
                     <StackPanel Orientation="Horizontal">
@@ -108,7 +108,7 @@
                                 <StackPanel Margin="0,0,24,0">
                                     <TextBlock Text="{Binding Format}" Style="{StaticResource Label}" />
                                     <DockPanel Margin="0,4,0,0">
-                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Change}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding Change}" FontSize="{StaticResource FontSizeBody}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,0"
                                                    Foreground="{Binding ChangeValue, Converter={StaticResource SignBrush}}" />
                                         <TextBlock Text="{Binding Ranks}" FontFamily="{StaticResource DisplayFont}" FontSize="18" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                                                    ToolTip="{i:Loc Widgets.Ladder.RankNote}" />
@@ -116,7 +116,7 @@
                                     <TextBlock Style="{StaticResource Caption}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis">
                                         <Run Text="{Binding Games, Mode=OneWay}" /><Run Text=" · " Foreground="{StaticResource Faint}" /><Run Text="{Binding Record, Mode=OneWay}" Foreground="{StaticResource Text}" /><Run Text=" · " Foreground="{StaticResource Faint}" /><Run Text="{Binding WinRate, Mode=OneWay}" Foreground="{StaticResource Text}" />
                                     </TextBlock>
-                                    <TextBlock Text="{Binding Streak}" FontSize="12" FontWeight="SemiBold" Margin="0,3,0,0"
+                                    <TextBlock Text="{Binding Streak}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Margin="0,3,0,0"
                                                Foreground="{Binding StreakValue, Converter={StaticResource SignBrush}}" Visibility="{Binding Streak, Converter={StaticResource Vis}}" />
                                 </StackPanel>
                             </DataTemplate>
@@ -136,9 +136,9 @@
                         </Grid.ColumnDefinitions>
                         <c:Ornament Text="{i:Loc Main.Home.RecentGames}" Icon="&#xF02DA;" Size="13" Margin="0,0,16,0" VerticalAlignment="Center" />
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="SessionRecapButton" Content="{i:Loc Growth.Recap.Button}" Style="{StaticResource GhostButton}" Padding="14,6" FontSize="12" Margin="0,0,8,0"
+                            <Button x:Name="SessionRecapButton" Content="{i:Loc Growth.Recap.Button}" Style="{StaticResource GhostButton}" Padding="14,6" FontSize="{StaticResource FontSizeLabel}" Margin="0,0,8,0"
                                     Click="OnSessionRecap" ToolTip="{i:Loc Growth.Recap.ButtonTip}" AutomationProperties.Name="{i:Loc Growth.Recap.Button}" />
-                            <Button Content="{i:Loc Main.Home.ViewAll}" Style="{StaticResource GhostButton}" Padding="14,6" FontSize="12" Click="OnViewHistory" />
+                            <Button Content="{i:Loc Main.Home.ViewAll}" Style="{StaticResource GhostButton}" Padding="14,6" FontSize="{StaticResource FontSizeLabel}" Click="OnViewHistory" />
                         </StackPanel>
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Recent}" ItemTemplate="{StaticResource OpenGameRow}" />

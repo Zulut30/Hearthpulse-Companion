@@ -26,7 +26,7 @@
     </Style>
     <DataTemplate x:Key="DeckBuildLabel" DataType="{x:Type m:DeckBuildView}">
         <DockPanel Opacity="{Binding Opacity}">
-            <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="14" Margin="0,1,6,0" VerticalAlignment="Top" />
+            <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Margin="0,1,6,0" VerticalAlignment="Top" />
             <TextBlock Text="{Binding Name}" FontSize="{StaticResource FontSizeLabel}" TextWrapping="Wrap" />
         </DockPanel>
     </DataTemplate>

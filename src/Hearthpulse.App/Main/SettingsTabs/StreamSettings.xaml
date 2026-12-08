@@ -33,7 +33,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xF0209;" Style="{StaticResource Icon}" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                    <TextBlock Text="&#xF0209;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{i:Loc Stream.Mode.HideNames}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                 </Grid>
                 <Grid Margin="0,0,0,6">
@@ -41,7 +41,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xF0209;" Style="{StaticResource Icon}" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                    <TextBlock Text="&#xF0209;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{i:Loc Stream.Mode.HideRatings}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                 </Grid>
                 <Grid Margin="0,0,0,6">
@@ -49,7 +49,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBlock Text="&#xF0209;" Style="{StaticResource Icon}" FontSize="14" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                    <TextBlock Text="&#xF0209;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" Margin="0,0,8,0" VerticalAlignment="Top" />
                     <TextBlock Grid.Column="1" Text="{i:Loc Stream.Mode.HideOwn}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                 </Grid>
                 <TextBlock Text="{i:Loc Stream.Mode.Keeps}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />

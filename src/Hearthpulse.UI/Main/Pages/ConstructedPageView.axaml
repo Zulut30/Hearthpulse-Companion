@@ -101,10 +101,10 @@
                                                 <TextBlock Text="{Binding Detail}" Classes="caption" FontSize="11.5" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                <Button Classes="ghost primary" Content="{i:Loc Main.Ct.Merge}" Padding="12,5" FontSize="12" Margin="8,0,6,0"
+                                                <Button Classes="ghost primary" Content="{i:Loc Main.Ct.Merge}" Padding="12,5" FontSize="{StaticResource FontSizeLabel}" Margin="8,0,6,0"
                                                         Command="{Binding $parent[ItemsControl].((m:MainViewModel)DataContext).MergeSuggested}" CommandParameter="{Binding}"
                                                         ToolTip.Tip="{i:Loc Main.Ct.MergeTip}" />
-                                                <Button Classes="ghost" Content="{i:Loc Main.Ct.NotSame}" Padding="10,5" FontSize="12"
+                                                <Button Classes="ghost" Content="{i:Loc Main.Ct.NotSame}" Padding="10,5" FontSize="{StaticResource FontSizeLabel}"
                                                         Command="{Binding $parent[ItemsControl].((m:MainViewModel)DataContext).DismissSuggested}" CommandParameter="{Binding}" />
                                             </StackPanel>
                                         </Grid>
@@ -133,7 +133,7 @@
                                                         <TextBlock Text="{Binding WinRate}" Width="50" TextAlignment="Right" FontWeight="Bold" />
                                                     </StackPanel>
                                                 </Panel>
-                                                <TextBlock Grid.Column="3" Grid.RowSpan="2" Text="&#xF0142;" Classes="icon" FontSize="16" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="3" Grid.RowSpan="2" Text="&#xF0142;" Classes="icon" FontSize="{StaticResource FontSizeTitle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                             </Grid>
                                         </Border>
                                     </Button>

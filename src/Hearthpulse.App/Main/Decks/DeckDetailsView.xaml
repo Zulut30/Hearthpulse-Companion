@@ -51,9 +51,9 @@
                             <Border x:Name="Bd" Background="{StaticResource Surface4}" CornerRadius="{StaticResource RadiusSmall}" Padding="8,2,4,2">
                                 <StackPanel Orientation="Horizontal">
                                     <ContentPresenter VerticalAlignment="Center" TextElement.FontSize="{StaticResource FontSizeLabel}" TextElement.FontWeight="SemiBold" />
-                                    <TextBlock Text="&#xF0140;" Style="{StaticResource Icon}" FontSize="14" Margin="3,0,0,0" Foreground="{TemplateBinding Foreground}"
+                                    <TextBlock Text="&#xF0140;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Margin="3,0,0,0" Foreground="{TemplateBinding Foreground}"
                                                Visibility="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Vis}, ConverterParameter=!}" />
-                                    <TextBlock Text="&#xF0143;" Style="{StaticResource Icon}" FontSize="14" Margin="3,0,0,0" Foreground="{TemplateBinding Foreground}"
+                                    <TextBlock Text="&#xF0143;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Margin="3,0,0,0" Foreground="{TemplateBinding Foreground}"
                                                Visibility="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource Vis}}" />
                                 </StackPanel>
                             </Border>
