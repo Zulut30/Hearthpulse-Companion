@@ -50,6 +50,7 @@ FIXTURE = ROOT / "tests/visual/data"
 BASELINES = ROOT / "tests/visual/baselines"
 PROJECTS = {"wpf": "src/Hearthpulse.App", "ava": "src/Hearthpulse.Desktop"}
 NUGET = "https://api.nuget.org/v3/index.json"
+REPOSITORY = "Zulut30/Hearthpulse-Companion"
 _gate_spec = importlib.util.spec_from_file_location("hearthpulse_local_check_gate", ROOT / "tools/dev/local_check_gate.py")
 local_gate = importlib.util.module_from_spec(_gate_spec)
 _gate_spec.loader.exec_module(local_gate)
@@ -68,9 +69,7 @@ THEMES = {
     "Shadow": ["main-overview", "main-settings", "overlay-counters-16x9"],
 }
 # Screens being redesigned: compared and reported, never failed, until their baselines are taken again (README).
-PENDING: dict[str, str] = {
-    "main-overview": "Home: the solo rating tile from the history in Avalonia, deck banners to the card's edge",
-}
+PENDING: dict[str, str] = {}
 # Areas left out of the comparison (left, top, right, bottom), by scene prefix: the app version under the sidebar
 # changes with every release.
 MASKS = {
@@ -293,7 +292,8 @@ def accept_ci(run_id: str, which: str, only: list[str], repo: str | None) -> int
         print(f"accept-ci takes the numeric id of a CI run (gh run list --workflow ci.yml), not {run_id!r}")
         return 2
     folder = Path(tempfile.mkdtemp(prefix="hp-visual-ci-", dir=scratch()))
-    command = ["gh", "run", "download", run_id, "-n", "visual-renders", "-D", str(folder)] + (["-R", repo] if repo else [])
+    # Always a repository: without -R gh picks the checkout's `upstream` remote, which has no such run.
+    command = ["gh", "run", "download", run_id, "-n", "visual-renders", "-D", str(folder), "-R", repo or REPOSITORY]
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=600, check=False)
     except (OSError, subprocess.TimeoutExpired) as error:
