@@ -29,7 +29,9 @@ and `.trx` files: `<scratch>\hpt-<worktree>`, the tests' temp files in `<scratch
 `-Configuration Release` for integration. Selection by filename is a heuristic: confirm the intended cases ran. The individual project commands below are for focused diagnosis.
 
 The shards are dealt by `tools/dev/test-durations.json` (seconds per class); after adding long tests refresh it from
-a full run: `python -B -I tools/dev/test_shards.py durations <scratch>\hpt-<worktree>`. A test that reads a repository
+a full run: `python -B -I tools/dev/test_shards.py durations <scratch>\hpt-<worktree>`. CI's Windows parts are dealt
+by `tools/dev/test-durations-ci.json`, measured there under coverlet: when CI's parts drift apart, refresh it from a
+green run with `python -B -I tools/dev/update-test-durations.py <run-id>`. A test that reads a repository
 file finds the checkout from its source file (`[CallerFilePath]`, `RepoFiles`), never from `AppContext.BaseDirectory`:
 the build output may sit outside the checkout (`--artifacts-path`, `check.ps1 -Artifacts`).
 
@@ -68,8 +70,8 @@ properties) in contract tests rather than forcing the two UIs to have identical 
   `Failed` / `Passed`; prefer a TRX report for machine-readable results.
 - Coverage (coverlet, both suites): add `--collect:"XPlat Code Coverage" --results-directory <dir>`; the report is
   `<dir>/<guid>/coverage.cobertura.xml` (per assembly `line-rate` / `branch-rate`; the WPF app is `Hearthpulse`). CI's
-  Windows jobs collect it (the core suite in three parts and the presentation suite in two, dealt by
-  `test-durations.json`, `test_shards.py --part`, beside the solution build; artifacts `coverage-windows-*`) and the
+  Windows jobs collect it (the core suite in four parts and the presentation suite in two, dealt by
+  `test-durations-ci.json`, `test_shards.py --part`, beside the solution build; artifacts `coverage-windows-*`) and the
   `coverage` job runs `tools/coverage/coverage_ratchet.py`:
   line coverage per module (`src/` folder, every report merged, shared Presentation counted once) into the job
   summary, and a red job when a module falls more than 0.5 pp under its floor in `tools/coverage/baseline.json`.
@@ -208,7 +210,7 @@ cores beside CPU-bound work on the pool; inventory and numbers in `docs/mutation
 ### Platform-specific tests (Linux CI)
 
 `.github/workflows/ci.yml` runs the tests on `windows-latest` (whole solution) **and** `ubuntu-latest` (Avalonia app
-+ tests); `release.yml` also tests on Linux. A Windows-only assumption turns CI red:
++ tests), `macos.yml` on `macos-latest`; `release.yml` also tests on Linux. A Windows-only assumption turns CI red:
 
 - `[WindowsFact]` / `[UnixFact]` are defined at the bottom of `tests/Hearthpulse.Tests/AccountTests.cs`
   (`FactAttribute` subclasses setting `Skip`). Use them for behaviour that really differs per OS

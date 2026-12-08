@@ -11,7 +11,7 @@ The owner (2026-10-27): "я даю тебе задачу, ты разделяе�
 
 **Calling this flow is the explicit permission** for: commits on session branches, merging them into `main`,
 `git push origin main`, rebuilding and restarting the local app, deleting the finished sessions, and removing their
-merged worktrees and branches. Report once at the end.
+merged worktrees and branches. Report once, right after the restart; CI finishes in the background.
 
 Stop and ask only for:
 
@@ -27,12 +27,24 @@ so; owner, 2026-10-29). A brief may forbid them. Resolve `$repo` with `git rev-p
 
 | Size | Scope | Sessions | Review |
 |---|---|---|---|
-| **S** | 1-3 files, one area | one session; render only the changed group, none for a non-visual change | the coordinator reads the diff |
+| **S** | 1-3 files, one area, no [hotspot](../hearthpulse-parallel-work/SKILL.md) file | the coordinator itself, in a worktree of its own; render only the changed group, none for a non-visual change | the coordinator reads its diff |
 | **M** | one area, several files | one session | the coordinator, by the [hearthpulse-review](../hearthpulse-review/SKILL.md) checklist |
 | **L** | several areas | parallel sessions ([hearthpulse-parallel-work](../hearthpulse-parallel-work/SKILL.md)), roles from [hearthpulse-team](../hearthpulse-team/SKILL.md) | reviewer and QA agents |
 
-Related small asks of one owner message go to **one** session. The feature is never written in the coordinating
-session itself.
+Related small asks of one owner message go to **one** session (or one S worktree). Code is written in a worktree,
+never in the main checkout `$repo`.
+
+**S by the coordinator** (no session start and handoff):
+
+```powershell
+git -C $repo worktree add "$repo\..\wt-<name>" -b claude/<name> main
+# edit in wt-<name>, then there:
+powershell -File tools/dev/check.ps1          # scoped against main; exit 0 = 0 warnings, tests green
+git commit -F <message file>                  # rules in 4
+```
+
+Then merge as in 3; when `main` has not moved since the worktree was made the merge fast-forwards and that check
+stands for the merge check.
 
 ## 2. Start the sessions
 
@@ -76,28 +88,72 @@ powershell -File tools/dev/check.ps1 -Base $pre -Configuration Release
 app runs from. Conflicts: keep both sides'
 intent; a combination fix is its own commit. Red: fix it or send it back; never push red.
 
-## 4. Full check once per batch, then push
+## 4. Full check once per batch, push, restart, report
 
 When every branch of the batch is merged:
 
 ```powershell
 powershell -File tools/dev/check.ps1 -All -Configuration Release
 git push origin main
-gh run list --repo Zulut30/Hearthpulse-Companion --branch main -L 3
 ```
 
-The full check takes about 4 minutes with the game closed, much longer beside it (two workers). Watch the run with
-`gh run watch <id> --repo Zulut30/Hearthpulse-Companion --exit-status` in the background; always pass `--repo` (without
-it `gh` picks the `upstream` remote). Red CI: find the cause, fix, push again; a CI-only flake is a bug too.
+The full check takes about 4 minutes with the game closed, much longer beside it (two workers). Then, without waiting
+for CI: restart the app (5), clean up (6) and report to the owner. CI runs in the background (7).
 
 Commit messages of the coordinator: written to a file as UTF-8 without BOM
 (`[IO.File]::WriteAllText($f, $msg, [Text.UTF8Encoding]::new($false))`), `git commit -F $f`, no `Co-Authored-By` or
 other Claude attribution (owner, 2026-11-19).
 
-## 5. Visual baselines
+## 5. Restart the app
 
-CI's "Visual baselines" red only on frames the batch changed on purpose (their scenes are in `PENDING`): take them in
-one step and push.
+Beside a running game leave the app alone and restart it after the game ends; say so in the report. The app always
+runs on the same data folder, `%LOCALAPPDATA%\Hearthpulse-dev` (owner, 2026-12-07: hopping between scratch folders lost
+the collection and achievements), never a render's copy and never the real `%APPDATA%\Hearthpulse`. Only the WPF app
+is built, in place (`check.ps1` builds into the scratch folder, not into `bin\Release`); the check already ran the
+analyzers on this code, so the build skips them.
+
+```powershell
+if (Get-Process Hearthstone -ErrorAction SilentlyContinue) { 'Hearthstone is running: restart deferred' } else {
+  Get-Process Hearthpulse -ErrorAction SilentlyContinue | Stop-Process -Force   # the exe locks bin\Release
+  dotnet build "$repo\src\Hearthpulse.App" -c Release --source https://api.nuget.org/v3/index.json -p:HEARTHPULSE_FAST=true -nologo -v:q
+  $exe = "$repo\src\Hearthpulse.App\bin\Release\net10.0-windows\Hearthpulse.exe"
+  $env:HEARTHPULSE_DATA = "$env:LOCALAPPDATA\Hearthpulse-dev"   # this call's process only; the app inherits it
+  Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden
+}
+```
+
+Only when that folder does not exist yet: create it from the folder the app ran on, every file except `account.dat`,
+`hearthpulse*.log` and `updates\`. After ~10 s: the process `Responding`, no new errors in its `hearthpulse.log`.
+
+## 6. Clean up and report
+
+For each merged branch, after it is in pushed `main`: delete its session,
+`git -C $repo worktree remove <path>` (a dirty tree refuses: look, do not force), `git -C $repo branch -d <branch>`.
+Then `powershell -File tools/dev/clean-scratch.ps1`: it deletes the build outputs, data copies and test files of the
+scratch folder that nothing touched for 7 days and prints the space freed.
+
+Report right away, in Russian, short: what now works in the app, the commits on `main`, the check result, that CI is
+running and you come back only if it goes red, what was not checked (no render, no live game, restart deferred),
+anything left for later.
+
+## 7. CI in the background
+
+A push to `main` starts two runs: `CI` (Windows, Linux, coverage, visual baselines) and `CI macOS`. Watch both as
+background commands that wake you when they end (the runs appear a few seconds after the push); always pass `--repo`
+(without it `gh` picks the `upstream` remote):
+
+```powershell
+gh run list --repo Zulut30/Hearthpulse-Companion --commit (git rev-parse HEAD) --json databaseId,workflowName
+gh run watch <id> --repo Zulut30/Hearthpulse-Companion --exit-status   # one background command per run
+```
+
+Green: nothing to tell the owner. Red: find the cause, fix it (an S fix in a worktree of your own, as in 1), push,
+tell the owner in one line; a CI-only flake is a bug too. A job cancelled after ~15 min without a step got no runner
+(GitHub's macOS capacity): `runner-retry.yml` re-runs it twice on its own, so watch the run again; red after that,
+re-run it by hand once (`gh run rerun <id> --failed --repo ...`) and say so.
+
+Red "Visual baselines" only on frames the batch changed on purpose (their scenes are in `PENDING`): take them in one
+step and push.
 
 ```powershell
 python -B -I tools/visual/visual_check.py accept-ci <run-id>
@@ -105,34 +161,6 @@ python -B -I tools/visual/visual_check.py accept-ci <run-id>
 
 Read the diff sheets it lists, commit `tests/visual/baselines` (and `visual_check.py` when PENDING changed). A frame
 that changed without being in PENDING is a regression: fix it instead.
-
-## 6. Restart the app
-
-Only while Hearthstone is closed (`Get-Process Hearthstone`): beside a running game, leave the app alone and restart
-it after the game ends; say so in the report. The app always runs on the same data folder,
-`%LOCALAPPDATA%\Hearthpulse-dev` (owner, 2026-12-07: hopping between scratch folders lost the collection and
-achievements), never a render's copy and never the real `%APPDATA%\Hearthpulse`.
-
-```powershell
-Get-Process Hearthpulse -ErrorAction SilentlyContinue | Stop-Process -Force   # the exe locks bin\Release
-dotnet build "$repo\src\Hearthpulse.App" -c Release --source https://api.nuget.org/v3/index.json -nologo -v:q
-$exe = "$repo\src\Hearthpulse.App\bin\Release\net10.0-windows\Hearthpulse.exe"
-$env:HEARTHPULSE_DATA = "$env:LOCALAPPDATA\Hearthpulse-dev"   # this call's process only; the app inherits it
-Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -WindowStyle Hidden
-```
-
-Only when that folder does not exist yet: create it from the folder the app ran on, every file except `account.dat`,
-`hearthpulse*.log` and `updates\`. After ~10 s: the process `Responding`, no new errors in its `hearthpulse.log`.
-
-## 7. Clean up and report
-
-For each merged branch, after it is in pushed `main`: delete its session,
-`git -C $repo worktree remove <path>` (a dirty tree refuses: look, do not force), `git -C $repo branch -d <branch>`.
-Then `powershell -File tools/dev/clean-scratch.ps1`: it deletes the build outputs, data copies and test files of the
-scratch folder that nothing touched for 7 days and prints the space freed.
-
-Report once, in Russian, short: what now works in the app, the commits on `main`, check and CI results, what was not
-checked (no render, no live game, restart deferred), anything left for later.
 
 ## 8. Keep the coordinator's context small
 

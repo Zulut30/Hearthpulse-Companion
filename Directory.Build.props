@@ -18,7 +18,8 @@
   </PropertyGroup>
 
   <!-- Opt-in edit-compile loop (tools/dev/check.ps1 -Fast sets HEARTHPULSE_FAST=true): no analyzers, so a build is
-       quicker but misses their warnings. Never in strict mode: CI and the default check keep every analyzer. -->
+       quicker but misses their warnings. Never in strict mode: CI's whole-solution job and the default check keep every
+       analyzer (CI's other .NET jobs pass RunAnalyzers=false: they compile again what that job checked). -->
   <PropertyGroup Condition="'$(HEARTHPULSE_FAST)' == 'true' and '$(HEARTHPULSE_STRICT)' != 'true'">
     <RunAnalyzers>false</RunAnalyzers>
   </PropertyGroup>

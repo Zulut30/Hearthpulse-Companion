@@ -49,10 +49,10 @@ jobs:
       # The WPF app targets Windows only; the Avalonia app and the tests cover macOS.
       - name: Publish the cross-platform app (osx-arm64)
         if: steps.code.outputs.run == 'true'
-        run: dotnet publish src/Hearthpulse.Desktop/Hearthpulse.Desktop.csproj -c Release -r osx-arm64 --self-contained -o publish
+        run: dotnet publish src/Hearthpulse.Desktop/Hearthpulse.Desktop.csproj -c Release -r osx-arm64 --self-contained -o publish -p:RunAnalyzers=false
       - name: Build the tests
         if: steps.code.outputs.run == 'true'
-        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj -c Release
+        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj -c Release -p:RunAnalyzers=false
       # --jobs 4 on the 3-core runner: two processes; its own core count gave one, 5 min (run 48089568230).
       - name: Tests
         if: steps.code.outputs.run == 'true'

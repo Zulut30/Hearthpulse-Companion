@@ -1,6 +1,6 @@
 ---
 name: hearthpulse-ci-security
-description: Use when editing or auditing a GitHub Actions workflow of Hearthpulse (.github/workflows/ci.yml, release.yml, codeql.yml, mutation.yml, .github/ci/code-changed.sh) for security - triggers and who can fire them, GITHUB_TOKEN permissions, pinning actions to commit SHAs, script injection through ${{ }}, signing secrets and where they are visible, artifacts passed between jobs, release signing. Not for cutting a release or versions (hearthpulse-release). Triggers - "workflow", "GitHub Actions", "закрепить actions по SHA", "pin actions", "permissions", "секреты в CI", "безопасность CI", "pull_request_target", "supply chain", "Dependabot".
+description: Use when editing or auditing a GitHub Actions workflow of Hearthpulse (.github/workflows/ci.yml, macos.yml, runner-retry.yml, release.yml, codeql.yml, mutation.yml, .github/ci/*) for security - triggers and who can fire them, GITHUB_TOKEN permissions, pinning actions to commit SHAs, script injection through ${{ }}, signing secrets and where they are visible, artifacts passed between jobs, release signing. Not for cutting a release or versions (hearthpulse-release). Triggers - "workflow", "GitHub Actions", "закрепить actions по SHA", "pin actions", "permissions", "секреты в CI", "безопасность CI", "pull_request_target", "supply chain", "Dependabot".
 ---
 
 > Source: [github/awesome-copilot](https://github.com/github/awesome-copilot) `skills/github-actions-hardening/`
@@ -12,7 +12,7 @@ description: Use when editing or auditing a GitHub Actions workflow of Hearthpul
 
 # Workflow security in Hearthpulse
 
-What the four workflows do today, with the facts an audit starts from: [reference/workflows.md](reference/workflows.md).
+What the workflows do today, with the facts an audit starts from: [reference/workflows.md](reference/workflows.md).
 Building and publishing a release: [hearthpulse-release](../hearthpulse-release/SKILL.md).
 
 ## Authority
@@ -44,7 +44,7 @@ Two facts make workflow risk different from code risk:
    read-only; signing secrets reach only the Windows matrix entries; `UPDATE_SIGNING_KEY` only the `release` job; no
    step that sees a secret runs code that is not in the repository at the tagged commit; the action that uploads the
    release is pinned to a full commit SHA.
-2. **Triggers of all four files.** For `pull_request_target`, `workflow_run`, `issue_comment` or `issues`, trace
+2. **Triggers of every workflow.** For `pull_request_target`, `workflow_run`, `issue_comment` or `issues`, trace
    which revision is checked out and how untrusted inputs/artifacts reach execution. A privileged job executing
    contributor-controlled code is a Blocker; a trusted-base checkout alone is not. Prefer `pull_request` for PR tests.
 3. **`${{ }}` inside every `run:` and `script:`.** List them. Server-set or repository-set values (`matrix.*` from

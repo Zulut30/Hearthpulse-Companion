@@ -98,10 +98,10 @@ When a session reports (its note is not proof):
 ## 5. Ship
 
 Each package accepted: [hearthpulse-ship](../hearthpulse-ship/SKILL.md) §3 - merge it right away with the scoped
-check; when all are in, §4-7: one full check, push, CI, baselines, restart the app, delete sessions, worktrees and
-branches.
+check; when all are in, §4-7: one full check, push, restart the app, delete sessions, worktrees and branches, report;
+CI (and its baselines) in the background.
 
 ## 6. Report
 
-Once, in Russian: what now works in the app, the card path, packages with their commits, build and test counts, CI,
-QA and review verdicts, what was not checked (render, live game), what is left for later.
+Once, right after the restart, in Russian: what now works in the app, the card path, packages with their commits,
+build and test counts, CI running in the background, QA and review verdicts, what was not checked (render, live game), what is left for later.
