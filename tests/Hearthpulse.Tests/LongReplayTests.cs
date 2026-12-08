@@ -86,6 +86,7 @@ public sealed class LongReplayTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "Timing")]
     public void A_replay_at_the_event_cap_opens_in_bounded_memory_and_steps_without_stalls()
     {
         var events = Events(ReplayRecorder.MaxEvents);
@@ -226,6 +227,7 @@ public sealed class LongReplayTests(ITestOutputHelper output) : IDisposable
     /// measured and held to the same kind of limits as the Constructed one.
     /// </summary>
     [Fact]
+    [Trait("Category", "Timing")]
     public void A_battlegrounds_replay_at_the_event_cap_opens_and_steps_within_limits()
     {
         var text = BattlegroundsText(BattlegroundsReplayRecorder.MaxEvents);
