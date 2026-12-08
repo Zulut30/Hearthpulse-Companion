@@ -69,10 +69,11 @@ Then merge right away, in `$repo` on a clean `main`:
 ```powershell
 $pre = git rev-parse HEAD
 git merge --no-edit refs/heads/<branch>
-powershell -File tools/dev/check.ps1 -Base $pre -Configuration Release -Artifacts $env:TEMP\hpa-main
+powershell -File tools/dev/check.ps1 -Base $pre -Configuration Release
 ```
 
-`-Artifacts` keeps the build out of `bin\Release`, where the owner's app runs from. Conflicts: keep both sides'
+`check.ps1` builds into the scratch folder (`<scratch>\hpa-<checkout>`), never into `bin\Release`, where the owner's
+app runs from. Conflicts: keep both sides'
 intent; a combination fix is its own commit. Red: fix it or send it back; never push red.
 
 ## 4. Full check once per batch, then push
@@ -80,7 +81,7 @@ intent; a combination fix is its own commit. Red: fix it or send it back; never 
 When every branch of the batch is merged:
 
 ```powershell
-powershell -File tools/dev/check.ps1 -All -Configuration Release -Artifacts $env:TEMP\hpa-main
+powershell -File tools/dev/check.ps1 -All -Configuration Release
 git push origin main
 gh run list --repo Zulut30/Hearthpulse-Companion --branch main -L 3
 ```
@@ -127,6 +128,8 @@ Only when that folder does not exist yet: create it from the folder the app ran 
 
 For each merged branch, after it is in pushed `main`: delete its session,
 `git -C $repo worktree remove <path>` (a dirty tree refuses: look, do not force), `git -C $repo branch -d <branch>`.
+Then `powershell -File tools/dev/clean-scratch.ps1`: it deletes the build outputs, data copies and test files of the
+scratch folder that nothing touched for 7 days and prints the space freed.
 
 Report once, in Russian, short: what now works in the app, the commits on `main`, check and CI results, what was not
 checked (no render, no live game, restart deferred), anything left for later.

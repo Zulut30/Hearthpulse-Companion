@@ -13,9 +13,15 @@
   check: coverage, the ratchet, Linux and macOS.
 
   Tests run through tools/dev/test_shards.py: both suites at once, each split by class over several processes, so the
-  serialized parts (Avalonia Headless, the nonparallel collections, the whole Windows suite) run side by side. Shard
-  logs and .trx files: %TEMP%\hpt-<worktree>. Measured on the 16-core PC (2026-12-08): -All -Configuration Release
-  in a fresh worktree 3 min 41 s (13 min 22 s before), again with nothing changed 2 min 40 s.
+  serialized parts (Avalonia Headless, the nonparallel collections, the whole Windows suite) run side by side.
+  Measured on the 16-core PC (2026-12-08): -All -Configuration Release in a fresh worktree 3 min 41 s (13 min 22 s
+  before), again with nothing changed 2 min 40 s.
+
+  What the check writes goes to the scratch folder (Get-ScratchPath: HEARTHPULSE_SCRATCH, else .hp-cache beside the
+  main checkout, on the repository's drive): the build output to hpa-<checkout> (--artifacts-path; the checkout's bin\
+  and obj\ stay untouched, so the main checkout's bin\Release, where the owner's app runs from, too), shard logs and
+  .trx files to hpt-<checkout>, the tests' temporary files to tmp\. -InPlace builds into bin\ and obj\ instead.
+  tools/dev/clean-scratch.ps1 removes what has not been touched for days.
 
   Each check takes one of the slots Hearthpulse.LocalCheck.<i> (tools/dev/LocalCheckGate.psm1): several worktrees check
   at once (three), each on every core; while Hearthstone runs, one check at a time on two. A waiter prints who
@@ -29,7 +35,8 @@
   powershell -File tools/dev/check.ps1 -Fast        # no analyzers, warnings stay warnings: an edit-compile loop, not a final check
   powershell -File tools/dev/check.ps1 -Base HEAD~1 # only the last commit
   powershell -File tools/dev/check.ps1 -Jobs 4      # a quieter run: 4 cores whatever the game does
-  powershell -File tools/dev/check.ps1 -All -Configuration Release -Artifacts $env:TEMP\hpa-main  # bin\ left alone
+  powershell -File tools/dev/check.ps1 -All -Configuration Release  # the coordinator's full check before a push
+  powershell -File tools/dev/check.ps1 -InPlace     # build into the checkout's bin\ and obj\
 #>
 [CmdletBinding()]
 param(
@@ -39,7 +46,8 @@ param(
     [switch]$NoTests,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [ValidateRange(1, 1024)][int]$Jobs = 0,
-    [string]$Artifacts = ''
+    [string]$Artifacts = '',
+    [switch]$InPlace
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -55,8 +63,9 @@ $env:DOTNET_CLI_UI_LANGUAGE = 'en'
 $env:MSBUILDDISABLENODEREUSE = '1'
 if ($Fast) { $env:HEARTHPULSE_FAST = 'true'; $env:HEARTHPULSE_STRICT = '' } else { $env:HEARTHPULSE_STRICT = 'true' }
 
-# -Artifacts: build output outside the checkout (short path), e.g. so the main checkout's bin\Release, where the
-# owner's app runs from, is not written while the app runs.
+# The build output outside the checkout, at a short path (under a long one e_sqlite3.dll fails to load).
+$checkout = Split-Path $root -Leaf
+if (-not $Artifacts -and -not $InPlace) { $Artifacts = Get-ScratchPath "hpa-$checkout" }
 $artifactsArguments = [string[]]@(); $testArtifacts = [string[]]@()
 if ($Artifacts) {
     $Artifacts = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Artifacts)
@@ -147,7 +156,7 @@ try {
             $arguments.AddRange([string[]]@('--suite', $project, $filter))
         }
         if ($arguments.Count) {
-            $results = Join-Path ([IO.Path]::GetTempPath()) ('hpt-' + (Split-Path $root -Leaf))
+            $results = Get-ScratchPath "hpt-$checkout"
             Remove-Item -LiteralPath $results -Recurse -Force -ErrorAction SilentlyContinue
             [void](Invoke-Step 'tests' 'python' (@('-B', '-I', 'tools/dev/test_shards.py', 'run', '--configuration', $Configuration,
                 '--jobs', $Jobs, '--results', $results, '--timeout', '1680') + $testArtifacts + $arguments) 30)

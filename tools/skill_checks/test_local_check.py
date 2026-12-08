@@ -7,6 +7,7 @@ The slot tests use mutexes and holder files of their own name and folder, never 
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -302,6 +303,78 @@ more</Message></ErrorInfo></Output></UnitTestResult>
             with patch.object(shards, "DURATIONS", table), redirect_stdout(StringIO()):
                 shards.durations([str(Path(folder) / "run1"), str(Path(folder) / "run2")])
             self.assertEqual({"Hearthpulse.Tests": {"A.ATests": 61.5, "A.BTests": 0.0}}, json.loads(table.read_text()))
+
+    def test_the_parts_of_ci_runners_are_disjoint_whole_classes_covering_the_listing(self):
+        classes = shards.parse_listing(self.LISTING)
+        known = {"Hearthpulse.Tests.LocBindingTests": 120.0, "Hearthpulse.Tests.CountersTests": 30.0}
+        for parts in (1, 2, 3):
+            with self.subTest(parts=parts):
+                chosen = [shards.part_of(classes, known, k, parts) for k in range(1, parts + 1)]
+                self.assertEqual(sorted(classes), sorted(c for part in chosen for c in part))
+                self.assertEqual(len(classes), sum(len(part) for part in chosen))
+                for part in chosen:
+                    for cls, methods in part.items():
+                        self.assertEqual(classes[cls], methods)
+                self.assertEqual(chosen, [shards.part_of(classes, known, k, parts) for k in range(1, parts + 1)])
+        # The heaviest class has a part to itself; a part beyond the classes is empty, not an error.
+        self.assertEqual(["Hearthpulse.Tests.LocBindingTests"], list(shards.part_of(classes, known, 1, 2)))
+        self.assertEqual({}, shards.part_of({"A.B": {"C": 1}}, {}, 2, 2))
+        self.assertEqual((2, 3), shards.part_argument("2/3"))
+        for wrong in ("0/2", "3/2", "1", "a/b"):
+            with self.assertRaises(shards.argparse.ArgumentTypeError):
+                shards.part_argument(wrong)
+
+    def test_shards_run_with_coverage_hang_names_and_temp_files_in_the_scratch_folder(self):
+        classes = shards.parse_listing(self.LISTING)
+        # LocBindingTests fills part 1; part 2 has work enough for two processes.
+        durations = {cls: 100.0 for cls in classes} | {"Hearthpulse.Tests.LocBindingTests": 1000.0}
+        commands, envs, present = [], [], []
+
+        class Done:
+            def __init__(self, command, **kwargs):
+                commands.append(command)
+                envs.append(kwargs["env"])
+                present.append(Path(command[2]).is_file())
+
+            def wait(self, timeout=None):
+                return 0
+
+        with tempfile.TemporaryDirectory(prefix="hp-shard-test-") as folder, \
+                patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch"),
+                           NUGET_PACKAGES=str(Path(folder) / "nuget")), \
+                patch.object(shards, "assembly", return_value=Path(folder) / "bin" / "Hearthpulse.Tests.dll"), \
+                patch.object(shards, "load_durations", return_value={"Hearthpulse.Tests": durations}), \
+                patch.object(shards, "start_listing"), patch.object(shards, "finish_listing", return_value=classes), \
+                patch.object(shards, "report", return_value=False), patch.object(shards.subprocess, "Popen", Done), \
+                redirect_stdout(StringIO()):
+            # The collector's folder at the version the test project references.
+            version = re.search(r'"coverlet\.collector" Version="([^"]+)"',
+                                (ROOT / "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj").read_text(encoding="utf-8"))[1]
+            collector = Path(folder) / "nuget" / "coverlet.collector" / version / "build" / "netstandard2.0"
+            collector.mkdir(parents=True)
+            (Path(folder) / "bin").mkdir()
+            (Path(folder) / "bin" / "Hearthpulse.Tests.dll").write_bytes(b"dll")
+            code = shards.main(["run", "--suite", "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj", "Category!=Timing",
+                                "--jobs", "4", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
+                                "--results", str(Path(folder) / "results")])
+            temp = Path(folder) / "scratch" / "tmp"
+            self.assertEqual(0, code)
+            self.assertTrue(temp.is_dir())
+            # Part 2 of 2: the heavy LocBindingTests went to part 1.
+            settings = "".join(p.read_text() for p in (Path(folder) / "results").glob("*.runsettings"))
+            self.assertIn("CountersTests", settings)
+            self.assertNotIn("LocBindingTests", settings)
+            # coverlet instruments a test folder in place: the second shard runs a copy, removed after the run.
+            copies = Path(folder) / "scratch" / "shard-bin"
+            self.assertEqual([str(Path(folder) / "bin" / "Hearthpulse.Tests.dll"),
+                              str(copies / "Hearthpulse.Tests-2" / "Hearthpulse.Tests.dll")], [c[2] for c in commands])
+            self.assertEqual([True, True], present)
+            self.assertFalse(copies.exists())
+        for command, env in zip(commands, envs):
+            self.assertIn("--collect:XPlat Code Coverage", command)
+            self.assertEqual(str(collector), command[command.index("--test-adapter-path") + 1])
+            self.assertEqual(["--blame-hang-timeout", "5m"], command[command.index("--blame-hang-timeout"):][:2])
+            self.assertEqual((str(temp),) * 3, (env["TEMP"], env["TMP"], env["TMPDIR"]))
 
     def test_the_checked_in_durations_name_classes_of_both_suites(self):
         table = shards.load_durations()

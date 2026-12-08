@@ -79,8 +79,9 @@ Traps that a text merge does not show:
   path before creating a checkout instead of assuming historical worktrees exist.
 - Sessions check and render side by side: `tools/dev/check.ps1` and `render.py` each take one of the check slots
   (three at once with the game closed, each on every core at Idle priority; one on two workers while Hearthstone
-  runs). Each worktree builds into its own `bin`/`obj`; `render.py` uses its own short build folder and data copy per
-  checkout (`%TEMP%\hpa-<checkout>`, `%TEMP%\hpd-<checkout>`). Any other output: `--artifacts-path` with a **short** path
+  runs). Each worktree builds into its own folder of the scratch folder ([hearthpulse-dev](../hearthpulse-dev/SKILL.md):
+  `check.ps1` into `<scratch>\hpa-<checkout>`, `render.py` into its own `hpa-`/`hpd-` pair per checkout). Any other
+  output: `--artifacts-path` with a **short** path
   ([hearthpulse-testing](../hearthpulse-testing/SKILL.md): long paths break `e_sqlite3` loading).
 - Each session runs the app only with `HEARTHPULSE_DATA` on its own copy of the data folder.
 - The brief is the template of [hearthpulse-ship](../hearthpulse-ship/SKILL.md) §2, plus the base SHA, the contract

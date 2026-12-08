@@ -12,6 +12,11 @@ start, deadline, workers); a waiter prints the holders once. Every step of a hol
 the process tree is killed past it) and moves the deadline in the record. A waiter stops waiting and runs beside a
 holder that is past its deadline by GRACE, or beside holders that left no record after UNRECORDED_LIMIT. A dead
 holder needs nothing: Windows hands its mutex over as abandoned.
+
+scratch() is where the dev tools keep what they make (build outputs, data copies, renders, test temp files and
+results): HEARTHPULSE_SCRATCH, else .hp-cache beside the main checkout, one folder for every worktree of the
+repository, on the repository's drive instead of the system drive's %TEMP%. tools/dev/clean-scratch.ps1 empties it of
+what nothing has touched for days. LocalCheckGate.psm1's Get-ScratchPath gives the same folder.
 """
 import contextlib
 import ctypes
@@ -33,6 +38,24 @@ SLICE_MS = 15_000  # how often a waiter looks at the holders' records
 GRACE = 120  # seconds past a holder's deadline before a waiter runs beside it
 UNRECORDED_LIMIT = 3600  # seconds a waiter waits for holders that left no record (an old script, a manual wrapper)
 TIMED_OUT = 124  # run()'s exit code for a process killed at its time limit (as coreutils timeout)
+REPO = Path(__file__).resolve().parents[2]
+SCRATCH_NAME = ".hp-cache"
+
+
+def scratch(*parts: str) -> Path:
+    """The dev tools' scratch folder (see the module docstring) joined with parts; not created here."""
+    root = os.environ.get("HEARTHPULSE_SCRATCH")
+    if root:
+        return Path(root).resolve().joinpath(*parts)
+    main = REPO
+    try:
+        common = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                                capture_output=True, text=True, timeout=30)
+        if common.returncode == 0 and common.stdout.strip():
+            main = Path(common.stdout.strip()).resolve().parent
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return main.parent.joinpath(SCRATCH_NAME, *parts)
 
 
 def kernel32():

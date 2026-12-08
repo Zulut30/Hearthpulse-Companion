@@ -23,8 +23,11 @@ theme in a job of its own, since one WPF render run takes about a minute whateve
 - update: stores the rendered frames as the new baselines (lossless WebP), all of them or only the --scene ones
   (e.g. --scene Tavern-main-overview). Look at the diff sheets first.
 - accept-ci: a wanted change in one step: downloads the artifact visual-renders of CI run <run-id> (`gh run download`)
-  into a new temporary folder, lists its diff sheets, stores its frames as the baselines (as update) and takes the
+  into a new folder hp-visual-ci-* of the scratch folder, lists its diff sheets, stores its frames as the baselines (as update) and takes the
   scenes whose frames were all stored out of PENDING in this file. Read the listed sheets before committing.
+
+The fixture copies of render and the downloads of accept-ci live in the dev tools' scratch folder
+(local_check_gate.scratch(): HEARTHPULSE_SCRATCH, else .hp-cache beside the main checkout).
 
 Baselines are taken from the CI runner's renders (job "Visual baselines", artifact visual-renders): WPF draws text
 with the system's fonts, so a PC with other fonts renders other pixels.
@@ -71,6 +74,13 @@ PENDING: dict[str, str] = {}
 MASKS = {
     "main-": [(16, 800, 140, 832)],
 }
+
+
+def scratch() -> Path:
+    """The dev tools' scratch folder (local_check_gate.scratch()), created: render data copies and downloads go there."""
+    folder = local_gate.scratch()
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
 
 
 def frames() -> list[str]:
@@ -138,7 +148,7 @@ def render_queued(out: Path, which: str, build: bool, artifacts: str | None, the
         for theme, scenes in chosen_themes(themes).items():
             for old in target.glob(f"{theme}-*.png"):
                 old.unlink()
-            with tempfile.TemporaryDirectory(prefix="hp-visual-") as temporary:
+            with tempfile.TemporaryDirectory(prefix="hp-visual-", dir=scratch()) as temporary:
                 data, staging = Path(temporary) / "data", Path(temporary) / "frames"
                 shutil.copytree(FIXTURE, data)
                 env = dict(os.environ, HEARTHPULSE_DATA=str(data), HEARTHPULSE_ISOLATED="1",
@@ -280,7 +290,7 @@ def accept_ci(run_id: str, which: str, only: list[str], repo: str | None) -> int
     if not run_id.isdigit():
         print(f"accept-ci takes the numeric id of a CI run (gh run list --workflow ci.yml), not {run_id!r}")
         return 2
-    folder = Path(tempfile.mkdtemp(prefix="hp-visual-ci-"))
+    folder = Path(tempfile.mkdtemp(prefix="hp-visual-ci-", dir=scratch()))
     command = ["gh", "run", "download", run_id, "-n", "visual-renders", "-D", str(folder)] + (["-R", repo] if repo else [])
     try:
         result = subprocess.run(command, capture_output=True, text=True, timeout=600, check=False)

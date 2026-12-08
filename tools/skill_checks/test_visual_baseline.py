@@ -6,6 +6,7 @@ Requires Pillow with WebP, the dependency of visual_check.py itself.
 import contextlib
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -41,6 +42,9 @@ class VisualBaselineTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="hp-visual-test-")
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        scratch = patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(self.root / "scratch"))
+        scratch.start()
+        self.addCleanup(scratch.stop)
 
     def test_the_frames_are_the_ones_both_renderers_draw(self):
         # VisualBaseline (Core) names the pages and screens the render group "baseline" saves.

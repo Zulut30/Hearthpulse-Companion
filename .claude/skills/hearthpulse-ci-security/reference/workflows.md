@@ -16,13 +16,13 @@ No workflow uses `pull_request_target`, `workflow_run`, `issue_comment` or `issu
 
 ## Action references
 
-40 `uses:` lines, all on version tags, none on a commit SHA, none on a branch:
+42 `uses:` lines, all on version tags, none on a commit SHA, none on a branch:
 
 | Action | Count | Where it matters |
 |---|---|---|
 | `actions/checkout@v4` | 13 | every job; in `release.yml` it runs in jobs that later see secrets |
 | `actions/setup-dotnet@v4` | 11 | same |
-| `actions/upload-artifact@v4`, `actions/download-artifact@v4` | 8, 3 | carry the installers from `build` to `release` |
+| `actions/upload-artifact@v4`, `actions/download-artifact@v4` | 10, 3 | carry the installers from `build` to `release` |
 | `actions/setup-node@v4`, `actions/setup-python@v5` | 1, 1 | `ci.yml` scripts job |
 | `github/codeql-action/init@v4`, `analyze@v4` | 1, 1 | the job with `security-events: write` |
 | `softprops/action-gh-release@v2` | 1 | **the only third-party action**, in the only job with `contents: write`; it receives the release files |
@@ -33,8 +33,8 @@ There is no `.github/dependabot.yml`.
 
 Checked in every `run:` block. What is interpolated directly:
 
-- `ci.yml`: `matrix.project`, `matrix.args` (defined in the file), `steps.code.outputs.run` (written by
-  `.github/ci/code-changed.sh`);
+- `ci.yml`: `matrix.project`, `matrix.args`, `matrix.part` (defined in the file), `steps.code.outputs.run` and
+  `.visual` (written by `.github/ci/code-changed.sh`);
 - `mutation.yml`: `matrix.target`, built from the `choice` input in the `targets` job;
 - `release.yml`: `matrix.build` (a command defined in the file).
 

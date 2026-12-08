@@ -209,8 +209,14 @@ dotnet test tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --no-restore
 
 - `dotnet test` does not accept `--source`; restore first.
 - If another session is building the same tree, isolate outputs: add `--artifacts-path <dir>` to both
-  `dotnet restore` and `dotnet test`. Keep `<dir>` **short** (e.g. `%TEMP%\hpa`) - under a long path `e_sqlite3.dll`
-  fails to load and every `HistoryStore` test fails.
+  `dotnet restore` and `dotnet test`. Keep `<dir>` **short** (e.g. `<scratch>\hpa-<name>`) - under a long path
+  `e_sqlite3.dll` fails to load and every `HistoryStore` test fails.
+- `<scratch>` is the dev tools' scratch folder, on the repository's drive rather than `%TEMP%` on C:
+  `HEARTHPULSE_SCRATCH`, else `.hp-cache` beside the main checkout (`D:\HeartLens-main\.hp-cache` on the owner's PC),
+  shared by every worktree. `check.ps1` builds there (`hpa-<checkout>`, `-InPlace` for `bin\`), `test_shards.py` puts
+  the tests' temp files there (`tmp\`), `render.py` and `visual_check.py` their builds, data copies and renders.
+  `Get-ScratchPath` (`tools/dev/LocalCheckGate.psm1`) prints it; `powershell -File tools/dev/clean-scratch.ps1`
+  deletes what is older than 7 days (`-Days N`, `-WhatIf`; `-IncludeTemp` also the tools' old `%TEMP%` folders).
 - `Hearthpulse.App` targets net10.0-windows; off Windows publish needs `-p:EnableWindowsTargeting=true` (as
   `installer/windows/build.sh` does). The build must stay at 0 warnings.
 - Record actual test results for the selected SHA, OS and configuration, including fixture-dependent and platform

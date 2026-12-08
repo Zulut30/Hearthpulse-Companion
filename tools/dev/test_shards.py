@@ -3,7 +3,7 @@
 
 Usage (repository root, isolated interpreter; tools/dev/check.ps1 calls it):
   python -B -I tools/dev/test_shards.py run --suite <test.csproj> <filter> [--suite ...] --configuration Release
-      --jobs 32 --results <dir> [--timeout 1800]
+      --jobs 32 --results <dir> [--timeout 1800] [--part 1/2] [--coverage] [--hang-timeout 5m]
   python -B -I tools/dev/test_shards.py durations <results-dir>...   # rewrite DURATIONS from the .trx files
 
 Why processes and not threads: a suite's serialized parts (the Avalonia Headless session, the nonparallel
@@ -18,6 +18,12 @@ MaxParallelThreads says. Split by class over N processes they run side by side.
 - Shards and threads per suite come from plan(): the parallel suite gets SHARD_THREADS threads per process, the
   serial one a process per shard; a small selection runs as one process. With --jobs 4 or more every suite runs at
   once, with fewer one suite after another.
+- CI (.github/workflows/ci.yml) splits a suite over runners with --part K/N: whole classes dealt longest first by
+  DURATIONS, the same on every runner of a commit, so the parts are disjoint and together the whole listing; each
+  runner then shards its part as above. --coverage collects coverlet's cobertura report per shard, --hang-timeout
+  names a hung test (--blame-hang).
+- The tests' temporary files (TEMP, TMP, TMPDIR of each shard) go to tmp/ of the scratch folder
+  (local_check_gate.scratch()), not to the system drive.
 - Every shard writes <results>/<suite>-<n>.log and .trx; a shard still running at --timeout is killed with its
   process tree. Exit 1 when a shard fails, times out or leaves no result.
 """
@@ -25,7 +31,9 @@ import argparse
 import importlib.util
 import json
 import math
+import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -43,6 +51,7 @@ SERIAL_SUITES = {"Hearthpulse.Presentation.Tests"}  # DisableTestParallelization
 # missed mid-fade frames (2026-12-08, three full checks at once), so they run at BelowNormal - still below the game.
 RAISED_SUITES = {"Hearthpulse.Presentation.Tests"}
 BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+SHARD_COPIES = "shard-bin"  # the scratch folder's copies of the test folders for coverage shards
 TRX = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 _gate_spec = importlib.util.spec_from_file_location("hearthpulse_local_check_gate", Path(__file__).with_name("local_check_gate.py"))
@@ -143,6 +152,17 @@ def shards_of(suite: str, classes: dict[str, dict[str, int]], known: dict[str, f
     return groups, threads, max(sum(seconds[t] for t in g) for g in groups)
 
 
+def part_of(classes: dict[str, dict[str, int]], known: dict[str, float], part: int,
+            parts: int) -> dict[str, dict[str, int]]:
+    """The classes of part `part` (from 1) of `parts`: whole classes, heaviest first onto the lightest part."""
+    if parts <= 1:
+        return classes
+    weight = class_weights(classes, known)
+    groups = split([(cls, weight[cls]) for cls in classes], parts)
+    mine = set(groups[part - 1]) if part <= len(groups) else set()
+    return {cls: methods for cls, methods in classes.items() if cls in mine}
+
+
 def runsettings(test_filter: str, threads: int) -> str:
     # The filter goes in the settings file: a few hundred classes would pass the command line's length limit.
     return ("<RunSettings><RunConfiguration><TestCaseFilter>" + escape(test_filter) + "</TestCaseFilter>"
@@ -159,6 +179,27 @@ def assembly(project: Path, configuration: str, artifacts: str | None) -> Path:
     if not found:
         raise FileNotFoundError(f"{name}.dll not built under {pattern[0]} (build {configuration} first)")
     return found[0]
+
+
+def shard_copy(dll: Path, name: str) -> Path:
+    """The test assembly in a copy of its build folder of its own, under the scratch folder."""
+    folder = local_gate.scratch(SHARD_COPIES, name)
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copytree(dll.parent, folder)
+    return folder / dll.name
+
+
+def coverage_collector(project: Path) -> Path:
+    """coverlet.collector's folder in the NuGet packages, at the version the project references: `dotnet test <dll>`
+    finds the collector only through --test-adapter-path (for a project its build targets add the folder)."""
+    reference = re.search(r'Include="coverlet\.collector" Version="([^"]+)"', project.read_text(encoding="utf-8"))
+    if not reference:
+        raise RuntimeError(f"{project.name} does not reference coverlet.collector")
+    packages = Path(os.environ.get("NUGET_PACKAGES") or Path.home() / ".nuget" / "packages")
+    folder = packages / "coverlet.collector" / reference[1].lower() / "build" / "netstandard2.0"
+    if not folder.is_dir():
+        raise FileNotFoundError(f"{folder} is missing: restore {project.name} first")
+    return folder
 
 
 def start_listing(dll: Path, test_filter: str) -> subprocess.Popen:
@@ -214,13 +255,17 @@ def run(args) -> int:
     for project, test_filter in args.suite:
         dll = assembly(ROOT / project, args.configuration, args.artifacts)
         listings.append((project, test_filter, dll, start_listing(dll, test_filter)))
+    hang = ["--blame-hang-timeout", args.hang_timeout, "--blame-hang-dump-type", "none"] if args.hang_timeout else []
     batches = []
     for project, test_filter, dll, listing in listings:
         suite, classes = dll.stem, finish_listing(listing, dll)
+        classes = part_of(classes, known.get(suite, {}), *args.part)
         if not classes:
-            print(f"{suite}: no test matches {test_filter}")
+            print(f"{suite}: no test matches {test_filter}" + (f" in part {args.part[0]}/{args.part[1]}" if args.part[1] > 1 else ""))
             continue
         serial = serial_classes((ROOT / project).parent)
+        coverage = ["--collect:XPlat Code Coverage", "--test-adapter-path", str(coverage_collector(ROOT / project))] \
+            if args.coverage else []
         groups, threads, predicted = shards_of(suite, classes, known.get(suite, {}), args.jobs, serial)
         print(f"{suite}: {len(classes)} classes in {len(groups)} process(es) x {threads} thread(s), "
               f"predicted {predicted:.0f} s", flush=True)
@@ -229,11 +274,18 @@ def run(args) -> int:
             name = f"{suite}-{number}"
             settings = results / f"{name}.runsettings"
             settings.write_text(runsettings(shard_filter(test_filter, terms), threads), encoding="utf-8")
-            batch.append((name, suite in RAISED_SUITES, ["dotnet", "test", str(dll), "--settings", str(settings), "--nologo",
-                                 "--logger", f"trx;LogFileName={name}.trx", "--results-directory", str(results)]))
+            # coverlet instruments the assemblies of the test's folder in place: two shards collecting coverage from one
+            # folder break each other's loads (run 48081368598), so every shard but the first runs a copy.
+            target = shard_copy(dll, name) if args.coverage and number > 1 else dll
+            batch.append((name, suite in RAISED_SUITES, ["dotnet", "test", str(target), "--settings", str(settings), "--nologo",
+                                 "--logger", f"trx;LogFileName={name}.trx", "--results-directory", str(results)]
+                          + coverage + hang))
         batches.append(batch)
     if args.jobs >= 4:
         batches = [[shard for batch in batches for shard in batch]]  # every suite at once
+    temp = local_gate.scratch("tmp")
+    temp.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp))
     deadline = time.monotonic() + args.timeout
     failed, count = False, 0
     for batch in batches:
@@ -241,7 +293,8 @@ def run(args) -> int:
         for name, raised, command in batch:
             log = open(results / f"{name}.log", "w", encoding="utf-8")
             flags = BELOW_NORMAL_PRIORITY_CLASS if raised and sys.platform == "win32" else 0
-            started.append((name, subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, creationflags=flags), log))
+            started.append((name, subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
+                                                     env=env), log))
         for name, process, log in started:
             try:
                 code = process.wait(max(1.0, deadline - time.monotonic()))
@@ -252,6 +305,7 @@ def run(args) -> int:
             log.close()
             failed |= report(name, code, results)
         count += len(started)
+    shutil.rmtree(local_gate.scratch(SHARD_COPIES), ignore_errors=True)
     print(f"tests: {time.monotonic() - began:.0f} s wall, {count} process(es)")
     return 1 if failed else 0
 
@@ -293,6 +347,13 @@ def durations(folders: list[str]) -> int:
     return 0
 
 
+def part_argument(text: str) -> tuple[int, int]:
+    match = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not match or not 1 <= int(match[1]) <= int(match[2]):
+        raise argparse.ArgumentTypeError(f"--part takes K/N with 1 <= K <= N, not {text!r}")
+    return int(match[1]), int(match[2])
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -303,6 +364,9 @@ def main(argv: list[str]) -> int:
     runner.add_argument("--results", required=True)
     runner.add_argument("--timeout", type=float, default=1800)
     runner.add_argument("--artifacts")
+    runner.add_argument("--part", type=part_argument, default=(1, 1), metavar="K/N")
+    runner.add_argument("--coverage", action="store_true")
+    runner.add_argument("--hang-timeout")
     table = commands.add_parser("durations")
     table.add_argument("folders", nargs="+")
     args = parser.parse_args(argv)
