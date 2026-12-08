@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
   Quick local check before a commit: builds only the projects the change touches, runs the tests of the touched areas,
-  the pool API and the skill scripts - at Idle priority, so a game or other sessions on the same PC keep the CPU.
+  the pool API and the skill scripts - on every logical core while Hearthstone is closed (two while it runs), at Idle
+  priority, so the game and the desktop still come first.
 
 .DESCRIPTION
   The change is everything that differs from the merge base with main (commits, staged and unstaged edits, new files).
@@ -11,12 +12,24 @@
   Timing tests are left out (they measure wall-clock time, which a busy PC skews); CI runs them. CI stays the full
   check: coverage, the ratchet, Linux and macOS.
 
+  Tests run through tools/dev/test_shards.py: both suites at once, each split by class over several processes, so the
+  serialized parts (Avalonia Headless, the nonparallel collections, the whole Windows suite) run side by side. Shard
+  logs and .trx files: %TEMP%\hpt-<worktree>. Measured on the 16-core PC (2026-12-08): -All -Configuration Release
+  in a fresh worktree 3 min 41 s (13 min 22 s before), again with nothing changed 2 min 40 s.
+
+  Each check takes one of the slots Hearthpulse.LocalCheck.<i> (tools/dev/LocalCheckGate.psm1): several worktrees check
+  at once (three), each on every core; while Hearthstone runs, one check at a time on two. A waiter prints who
+  holds the slots. Every step has a time limit (build 20 min, tests 30, scripts 10): past it the step's process tree is
+  killed and the step fails, and a waiter runs beside a holder that is past its deadline.
+
 .EXAMPLE
   powershell -File tools/dev/check.ps1              # the change against main
   powershell -File tools/dev/check.ps1 -All         # whole solution, every suite
-  powershell -File tools/dev/check.ps1 -Full        # alias for -All; suites run one at a time
+  powershell -File tools/dev/check.ps1 -Full        # alias for -All
   powershell -File tools/dev/check.ps1 -Fast        # no analyzers, warnings stay warnings: an edit-compile loop, not a final check
   powershell -File tools/dev/check.ps1 -Base HEAD~1 # only the last commit
+  powershell -File tools/dev/check.ps1 -Jobs 4      # a quieter run: 4 cores whatever the game does
+  powershell -File tools/dev/check.ps1 -All -Configuration Release -Artifacts $env:TEMP\hpa-main  # bin\ left alone
 #>
 [CmdletBinding()]
 param(
@@ -25,20 +38,30 @@ param(
     [switch]$Fast,
     [switch]$NoTests,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
-    [ValidateRange(1, 1024)][int]$Jobs = [Math]::Min(2, [Environment]::ProcessorCount)
+    [ValidateRange(1, 1024)][int]$Jobs = 0,
+    [string]$Artifacts = ''
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 Set-Location $root
+Import-Module (Join-Path $PSScriptRoot 'LocalCheckGate.psm1') -Force
 
-# Child processes inherit the Idle class; no build servers or reused nodes, which would run at their own priority.
+# Child processes inherit the Idle class (Windows passes Idle and BelowNormal on to the processes a process starts).
 (Get-Process -Id $PID).PriorityClass = 'Idle'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT = 'true'
 $env:DOTNET_NOLOGO = 'true'
-$env:DOTNET_PROCESSOR_COUNT = [string]$Jobs
+$env:DOTNET_CLI_UI_LANGUAGE = 'en'
+# No reused MSBuild nodes: they would outlive the check at their own priority.
 $env:MSBUILDDISABLENODEREUSE = '1'
 if ($Fast) { $env:HEARTHPULSE_FAST = 'true'; $env:HEARTHPULSE_STRICT = '' } else { $env:HEARTHPULSE_STRICT = 'true' }
 
+# -Artifacts: build output outside the checkout (short path), e.g. so the main checkout's bin\Release, where the
+# owner's app runs from, is not written while the app runs.
+$artifactsArguments = [string[]]@(); $testArtifacts = [string[]]@()
+if ($Artifacts) {
+    $Artifacts = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Artifacts)
+    $artifactsArguments = [string[]]@('--artifacts-path', $Artifacts); $testArtifacts = [string[]]@('--artifacts', $Artifacts)
+}
 $coreTests = 'tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj'
 $presentationTests = 'tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj'
 
@@ -86,37 +109,34 @@ if ($All) {
 }
 
 $failed = [System.Collections.Generic.List[string]]::new()
-function Invoke-Step([string]$title, [scriptblock]$command) {
+function Invoke-Step([string]$title, [string]$program, [string[]]$arguments, [int]$minutes) {
     Write-Host "== $title" -ForegroundColor Cyan
     $watch = [Diagnostics.Stopwatch]::StartNew()
-    & $command | Out-Host
-    $code = $LASTEXITCODE
+    $code = Invoke-Bounded $program $arguments ($minutes * 60) $gate
     Write-Host ("   {0:n0} s" -f $watch.Elapsed.TotalSeconds)
     if ($code) { $failed.Add($title) }
     return -not $code
 }
 
-# Worktrees on the same desktop share the CPU. Queue their checks without polling.
-$gate = [Threading.Mutex]::new($false, 'Hearthpulse.LocalCheck')
-$ownsGate = $false
+$gate = Enter-LocalCheckGate "check.ps1 $(if ($All) { '-All ' })-Configuration $Configuration" 1800 $Jobs
 try {
-    try {
-        $ownsGate = $gate.WaitOne(0)
-        if (-not $ownsGate) {
-            Write-Host 'Waiting for the current Hearthpulse check to finish...'
-            $ownsGate = $gate.WaitOne()
-        }
-    } catch [Threading.AbandonedMutexException] {
-        $ownsGate = $true
-    }
+    $Jobs = $gate.Workers
+    Write-Host "slot $(if ($null -ne $gate.Slot) { $gate.Slot } else { '-' }), $Jobs worker(s)"
+    $env:DOTNET_PROCESSOR_COUNT = [string]$Jobs
+    # The compiler server (VBCSCompiler) runs at normal priority whoever starts it, so beside the game every compiler
+    # is a process of this check, at Idle. With the game closed the warm server compiles the solution in 29 s instead
+    # of 71 (16 cores, 2026-12-08).
+    $servers = if ($gate.Game) { [string[]]@('--disable-build-servers', '-p:UseSharedCompilation=false') } else { [string[]]@() }
+
     $built = @{}
     foreach ($project in ($build | Sort-Object -Unique)) {
-        $built[$project] = Invoke-Step "build $project" {
-            dotnet build $project -c $Configuration -m:$Jobs --source https://api.nuget.org/v3/index.json -p:RestoreDisableParallel=true --disable-build-servers -nologo -v:q -clp:NoSummary -p:UseSharedCompilation=false
-        }
+        $built[$project] = Invoke-Step "build $project" 'dotnet' (@('build', $project, '-c', $Configuration, "-m:$Jobs",
+            '--source', 'https://api.nuget.org/v3/index.json', '-p:RestoreDisableParallel=true', '-nodeReuse:false',
+            '-nologo', '-v:q', '-clp:NoSummary') + $servers + $artifactsArguments) 20
     }
 
     if (-not $NoTests) {
+        $arguments = [System.Collections.Generic.List[string]]::new()
         foreach ($project in $suites.Keys) {
             if ($built.ContainsKey('Hearthpulse.slnx')) { $ok = $built['Hearthpulse.slnx'] } else { $ok = $built[$project] }
             if (-not $ok) { continue }
@@ -124,17 +144,20 @@ try {
             $fragments = @($suites[$project])
             $filter = if ($fragments -contains '*') { 'Category!=Timing' }
                 else { '(' + (($fragments | ForEach-Object { "FullyQualifiedName~$_" }) -join '|') + ')&Category!=Timing' }
-            [void](Invoke-Step "test $project [$filter]" {
-                dotnet test $project --no-build -c $Configuration -m:$Jobs --filter $filter --nologo -v q -- xUnit.MaxParallelThreads=$Jobs
-            })
+            $arguments.AddRange([string[]]@('--suite', $project, $filter))
+        }
+        if ($arguments.Count) {
+            $results = Join-Path ([IO.Path]::GetTempPath()) ('hpt-' + (Split-Path $root -Leaf))
+            Remove-Item -LiteralPath $results -Recurse -Force -ErrorAction SilentlyContinue
+            [void](Invoke-Step 'tests' 'python' (@('-B', '-I', 'tools/dev/test_shards.py', 'run', '--configuration', $Configuration,
+                '--jobs', $Jobs, '--results', $results, '--timeout', '1680') + $testArtifacts + $arguments) 30)
         }
     }
 
-    if ($pool) { [void](Invoke-Step 'pool API' { node --test server/pool/test/validation.test.mjs }) }
-    if ($scripts) { [void](Invoke-Step 'skill scripts' { python -B -I -m unittest discover -s tools/skill_checks -q }) }
+    if ($pool) { [void](Invoke-Step 'pool API' 'node' @('--test', 'server/pool/test/validation.test.mjs') 10) }
+    if ($scripts) { [void](Invoke-Step 'skill scripts' 'python' @('-B', '-I', '-m', 'unittest', 'discover', '-s', 'tools/skill_checks', '-q') 10) }
 } finally {
-    if ($ownsGate) { $gate.ReleaseMutex() }
-    $gate.Dispose()
+    Exit-LocalCheckGate $gate
 }
 
 if ($failed.Count) { Write-Host "FAILED: $($failed -join ', ')" -ForegroundColor Red; exit 1 }

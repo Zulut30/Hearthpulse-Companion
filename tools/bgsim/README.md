@@ -13,8 +13,8 @@ powershell -File tools/bgsim/sync.ps1 -Target D:\BGSim -Push   # an existing che
 
 - `-Ref` (default `main`) is the Hearthpulse commit copied; the working tree is never read.
 - A missing or empty `-Target` is cloned. A real run needs a clean checkout and pulls it first.
-- Build: Release, `-warnaserror`. Tests: without `Category=Timing` unless `-Timing`. Both wait for the other local
-  checks on the same mutex as `tools/dev/check.ps1`.
+- Build: Release, `-warnaserror`. Tests: without `Category=Timing` unless `-Timing`. Both run in a check slot
+  beside the other local checks, as `tools/dev/check.ps1` does (`tools/dev/LocalCheckGate.psm1`).
 - The commit stays local without `-Push`. Nothing is committed when a build or a test fails; the checkout keeps the
   copied files for a look.
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Xml.Linq;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
@@ -395,9 +396,13 @@ public sealed class BgPoolPanelTests : IDisposable
 
     private static double Number(XElement e, string attribute) => double.Parse((string)e.Attribute(attribute)!, CultureInfo.InvariantCulture);
 
-    internal static XElement Markup(string path)
+    /// <summary>
+    /// A view file of the repository, found above this source file: the build output may sit outside the checkout
+    /// (<c>--artifacts-path</c>), where a search from <see cref="AppContext.BaseDirectory"/> finds no solution.
+    /// </summary>
+    internal static XElement Markup(string path, [CallerFilePath] string source = "")
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        var dir = new DirectoryInfo(Path.GetDirectoryName(source)!);
         while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Hearthpulse.slnx")))
         {
             dir = dir.Parent;

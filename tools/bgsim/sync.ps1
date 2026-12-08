@@ -261,26 +261,23 @@ try {
             Where-Object { -not (Get-ChildItem -Force -LiteralPath $_.FullName) } | Remove-Item
     }
 
-    # --- Build and test, one at a time with the other local checks (tools/dev/check.ps1) -------------------------
+    # --- Build and test in a check slot, beside the other worktrees' checks (tools/dev/check.ps1) ----------------
 
     (Get-Process -Id $PID).PriorityClass = 'Idle'
     $env:DOTNET_CLI_UI_LANGUAGE = 'en'
     $env:DOTNET_CLI_TELEMETRY_OPTOUT = 'true'
     $env:DOTNET_NOLOGO = 'true'
     $env:MSBUILDDISABLENODEREUSE = '1'
+    Import-Module (Join-Path $PSScriptRoot '../dev/LocalCheckGate.psm1') -Force
     $sln = Join-Path $Target 'BGSim.slnx'
     $results = Join-Path $work 'results'
-    $gate = New-Object Threading.Mutex($false, 'Hearthpulse.LocalCheck')
-    $ownsGate = $false
+    $gate = Enter-LocalCheckGate "bgsim sync.ps1 $short" 3600
     try {
-        try {
-            $ownsGate = $gate.WaitOne(0)
-            if (-not $ownsGate) { Write-Host 'Waiting for the current Hearthpulse check to finish...'; $ownsGate = $gate.WaitOne() }
-        } catch [Threading.AbandonedMutexException] { $ownsGate = $true }
+        $jobs = $gate.Workers
 
         dotnet restore $sln --source https://api.nuget.org/v3/index.json -v:q | Out-Host
         Assert-Exit 'dotnet restore BGSim.slnx'
-        $log = @(dotnet build $sln --no-restore -c Release -warnaserror -m:2 --disable-build-servers -p:UseSharedCompilation=false -nologo -v:q -clp:NoSummary)
+        $log = @(dotnet build $sln --no-restore -c Release -warnaserror "-m:$jobs" --disable-build-servers -p:UseSharedCompilation=false -nologo -v:q -clp:NoSummary)
         $code = $LASTEXITCODE
         $log | Out-Host
         if ($code) {
@@ -292,11 +289,10 @@ try {
 
         $filter = if ($Timing) { @() } else { @('--filter', 'Category!=Timing') }
         # One .trx per test project (BGSim.Tests, BGSim.Server.Tests): a fixed LogFileName would keep only the last one.
-        dotnet test $sln --no-build -c Release @filter --nologo -v q --logger trx --results-directory $results -- xUnit.MaxParallelThreads=2 | Out-Host
+        dotnet test $sln --no-build -c Release @filter --nologo -v q --logger trx --results-directory $results -- "xUnit.MaxParallelThreads=$jobs" | Out-Host
         $testCode = $LASTEXITCODE
     } finally {
-        if ($ownsGate) { $gate.ReleaseMutex() }
-        $gate.Dispose()
+        Exit-LocalCheckGate $gate
     }
     $which = if ($Timing) { 'all' } else { 'Category!=Timing' }
     foreach ($trx in @(Get-ChildItem -LiteralPath $results -Filter *.trx -Recurse -ErrorAction SilentlyContinue | Sort-Object Name)) {
