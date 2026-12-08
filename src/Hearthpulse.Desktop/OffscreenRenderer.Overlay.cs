@@ -25,6 +25,7 @@ internal static partial class OffscreenRenderer
         var (overlay, overlayView) = OpenOverlay(host, settings);
         await RenderBattlegroundsMomentsAsync(host, settings, overlay, overlayView, folder);
         await RenderConstructedAsync(host, settings, overlayView, overlay, folder);
+        await RenderConstructedStressAsync(host, settings, overlayView, overlay, folder);
         host.Overlay.Update(LiveSnapshot.Empty, host.Cards, settings, null);
         host.Overlay.LayoutEditing = true;
         await Save(overlay, Path.Combine(folder, "overlay-layout.png"));

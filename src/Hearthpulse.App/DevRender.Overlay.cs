@@ -35,6 +35,7 @@ public partial class App
     {
         await RenderBattlegroundsMomentsAsync(folder);
         await RenderConstructedOverlayAsync(folder);
+        await RenderConstructedStressAsync(folder);
         _overlayViewModel.Update(LiveSnapshot.Empty, _cards, _settings, null);
         _overlayViewModel.LayoutEditing = true;
         await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-layout.png"), 1920, 1080, 0);
