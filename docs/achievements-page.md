@@ -22,7 +22,7 @@ dispatched to the UI thread, `MainViewModel.SetAchievements`).
   When the running client gave nothing to five reads in a row (`GameSession.AchievementsReadFailing`, about two
   minutes) the line and the empty state say that it cannot be read now, that the app keeps trying, and to look for a
   Hearthpulse update after a Hearthstone patch (`Achievements.Status.SavedReadFailing`, `Achievements.Empty.ReadFailing`).
-  Saved data carries the "from saved data" mark; its bars and glyphs are dimmed (`DeckBuildView.SavedOpacity`), text is
+  The line of saved data names its date; its bars and glyphs are dimmed (`DeckBuildView.SavedOpacity`), text is
   not. Without a book there is no line: the empty state says why (none yet, not read yet, another system, reading the
   client turned off), and while the
   first book is being worked out it says so. When working it out fails, it says that instead (alert glyph) with a
@@ -33,7 +33,7 @@ dispatched to the UI thread, `MainViewModel.SetAchievements`).
 - **Tracked**: the chains starred in the order they were starred (`AppSettings.TrackedAchievements`, the first tier's
   id, at most `AppSettings.MaxTrackedAchievements` = 10). A row: the current tier's name, its description, "Level 2 of 3
   · Collection › Outland", a bar, "34 of 50" and the latest gain since the previous read ("+7 · today at 14:05", "+1 level
-  · yesterday", or "no change yet"). A tracked chain missing from the book is not shown and stays in the settings; a line
+  · yesterday"; no line while nothing changed). A tracked chain missing from the book is not shown and stays in the settings; a line
   under the block counts them. "3 of 10" counts the settings' entries.
 - **Nearly done**: up to 12 chains not done, not secret, with a quota of at least 2 and some progress, by share
   (`AchievementBook.NearlyDone`). **Recently completed**: up to 12 completed tiers by date (`RecentlyCompleted`); a

@@ -73,7 +73,8 @@
                             <TextBlock Text="{Binding ProgressText}" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,4,0,0"
                                        Visibility="{Binding Done, Converter={StaticResource Vis}, ConverterParameter=!}" />
                             <TextBlock Style="{StaticResource Caption}" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       ToolTip="{i:Loc Achievements.Gain.Tip}" AutomationProperties.Name="{Binding GainLine}">
+                                       ToolTip="{i:Loc Achievements.Gain.Tip}" AutomationProperties.Name="{Binding GainLine}"
+                                       Visibility="{Binding GainLine, Converter={StaticResource Vis}}">
                                 <Run Text="{Binding GainValue, Mode=OneWay}" Foreground="{StaticResource Positive}" FontWeight="SemiBold" /><Run Text="{Binding GainRest, Mode=OneWay}" />
                             </TextBlock>
                         </StackPanel>

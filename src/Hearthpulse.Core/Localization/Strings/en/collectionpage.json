@@ -35,8 +35,6 @@
   "CollectionPage.Empty.Filter": "No expansions under this filter. Pick All.",
   "CollectionPage.Loading": "Counting your collection…",
   "CollectionPage.Failed": "Couldn't count your collection. The app log has the details; the page counts again when the collection updates.",
-  "CollectionPage.Mark.Saved": "from saved data",
-  "CollectionPage.Mark.SavedTip": "Numbers from the last read, not the running game. They may be out of date.",
   "CollectionPage.Sum.Playable": "Playable",
   "CollectionPage.Sum.PlayableTip": "Copies you can put in a deck: up to two of each card, one of a legendary",
   "CollectionPage.Sum.PlayableDetail": "{1:N0} of {0:N0} copy|{1:N0} of {0:N0} copies",

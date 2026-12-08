@@ -37,15 +37,10 @@ public sealed partial class MainViewModel
 
 /// <summary>
 /// The status line under a library page's title (design §0, Main/Pages/LibraryLook): a glyph, where the numbers come from
-/// and of what time, and, for saved data, the "from saved data" mark with its tip. Null where a page shows none (no data:
+/// and of what time (a saved copy names its date in the line itself). Null where a page shows none (no data:
 /// the page's empty state says it all).
 /// </summary>
 /// <param name="Glyph">MDI glyph before the line: read from the game (check), saved (history).</param>
 /// <param name="Text">The line itself, with its date ("Read from the game today at 14:05.").</param>
-/// <param name="Mark">The mark under the line, empty when the data is confirmed (no mark).</param>
-/// <param name="MarkTip">Why the mark is there.</param>
-public sealed record LibraryStatus(string Glyph, string Text, string Mark, string MarkTip) : IImmutableView
-{
-    /// <summary>The data is a saved copy: the mark shows and the page dims its pictures (never its text).</summary>
-    public bool Saved => Mark.Length > 0;
-}
+/// <param name="Saved">The data is a saved copy: the page dims its pictures (never its text).</param>
+public sealed record LibraryStatus(string Glyph, string Text, bool Saved) : IImmutableView;

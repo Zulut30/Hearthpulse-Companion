@@ -369,7 +369,6 @@ public sealed class AchievementsViewModelTests : IDisposable
         var line = vm.AchievementsStatusLine!;
         Assert.Equal(Loc.F(key, Loc.F("Collection.When.Date", book.ReadAt.ToLocalTime())), line.Text);
         Assert.True(line.Saved);
-        Assert.Equal(Loc.T("Achievements.Mark.Saved"), line.Mark);
         Assert.Equal(DeckBuildView.SavedOpacity, vm.AchievementsGraphicsOpacity);
         Assert.All(vm.NearlyDoneRows, r => Assert.Equal(DeckBuildView.SavedOpacity, r.GraphicsOpacity));
     }

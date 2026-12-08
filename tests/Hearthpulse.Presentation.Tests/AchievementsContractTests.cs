@@ -168,7 +168,6 @@ public sealed class AchievementsContractTests
             Assert.True(page.StatusLine.IsVisible);
             var texts = VisualChildren(page).OfType<TextBlock>().Where(t => t.IsVisible).Select(t => t.Text).ToList();
             Assert.Contains(model.AchievementsStatusLine!.Text, texts);
-            Assert.Contains(Loc.T("Achievements.Mark.Saved"), texts);
             Assert.Contains(model.AchievementSummary.Points, texts);
             Assert.Contains(model.TrackedAchievementRows[0].Detail, texts);
             Assert.Contains(model.NearlyDoneRows[0].NearDetail, texts);

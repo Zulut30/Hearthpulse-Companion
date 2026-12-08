@@ -134,8 +134,7 @@ public sealed partial class MainViewModel
             if (book.Confirmed)
             {
                 return new LibraryStatus(GlyphConfirmed,
-                    Loc.F("Achievements.Status.Confirmed", Loc.F(read.Date == DateTime.Today ? "Collection.When.Today" : "Collection.When.Date", read)),
-                    string.Empty, string.Empty);
+                    Loc.F("Achievements.Status.Confirmed", Loc.F(read.Date == DateTime.Today ? "Collection.When.Today" : "Collection.When.Date", read)), Saved: false);
             }
 
             // Saved data is always named with its full date: it is "as of then".
@@ -143,8 +142,7 @@ public sealed partial class MainViewModel
                 Loc.F(!_achievementsReadable ? "Achievements.Status.SavedUnsupported" : AchievementsReadOff ? "Achievements.Status.SavedOff"
                     : HearthstoneRunning && _achievementsReadFailing ? "Achievements.Status.SavedReadFailing"
                     : HearthstoneRunning ? "Achievements.Status.SavedNotRead" : "Achievements.Status.Saved",
-                    Loc.F("Collection.When.Date", read)),
-                Loc.T("Achievements.Mark.Saved"), Loc.T("Achievements.Mark.SavedTip"));
+                    Loc.F("Collection.When.Date", read)), Saved: true);
         }
     }
 

@@ -50,19 +50,22 @@ public sealed partial class DeckDetailsViewModel
             ? Loc.T("Deck.WinRate.NoGames")
             : $"{summary.Record.Wins}–{summary.Record.Losses}";
 
-        // The header's key facts in one row: win rate (in its colour), games, average game, against the meta.
-        IReadOnlyList<StatTile> tiles =
+        // The header's key facts in one row: win rate (in its colour), games, average game, and against the meta only when
+        // an archetype of the loaded meta fits the list.
+        List<StatTile> tiles =
         [
             new StatTile(Loc.T("Deck.Tile.WinRate"), Percent(deckRate), winRecord, deckRate is { } dr ? MetaTiers.WinRateSign(dr) : 0),
             new StatTile(Loc.T("Deck.Tile.Games"), summary.Record.Games.ToString("N0", CultureInfo.CurrentCulture),
-                all.Count != games.Count ? Loc.F("Deck.Tile.GamesOf", all.Count) : Loc.T("Deck.Tile.WithDeck")),
+                all.Count != games.Count ? Loc.F("Deck.Tile.GamesOf", all.Count) : string.Empty),
             new StatTile(Loc.T("Deck.Tile.AvgGame"), summary.AverageDuration is { } avg ? Loc.F("Deck.Minutes", avg.TotalMinutes) : "—",
                 summary.AverageTurns is { } turns ? Loc.F("Deck.Tile.AvgTurns", turns) : "—"),
-            archetype is not null && deckRate is { } rate
-                ? new StatTile(Loc.T("Deck.Tile.VsMeta"), Signed((rate - archetype.WinRate) * 100), $"{archetype.Name} {Percent(archetype.WinRate)} · {metaFits!.Source}",
-                    Math.Sign(Math.Round((rate - archetype.WinRate) * 100)))
-                : new StatTile(Loc.T("Deck.Tile.VsMeta"), "—", metaFits is null ? Loc.T("Deck.Tile.MetaNotLoaded") : Loc.T("Deck.Tile.NoArchetype")),
         ];
+        if (archetype is not null && deckRate is { } rate)
+        {
+            tiles.Add(new StatTile(Loc.T("Deck.Tile.VsMeta"), Signed((rate - archetype.WinRate) * 100), $"{archetype.Name} {Percent(archetype.WinRate)} · {metaFits!.Source}",
+                Math.Sign(Math.Round((rate - archetype.WinRate) * 100))));
+        }
+
         IReadOnlyList<StatTile> moreTiles =
         [
             new StatTile(Loc.T("Deck.Tile.OnPlay"), Percent(summary.OnPlay.WinRate), Loc.F("Deck.Tile.OnPlayDetail", summary.OnPlay.Wins, summary.OnPlay.Losses)),

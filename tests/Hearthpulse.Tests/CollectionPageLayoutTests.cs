@@ -49,12 +49,11 @@ public sealed class CollectionPageLayoutTests
             var page = view.GetVisualDescendants().OfType<CollectionPage>().Single();
             T Named<T>(string name) where T : Control => page.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
 
-            // The status line of a saved collection: its text and the mark, in words.
+            // The status line of a saved collection: its text, with the date.
             var status = Named<ContentControl>("Status");
             Assert.True(status.IsEffectivelyVisible);
             var texts = status.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
             Assert.Contains(model.CollectionPageStatus!.Text, texts);
-            Assert.Contains(Loc.T("CollectionPage.Mark.Saved"), texts);
 
             // A tile per set, named; two columns, one in compact.
             var sets = Named<StackPanel>("SetsView");

@@ -52,6 +52,18 @@ public sealed class MatchHeaderTests
         Assert.Contains(" · " + Loc.T("Match.Format.FT_WILD") + " · ", header.Subtitle, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_battlegrounds_subtitle_does_not_repeat_the_mode_of_its_title()
+    {
+        var bg = Underground with { Mode = "Battlegrounds", GameType = "GT_BATTLEGROUNDS", HeroCardId = "TB_BaconShop_HERO_01", Placement = 3 };
+
+        var header = MatchPage.Load(bg, (string?)null, CardDb.Empty, null).Header;
+
+        Assert.Contains(Loc.T("Main.Mode.Battlegrounds"), header.Title, StringComparison.Ordinal);
+        Assert.DoesNotContain(Loc.T("Main.Mode.Battlegrounds"), header.Subtitle, StringComparison.Ordinal);
+        Assert.Equal(Start.ToString("d MMM yyyy, HH:mm", Loc.DateCulture), header.Subtitle);
+    }
+
     [Theory]
     [InlineData("Ranked", true)]
     [InlineData("Casual", true)]

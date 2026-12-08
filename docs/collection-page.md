@@ -30,7 +30,7 @@ Golden copies: shown only once the split by finish is checked against the game (
 
 Each tab has the status line of its source under the tabs (`LibraryStatus`, template `LibraryStatusLine` in
 `Main/Pages/LibraryLook`): "Read from the game today at 14:05." for data from the running client; a saved copy names
-its full date, carries the mark "from saved data" (its tip says why) and dims the pictures (bars, art, medallions) to
+its full date in the line (no separate mark since 2026-12-08: it repeated the line) and dims the pictures (bars, art, medallions) to
 `DeckBuildView.SavedOpacity`, never the words. With no data there is no line, only the tab's empty state; no tab ever
 shows "0 of 0".
 
@@ -41,9 +41,9 @@ shows "0 of 0".
 | No data, Hearthstone running, its reads keep giving nothing (`GameSession.CollectionReadFailing` / `CosmeticsReadFailing`) | `Empty.ReadFailing` | `Empty.CosmeticsReadFailing` |
 | No data, a system without the read | `Empty.Unsupported` | `Empty.CosmeticsUnsupported` |
 | No data, reading the client turned off (Settings → Data) | `Empty.Off` | `Empty.CosmeticsOff` |
-| Saved (not running / running / no read) | `Status.Saved` / `Status.SavedNotRead` / `Status.SavedUnsupported` + mark | `Status.Saved` / `Status.CosmeticsSavedNotRead` / `Status.SavedUnsupported` + mark |
-| Saved, reading the client turned off | `Status.SavedOff` + mark | `Status.SavedOff` + mark |
-| Saved, Hearthstone running, its reads keep giving nothing | `Status.SavedReadFailing` + mark | `Status.SavedReadFailing` + mark |
+| Saved (not running / running / no read) | `Status.Saved` / `Status.SavedNotRead` / `Status.SavedUnsupported` | `Status.Saved` / `Status.CosmeticsSavedNotRead` / `Status.SavedUnsupported` |
+| Saved, reading the client turned off | `Status.SavedOff` | `Status.SavedOff` |
+| Saved, Hearthstone running, its reads keep giving nothing | `Status.SavedReadFailing` | `Status.SavedReadFailing` |
 | Confirmed | `Status.Confirmed` | `Status.Confirmed` |
 | Card data not loaded (or without hero skins) | `Empty.NoCards` | coins: client names, no art |
 | First count running | `Loading` | - |

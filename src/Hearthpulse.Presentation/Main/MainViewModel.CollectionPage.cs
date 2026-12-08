@@ -402,14 +402,14 @@ public sealed partial class MainViewModel
         : HearthstoneRunning ? (Loc.T("CollectionPage.Empty.CosmeticsNotRead"), CollectionGlyphs.Waiting)
         : (Loc.T("CollectionPage.Empty.NoCosmetics"), CollectionGlyphs.Empty);
 
-    /// <summary>"Read from the game today at 14:05." for data from the running client; a saved copy with its full date and the mark.</summary>
+    /// <summary>"Read from the game today at 14:05." for data from the running client; a saved copy with its full date.</summary>
     private LibraryStatus StatusLine(DateTime readAt, bool confirmed, bool cosmetics)
     {
         var read = readAt.Kind == DateTimeKind.Local ? readAt : DateTime.SpecifyKind(readAt, DateTimeKind.Utc).ToLocalTime();
         if (confirmed)
         {
             var when = Loc.F(read.Date == DateTime.Today ? "Collection.When.Today" : "Collection.When.Date", read);
-            return new LibraryStatus(CollectionGlyphs.Check, Loc.F("CollectionPage.Status.Confirmed", when), string.Empty, string.Empty);
+            return new LibraryStatus(CollectionGlyphs.Check, Loc.F("CollectionPage.Status.Confirmed", when), Saved: false);
         }
 
         var key = !_collectionReadable ? "CollectionPage.Status.SavedUnsupported"
@@ -417,7 +417,7 @@ public sealed partial class MainViewModel
             : HearthstoneRunning && (cosmetics ? _cosmeticsReadFailing : _collectionReadFailing) ? "CollectionPage.Status.SavedReadFailing"
             : HearthstoneRunning ? cosmetics ? "CollectionPage.Status.CosmeticsSavedNotRead" : "CollectionPage.Status.SavedNotRead"
             : "CollectionPage.Status.Saved";
-        return new LibraryStatus(CollectionGlyphs.Saved, Loc.F(key, Loc.F("Collection.When.Date", read)), Loc.T("CollectionPage.Mark.Saved"), Loc.T("CollectionPage.Mark.SavedTip"));
+        return new LibraryStatus(CollectionGlyphs.Saved, Loc.F(key, Loc.F("Collection.When.Date", read)), Saved: true);
     }
 
     private double SavedDim(bool saved) => saved ? DeckBuildView.SavedOpacity : 1;

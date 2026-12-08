@@ -232,11 +232,10 @@ public sealed class CollectionPageViewModelTests
         Assert.Equal(Loc.T("CollectionPage.Empty.Unsupported"), vm.CollectionPageEmpty);
         vm.CollectionReadable = true;
 
-        // A saved collection: its date, the mark, dimmed pictures (never the words).
+        // A saved collection: its date, dimmed pictures (never the words).
         vm.SetCollection(CollectionPageFixture.Collection(confirmed: false));
         var saved = vm.CollectionPageStatus!;
         Assert.True(saved.Saved);
-        Assert.Equal(Loc.T("CollectionPage.Mark.Saved"), saved.Mark);
         Assert.Equal(Loc.F("CollectionPage.Status.Saved", Loc.F("Collection.When.Date", CollectionPageFixture.ReadAt.ToLocalTime())), saved.Text);
         Assert.Equal(DeckBuildView.SavedOpacity, vm.CollectionArtOpacity);
         Assert.All(vm.CollectionSets, s => Assert.Equal(DeckBuildView.SavedOpacity, s.ArtOpacity));
@@ -389,7 +388,7 @@ public sealed class CollectionPageViewModelTests
             Assert.Equal(CardSets.DisplayName("CATACLYSM"), vm.CollectionSets[0].Name);
             Assert.NotEqual(english, vm.CollectionSets[0].Name);
             Assert.Equal("Стандартный", vm.CollectionSets[0].Group);
-            Assert.Equal("по сохранённым данным", vm.CollectionPageStatus!.Mark);
+            Assert.StartsWith("По сохранённым данным от ", vm.CollectionPageStatus!.Text, StringComparison.Ordinal);
             Assert.Equal("Для игры", vm.CollectionSum[0].Label);
             vm.CollectionTabBacks = true;
             Assert.Equal("Базовые · 1/2", vm.CollectionBackGroups[0].Label);

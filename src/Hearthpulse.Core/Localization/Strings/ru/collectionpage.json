@@ -35,8 +35,6 @@
   "CollectionPage.Empty.Filter": "Под этот фильтр дополнений нет. Выберите «Все».",
   "CollectionPage.Loading": "Считаем коллекцию…",
   "CollectionPage.Failed": "Не удалось посчитать коллекцию. Подробности — в журнале приложения; страница посчитает снова, когда коллекция обновится.",
-  "CollectionPage.Mark.Saved": "по сохранённым данным",
-  "CollectionPage.Mark.SavedTip": "Числа из последнего чтения, а не из запущенной игры. Они могли устареть.",
   "CollectionPage.Sum.Playable": "Для игры",
   "CollectionPage.Sum.PlayableTip": "Копии, которые можно положить в колоду: до двух каждой карты, легендарные — по одной",
   "CollectionPage.Sum.PlayableDetail": "{1:N0} из {0:N0} копии|{1:N0} из {0:N0} копий|{1:N0} из {0:N0} копий",

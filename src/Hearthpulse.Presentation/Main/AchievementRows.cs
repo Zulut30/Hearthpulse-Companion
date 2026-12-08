@@ -111,8 +111,9 @@ public sealed class AchievementRow : Observable
         else
         {
             GainValue = string.Empty;
-            GainRest = Loc.T("Achievements.Gain.None");
-            GainLine = GainRest;
+            // No gain since tracking began: no line under the progress.
+            GainRest = string.Empty;
+            GainLine = string.Empty;
         }
 
         Detail = Level.Length > 0 ? Loc.F("Achievements.Detail", Level, Path) : Path;

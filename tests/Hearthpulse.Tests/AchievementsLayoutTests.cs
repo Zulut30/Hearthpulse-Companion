@@ -278,7 +278,6 @@ public sealed class AchievementsLayoutTests
             Assert.True(page.StatusLine.IsEffectivelyVisible);
             var line = page.StatusLine.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == model.AchievementsStatusLine!.Text);
             Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(line));
-            Assert.Contains(page.StatusLine.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == Loc.T("Achievements.Mark.Saved") && t.IsEffectivelyVisible);
 
             model.SetAchievements(null);
             PageRowsPanelAvaloniaTests.Settle(window);

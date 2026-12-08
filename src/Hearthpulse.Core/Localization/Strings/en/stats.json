@@ -104,7 +104,6 @@
   "Stats.Arena.PerFinishedRun": "per finished run",
   "Stats.Arena.BestRun": "Best run",
   "Stats.Arena.Wins": "{0} win|{0} wins",
-  "Stats.Arena.MostWins": "most wins in one run",
   "Stats.Arena.InProgress": "{0} · in progress",
   "Stats.Arena.AvgWinsSuffix": " · {0:0.0} avg wins",
   "Stats.Arena.NoneFinished": " · none finished",

@@ -19,7 +19,6 @@
   "Deck.Matchups.Record": "Record",
   "Deck.Tile.Games": "Games",
   "Deck.Tile.GamesOf": "of {0:N0} with this deck",
-  "Deck.Tile.WithDeck": "with this deck",
   "Deck.Tile.AvgGame": "Avg. game",
   "Deck.Tile.AvgTurns": "{0:0.0} turns",
   "Deck.Tile.OnPlay": "On the play",
@@ -27,8 +26,6 @@
   "Deck.Tile.OnCoin": "On the coin",
   "Deck.Tile.OnCoinDetail": "{0}–{1} going second",
   "Deck.Tile.VsMeta": "vs Meta",
-  "Deck.Tile.MetaNotLoaded": "community meta not loaded for this format",
-  "Deck.Tile.NoArchetype": "no meta archetype matches this list",
 
   "Deck.Chart.Title": "Win rate over time",
   "Deck.Chart.Caption": "After each game",

@@ -47,7 +47,8 @@
                             </StackPanel>
                             <TextBlock Text="{Binding ProgressText}" FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,4,0,0" IsVisible="{Binding !Done}" />
                             <TextBlock Classes="caption" HorizontalAlignment="Right" TextAlignment="Right" TextWrapping="Wrap" Margin="0,2,0,0"
-                                       ToolTip.Tip="{i:Loc Achievements.Gain.Tip}" AutomationProperties.Name="{Binding GainLine}">
+                                       ToolTip.Tip="{i:Loc Achievements.Gain.Tip}" AutomationProperties.Name="{Binding GainLine}"
+                                       IsVisible="{Binding GainLine, Converter={StaticResource Truthy}}">
                                 <Run Text="{Binding GainValue}" Foreground="{StaticResource Positive}" FontWeight="SemiBold" /><Run Text="{Binding GainRest}" />
                             </TextBlock>
                         </StackPanel>

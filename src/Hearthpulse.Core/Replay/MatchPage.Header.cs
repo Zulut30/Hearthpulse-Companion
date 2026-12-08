@@ -40,7 +40,8 @@ public sealed partial class MatchPage
         var subtitle = string.Join(" · ", new[]
         {
             // Underground Arena is named as History names it; the format only where the player picked one (not Arena).
-            ArenaStats.Is(game, ArenaKind.Underground) ? Loc.T("Main.Mode.Underground") : ModeText(game.Mode),
+            // A Battlegrounds title already names the mode.
+            bg ? null : ArenaStats.Is(game, ArenaKind.Underground) ? Loc.T("Main.Mode.Underground") : ModeText(game.Mode),
             StatsFilter.HasFormat(game) ? format : null,
             game.StartedAt.ToString("d MMM yyyy, HH:mm", Loc.DateCulture),
         }.Where(x => !string.IsNullOrEmpty(x)));

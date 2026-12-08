@@ -130,10 +130,9 @@ public sealed class CollectionPageContractTests
             Assert.Equal(Visibility.Visible, page.Visibility);
             Assert.True(((RadioButton)page.FindName("TabSets")).IsChecked);
 
-            // The status line with its mark: a saved collection says so, in words.
+            // The status line: a saved collection says so, with its date, in the line itself.
             var status = (ContentControl)page.FindName("Status");
             Assert.Equal(Visibility.Visible, status.Visibility);
-            Assert.Contains(Texts(status), t => t == Loc.T("CollectionPage.Mark.Saved"));
             Assert.Contains(Texts(status), t => t == model.CollectionPageStatus!.Text);
 
             // One tile per set of the filter, named for a screen reader.

@@ -57,6 +57,18 @@
         </Border>
     </DataTemplate>
 
+    <!-- The same heads over rows without a record (everyone's win rates by class on the Arena page): no "Score" head over an
+         empty column. -->
+    <DataTemplate x:Key="StatsRatesHead" x:DataType="sys:String">
+        <Border Classes="groupHead" i:Tight.Below="400" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="8,0,8,4" Margin="-8,0,-8,4">
+            <Grid ColumnDefinitions="*,Auto">
+                <c:SortHeader Text="{Binding}" Column="Name" HorizontalAlignment="Left" ToolTip.Tip="{i:Loc Stats.Table.NameTip}" />
+                <c:SortHeader Grid.Column="1" Text="{i:Loc Stats.Table.WinRate}" Column="WinRate" Classes="groupWin" HorizontalAlignment="Right"
+                              ToolTip.Tip="{i:Loc Stats.Table.WinRateTip}" />
+            </Grid>
+        </Border>
+    </DataTemplate>
+
     <!-- A final place in "Where you finish": place, a bar against the most common place (green in the top), share -->
     <DataTemplate x:Key="BgPlaceRowTemplate" x:DataType="m:BgPlaceRow">
         <!-- A place nobody finished on keeps its empty track and says "—" in Muted instead of "0 %" -->

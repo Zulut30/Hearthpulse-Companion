@@ -54,11 +54,11 @@ public sealed class DeckLookContractTests
         var families = DeckFamilies.Build(DeckFamilies.Versions(games), []);
         await Changed((INotifyPropertyChanged)model, "Games", () => model.Show(families.Single(), families, Array.Empty<MergeSuggestion>(), null, Cards));
 
-        // One row of key facts leads the page: the win rate (green from 53 %) with its record, games, average game and
-        // the win rate against the meta; going first / on the coin wait under «Подробнее», and both tables start with
+        // One row of key facts leads the page: the win rate (green from 53 %) with its record, games, average game (no
+        // meta loaded here, so no tile against it); going first / on the coin wait under «Подробнее», and both tables start with
         // their essential columns.
         var tiles = ((IEnumerable<object>)model.Tiles).Cast<dynamic>().ToList();
-        Assert.Equal(new[] { Loc.T("Deck.Tile.WinRate"), Loc.T("Deck.Tile.Games"), Loc.T("Deck.Tile.AvgGame"), Loc.T("Deck.Tile.VsMeta") },
+        Assert.Equal(new[] { Loc.T("Deck.Tile.WinRate"), Loc.T("Deck.Tile.Games"), Loc.T("Deck.Tile.AvgGame") },
             tiles.Select(t => (string)t.Label));
         Assert.Equal(0.75.ToString("P0", System.Globalization.CultureInfo.CurrentCulture), (string)tiles[0].Value);
         Assert.Equal("3–1", (string)tiles[0].Detail);
