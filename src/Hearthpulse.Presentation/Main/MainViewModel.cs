@@ -291,7 +291,8 @@ public sealed partial class MainViewModel : Observable
             var bgGames = recent.Where(g => g.Mode == mode && g.Placement > 0).ToList();
             return (
                 Recent: recent,
-                Total: CountHistory(recent),
+                // Every recorded game, not only the 400 read for the lists
+                Total: _history.GameCount(),
                 Rating: _history.RatingHistory(mode, 200),
                 Distribution: _history.PlacementDistribution(mode),
                 Heroes: _history.HeroStats(cards.BaseHeroId, mode),
@@ -473,5 +474,22 @@ public sealed partial class MainViewModel : Observable
 
     partial void OnRecentChanged();
 
-    partial void RestoreRatingFromHistory(string mode, IReadOnlyList<RatingPoint> rating);
+    /// <summary>Before Hearthstone reports a rating this run, the Home tiles show the last one the history kept.</summary>
+    private void RestoreRatingFromHistory(string mode, IReadOnlyList<RatingPoint> rating)
+    {
+        if (rating.Count == 0)
+        {
+            return;
+        }
+
+        var last = rating[^1].Rating.ToString("N0", CultureInfo.CurrentCulture);
+        if (mode == "Duos" && DuosRating == "—")
+        {
+            DuosRating = last;
+        }
+        else if (mode != "Duos" && SoloRating == "—")
+        {
+            SoloRating = last;
+        }
+    }
 }

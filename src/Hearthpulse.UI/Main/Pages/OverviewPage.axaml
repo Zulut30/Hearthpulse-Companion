@@ -66,15 +66,13 @@
             <Setter Property="IsVisible" Value="False" />
         </Style>
         <!-- Your decks: as many banners in a row as keep their name, line and curve beside the art (code-behind, three at
-             most; bug-hunt #29), 8 between rows. One alone takes the whole row. -->
+             most; bug-hunt #29), 12 between them and 8 between rows; the list reaches past the card's edge by the gaps,
+             so the last banner of a row ends on the edge. -->
         <Style Selector="UniformGrid.homeDecks">
             <Setter Property="Columns" Value="3" />
         </Style>
         <Style Selector="Button.homeDeck">
             <Setter Property="Margin" Value="0,0,12,8" />
-        </Style>
-        <Style Selector="ItemsControl.single Button.homeDeck">
-            <Setter Property="Margin" Value="0,0,0,8" />
         </Style>
     </UserControl.Styles>
     <ScrollViewer Classes="page" VerticalScrollBarVisibility="Auto">
@@ -193,8 +191,7 @@
             <Border Classes="card" Margin="0,16,0,0" IsVisible="{Binding HomeDecks, Converter={StaticResource Truthy}}">
                 <StackPanel>
                     <c:Ornament Text="{i:Loc Main.Home.YourDecks}" Icon="&#xF063A;" Size="13" Margin="0,0,0,12" />
-                    <!-- -8 below: the banners' row gap stays inside the list -->
-                    <ItemsControl ItemsSource="{Binding HomeDecks}" Margin="0,0,0,-8" SizeChanged="OnHomeDecksSizeChanged">
+                    <ItemsControl ItemsSource="{Binding HomeDecks}" Margin="0,0,-12,-8" SizeChanged="OnHomeDecksSizeChanged">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <!-- "fixed": the columns follow the list's width (code-behind), not MainView's two-column compact tiles -->
