@@ -33,6 +33,7 @@ import json
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -50,6 +51,7 @@ SERIAL_SUITES = {"Hearthpulse.Presentation.Tests"}  # DisableTestParallelization
 # missed mid-fade frames (2026-12-08, three full checks at once), so they run at BelowNormal - still below the game.
 RAISED_SUITES = {"Hearthpulse.Presentation.Tests"}
 BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+SHARD_COPIES = "shard-bin"  # the scratch folder's copies of the test folders for coverage shards
 TRX = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 _gate_spec = importlib.util.spec_from_file_location("hearthpulse_local_check_gate", Path(__file__).with_name("local_check_gate.py"))
@@ -181,6 +183,14 @@ def assembly(project: Path, configuration: str, artifacts: str | None) -> Path:
     return found[0]
 
 
+def shard_copy(dll: Path, name: str) -> Path:
+    """The test assembly in a copy of its build folder of its own, under the scratch folder."""
+    folder = local_gate.scratch(SHARD_COPIES, name)
+    shutil.rmtree(folder, ignore_errors=True)
+    shutil.copytree(dll.parent, folder)
+    return folder / dll.name
+
+
 def coverage_collector(project: Path) -> Path:
     """coverlet.collector's folder in the NuGet packages, at the version the project references: `dotnet test <dll>`
     finds the collector only through --test-adapter-path (for a project its build targets add the folder)."""
@@ -266,7 +276,10 @@ def run(args) -> int:
             name = f"{suite}-{number}"
             settings = results / f"{name}.runsettings"
             settings.write_text(runsettings(shard_filter(test_filter, terms), threads), encoding="utf-8")
-            batch.append((name, suite in RAISED_SUITES, ["dotnet", "test", str(dll), "--settings", str(settings), "--nologo",
+            # coverlet instruments the assemblies of the test's folder in place: two shards collecting coverage from one
+            # folder break each other's loads (run 48081368598), so every shard but the first runs a copy.
+            target = shard_copy(dll, name) if args.coverage and number > 1 else dll
+            batch.append((name, suite in RAISED_SUITES, ["dotnet", "test", str(target), "--settings", str(settings), "--nologo",
                                  "--logger", f"trx;LogFileName={name}.trx", "--results-directory", str(results)]
                           + coverage + hang))
         batches.append(batch)
@@ -294,6 +307,7 @@ def run(args) -> int:
             log.close()
             failed |= report(name, code, results)
         count += len(started)
+    shutil.rmtree(local_gate.scratch(SHARD_COPIES), ignore_errors=True)
     print(f"tests: {time.monotonic() - began:.0f} s wall, {count} process(es)")
     return 1 if failed else 0
 

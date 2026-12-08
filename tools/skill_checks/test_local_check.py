@@ -332,12 +332,13 @@ more</Message></ErrorInfo></Output></UnitTestResult>
 
     def test_shards_run_with_coverage_hang_names_and_temp_files_in_the_scratch_folder(self):
         classes = shards.parse_listing(self.LISTING)
-        commands, envs = [], []
+        commands, envs, present = [], [], []
 
         class Done:
             def __init__(self, command, **kwargs):
                 commands.append(command)
                 envs.append(kwargs["env"])
+                present.append(Path(command[2]).is_file())
 
             def wait(self, timeout=None):
                 return 0
@@ -345,7 +346,7 @@ more</Message></ErrorInfo></Output></UnitTestResult>
         with tempfile.TemporaryDirectory(prefix="hp-shard-test-") as folder, \
                 patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch"),
                            NUGET_PACKAGES=str(Path(folder) / "nuget")), \
-                patch.object(shards, "assembly", return_value=Path(folder) / "Hearthpulse.Tests.dll"), \
+                patch.object(shards, "assembly", return_value=Path(folder) / "bin" / "Hearthpulse.Tests.dll"), \
                 patch.object(shards, "start_listing"), patch.object(shards, "finish_listing", return_value=classes), \
                 patch.object(shards, "report", return_value=False), patch.object(shards.subprocess, "Popen", Done), \
                 redirect_stdout(StringIO()):
@@ -354,8 +355,10 @@ more</Message></ErrorInfo></Output></UnitTestResult>
                                 (ROOT / "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj").read_text(encoding="utf-8"))[1]
             collector = Path(folder) / "nuget" / "coverlet.collector" / version / "build" / "netstandard2.0"
             collector.mkdir(parents=True)
+            (Path(folder) / "bin").mkdir()
+            (Path(folder) / "bin" / "Hearthpulse.Tests.dll").write_bytes(b"dll")
             code = shards.main(["run", "--suite", "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj", "Category!=Timing",
-                                "--jobs", "4", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
+                                "--jobs", "4", "--processes", "2", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
                                 "--results", str(Path(folder) / "results")])
             temp = Path(folder) / "scratch" / "tmp"
             self.assertEqual(0, code)
@@ -364,7 +367,12 @@ more</Message></ErrorInfo></Output></UnitTestResult>
             settings = "".join(p.read_text() for p in (Path(folder) / "results").glob("*.runsettings"))
             self.assertIn("CountersTests", settings)
             self.assertNotIn("LocBindingTests", settings)
-        self.assertTrue(commands)
+            # coverlet instruments a test folder in place: the second shard runs a copy, removed after the run.
+            copies = Path(folder) / "scratch" / "shard-bin"
+            self.assertEqual([str(Path(folder) / "bin" / "Hearthpulse.Tests.dll"),
+                              str(copies / "Hearthpulse.Tests-2" / "Hearthpulse.Tests.dll")], [c[2] for c in commands])
+            self.assertEqual([True, True], present)
+            self.assertFalse(copies.exists())
         for command, env in zip(commands, envs):
             self.assertIn("--collect:XPlat Code Coverage", command)
             self.assertEqual(str(collector), command[command.index("--test-adapter-path") + 1])
