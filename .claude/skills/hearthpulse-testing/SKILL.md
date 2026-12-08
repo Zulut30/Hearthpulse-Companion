@@ -68,8 +68,8 @@ properties) in contract tests rather than forcing the two UIs to have identical 
   `Failed` / `Passed`; prefer a TRX report for machine-readable results.
 - Coverage (coverlet, both suites): add `--collect:"XPlat Code Coverage" --results-directory <dir>`; the report is
   `<dir>/<guid>/coverage.cobertura.xml` (per assembly `line-rate` / `branch-rate`; the WPF app is `Hearthpulse`). CI's
-  Windows jobs collect it (the core suite in two parts dealt by `test-durations.json`, `test_shards.py --part`; the
-  presentation suite in a job of its own beside the solution build; artifacts `coverage-windows-*`) and the
+  Windows jobs collect it (the core suite in three parts and the presentation suite in two, dealt by
+  `test-durations.json`, `test_shards.py --part`, beside the solution build; artifacts `coverage-windows-*`) and the
   `coverage` job runs `tools/coverage/coverage_ratchet.py`:
   line coverage per module (`src/` folder, every report merged, shared Presentation counted once) into the job
   summary, and a red job when a module falls more than 0.5 pp under its floor in `tools/coverage/baseline.json`.

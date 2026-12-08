@@ -324,14 +324,10 @@ more</Message></ErrorInfo></Output></UnitTestResult>
             with self.assertRaises(shards.argparse.ArgumentTypeError):
                 shards.part_argument(wrong)
 
-    def test_processes_override_the_plan(self):
-        classes = shards.parse_listing(self.LISTING)
-        groups, threads, _ = shards.shards_of("Hearthpulse.Presentation.Tests", classes, {}, 4, processes=2)
-        self.assertEqual((2, 1), (len(groups), threads))
-        self.assertEqual(1, len(shards.shards_of("Hearthpulse.Presentation.Tests", classes, {}, 4)[0]))
-
     def test_shards_run_with_coverage_hang_names_and_temp_files_in_the_scratch_folder(self):
         classes = shards.parse_listing(self.LISTING)
+        # LocBindingTests fills part 1; part 2 has work enough for two processes.
+        durations = {cls: 100.0 for cls in classes} | {"Hearthpulse.Tests.LocBindingTests": 1000.0}
         commands, envs, present = [], [], []
 
         class Done:
@@ -347,6 +343,7 @@ more</Message></ErrorInfo></Output></UnitTestResult>
                 patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch"),
                            NUGET_PACKAGES=str(Path(folder) / "nuget")), \
                 patch.object(shards, "assembly", return_value=Path(folder) / "bin" / "Hearthpulse.Tests.dll"), \
+                patch.object(shards, "load_durations", return_value={"Hearthpulse.Tests": durations}), \
                 patch.object(shards, "start_listing"), patch.object(shards, "finish_listing", return_value=classes), \
                 patch.object(shards, "report", return_value=False), patch.object(shards.subprocess, "Popen", Done), \
                 redirect_stdout(StringIO()):
@@ -358,7 +355,7 @@ more</Message></ErrorInfo></Output></UnitTestResult>
             (Path(folder) / "bin").mkdir()
             (Path(folder) / "bin" / "Hearthpulse.Tests.dll").write_bytes(b"dll")
             code = shards.main(["run", "--suite", "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj", "Category!=Timing",
-                                "--jobs", "4", "--processes", "2", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
+                                "--jobs", "4", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
                                 "--results", str(Path(folder) / "results")])
             temp = Path(folder) / "scratch" / "tmp"
             self.assertEqual(0, code)

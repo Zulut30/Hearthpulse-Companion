@@ -3,7 +3,7 @@
 
 Usage (repository root, isolated interpreter; tools/dev/check.ps1 calls it):
   python -B -I tools/dev/test_shards.py run --suite <test.csproj> <filter> [--suite ...] --configuration Release
-      --jobs 32 --results <dir> [--timeout 1800] [--part 1/2] [--processes N] [--coverage] [--hang-timeout 5m]
+      --jobs 32 --results <dir> [--timeout 1800] [--part 1/2] [--coverage] [--hang-timeout 5m]
   python -B -I tools/dev/test_shards.py durations <results-dir>...   # rewrite DURATIONS from the .trx files
 
 Why processes and not threads: a suite's serialized parts (the Avalonia Headless session, the nonparallel
@@ -20,8 +20,8 @@ MaxParallelThreads says. Split by class over N processes they run side by side.
   once, with fewer one suite after another.
 - CI (.github/workflows/ci.yml) splits a suite over runners with --part K/N: whole classes dealt longest first by
   DURATIONS, the same on every runner of a commit, so the parts are disjoint and together the whole listing; each
-  runner then shards its part as above. --processes sets the processes per suite (a 4-core runner's serial suite),
-  --coverage collects coverlet's cobertura report per shard, --hang-timeout names a hung test (--blame-hang).
+  runner then shards its part as above. --coverage collects coverlet's cobertura report per shard, --hang-timeout
+  names a hung test (--blame-hang).
 - The tests' temporary files (TEMP, TMP, TMPDIR of each shard) go to tmp/ of the scratch folder
   (local_check_gate.scratch()), not to the system drive.
 - Every shard writes <results>/<suite>-<n>.log and .trx; a shard still running at --timeout is killed with its
@@ -137,12 +137,10 @@ def serial_classes(folder: Path) -> set[str]:
 
 
 def shards_of(suite: str, classes: dict[str, dict[str, int]], known: dict[str, float], jobs: int,
-              serial: set[str] = frozenset(), processes: int = 0) -> tuple[list[list[str]], int, float]:
-    """The filter terms of each process, the threads per process and the predicted seconds of the longest process;
-    `processes` overrides plan()'s count of processes."""
+              serial: set[str] = frozenset()) -> tuple[list[list[str]], int, float]:
+    """The filter terms of each process, the threads per process and the predicted seconds of the longest process."""
     measured = class_weights(classes, known)
-    planned, threads = plan(suite, sum(measured.values()), len(classes), jobs)
-    processes = min(processes, len(classes)) if processes > 0 else planned
+    processes, threads = plan(suite, sum(measured.values()), len(classes), jobs)
     # Seconds of wall time each class adds to its process: a class of a parallel suite shares the process with
     # `threads` others, a class of a serialized collection has it to itself.
     weight = {c: w if threads == 1 or c.rsplit(".", 1)[-1].split("+")[0] in serial else w / threads
@@ -268,7 +266,7 @@ def run(args) -> int:
         serial = serial_classes((ROOT / project).parent)
         coverage = ["--collect:XPlat Code Coverage", "--test-adapter-path", str(coverage_collector(ROOT / project))] \
             if args.coverage else []
-        groups, threads, predicted = shards_of(suite, classes, known.get(suite, {}), args.jobs, serial, args.processes)
+        groups, threads, predicted = shards_of(suite, classes, known.get(suite, {}), args.jobs, serial)
         print(f"{suite}: {len(classes)} classes in {len(groups)} process(es) x {threads} thread(s), "
               f"predicted {predicted:.0f} s", flush=True)
         batch = []
@@ -367,7 +365,6 @@ def main(argv: list[str]) -> int:
     runner.add_argument("--timeout", type=float, default=1800)
     runner.add_argument("--artifacts")
     runner.add_argument("--part", type=part_argument, default=(1, 1), metavar="K/N")
-    runner.add_argument("--processes", type=int, default=0)
     runner.add_argument("--coverage", action="store_true")
     runner.add_argument("--hang-timeout")
     table = commands.add_parser("durations")

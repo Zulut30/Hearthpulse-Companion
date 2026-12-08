@@ -64,9 +64,11 @@ jobs:
       - name: Skill script tests
         run: python -B -I -m unittest discover -s tools/skill_checks -v
 
-  # Windows is the longest part of CI, so it runs as four jobs at once: the whole solution (WPF app included), the
-  # presentation contracts, and the core suite in two halves by test class name. The coverage job then merges their
-  # cobertura reports (a line counts as covered when any of them ran it) and applies the ratchet.
+  # Windows is the longest part of CI, so it runs as six jobs at once: the whole solution (WPF app included), the
+  # presentation contracts in two parts and the core suite in three. The coverage job then merges their cobertura
+  # reports (a line counts as covered when any of them ran it) and applies the ratchet. Under coverlet a 4-core runner
+  # is busy with one part: four processes there ran a half in 5.5 min against 2.8 for the other (run 48083780699), so
+  # the suites spread over runners rather than over processes.
   windows:
     name: Windows (whole solution, WPF app included)
     runs-on: windows-latest
@@ -115,11 +117,15 @@ jobs:
         if: steps.code.outputs.run == 'true'
         run: dotnet build Hearthpulse.slnx --no-restore -c Release
 
-  # The presentation suite references both UIs, so it builds most of the solution itself; as a job of its own it runs
-  # beside the whole-solution build instead of after it.
+  # The presentation suite references both UIs, so it builds most of the solution itself; as jobs of their own its
+  # parts run beside the whole-solution build instead of after it.
   windows-presentation:
-    name: Windows presentation contracts (WPF and Avalonia, coverage)
+    name: Windows presentation contracts ${{ matrix.part }}/2 (WPF and Avalonia, coverage)
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - name: Code changed?
@@ -150,36 +156,34 @@ jobs:
         if: steps.code.outputs.run == 'true'
         run: dotnet build tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj --no-restore -c Release
       # Code coverage (coverlet, cobertura XML) is collected on Windows only, where every suite runs.
-      # The suite runs one test at a time per process (DisableTestParallelization): two processes on the 4-core runner.
       - name: WPF and Avalonia presentation contracts
         if: steps.code.outputs.run == 'true'
         timeout-minutes: 10
-        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --processes 2 --coverage --hang-timeout 5m --timeout 540 --results TestResults/presentation
+        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --part ${{ matrix.part }}/2 --coverage --hang-timeout 5m --timeout 540 --results TestResults/presentation
       - name: Test results
         if: always() && steps.code.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-windows-presentation
+          name: test-results-windows-presentation-${{ matrix.part }}
           path: TestResults
       - name: Coverage (cobertura)
         if: always() && steps.code.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-windows-presentation
+          name: coverage-windows-presentation-${{ matrix.part }}
           # <suite>/<guid>/ only: with the trx logger the test platform also copies each report under .../In/<machine>/.
           path: TestResults/presentation/*/coverage.cobertura.xml
           if-no-files-found: ignore
 
   windows-tests:
-    name: Windows tests ${{ matrix.part }}/2 (core suite, coverage)
+    name: Windows tests ${{ matrix.part }}/3 (core suite, coverage)
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        # Half the classes each (test_shards.py --part), in four processes: with two, the one holding the serialized
-        # LocBindingTests ran 3:12 under coverage beside 2:16 (run 48078733008). Tests that assert on wall-clock time
-        # (Category=Timing) run once, in part 1, in a step of their own without the coverage instrumentation.
-        part: [1, 2]
+        # A third of the classes each (test_shards.py --part). Tests that assert on wall-clock time (Category=Timing)
+        # run once, in part 1, in a step of their own without the coverage instrumentation, which slows hot code.
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - name: Code changed?
@@ -212,7 +216,7 @@ jobs:
       - name: Tests
         if: steps.code.outputs.run == 'true'
         timeout-minutes: 12
-        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --processes 4 --part ${{ matrix.part }}/2 --coverage --hang-timeout 5m --timeout 660 --results TestResults/tests
+        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --part ${{ matrix.part }}/3 --coverage --hang-timeout 5m --timeout 660 --results TestResults/tests
       - name: Timing tests (without coverage)
         if: steps.code.outputs.run == 'true' && matrix.part == 1
         timeout-minutes: 5
