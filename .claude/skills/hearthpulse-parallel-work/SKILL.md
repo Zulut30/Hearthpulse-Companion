@@ -77,11 +77,14 @@ Traps that a text merge does not show:
   main` (the October round, whose names fill this skill's examples, used `hp-<feature>` on `feat/<feature>`).
   Resolve the repository with `git rev-parse --show-toplevel`; inspect `git worktree list` and the intended sibling
   path before creating a checkout instead of assuming historical worktrees exist.
-- Build outputs of parallel sessions must not collide: `--artifacts-path` with a **short** path
-  (see [hearthpulse-testing](../hearthpulse-testing/SKILL.md) - long paths break `e_sqlite3` loading).
+- Sessions check and render side by side: `tools/dev/check.ps1` and `render.py` each take one of the check slots
+  (three at once with the game closed, each on every core at Idle priority; one on two workers while Hearthstone
+  runs). Each worktree builds into its own `bin`/`obj`; `render.py` uses its own short build folder and data copy per
+  checkout (`%TEMP%\hpa-<checkout>`, `%TEMP%\hpd-<checkout>`). Any other output: `--artifacts-path` with a **short** path
+  ([hearthpulse-testing](../hearthpulse-testing/SKILL.md): long paths break `e_sqlite3` loading).
 - Each session runs the app only with `HEARTHPULSE_DATA` on its own copy of the data folder.
-- The brief for each session names: branch and base SHA, owned files, allowed shared-file touches, the contract
-  files to read/write, "commit to your branch, do not push or merge", and the evidence expected in the handover.
+- The brief is the template of [hearthpulse-ship](../hearthpulse-ship/SKILL.md) §2, plus the base SHA, the contract
+  files to read/write and the evidence expected in the handover.
 
 ## 5. Handover note (one per feature session)
 
@@ -106,12 +109,13 @@ location and record it in the handover. A blocker or open major stops the merge.
 
 ## 7. Integration round
 
-1. Create a trial branch from fresh `main` (last round: `review-integration`, worktree `hp-review-integration`).
-2. Merge branches one by one, **fewest conflicts first, the most invasive last** (last round: counters-panel ->
-   oidc-login -> mulligan-guide-v2 -> my-stats -> deck-panel-opponent-hand -> card-pool). Message:
-   `Merge feat/<branch> (<short-sha>) into review-integration`.
-3. Follow hearthpulse-ship §3 for intermediate merges and the integrated check. For shared presentation changes
-   confirm both flavors compile and the Windows presentation contract suite ran.
+1. Merge each branch into `main` as soon as it passes review, with the scoped check of hearthpulse-ship §3; the full
+   `-All` check runs once for the batch (§4 there). When several branches finish together, **fewest conflicts first,
+   the most invasive last** (October round: counters-panel -> oidc-login -> mulligan-guide-v2 -> my-stats ->
+   deck-panel-opponent-hand -> card-pool).
+2. A trial branch from fresh `main` only when the order or the conflicts are unclear (October round:
+   `review-integration`); its merges read `Merge <branch> (<short-sha>) into review-integration`.
+3. For shared presentation changes confirm both flavors compile and the Windows presentation contract suite ran.
 4. Record actual passed/failed/skipped counts and inspect discovery differences against the base and branch
    changes. Counts can change when cases are consolidated or data theories grow; inspect which assertions survived
    instead of treating historical arithmetic as an acceptance gate.

@@ -19,10 +19,18 @@ Which behaviour of a changed contract the existing tests would miss:
 
 ## Run
 
-For local development use `powershell -File tools/dev/check.ps1`. By default MSBuild and xUnit each use at most
-two workers, and worktrees take turns. Use `-Jobs 1` for a quieter run. `-All` (also `-Full`) builds the solution
-and runs the suites sequentially. Use `-Configuration Release` for integration. Selection by filename is a
+For local development use `powershell -File tools/dev/check.ps1`. It takes a check slot (a few worktrees check at
+once on every core; two workers while Hearthstone runs; `-Jobs N` overrides) and runs the tests through
+`tools/dev/test_shards.py`: both suites at once, split by class (a long class by method) over several `dotnet test`
+processes, so the serialized collections and the one-test-at-a-time Windows suite run side by side. Per-shard logs
+and `.trx` files: `%TEMP%\hpt-<worktree>`. `-All` (also `-Full`) builds the solution and runs every suite (about
+4 min in Release on the 16-core PC). Use `-Configuration Release` for integration. Selection by filename is a
 heuristic: confirm the intended cases ran. The individual project commands below are for focused diagnosis.
+
+The shards are dealt by `tools/dev/test-durations.json` (seconds per class); after adding long tests refresh it from
+a full run: `python -B -I tools/dev/test_shards.py durations %TEMP%\hpt-<worktree>`. A test that reads a repository
+file finds the checkout from its source file (`[CallerFilePath]`, `RepoFiles`), never from `AppContext.BaseDirectory`:
+the build output may sit outside the checkout (`--artifacts-path`, `check.ps1 -Artifacts`).
 
 ```
 dotnet restore tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --source https://api.nuget.org/v3/index.json

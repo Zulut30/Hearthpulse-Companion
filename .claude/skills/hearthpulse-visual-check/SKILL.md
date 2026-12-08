@@ -19,45 +19,34 @@ The user's real app may be running at the same time. **Always** set `HEARTHPULSE
 
 ## Render
 
-Bundled script (copies the data once to `%TEMP%\hpd`, builds into the short `%TEMP%\hpa`, sets the env vars for the
-child only):
+Render only what the change touches: the groups of the pages you changed (`--only`, list below), one theme, both
+UIs; the whole set only when the change is global (theme, shared style, host start-up). A non-visual change renders
+nothing. The bundled script copies the data once per checkout to `%TEMP%\hpd-<checkout>`, builds into the short
+`%TEMP%\hpa-<checkout>` and sets the env vars for the child only:
 
 ```
-python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir> both
+python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out>/after both --only brawl,history
+python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out>/before both --only brawl,history --base main
 python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir> wpf --theme Frost
 ```
 
-**One render at a time.** `render.py` and `tools/visual/visual_check.py render` hold the named mutex
-`Hearthpulse.LocalCheck` (the one `tools/dev/check.ps1` takes) for the whole build and render, so worktrees queue and
-only one app window opens; `Waiting for the current Hearthpulse check or render to finish...` means queued. Wrap every
-manual `dotnet run ... --render-ui` (or a built exe) in PowerShell, and never call `check.ps1` inside it (it would
-wait for itself):
-
-```
-$m=[Threading.Mutex]::new($false,'Hearthpulse.LocalCheck'); try{$null=$m.WaitOne()}catch [Threading.AbandonedMutexException]{}; try{ <cmd> } finally { $m.ReleaseMutex() }
-```
-
-Manual equivalent (Git Bash; run its `dotnet run` lines through the wrapper above):
-
-```
-export HEARTHPULSE_DATA="$TEMP/hpd"          # a copy: settings.json, history.db, cache/
-dotnet restore src/Hearthpulse.App --source https://api.nuget.org/v3/index.json --artifacts-path "$TEMP/hpa"
-dotnet restore src/Hearthpulse.Desktop --source https://api.nuget.org/v3/index.json --artifacts-path "$TEMP/hpa"
-dotnet run --project src/Hearthpulse.App --no-restore --artifacts-path "$TEMP/hpa" -- --render-ui <out>/wpf
-dotnet run --project src/Hearthpulse.Desktop --no-restore --artifacts-path "$TEMP/hpa" -- --render-ui <out>/ava
-```
-
-- Takes 1-3 minutes per UI (it waits 2.5 s per page and for card art); run it in the background.
-- `--artifacts-path` must be short; parallel sessions should each use their own.
+- `--only` = `HEARTHPULSE_RENDER_ONLY`, `--pages` = `HEARTHPULSE_RENDER_PAGES`, `--width` = `HEARTHPULSE_RENDER_WIDTH`,
+  `--theme` = `HEARTHPULSE_THEME`; with `--only` or `--pages` one PNG is success, without them the mandatory set below.
+- `--base <rev>` gives the "before" frames of `<rev>` (usually `main`, or `$(git merge-base HEAD main)` when main has
+  moved since the branch started) without a worktree of your own: rendered once per commit, options and data copy in
+  the shared checkout `%TEMP%\hpm`, cached in `%TEMP%\hp-base-renders\<sha>\` and copied to every session that asks.
+- Each UI is built (20 min limit) and rendered (`--timeout`, default 10 min); past a limit its process tree is killed
+  and the UI fails. A render takes a check slot (`tools/dev/local_check_gate.py`, shared with `check.ps1`): windows
+  are drawn off-screen and never take the focus, so renders of several worktrees run side by side; `Waiting for a free
+  check slot` lists who holds them.
+- Takes 1-3 minutes per UI for the whole set, seconds for one group; run the whole set in the background.
 - WPF is Windows only and prints nothing (WinExe) - inspect the exit code and current PNG list. Avalonia prints `wrote <path>` and
   "`<scene>`: no kept Battlegrounds log reaches this moment, skipped".
 - Language: the data copy's `settings.json` decides (`"Language": "ru"` or `"en"`; `"auto"` = the machine's). Render
   each language from its own copy (`--data %TEMP%\hpd-ru`, `--data %TEMP%\hpd-en`); see `docs/localization.md`.
-- No other arguments exist (no size). A few frames instead of the whole set: `HEARTHPULSE_RENDER_PAGES=Overview,History`
-  renders only those main-window pages (`Overview`, `Battlegrounds`, `Standard`, `Wild`, `History`, `Settings`) and
-  stops, in both UIs. The wrapper `render.py` would then report the mandatory scenes as missing, so run the built exe or
-  `dotnet run` directly (the same goes for `HEARTHPULSE_RENDER_ONLY` below).
-  Scene filter: `HEARTHPULSE_RENDER_ONLY=<group>[,<group>]` renders only those groups: `brawl` (`main-brawl`, Avalonia
+- Pages: `--pages Overview,History` renders only those main-window pages (`Overview`, `Battlegrounds`, `Standard`,
+  `Wild`, `History`, `Settings`) and stops, in both UIs.
+- Groups: `--only <group>[,<group>]` (`HEARTHPULSE_RENDER_ONLY`) renders only those groups: `brawl` (`main-brawl`, Avalonia
   also `main-brawl-compact`), `home` (`main-overview-full`, the whole home page, at `HEARTHPULSE_RENDER_WIDTH` when set: 420 = Avalonia compact), `narrow` (Avalonia only: `main-narrow-<page>-<width>`, Home, Standard and Arena with "More" open, Battlegrounds My stats and Brawl whole at 1040, 900, 860 and 420, or only at `HEARTHPULSE_RENDER_WIDTH`; writes made-up Arena runs to the copy's history; `OffscreenRenderer.Narrow.cs`), `pages` (`main-overview-<width>`, `main-battlegrounds-<width>`: the whole window at `HEARTHPULSE_RENDER_WIDTH`, 1080 high from 1600), `setup` (`main-setup-1`..`-5`, the setup wizard on each step, and `main-setup-1-off` with the logs off), `history` (`main-history`, `main-match-bg-table`: the first step of the newest Battlegrounds
   replay; then its minion tokens: `main-match-bg-tavern` (a late tavern step), `-attack` (the attack with the most minions),
   `-death` (the step on which the most minions die: faded under a skull), `-duos` (the partner's board, Duos games only), `-rise` (the full card risen over a token, taken after
@@ -78,8 +67,7 @@ The script renders into a fresh temporary directory for each UI and publishes th
 from the matching output subdirectory. Exit 0 requires a successful child process and seven nonempty mandatory
 files: `main-overview`, `main-battlegrounds`, `main-standard`, `main-wild`, `main-history`, `main-settings`, and
 `overlay-layout` (all `.png`). Missing log-dependent scenes are optional; missing baseline pages are failures.
-Partial current output is kept for diagnosis. The manual commands above do not enforce this validation, so use a
-fresh output folder and check these files yourself when bypassing the wrapper.
+Partial current output is kept for diagnosis.
 
 ## Scenes (renderer code is authoritative)
 
@@ -161,9 +149,9 @@ unavailable log moment may be explicitly reported as skipped; do not turn a mand
 
 ## Before / after
 
-1. Render the base first: before editing, or from a clean worktree of the base commit
-   (`git worktree add <short path> <base-sha>`, render there with the same data copy).
-2. Render your branch into another folder with the **same** data copy (otherwise data differences show up as changes).
+1. The base: `render.py <out>/before <ui> --only <groups> --base main` (cached per commit, see Render).
+2. Your branch: the same command without `--base` into `<out>/after`, with the **same** data copy (otherwise data
+   differences show up as changes).
 3. Compare:
    ```
    python -I .claude/skills/hearthpulse-visual-check/scripts/png_diff.py <before>/wpf <after>/wpf <out>/diff-wpf
@@ -186,9 +174,10 @@ pixels fails; the app version under the sidebar is masked. CI job "Visual baseli
 WPF theme (`--ui wpf --theme Tavern`, ...) and one for Avalonia, artifacts `visual-renders-<part>`; "Visual baselines
 (both UIs)" joins them into `visual-renders` (renders and diff sheets) on any difference and on a manual run.
 
-- Baselines are taken on the CI runner only. A wanted change: `gh workflow run ci.yml --ref <branch>`, download
-  `visual-renders`, Read its `diff/` sheets, `python -B -I tools/visual/visual_check.py update <dir>`, commit with the
-  change. Steps, the V3 round and local use: `tests/visual/README.md`.
+- Baselines are taken on the CI runner only. A wanted change: the session adds the changed scenes to `PENDING`; after
+  the push `python -B -I tools/visual/visual_check.py accept-ci <run-id>` downloads `visual-renders`, lists its `diff/`
+  sheets (Read them), stores the baselines and takes the scenes out of `PENDING`; commit both. Steps and local use:
+  `tests/visual/README.md`.
 - Screens in `PENDING` (being redesigned) are reported, never failed.
 
 ## What to look at in each PNG
@@ -218,5 +207,6 @@ kept log reaches the Discover moment) - do not claim a scene looks right if it w
 
 `python -B -I -m unittest discover -s tools/skill_checks -v` uses Pillow synthetic images and mocked child
 processes to check RGB/alpha differences, noise thresholds, current-scene validation, stale output, failed
-processes, data/output isolation and the `Hearthpulse.LocalCheck` hold (mutex calls mocked). It does not launch either GUI or access the network. These checks do not
+processes, data/output isolation, the check slot around build and run, the time limits and the base cache
+(`test_local_check.py` covers the slots themselves). It does not launch either GUI or access the network. These checks do not
 replace opening the actual rendered PNGs.

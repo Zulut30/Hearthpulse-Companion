@@ -28,12 +28,17 @@ pixels changed or its size did. The app version under the sidebar is masked (`MA
 
 ## A wanted change
 
-1. Push the branch and start CI on it: `gh workflow run ci.yml --ref <branch>`.
-2. Download its artifact `visual-renders` (both UIs; each part also uploads its own, `visual-renders-wpf-tavern`
-   ... `-ava`): `gh run download <run-id> -n visual-renders -D <dir>`.
-3. Read the sheets in `<dir>/diff/`: each changed frame, before | after | changed pixels in red.
-4. `python -B -I tools/visual/visual_check.py update <dir>` (or `--scene Tavern-main-overview` for one frame), and commit
-   the baselines with the change.
+1. The branch that changes a frame on purpose adds its scene to `PENDING` in `tools/visual/visual_check.py` (with the
+   reason): CI then reports the frame instead of failing.
+2. After the push, take the CI renders in one step:
+   `python -B -I tools/visual/visual_check.py accept-ci <run-id>` (`gh run list --workflow ci.yml` gives the id). It
+   downloads the artifact `visual-renders` into a new temporary folder, lists its diff sheets, stores every frame as
+   the baseline (`--scene Tavern-main-overview` for one frame, `--ui wpf|ava` for one UI) and takes the scenes whose
+   frames were all stored out of `PENDING`.
+3. Read the listed sheets (before | after | changed pixels in red), then commit `baselines/` and `visual_check.py`.
+
+The artifact exists for a run with a difference or a manual run (`gh workflow run ci.yml --ref <branch>`). By hand
+it is still `gh run download <run-id> -n visual-renders -D <dir>` and `visual_check.py update <dir>`.
 
 ## After V3 (overlay and decks redesign)
 
@@ -41,10 +46,9 @@ Done on 2026-11-05 (CI run 42067448048 on `claude/design`): every frame was take
 the next redesign the same steps apply: list its frames in `PENDING` while it is under way, then:
 
 1. dispatch CI on the branch with V3 (`gh workflow run ci.yml --ref <branch>`);
-2. download the artifact `visual-renders` (it is uploaded for pending frames too);
-3. `python -B -I tools/visual/visual_check.py update <dir>`;
-4. delete the V3 entries from `PENDING` in `tools/visual/visual_check.py`;
-5. commit the baselines and the script together.
+2. `python -B -I tools/visual/visual_check.py accept-ci <run-id>` (the artifact is uploaded for pending frames too;
+   the command also takes the stored scenes out of `PENDING`);
+3. commit the baselines and the script together.
 
 ## Locally
 

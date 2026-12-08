@@ -1,6 +1,6 @@
 ---
 name: hearthpulse-team
-description: Use when the owner hands the coordinating session a Hearthpulse task to run as a team - the lead writes a task card and splits it into packages, the designer writes design.md, core and UI developers build in their own sessions and worktrees, QA and the reviewer check each package, then hearthpulse-ship merges, pushes, builds and restarts. Triggers - "/hearthpulse-team", "командой", "раздай задачу", "оформи в задание", "поставь задачу разработчикам и дизайнеру". Default front half of hearthpulse-ship for M/L tasks; a small fix goes straight to hearthpulse-ship.
+description: Use when the owner hands the coordinating session a Hearthpulse task to run as a team - the lead writes a task card and splits it into packages, the designer writes design.md, core and UI developers build in their own sessions and worktrees, QA and the reviewer check each package, then hearthpulse-ship merges, pushes, builds and restarts. Triggers - "/hearthpulse-team", "командой", "раздай задачу", "оформи в задание", "поставь задачу разработчикам и дизайнеру". Front half of hearthpulse-ship for L tasks (several areas); S and M tasks go straight to hearthpulse-ship.
 ---
 
 # Hearthpulse dev team
@@ -31,7 +31,7 @@ gsd-build/get-shit-done (MIT) - see [notices](../THIRD-PARTY-NOTICES.md).
 | Reviewer | [hearthpulse-reviewer](../../agents/hearthpulse-reviewer.md) | subagent | `reference/reviews/HeartLens-claude-*.md` |
 | Legal, when triggered | [hearthpulse-legal](../../agents/hearthpulse-legal.md) | subagent | `reference/reviews/LEGAL-*.md` |
 
-- **Subagent:** run the role as a subagent ([tools](../hearthpulse-ship/SKILL.md#session-tools-by-environment)).
+- **Subagent:** run the role as a subagent ([tools](../hearthpulse-ship/SKILL.md#2-start-the-sessions)).
   The session lists the role as an agent type: use it, the role's skills come preloaded. Otherwise a general
   subagent with "Твоя роль: прочитай `.claude/agents/<role>.md` от корня checkout, открой скиллы из
   его списка `skills` и выполняй" plus the inputs.
@@ -64,7 +64,7 @@ Per package, when its inputs exist (design.md, a contract from another package):
 
 - obtain the worktree through the environment's task API (see the tools table linked below); outside such an
   environment, create a sibling checkout with `git worktree add`;
-- start a session in that worktree ([tools](../hearthpulse-ship/SKILL.md#session-tools-by-environment)): fresh
+- start a session in that worktree ([tools](../hearthpulse-ship/SKILL.md#2-start-the-sessions)): fresh
   context, title `<slug> · P<n> <role>`;
 - brief:
 
@@ -73,15 +73,15 @@ Per package, when its inputs exist (design.md, a contract from another package):
   Первым делом загрузи скиллы: <список `skills` из файла роли + 1-2 скилла области пакета по таблице CLAUDE.md>.
   Задача: <$task>\task.md, пакет P<n>. Дизайн: <$task>\design.md (если есть).
   Worktree <path>, ветка claude/<slug>-<pkg>. Коммить только в неё, без push и merge.
-  Рендер — через hearthpulse-visual-check на копии данных, оба UI, нужные темы, никогда при запущенном
-  Hearthstone.exe. <Или «Без рендера», если задача его запрещает.>
+  Рендер — через hearthpulse-visual-check только групп изменённых страниц (render.py --only <группа>, кадры «до» —
+  --base main), оба UI, никогда при запущенном Hearthstone.exe. <Или «Без рендера».>
   Локальная проверка пакета через tools/dev/check.ps1. Укажи, какие тесты проверили критерии приёмки.
   В конце: <$task>\handover-P<n>.md и отчёт — коммиты, счёт тестов, закрытые AC, что не проверено.
   ```
 
 - a "Журнал" row: package, session id, branch, "в работе".
 
-Developer sessions share the local check queue in CLAUDE.md.
+Developer sessions check and render side by side in the local check slots (CLAUDE.md).
 
 ## 4. Check each package
 
@@ -97,8 +97,9 @@ When a session reports (its note is not proof):
 
 ## 5. Ship
 
-All packages accepted: [hearthpulse-ship](../hearthpulse-ship/SKILL.md) §3-6 - merge one branch at a time (fewest
-conflicts first), build after each, tests green, push, CI, restart the app, delete sessions, worktrees and branches.
+Each package accepted: [hearthpulse-ship](../hearthpulse-ship/SKILL.md) §3 - merge it right away with the scoped
+check; when all are in, §4-7: one full check, push, CI, baselines, restart the app, delete sessions, worktrees and
+branches.
 
 ## 6. Report
 
