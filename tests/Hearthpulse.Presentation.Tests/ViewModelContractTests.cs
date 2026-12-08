@@ -69,11 +69,11 @@ public sealed class ViewModelContractTests
     };
 
     [Fact]
-    public async Task History_rows_and_tiles_match_while_each_host_keeps_its_existing_count_rule()
+    public async Task History_rows_tiles_and_the_whole_history_count_match_in_both_hosts()
     {
         Loc.Instance.SetLanguage(Loc.English);
         var history = History();
-        // The desktop shows the whole database count; the preview deliberately counts its 400 recent rows.
+        // Both count the whole database, not only the 400 rows read for the lists.
         for (var i = 0; i < 401; i++) Assert.True(history.Add(Game(i)));
         var wpf = new WpfMain(history, new AppSettings(), TestApp.Data);
         var ava = new AvaMain(history, new AppSettings(), TestApp.Data);
@@ -81,7 +81,7 @@ public sealed class ViewModelContractTests
         await ava.RefreshAsync();
 
         Assert.Equal(401, wpf.HistoryCount);
-        Assert.Equal(400, ava.HistoryCount);
+        Assert.Equal(401, ava.HistoryCount);
         Assert.Equal(wpf.Recent.Select(r => (r.Key, r.Hero, r.Result, r.Detail)),
             ava.Recent.Select(r => (r.Key, r.Hero, r.Result, r.Detail)));
         // Tile labels are sentence case in both hosts (the Avalonia capitals are gone); captions do not repeat the label.
@@ -93,7 +93,7 @@ public sealed class ViewModelContractTests
     }
 
     [Fact]
-    public async Task Only_the_Wpf_host_restores_a_rating_from_history_before_a_live_snapshot()
+    public async Task Both_hosts_restore_a_rating_from_history_before_a_live_snapshot()
     {
         var history = History();
         Assert.True(history.Add(Game(0) with { Mode = "Battlegrounds", GameType = "GT_BATTLEGROUNDS", Placement = 2, RatingAfter = 6500 }));
@@ -103,7 +103,7 @@ public sealed class ViewModelContractTests
         await ava.RefreshAsync();
 
         Assert.Equal(6500.ToString("N0", CultureInfo.CurrentCulture), wpf.SoloRating);
-        Assert.Equal("—", ava.SoloRating);
+        Assert.Equal(wpf.SoloRating, ava.SoloRating);
         Assert.Equal(wpf.RatingPoints, ava.RatingPoints);
     }
 
