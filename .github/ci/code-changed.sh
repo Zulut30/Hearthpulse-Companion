@@ -1,18 +1,30 @@
 #!/usr/bin/env bash
-# CI: run=false when every file the push or pull request changed is documentation (docs/ or *.md), so the .NET jobs
-# end green in seconds; run=true otherwise and whenever the change set is unknown (manual run, new branch, force-push).
-# A push skips only on top of a commit CI passed on: otherwise a docs push over red code would turn CI green (and the
-# commit before may still be running: run). The skill and pool checks read the Markdown files and always run.
-# Needs BEFORE (push) or BASE_SHA (pull request), GH_TOKEN with actions: read.
+# CI: which jobs the push or pull request needs, as step outputs.
+#   run=false    every changed file is documentation or agent material (docs/, *.md, .claude/, .agents/, the skill
+#                checks, the Twitch extension): the .NET jobs end green in seconds. The script job (skill, pool and
+#                Twitch checks) reads those files and always runs.
+#   visual=false no changed file reaches the rendered frames: nothing under src/, tests/visual/, tools/visual/,
+#                .github/ or a build file at the root (a test-, tool- or server-only change).
+# Both stay true whenever the change set is unknown (manual run, new branch, force-push). A push skips only on top of a
+# commit CI passed on: otherwise a skipped push over a red commit would turn CI green (and the commit before may still
+# be running: run). Needs BEFORE (push) or BASE_SHA (pull request), GH_TOKEN with actions: read.
 set -u
 case "${GITHUB_EVENT_NAME:-}" in
   push) base="${BEFORE:-}" ;;
   pull_request) base="${BASE_SHA:-}" ;;
   *) base="" ;;
 esac
+docs='^docs/|\.md$|^\.claude/|^\.agents/|^tools/skill_checks/|^twitch-extension/'
+rendered='^src/|^tests/visual/|^tools/visual/|^\.github/|^[^/]+$'
 run=true
-if [ -n "$base" ] && ! [[ "$base" =~ ^0+$ ]] && git fetch --no-tags --depth=1 -q origin "$base" 2>/dev/null; then
-  if files=$(git diff --name-only FETCH_HEAD HEAD) && [ -n "$files" ] && ! grep -qvE '^docs/|\.md$' <<< "$files"; then
+visual=true
+if [ -n "$base" ] && ! [[ "$base" =~ ^0+$ ]] && git fetch --no-tags --depth=1 -q origin "$base" 2>/dev/null &&
+   files=$(git diff --name-only FETCH_HEAD HEAD) && [ -n "$files" ]; then
+  only_docs=false
+  unseen=false
+  grep -qvE "$docs" <<< "$files" || only_docs=true
+  grep -vE '\.md$' <<< "$files" | grep -qE "$rendered" || unseen=true
+  if [ "$only_docs" = true ] || [ "$unseen" = true ]; then
     passed=0
     if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
       passed=1
@@ -21,11 +33,17 @@ if [ -n "$base" ] && ! [[ "$base" =~ ^0+$ ]] && git fetch --no-tags --depth=1 -q
         --jq '.total_count' 2>/dev/null || echo 0)
     fi
     if [ "${passed:-0}" -gt 0 ]; then
-      run=false
-      echo "Only documentation changed on top of a green commit: the .NET build and tests are skipped."
+      visual=false
+      if [ "$only_docs" = true ]; then
+        run=false
+        echo "Only documentation changed on top of a green commit: the .NET build and tests are skipped."
+      else
+        echo "Nothing the visual baselines render changed on top of a green commit: the visual baselines are skipped."
+      fi
     else
-      echo "Only documentation changed, but CI has not passed on $base: everything runs."
+      echo "CI has not passed on $base: everything runs."
     fi
   fi
 fi
 echo "run=$run" >> "$GITHUB_OUTPUT"
+echo "visual=$visual" >> "$GITHUB_OUTPUT"

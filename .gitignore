@@ -3,6 +3,8 @@ obj/
 *.user
 .vs/
 TestResults/
+# The dev tools' scratch folder when HEARTHPULSE_SCRATCH points into a checkout (tools/dev/local_check_gate.py)
+.hp-cache/
 .token-optimizer/
 dist/
 __pycache__/

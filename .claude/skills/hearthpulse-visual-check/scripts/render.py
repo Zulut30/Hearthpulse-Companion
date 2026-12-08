@@ -7,7 +7,7 @@ Usage (from the repository root, isolated interpreter):
       [--data <data-copy-dir>] [--artifacts <short-build-dir>]
 
 - Copies settings.json, history.db, cache/ and what was read from the game client (collection.json, cosmetics.json,
-  achievements.json) from the real data folder into <data-copy-dir> once (default %TEMP%/hpd-<checkout>, one per
+  achievements.json) from the real data folder into <data-copy-dir> once (default <scratch>/hpd-<checkout>, one per
   checkout); account.dat (the signed-in session), logs, backups and updates are never copied. Delete the copy to
   refresh it.
 - Sets HEARTHPULSE_DATA to the copy for the child process only, so the real folder is never written.
@@ -16,9 +16,11 @@ Usage (from the repository root, isolated interpreter):
 - --theme sets HEARTHPULSE_THEME for both UIs (a preset name from ThemePalette.Presets, e.g. Frost); one theme a run,
   the default colours without it.
 - --base REV renders REV (e.g. `main`) instead of this checkout, for "before" frames: once per commit, data copy and
-  options, kept under %TEMP%/hp-base-renders/<sha>/ and reused by every session; REV is checked out (detached) in the
-  shared checkout %TEMP%/hpm and built into %TEMP%/hpma. <out-dir> gets a copy.
-- --artifacts must be a SHORT path (default %TEMP%/hpa-<checkout>): a long one breaks loading of e_sqlite3.dll.
+  options, kept under <scratch>/hp-base-renders/<sha>/ and reused by every session; REV is checked out (detached) in
+  the shared checkout <scratch>/hpm and built into <scratch>/hpma. <out-dir> gets a copy.
+- --artifacts must be a SHORT path (default <scratch>/hpa-<checkout>): a long one breaks loading of e_sqlite3.dll.
+- <scratch> is the dev tools' scratch folder (local_check_gate.scratch(): HEARTHPULSE_SCRATCH, else .hp-cache beside
+  the main checkout), on the repository's drive; tools/dev/clean-scratch.ps1 removes what is days old.
 - Writes <out-dir>/wpf and/or <out-dir>/ava plus a render log per UI.
 - Each render starts in an empty temporary folder; exit zero alone is not success: without a filter the six main
   pages and overlay-layout must be present and nonempty. Optional log-dependent scenes may be absent.
@@ -126,7 +128,7 @@ def main() -> int:
         print(__doc__)
         return 2
     out, which, opts = parsed
-    temp = Path(tempfile.gettempdir())
+    temp = local_gate.scratch()
     # Each checkout its own build output and data copy: renders of several worktrees run at once (a render writes
     # settings, history and caches into its data copy).
     tag = hashlib.sha256(str(Path(__file__).resolve().parents[4]).lower().encode()).hexdigest()[:6]
@@ -153,7 +155,7 @@ def git(*args: str, cwd: Path | None = None) -> str:
 
 
 def render_base(out: Path, which: str, data: Path, opts: dict[str, str], timeout: float, holder) -> int:
-    temp = Path(tempfile.gettempdir())
+    temp = local_gate.scratch()
     sha = git("rev-parse", "--verify", opts["--base"] + "^{commit}")
     cache = temp / "hp-base-renders" / base_key(sha, which, data, opts)
     with local_gate.exclusive("base"):  # the base checkout, its build output and the cache are shared
@@ -162,13 +164,15 @@ def render_base(out: Path, which: str, data: Path, opts: dict[str, str], timeout
 
 def base_frames(sha: str, cache: Path, out: Path, which: str, data: Path, opts: dict[str, str], timeout: float,
                 holder) -> int:
-    temp = Path(tempfile.gettempdir())
+    temp = local_gate.scratch()
     if not (cache / "done").is_file():
         checkout = temp / "hpm"
         if (checkout / ".git").exists():
             git("checkout", "--detach", "--force", sha, cwd=checkout)
         else:
-            git("worktree", "add", "--detach", str(checkout), sha)
+            temp.mkdir(parents=True, exist_ok=True)
+            # --force: a base checkout whose folder was deleted by hand is still registered under this path.
+            git("worktree", "add", "--force", "--detach", str(checkout), sha)
         if cache.exists():
             shutil.rmtree(cache)
         code = render(cache, which, data, temp / "hpma", opts, timeout, holder, repo=checkout)
@@ -205,7 +209,9 @@ def render(out: Path, which: str, data: Path, artifacts: Path, opts: dict[str, s
         log = out / f"{ui}-render.log"
         # A process can exit before rendering, or render only a few scenes. Files from an earlier run must not
         # disguise that failure; timestamp comparison would still accept files on coarse-resolution filesystems.
-        with tempfile.TemporaryDirectory(prefix="hp-render-") as temporary, open(log, "w", encoding="utf-8") as handle:
+        scratch = local_gate.scratch()
+        scratch.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="hp-render-", dir=scratch) as temporary,                 open(log, "w", encoding="utf-8") as handle:
             staging = Path(temporary)
             code = local_gate.run(["dotnet", "build", project, "--source", NUGET, "--artifacts-path", str(artifacts),
                                    "-nologo", "-v:q", "-clp:NoSummary"], BUILD_MINUTES * 60, holder,

@@ -303,6 +303,61 @@ more</Message></ErrorInfo></Output></UnitTestResult>
                 shards.durations([str(Path(folder) / "run1"), str(Path(folder) / "run2")])
             self.assertEqual({"Hearthpulse.Tests": {"A.ATests": 61.5, "A.BTests": 0.0}}, json.loads(table.read_text()))
 
+    def test_the_parts_of_ci_runners_are_disjoint_whole_classes_covering_the_listing(self):
+        classes = shards.parse_listing(self.LISTING)
+        known = {"Hearthpulse.Tests.LocBindingTests": 120.0, "Hearthpulse.Tests.CountersTests": 30.0}
+        for parts in (1, 2, 3):
+            with self.subTest(parts=parts):
+                chosen = [shards.part_of(classes, known, k, parts) for k in range(1, parts + 1)]
+                self.assertEqual(sorted(classes), sorted(c for part in chosen for c in part))
+                self.assertEqual(len(classes), sum(len(part) for part in chosen))
+                for part in chosen:
+                    for cls, methods in part.items():
+                        self.assertEqual(classes[cls], methods)
+                self.assertEqual(chosen, [shards.part_of(classes, known, k, parts) for k in range(1, parts + 1)])
+        # The heaviest class has a part to itself; a part beyond the classes is empty, not an error.
+        self.assertEqual(["Hearthpulse.Tests.LocBindingTests"], list(shards.part_of(classes, known, 1, 2)))
+        self.assertEqual({}, shards.part_of({"A.B": {"C": 1}}, {}, 2, 2))
+        self.assertEqual((2, 3), shards.part_argument("2/3"))
+        for wrong in ("0/2", "3/2", "1", "a/b"):
+            with self.assertRaises(shards.argparse.ArgumentTypeError):
+                shards.part_argument(wrong)
+
+    def test_processes_override_the_plan(self):
+        classes = shards.parse_listing(self.LISTING)
+        groups, threads, _ = shards.shards_of("Hearthpulse.Presentation.Tests", classes, {}, 4, processes=2)
+        self.assertEqual((2, 1), (len(groups), threads))
+        self.assertEqual(1, len(shards.shards_of("Hearthpulse.Presentation.Tests", classes, {}, 4)[0]))
+
+    def test_shards_run_with_coverage_hang_names_and_temp_files_in_the_scratch_folder(self):
+        classes = shards.parse_listing(self.LISTING)
+        commands, envs = [], []
+
+        class Done:
+            def __init__(self, command, **kwargs):
+                commands.append(command)
+                envs.append(kwargs["env"])
+
+            def wait(self, timeout=None):
+                return 0
+
+        with tempfile.TemporaryDirectory(prefix="hp-shard-test-") as folder,                 patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch")),                 patch.object(shards, "assembly", return_value=Path(folder) / "Hearthpulse.Tests.dll"),                 patch.object(shards, "start_listing"), patch.object(shards, "finish_listing", return_value=classes),                 patch.object(shards, "report", return_value=False), patch.object(shards.subprocess, "Popen", Done),                 redirect_stdout(StringIO()):
+            code = shards.main(["run", "--suite", "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj", "Category!=Timing",
+                                "--jobs", "4", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
+                                "--results", str(Path(folder) / "results")])
+            temp = Path(folder) / "scratch" / "tmp"
+            self.assertEqual(0, code)
+            self.assertTrue(temp.is_dir())
+            # Part 2 of 2: the heavy LocBindingTests went to part 1.
+            settings = "".join(p.read_text() for p in (Path(folder) / "results").glob("*.runsettings"))
+            self.assertIn("CountersTests", settings)
+            self.assertNotIn("LocBindingTests", settings)
+        self.assertTrue(commands)
+        for command, env in zip(commands, envs):
+            self.assertIn("--collect:XPlat Code Coverage", command)
+            self.assertEqual(["--blame-hang-timeout", "5m"], command[command.index("--blame-hang-timeout"):][:2])
+            self.assertEqual((str(temp),) * 3, (env["TEMP"], env["TMP"], env["TMPDIR"]))
+
     def test_the_checked_in_durations_name_classes_of_both_suites(self):
         table = shards.load_durations()
         self.assertGreater(len(table.get("Hearthpulse.Tests", {})), 100)

@@ -3,7 +3,7 @@
 
 Usage (repository root, isolated interpreter; tools/dev/check.ps1 calls it):
   python -B -I tools/dev/test_shards.py run --suite <test.csproj> <filter> [--suite ...] --configuration Release
-      --jobs 32 --results <dir> [--timeout 1800]
+      --jobs 32 --results <dir> [--timeout 1800] [--part 1/2] [--processes N] [--coverage] [--hang-timeout 5m]
   python -B -I tools/dev/test_shards.py durations <results-dir>...   # rewrite DURATIONS from the .trx files
 
 Why processes and not threads: a suite's serialized parts (the Avalonia Headless session, the nonparallel
@@ -18,6 +18,12 @@ MaxParallelThreads says. Split by class over N processes they run side by side.
 - Shards and threads per suite come from plan(): the parallel suite gets SHARD_THREADS threads per process, the
   serial one a process per shard; a small selection runs as one process. With --jobs 4 or more every suite runs at
   once, with fewer one suite after another.
+- CI (.github/workflows/ci.yml) splits a suite over runners with --part K/N: whole classes dealt longest first by
+  DURATIONS, the same on every runner of a commit, so the parts are disjoint and together the whole listing; each
+  runner then shards its part as above. --processes sets the processes per suite (a 4-core runner's serial suite),
+  --coverage collects coverlet's cobertura report per shard, --hang-timeout names a hung test (--blame-hang).
+- The tests' temporary files (TEMP, TMP, TMPDIR of each shard) go to the scratch folder's tmp/
+  (local_check_gate.scratch(): HEARTHPULSE_SCRATCH, else .hp-cache beside the main checkout), not the system drive.
 - Every shard writes <results>/<suite>-<n>.log and .trx; a shard still running at --timeout is killed with its
   process tree. Exit 1 when a shard fails, times out or leaves no result.
 """
@@ -25,6 +31,7 @@ import argparse
 import importlib.util
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -128,10 +135,12 @@ def serial_classes(folder: Path) -> set[str]:
 
 
 def shards_of(suite: str, classes: dict[str, dict[str, int]], known: dict[str, float], jobs: int,
-              serial: set[str] = frozenset()) -> tuple[list[list[str]], int, float]:
-    """The filter terms of each process, the threads per process and the predicted seconds of the longest process."""
+              serial: set[str] = frozenset(), processes: int = 0) -> tuple[list[list[str]], int, float]:
+    """The filter terms of each process, the threads per process and the predicted seconds of the longest process;
+    `processes` overrides plan()'s count of processes."""
     measured = class_weights(classes, known)
-    processes, threads = plan(suite, sum(measured.values()), len(classes), jobs)
+    planned, threads = plan(suite, sum(measured.values()), len(classes), jobs)
+    processes = min(processes, len(classes)) if processes > 0 else planned
     # Seconds of wall time each class adds to its process: a class of a parallel suite shares the process with
     # `threads` others, a class of a serialized collection has it to itself.
     weight = {c: w if threads == 1 or c.rsplit(".", 1)[-1].split("+")[0] in serial else w / threads
@@ -141,6 +150,17 @@ def shards_of(suite: str, classes: dict[str, dict[str, int]], known: dict[str, f
     groups = split(work, processes)
     seconds = dict(work)
     return groups, threads, max(sum(seconds[t] for t in g) for g in groups)
+
+
+def part_of(classes: dict[str, dict[str, int]], known: dict[str, float], part: int,
+            parts: int) -> dict[str, dict[str, int]]:
+    """The classes of part `part` (from 1) of `parts`: whole classes, heaviest first onto the lightest part."""
+    if parts <= 1:
+        return classes
+    weight = class_weights(classes, known)
+    groups = split([(cls, weight[cls]) for cls in classes], parts)
+    mine = set(groups[part - 1]) if part <= len(groups) else set()
+    return {cls: methods for cls, methods in classes.items() if cls in mine}
 
 
 def runsettings(test_filter: str, threads: int) -> str:
@@ -214,14 +234,16 @@ def run(args) -> int:
     for project, test_filter in args.suite:
         dll = assembly(ROOT / project, args.configuration, args.artifacts)
         listings.append((project, test_filter, dll, start_listing(dll, test_filter)))
+    extra = (["--collect:XPlat Code Coverage"] if args.coverage else [])         + (["--blame-hang-timeout", args.hang_timeout, "--blame-hang-dump-type", "none"] if args.hang_timeout else [])
     batches = []
     for project, test_filter, dll, listing in listings:
         suite, classes = dll.stem, finish_listing(listing, dll)
+        classes = part_of(classes, known.get(suite, {}), *args.part)
         if not classes:
-            print(f"{suite}: no test matches {test_filter}")
+            print(f"{suite}: no test matches {test_filter}" + (f" in part {args.part[0]}/{args.part[1]}" if args.part[1] > 1 else ""))
             continue
         serial = serial_classes((ROOT / project).parent)
-        groups, threads, predicted = shards_of(suite, classes, known.get(suite, {}), args.jobs, serial)
+        groups, threads, predicted = shards_of(suite, classes, known.get(suite, {}), args.jobs, serial, args.processes)
         print(f"{suite}: {len(classes)} classes in {len(groups)} process(es) x {threads} thread(s), "
               f"predicted {predicted:.0f} s", flush=True)
         batch = []
@@ -230,10 +252,14 @@ def run(args) -> int:
             settings = results / f"{name}.runsettings"
             settings.write_text(runsettings(shard_filter(test_filter, terms), threads), encoding="utf-8")
             batch.append((name, suite in RAISED_SUITES, ["dotnet", "test", str(dll), "--settings", str(settings), "--nologo",
-                                 "--logger", f"trx;LogFileName={name}.trx", "--results-directory", str(results)]))
+                                 "--logger", f"trx;LogFileName={name}.trx", "--results-directory", str(results)]
+                          + extra))
         batches.append(batch)
     if args.jobs >= 4:
         batches = [[shard for batch in batches for shard in batch]]  # every suite at once
+    temp = local_gate.scratch("tmp")
+    temp.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ, TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp))
     deadline = time.monotonic() + args.timeout
     failed, count = False, 0
     for batch in batches:
@@ -241,7 +267,8 @@ def run(args) -> int:
         for name, raised, command in batch:
             log = open(results / f"{name}.log", "w", encoding="utf-8")
             flags = BELOW_NORMAL_PRIORITY_CLASS if raised and sys.platform == "win32" else 0
-            started.append((name, subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, creationflags=flags), log))
+            started.append((name, subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, creationflags=flags,
+                                                     env=env), log))
         for name, process, log in started:
             try:
                 code = process.wait(max(1.0, deadline - time.monotonic()))
@@ -293,6 +320,13 @@ def durations(folders: list[str]) -> int:
     return 0
 
 
+def part_argument(text: str) -> tuple[int, int]:
+    match = re.fullmatch(r"(\d+)/(\d+)", text)
+    if not match or not 1 <= int(match[1]) <= int(match[2]):
+        raise argparse.ArgumentTypeError(f"--part takes K/N with 1 <= K <= N, not {text!r}")
+    return int(match[1]), int(match[2])
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -303,6 +337,10 @@ def main(argv: list[str]) -> int:
     runner.add_argument("--results", required=True)
     runner.add_argument("--timeout", type=float, default=1800)
     runner.add_argument("--artifacts")
+    runner.add_argument("--part", type=part_argument, default=(1, 1), metavar="K/N")
+    runner.add_argument("--processes", type=int, default=0)
+    runner.add_argument("--coverage", action="store_true")
+    runner.add_argument("--hang-timeout")
     table = commands.add_parser("durations")
     table.add_argument("folders", nargs="+")
     args = parser.parse_args(argv)

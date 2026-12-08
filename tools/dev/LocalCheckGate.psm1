@@ -11,6 +11,20 @@ $TimedOut = 124
 
 function Get-Epoch { [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0 }
 
+# The dev tools' scratch folder, as local_check_gate.scratch(): HEARTHPULSE_SCRATCH, else .hp-cache beside the main
+# checkout (the parent of the shared .git), so every worktree shares it, on the repository's drive.
+function Get-ScratchPath([string]$Child = '') {
+    if ($env:HEARTHPULSE_SCRATCH) { $root = [IO.Path]::GetFullPath($env:HEARTHPULSE_SCRATCH) }
+    else {
+        $repo = Split-Path (Split-Path $PSScriptRoot)
+        $main = $repo
+        try { $common = git -C $repo rev-parse --path-format=absolute --git-common-dir 2>$null } catch { $common = $null }
+        if ($LASTEXITCODE -eq 0 -and $common) { $main = Split-Path ([IO.Path]::GetFullPath($common)) }
+        $root = [IO.Path]::Combine((Split-Path $main), '.hp-cache')
+    }
+    if ($Child) { [IO.Path]::Combine($root, $Child) } else { $root }
+}
+
 function Get-HolderPath([int]$Slot) { Join-Path ([IO.Path]::GetTempPath()) "$script:Name.$Slot.json" }
 
 function Read-HolderRecord([int]$Slot) {
@@ -125,4 +139,4 @@ function Invoke-Bounded([string]$FilePath, [string[]]$Arguments, [int]$TimeoutSe
     $process.ExitCode
 }
 
-Export-ModuleMember -Function Enter-LocalCheckGate, Set-LocalCheckDeadline, Exit-LocalCheckGate, Invoke-Bounded, Get-WorkerShare, Get-StaleReason -Variable TimedOut
+Export-ModuleMember -Function Enter-LocalCheckGate, Set-LocalCheckDeadline, Exit-LocalCheckGate, Invoke-Bounded, Get-WorkerShare, Get-StaleReason, Get-ScratchPath -Variable TimedOut

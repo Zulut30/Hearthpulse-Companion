@@ -84,9 +84,11 @@ class VisualToolsTests(unittest.TestCase):
     def run_render(self, scenes, code=0, fail_build=False, options=()):
         self.gate_log = []
         self.envs = []
+        self.commands = []
 
         def run(command, timeout, holder=None, **kwargs):
             self.gate_log.append(command[1])
+            self.commands.append(command)
             if command[1] == "build":
                 return 1 if fail_build else 0
             staging = Path(command[-1])
@@ -97,6 +99,7 @@ class VisualToolsTests(unittest.TestCase):
             return code
 
         with patch.object(render.sys, "argv", ["render.py", str(self.root / "out"), "ava", *options]), \
+                patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(self.root / "scratch")), \
                 patch.object(render, "ensure_copy"), patch.object(render.local_gate, "run", side_effect=run), \
                 patch.object(render.local_gate, "held", fake_slot(self.gate_log)), redirect_stdout(StringIO()):
             return render.main()
@@ -104,6 +107,17 @@ class VisualToolsTests(unittest.TestCase):
     def test_the_render_builds_and_runs_inside_a_check_slot(self):
         self.assertEqual(0, self.run_render(render.REQUIRED_SCENES))
         self.assertEqual(["held", "build", "run", "released"], self.gate_log)
+
+    def test_the_build_output_data_copy_and_staging_live_in_the_scratch_folder(self):
+        self.assertEqual(0, self.run_render(render.REQUIRED_SCENES))
+        scratch = (self.root / "scratch").resolve()
+        build, launch = self.commands
+        artifacts = Path(build[build.index("--artifacts-path") + 1])
+        staging = Path(launch[-1])
+        data = Path(self.envs[0]["HEARTHPULSE_DATA"])
+        self.assertEqual((scratch,) * 3, (artifacts.parent, data.parent, staging.parent))
+        self.assertEqual(("hpa-", "hpd-", "hp-render-"), (artifacts.name[:4], data.name[:4], staging.name[:10]))
+        self.assertFalse(staging.exists())
 
     def test_a_failed_or_timed_out_render_fails_and_releases_the_slot(self):
         for code in (1, render.local_gate.TIMED_OUT):
