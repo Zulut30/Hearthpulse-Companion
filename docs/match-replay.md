@@ -168,13 +168,13 @@ HPR4
 The header adds `summary` (`ReplaySummary`): mode, game type, format, start (UTC), seconds, our hero and class, the
 opponent's hero, class and archetype (Constructed), result, turns, first/coin, deck code, place, rating before and
 after, tavern tier, anomaly, tribes, and for Battlegrounds the hero powers, trinkets, final board (stats, golden,
-keywords) and hand at the end. No names, BattleTags, account ids or deck name. Constructed events are the grammar of
+keywords), hand at the end and the lobby's Deity (`deityDbfId`, `deityCardId`: see "Hero choice" below). No names, BattleTags, account ids or deck name. Constructed events are the grammar of
 format 3, unchanged.
 
 Battlegrounds events, one space between tokens, nothing else on the line. Tokens: `n`, `t` - a replay id
 `[1-9][0-9]{0,6}`, `-` where a line allows none; `card` - a card id `[A-Za-z0-9_]{1,64}`; numbers (`secs`, `taken`,
 `dealt`, `v`, `health`, `armor`) - `0` or `[1-9][0-9]{0,8}`, never negative; small numbers (`pos`, `place`, `slot`,
-`tier`) - `0`-`99`; `turn` - `1`-`999`. A step line closes the step before it; the step's table is the state when the
+`tier`, `left`, `price`) - `0`-`99`; `turn` - `1`-`999`. A step line closes the step before it; the step's table is the state when the
 next step line comes. `BattlegroundsReplayGrammar` (internal, Core) holds this table as one regular expression: every
 line the recorder writes matches it (tests run it over the 28.10 game and the fixture), and a stricter check of a
 foreign file can start from it.
@@ -189,6 +189,7 @@ foreign file can start from it.
 | `M kind -` | A step about no card: `REFRESH -`, `UPGRADE -`, `FREEZE -` (freeze or unfreeze), `DEATHS -` |
 | `C kind source opt,opt,..` | Our choice, written at the pick with the options as they were then (a hero reroll changes one): `HERO`, `DISCOVER`, `TRINKET`, `QUEST`; `source` a card id or `-`; 1-16 option card ids. Step (the hero choice opens the game). A choice the log never shows picked (the turn ran out) is written without `c` when the next choice comes, the combat starts or the game ends |
 | `c card` | Our pick, one of the options of the `C` before it (several lines for several picks) |
+| `H slot card left price lock` | Our hero choice's slot `slot` (`1`-`16`, the option's place in the `C HERO` line that follows) shows hero `card`; `left` - rerolls the slot still has, `price` - the number on the reroll tokens, `lock` - `1` for a hero offered locked, else `0` (tags in "Hero choice" below). Written for every slot when the choice is offered, then for each slot that changed when an option is rerolled and at the pick, all before the `C HERO`; only in a lobby with hero rerolls or a locked hero. Not a step: the match page and its frames skip it |
 | `R place` | The game is over for us: our hero's leaderboard place when it ended (`0` when the game gave none). Step |
 | `E n side zone pos card type [TAG=v ...]` | Card `n` is shown at `zone` slot `pos` (`0` for a hero, a hero power, a trinket, a card just put in hand). `side` + `zone` + `type`: `L PLAY` `HERO HERO_POWER MINION BATTLEGROUND_TRINKET BATTLEGROUND_QUEST_REWARD`; `L HAND` `MINION BATTLEGROUND_SPELL SPELL`; `L SECRET` `SPELL` (our quest); `B PLAY` (Bob's offer) `MINION BATTLEGROUND_SPELL SPELL`; `O PLAY` (the combat opponent) the types of `L PLAY`; `P PLAY` (our Duos partner's table in combat, format 5) `MINION` only. Nothing else. Tags from `ATK HEALTH DAMAGE ARMOR PREMIUM TAUNT DIVINE_SHIELD REBORN POISONOUS VENOMOUS WINDFURY MEGA_WINDFURY STEALTH FROZEN TECH_LEVEL`, written when not 0 |
 | `X n` | Card `n` left view (sold, refreshed away, removed after a fight) |
@@ -198,7 +199,8 @@ foreign file can start from it.
 | `V L TAG v` | Our player: `RESOURCES`, `RESOURCES_USED`, `TEMP_RESOURCES` (gold), `PLAYER_TECH_LEVEL` |
 | `L slot side hero place health armor tier` | A leaderboard row changed: `slot` = the game's player slot, `side` `L` ours or `-`, the hero card shown, place (`0` before it is known), health left (`0` for a dead hero, never negative), armor, tavern tier. The rows before `f` and `R` are the ones of that moment |
 
-Rules a reader (and the import sanitizer) can check: `B` cards never appear between `F` and `f`; `O` cards only there
+Rules a reader (and the import sanitizer) can check: `H` lines come before the `C HERO` they describe;
+`B` cards never appear between `F` and `f`; `O` cards only there
 (all of them leave view by the next `T`); `P` cards only there and only in a format 5 file (they leave view by the next
 `T` too); `HAND` and `SECRET` only on side `L`; a `V`/`Z`/`X`/`Y` line only for a card
 shown. Steps: a tavern action is one top-level block of ours (`TB_BaconShop_DragBuy(_Spell)` buy, `TB_BaconShop_DragSell`
@@ -210,6 +212,67 @@ power, trinket or quest reward of either side. Blocks of the game, a player or a
 blocks belong to the step around them; a step writes the values its block left, one line per card and tag. Real logs
 leave some blocks without their `BLOCK_END` (a play with a choice, a minion's activated power): a player's PLAY or
 MOVE_MINION and every game STEP but `MAIN_END` are printed at the top level, so they end such a step.
+
+### Hero choice: the Deity and the reroll tokens
+
+What the hero choice shows besides the heroes (task of 2026-12-08 for the web player). Checked on the kept logs of
+2026-12-05..08: 14 Battlegrounds games in 6 sessions, 3 of them with a hero reroll (2026-12-05 games 3 and 5,
+2026-12-08 game 1). Lines as the log prints them, our BattleTag left out:
+
+```
+GameState.DebugPrintPower() -     GameEntity EntityID=22
+GameState.DebugPrintPower() -         tag=BACON_MULLIGAN_HERO_REROLL_ACTIVE value=1
+GameState.DebugPrintPower() -         tag=BACON_GLOBAL_OLD_GOD_DBID value=130610
+GameState.DebugPrintPower() -         tag=BACON_GLOBAL_OLD_GOD_SUMMON_REQ value=4
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=22 tag=BACON_NUM_MAX_REROLL_PER_HERO value=1
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=95 tag=BACON_LOCKED_MULLIGAN_HERO value=1
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=94 tag=BACON_LOCKED_MULLIGAN_HERO value=1
+GameState.DebugPrintEntityChoices() - id=1 Player=... TaskList=7 ChoiceType=MULLIGAN CountMin=1 CountMax=1
+GameState.DebugPrintPower() - TAG_CHANGE Entity=... tag=BACON_NUM_PAID_REROLLS_USED value=1
+GameState.DebugPrintPower() - CHANGE_ENTITY - Updating Entity=[entityName=... id=97 zone=HAND zonePos=2 cardId=TB_BaconShop_HERO_39_SKIN_F player=8] CardID=TB_BaconShop_HERO_55_SKIN_E
+GameState.DebugPrintPower() -     tag=BACON_NUM_MULLIGAN_REFRESH_USED value=1
+```
+
+- **The Deity** is the game entity's `BACON_GLOBAL_OLD_GOD_DBID`, set in the `CREATE_GAME` block and never changed by
+  a `TAG_CHANGE` in any of the 14 games (a reconnect's game dump carries it again). It is one value per game, so it goes
+  in the header's summary: `deityDbfId` (the tag's dbf id) and `deityCardId` (its card id when the card data knows it:
+  130610 is `BGFYM_000`, 132532 `BGFYM_011`; 132510, also seen, was not in HearthstoneJSON or hsbg.cards yet). Both are
+  left out when the lobby has no Deity. `BACON_GLOBAL_OLD_GOD_SUMMON_REQ` (4 or 3) is not written.
+- **Hero rerolls.** The game entity says the lobby has them (`BACON_MULLIGAN_HERO_REROLL_ACTIVE` 1) and how many times
+  each offered hero can be rerolled (`BACON_NUM_MAX_REROLL_PER_HERO`, 1 in every game). Two of the four heroes come
+  locked (`BACON_LOCKED_MULLIGAN_HERO` 1). A reroll raises our player's `BACON_NUM_PAID_REROLLS_USED`, then turns the
+  option into another hero by a `CHANGE_ENTITY` that carries the slot's count `BACON_NUM_MULLIGAN_REFRESH_USED`. Hence
+  the `H` line: `left` = rerolls per hero - the slot's count (not below 0; 0 in a lobby without rerolls), `price` = our
+  `BACON_NUM_PAID_REROLLS_USED`, `lock` = `BACON_LOCKED_MULLIGAN_HERO`.
+- **What the log does not say.** No tag holds a price: the token's number is our reroll count, which matches the
+  reference video (0 on every token before the first reroll, which is free; 1 after it). No game rerolled twice (two
+  heroes can be rerolled once each), so whether the number grows past 1 is unchecked. Whether a locked hero shows a
+  token is not in the log: its line keeps both `left` and `lock`. Other players' offers and rerolls are hidden and not
+  in our log.
+
+The example file of 2026-12-08 game 1 starts (slots in the order of the `C HERO` options; slot 2 rerolled, slot 3
+picked):
+
+```
+H 1 BG36_HERO_105 1 0 1
+H 2 TB_BaconShop_HERO_39_SKIN_F 1 0 0
+H 3 BG20_HERO_201_SKIN_B 1 0 0
+H 4 BG31_HERO_802 1 0 1
+H 1 BG36_HERO_105 1 1 1
+H 2 TB_BaconShop_HERO_55_SKIN_E 0 1 0
+H 3 BG20_HERO_201_SKIN_B 1 1 0
+H 4 BG31_HERO_802 1 1 1
+C HERO - BG36_HERO_105,TB_BaconShop_HERO_55_SKIN_E,BG20_HERO_201_SKIN_B,BG31_HERO_802
+c BG20_HERO_201_SKIN_B
+```
+
+and its header's summary holds `"deityDbfId":130610,"deityCardId":"BGFYM_000"`.
+
+The format number stays: `H` is a new line kind and the Deity two new summary fields. The match page
+(`BattlegroundsMatchReplay`) and the web player's parser skip a line kind they do not fold and keep reading the rest;
+a reader of the header ignores fields it does not know. The import, Share and upload filter (`ReplayImport`) of this
+version accepts `H` lines (`BattlegroundsReplayGrammar`) and keeps the two fields; an older app's import refuses a file
+with `H` lines, as any line outside its grammar.
 
 ## Model (`Core/Replay`)
 

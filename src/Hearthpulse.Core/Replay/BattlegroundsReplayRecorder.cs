@@ -177,6 +177,7 @@ public sealed partial class BattlegroundsReplayRecorder
         _ids.Clear();
         _heroes.Clear();
         _leaders.Clear();
+        _heroSlots.Clear();
         _game = null;
         _step = null;
         _choice = null;
@@ -372,6 +373,11 @@ public sealed partial class BattlegroundsReplayRecorder
     {
         WriteOpenChoice(game);
         _choice = _ended || options.Count == 0 ? null : new OpenChoice(choiceType, source, options.ToArray());
+        _heroSlots.Clear();
+        if (_choice is { } open)
+        {
+            WriteHeroSlots(game, open);
+        }
     }
 
     private void WriteOpenChoice(GameState game)
@@ -415,6 +421,8 @@ public sealed partial class BattlegroundsReplayRecorder
             return;
         }
 
+        // The hero slots as they are at the pick, ahead of the choice line.
+        WriteHeroSlots(game, choice);
         var kind = choice.Type == "MULLIGAN" ? "HERO"
             : choice.Options.All(o => o.CardType == "BATTLEGROUND_TRINKET") ? "TRINKET"
             : choice.Options.All(o => o.Has("QUEST")) ? "QUEST"

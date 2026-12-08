@@ -372,6 +372,7 @@ public static partial class ReplayImport
         var hand = Safe(s.FinalHand);
         var board = Safe(s.FinalBoard);
         if (!IsCardOrEmpty(s.HeroCardId) || (s.OpponentHeroCardId is { } opponent && !IsCard(opponent)) || (s.AnomalyCardId is { } anomaly && !IsCard(anomaly))
+            || (s.DeityCardId is { } deity && !IsCard(deity))
             || tribes.Count > 8 || !tribes.All(IsWord) || powers.Count > MaxListItems || !powers.All(IsCard)
             || trinkets.Count > MaxListItems || !trinkets.All(IsCard) || hand.Count > MaxListItems || !hand.All(IsCard)
             || board.Count > 14 || board.Any(m => m is null || !IsCard(m.CardId) || Safe(m.Keywords).Count > MaxListItems || !Safe(m.Keywords).All(IsWord)))
@@ -400,6 +401,8 @@ public static partial class ReplayImport
             Placement = Math.Clamp(s.Placement, 0, 8),
             TavernTier = Math.Clamp(s.TavernTier, 0, 7),
             AnomalyCardId = s.AnomalyCardId,
+            DeityDbfId = s.DeityDbfId is > 0 and < 10_000_000 ? s.DeityDbfId : null,
+            DeityCardId = s.DeityCardId,
             Tribes = [.. tribes],
             HeroPowers = [.. powers],
             Trinkets = [.. trinkets],

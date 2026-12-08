@@ -314,6 +314,72 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Each_hero_slot_s_reroll_token_is_written_when_offered_and_again_when_a_reroll_changes_it()
+    {
+        string[] offered =
+        [
+            "H 1 BG36_HERO_105 1 0 1", "H 2 TB_BaconShop_HERO_39_SKIN_F 1 0 0", "H 3 BG20_HERO_201_SKIN_B 1 0 0", "H 4 BG31_HERO_802 1 0 1",
+        ];
+        string[] rerolled =
+        [
+            "H 1 BG36_HERO_105 1 1 1", "H 2 TB_BaconShop_HERO_55_SKIN_E 0 1 0", "H 3 BG20_HERO_201_SKIN_B 1 1 0", "H 4 BG31_HERO_802 1 1 1",
+        ];
+        Assert.Equal(offered, Run(HeroOffer()).Events);
+
+        // The reroll shows before the pick, which changes no slot.
+        Assert.Equal([.. offered, .. rerolled], Run(RerolledHeroChoice()).Events);
+        var events = Run([.. RerolledHeroChoice(), .. Chosen(96), Tag(96, "ZONE", "PLAY"), Game("TURN", 1)]).Events;
+        Assert.Equal(
+        [
+            .. offered, .. rerolled,
+            "C HERO - BG36_HERO_105,TB_BaconShop_HERO_55_SKIN_E,BG20_HERO_201_SKIN_B,BG31_HERO_802", "c BG20_HERO_201_SKIN_B",
+        ], events.Take(10));
+        AssertSeenOnly(events);
+        AssertPicksOffered(events);
+
+        // The match page's steps are those of a hero choice without tokens.
+        var frames = Frames(events);
+        Assert.Equal(MatchStepKind.Choice, frames[0].Kind);
+        Assert.Equal(["BG20_HERO_201_SKIN_B"], frames[0].Choice!.Picked);
+        Assert.Equal(Frames(events.Where(e => e[0] != 'H').ToList()).Select(f => f.Kind), frames.Select(f => f.Kind));
+    }
+
+    /// <summary>
+    /// Our hero choice in a lobby with hero rerolls and a Deity, in the order of the 2026-12-08 log (game 1, L36-L568): the
+    /// lobby's rerolls per hero, four heroes, two of them locked.
+    /// </summary>
+    internal static string[] HeroOffer() =>
+    [
+        .. Setup.Take(3),
+        "DebugPrintPower() -         tag=BACON_MULLIGAN_HERO_REROLL_ACTIVE value=1",
+        "DebugPrintPower() -         tag=BACON_GLOBAL_OLD_GOD_DBID value=130610",
+        .. Setup.Skip(3).Take(11),
+        Game("BACON_NUM_MAX_REROLL_PER_HERO", 1),
+        .. Entity(94, "BG31_HERO_802", Me, "HAND", "HERO", "ZONE_POSITION=1"),
+        .. Entity(95, "BG36_HERO_105", Me, "HAND", "HERO", "ZONE_POSITION=2"),
+        .. Entity(96, "BG20_HERO_201_SKIN_B", Me, "HAND", "HERO", "ZONE_POSITION=3"),
+        .. Entity(97, "TB_BaconShop_HERO_39_SKIN_F", Me, "HAND", "HERO", "ZONE_POSITION=4"),
+        Tag(95, "BACON_LOCKED_MULLIGAN_HERO", 1),
+        Tag(94, "BACON_LOCKED_MULLIGAN_HERO", 1),
+        .. Offer("MULLIGAN", null, 95, 97, 96, 94),
+    ];
+
+    /// <summary>
+    /// <see cref="HeroOffer"/> and a reroll of its second slot as the log has it (L1578-L1640): our count goes up, the
+    /// option's CHANGE_ENTITY carries its slot's count, a tag change follows. Not picked yet.
+    /// </summary>
+    internal static string[] RerolledHeroChoice() =>
+    [
+        .. HeroOffer(),
+        Player("BACON_NUM_PAID_REROLLS_USED", 1),
+        "DebugPrintPower() - CHANGE_ENTITY - Updating Entity=97 CardID=TB_BaconShop_HERO_55_SKIN_E",
+        "DebugPrintPower() -     tag=CARDTYPE value=HERO",
+        "DebugPrintPower() -     tag=ARMOR value=12",
+        "DebugPrintPower() -     tag=BACON_NUM_MULLIGAN_REFRESH_USED value=1",
+        Tag(97, "HAS_ACTIVATE_POWER", 1),
+    ];
+
+    [Fact]
     public void A_frozen_offer_leaves_view_for_the_combat_and_is_back_in_the_next_tavern()
     {
         var events = Events(
@@ -384,7 +450,8 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
             "C DISCOVER TB_BaconShop_Triples_01 BG30_121,BG32_340,BG34_604", "c BG34_604", "R 4", "E 1 L PLAY 0 BG36_HERO_000 HERO ARMOR=12 HEALTH=30",
             "E 4 L HAND 0 BG36_110 MINION ATK=2 HEALTH=3 TECH_LEVEL=1", "E 6 B PLAY 4 BG28_810 BATTLEGROUND_SPELL TECH_LEVEL=1",
             "E 9 O PLAY 0 BG26_HERO_104 HERO ARMOR=15 HEALTH=30", "E 12 L SECRET 0 BG24_Quest_112 SPELL", "X 3", "Y 11", "Z 4 7",
-            "V 11 DAMAGE 2", "V L RESOURCES_USED 3", "L 1 L BG36_HERO_000 4 0 0 5",
+            "V 11 DAMAGE 2", "V L RESOURCES_USED 3", "L 1 L BG36_HERO_000 4 0 0 5", "H 2 TB_BaconShop_HERO_55_SKIN_E 0 1 0",
+            "H 16 BG31_HERO_802 1 0 1",
         ];
         Assert.All(valid, line => Assert.True(BattlegroundsReplayGrammar.IsLine(line), line));
 
@@ -395,7 +462,8 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
             "E 5 L SECRET 0 BG_OldGod MINION", "E 0 L PLAY 1 BGS_004 MINION", "E 5 L PLAY -1 BGS_004 MINION", "E 5 L PLAY 1 BGS_004 MINION ATK=-3",
             "E 5 L PLAY 1 BGS_004 MINION CREATOR_DBID=1234", "L 1 - BG36_HERO_000 4 -4 0 5", "M BUY 5 6", "M REFRESH 4", "M DANCE -",
             "C DISCOVER - https://example.test/x", "c ../../x", "V O PLAYER_TECH_LEVEL 3", "V 4 PLAYER_ID 2", "R -1", "T 0 5",
-            "E 5 L PLAY 1 Me#1234 MINION", "N 2 64", "",
+            "E 5 L PLAY 1 Me#1234 MINION", "N 2 64", "", "H 0 BG31_HERO_802 1 0 1", "H 17 BG31_HERO_802 1 0 1", "H 2 BG31_HERO_802 -1 0 0",
+            "H 2 BG31_HERO_802 1 0 2", "H 2 - 1 0 0", "H 2 BG31_HERO_802 1 0",
         ];
         Assert.All(invalid, line => Assert.False(BattlegroundsReplayGrammar.IsLine(line), line));
     }

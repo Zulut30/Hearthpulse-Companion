@@ -46,6 +46,15 @@ public sealed record ReplaySummary
 
     public string? AnomalyCardId { get; init; }
 
+    /// <summary>
+    /// Battlegrounds: the lobby's Deity, whose medallion the game shows over the heroes (BACON_GLOBAL_OLD_GOD_DBID, set
+    /// once when the game is created); null when the lobby has none.
+    /// </summary>
+    public int? DeityDbfId { get; init; }
+
+    /// <summary>The card id of <see cref="DeityDbfId"/>, when the card data knows it.</summary>
+    public string? DeityCardId { get; init; }
+
     public IReadOnlyList<string> Tribes { get; init; } = [];
 
     /// <summary>Battlegrounds: hero power card ids at the end of the game.</summary>

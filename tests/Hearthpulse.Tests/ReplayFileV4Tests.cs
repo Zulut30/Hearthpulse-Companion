@@ -163,10 +163,35 @@ public sealed class ReplayFileV4Tests : IDisposable
         Assert.Equal(["MURLOC", "DEMON"], summary.Tribes);
         Assert.Equal(DateTimeKind.Utc, summary.StartedAt.Kind);
         Assert.Equal(1320, summary.Seconds);
+        Assert.Null(summary.DeityDbfId);
+        Assert.DoesNotContain("\"deity", text, StringComparison.Ordinal);
         foreach (var name in new[] { "Me#1234", "Rival", "#" })
         {
             Assert.DoesNotContain(name, text);
         }
+    }
+
+    [Fact]
+    public void A_battlegrounds_file_names_the_lobby_s_deity_and_the_hero_tokens_and_its_shared_copy_keeps_them()
+    {
+        var (game, recorder, tracker) = Play([.. RerolledHeroChoice(), .. Game5th().Skip(14)]);
+        tracker.Cards = CardDb.Parse("enUS", new MemoryStream("""[{"id":"BGFYM_000","dbfId":130610,"name":"C'Thun","type":"MINION","techLevel":1}]"""u8.ToArray()));
+        var text = _store.Load(ReplayCapture.Attach(Record(), game, recorder, tracker, _store).Replay)!;
+
+        Assert.StartsWith("HPR4\n", text, StringComparison.Ordinal);
+        Assert.Contains("\"deityDbfId\":130610,\"deityCardId\":\"BGFYM_000\"", text, StringComparison.Ordinal);
+        var shared = ReplayImport.Sanitize(text, CardDb.Empty, out _, dateOnly: true)!;
+        var (header, body) = ReplayFile.Read(shared)!.Value;
+        Assert.Equal((130610, "BGFYM_000"), (header.Summary!.DeityDbfId, header.Summary.DeityCardId));
+        Assert.Equal(8, body.Count(l => l.StartsWith("H ", StringComparison.Ordinal)));
+        Assert.Equal(
+            body.Where(l => l.StartsWith("H ", StringComparison.Ordinal)),
+            ReplayFile.Read(text)!.Value.Body.Where(l => l.StartsWith("H ", StringComparison.Ordinal)));
+
+        // Without the card in the card data the file still has the Deity's dbf id.
+        tracker.Cards = CardDb.Empty;
+        var summary = ReplayCapture.Summary(Record(), recorder.Battlegrounds, tracker, game);
+        Assert.Equal((130610, null), (summary.DeityDbfId, summary.DeityCardId));
     }
 
     [Fact]

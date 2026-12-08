@@ -76,7 +76,10 @@ public sealed class BgGiantsCharacterizationTests(ITestOutputHelper output)
         // not the tracker), and the Battlegrounds counter bg-random-tavern, which has no related card, shows Bob
         // (IconCardId TB_BaconShopBob instead of null). The replay and data hashes did not change; without those two (checked)
         // the views hash is still EE4D84307F1AAE29.
-        Assert.Equal("views D89B08F8AD704602 replay 3DB931AD881A2307 data 2C492810FA8A5101", actual);
+        // 2026-12-08 (hero reroll tokens): the replay starts with the hero choice's four H lines (the fixture's lobby has
+        // hero rerolls); without them, and the header's event count back by four (checked), the replay hash is still
+        // 3DB931AD881A2307.
+        Assert.Equal("views D89B08F8AD704602 replay 99B3E3BD55F3463D data 2C492810FA8A5101", actual);
     }
 
     /// <summary>The pool's totals with missing numbers, malformed rows and brackets (review m10).</summary>

@@ -16,6 +16,11 @@ public sealed partial class BattlegroundsReplayRecorder
 
         NoteHero(entity);
         Sync(game, entity);
+        if (_choice is { Type: "MULLIGAN" } heroes && heroes.Options.Any(o => o.Id == entity.Id))
+        {
+            // A hero option rerolled (CHANGE_ENTITY): its slot and every token's number change at once.
+            WriteHeroSlots(game, heroes);
+        }
     }
 
     private void OnGameTag(GameState game, string tag, string value)

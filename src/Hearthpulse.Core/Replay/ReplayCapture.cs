@@ -24,7 +24,7 @@ public static class ReplayCapture
         string? text = null;
         if (game.IsBattlegrounds)
         {
-            var header = new ReplayHeader { Summary = Summary(record, recorder.IsBattlegrounds ? recorder.Battlegrounds : null, battlegrounds) };
+            var header = new ReplayHeader { Summary = Summary(record, recorder.IsBattlegrounds ? recorder.Battlegrounds : null, battlegrounds, game) };
             text = recorder.IsBattlegrounds && recorder.HasGame
                 ? recorder.Battlegrounds.Text(header, battlegrounds.ReplayData(game))
                 : ReplayFile.WriteBattlegrounds(header, battlegrounds.ReplayData(game));
@@ -43,31 +43,37 @@ public static class ReplayCapture
     /// The game for the file's header, from its history row and, for Battlegrounds, the end of the recording: no names,
     /// no BattleTags, no deck name.
     /// </summary>
-    internal static ReplaySummary Summary(GameRecord record, BattlegroundsReplayRecorder? steps, BattlegroundsTracker? battlegrounds) => new()
+    internal static ReplaySummary Summary(GameRecord record, BattlegroundsReplayRecorder? steps, BattlegroundsTracker? battlegrounds, GameState? game = null)
     {
-        Mode = record.Mode,
-        GameType = record.GameType,
-        Format = record.Format,
-        StartedAt = record.StartedAt.Kind == DateTimeKind.Utc ? record.StartedAt : record.StartedAt.ToUniversalTime(),
-        Seconds = Math.Max(0, (int)record.Duration.TotalSeconds),
-        HeroCardId = record.HeroCardId,
-        PlayerClass = record.PlayerClass,
-        OpponentHeroCardId = record.OpponentHeroCardId is { Length: > 0 } opponent ? opponent : null,
-        OpponentClass = record.OpponentClass is { Length: > 0 } opponentClass ? opponentClass : null,
-        Result = record.Result,
-        Turns = record.Turns,
-        WentFirst = record.WentFirst,
-        DeckCode = record.DeckCode,
-        OpponentArchetype = record.OpponentArchetype,
-        Placement = record.Placement,
-        RatingBefore = record.RatingBefore,
-        RatingAfter = record.RatingAfter,
-        TavernTier = record.TavernTier,
-        AnomalyCardId = record.AnomalyCardId,
-        Tribes = record.Races is { Length: > 0 } races ? races.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [],
-        HeroPowers = steps?.HeroPowers ?? [],
-        Trinkets = steps?.Trinkets ?? [],
-        FinalBoard = battlegrounds?.LastOwnBoard.Select(m => new ReplayBgMinion(m.CardId, m.Attack, m.Health, m.Golden, m.Keywords)).ToList() ?? [],
-        FinalHand = steps?.Hand ?? [],
-    };
+        var deity = game?.GameEntity?.GetInt(GameTag.BaconDeity) ?? 0;
+        return new ReplaySummary
+        {
+            Mode = record.Mode,
+            GameType = record.GameType,
+            Format = record.Format,
+            StartedAt = record.StartedAt.Kind == DateTimeKind.Utc ? record.StartedAt : record.StartedAt.ToUniversalTime(),
+            Seconds = Math.Max(0, (int)record.Duration.TotalSeconds),
+            HeroCardId = record.HeroCardId,
+            PlayerClass = record.PlayerClass,
+            OpponentHeroCardId = record.OpponentHeroCardId is { Length: > 0 } opponent ? opponent : null,
+            OpponentClass = record.OpponentClass is { Length: > 0 } opponentClass ? opponentClass : null,
+            Result = record.Result,
+            Turns = record.Turns,
+            WentFirst = record.WentFirst,
+            DeckCode = record.DeckCode,
+            OpponentArchetype = record.OpponentArchetype,
+            Placement = record.Placement,
+            RatingBefore = record.RatingBefore,
+            RatingAfter = record.RatingAfter,
+            TavernTier = record.TavernTier,
+            AnomalyCardId = record.AnomalyCardId,
+            DeityDbfId = deity > 0 ? deity : null,
+            DeityCardId = deity > 0 ? battlegrounds?.Cards.Get(deity)?.Id : null,
+            Tribes = record.Races is { Length: > 0 } races ? races.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [],
+            HeroPowers = steps?.HeroPowers ?? [],
+            Trinkets = steps?.Trinkets ?? [],
+            FinalBoard = battlegrounds?.LastOwnBoard.Select(m => new ReplayBgMinion(m.CardId, m.Attack, m.Health, m.Golden, m.Keywords)).ToList() ?? [],
+            FinalHand = steps?.Hand ?? [],
+        };
+    }
 }
