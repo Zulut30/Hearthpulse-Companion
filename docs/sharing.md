@@ -1,9 +1,11 @@
-# Sharing: pictures, YouTube timestamps, year in review
+# Sharing: pictures, year in review
 
 Things players, streamers and video makers take out of the app and post elsewhere (`TASK-2026-11-07-growth-app`,
-proposals A1, C1, C2, A3 of `TASK-2026-11-07-growth-features`). The OBS window "Session" (B1) is in
+proposals A1, C1, A3 of `TASK-2026-11-07-growth-features`). The OBS window "Session" (B1) is in
 [streaming.md](streaming.md). Everything here is free, with no watermark gating; card art comes from the card art cache
 like everywhere else in the app.
+
+The YouTube timestamps window that History had (proposal C2) was removed on 2026-12-08 at the owner's word.
 
 ## What only the player saw
 
@@ -32,18 +34,6 @@ layout switch (deck only), "Show BattleTag", "Copy image", "Save", "Close" and a
 
 The deck picture is built from the deck code (`Core/Share/DeckImage.cs`), so the deck page (the main version) and the
 match page (the game's deck) draw the same thing. Dust: 40 / 100 / 400 / 1600 by rarity, Core cards free.
-
-## YouTube timestamps
-
-History's header, "YouTube timestamps" (`Main/Share/TimestampsWindow`, `Core/Share/YouTubeTimestamps.cs`).
-
-- Games: the last session, today or yesterday, with History's mode filter.
-- Recording start: by default the first game's start minus the lead-in (30 s, `AppSettings.TimestampLeadInSeconds`,
-  0–3600), or a time the player types (`14:05:30`, `14:05`), taken on the day of the range's first game (the nearest
-  such moment, so a stream past midnight works). Games before the start are left out.
-- Lines: `00:00 Intro` when the first game starts later, then `mm:ss Game N — Paladin vs Shaman (win)`;
-  Battlegrounds `Game N — <hero> (place 3)`. Over an hour, every line is `h:mm:ss`. YouTube makes chapters when the
-  first line is 00:00, there are at least three and they are 10 s apart; the window says so.
 
 ## Year in review ("Hearthpulse 2026 in review")
 

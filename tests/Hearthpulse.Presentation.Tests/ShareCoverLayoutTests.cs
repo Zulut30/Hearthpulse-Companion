@@ -145,11 +145,10 @@ public sealed class ShareCoverLayoutTests
 
     /// <summary>
     /// The buttons without GroupName still exclude each other and drive their models, clicked back and forth with two share
-    /// windows open and a third closed, and the period buttons of the timestamps window likewise. GroupName went as the
-    /// likely cause of a stack overflow in the render scenes; this test is the behaviour check, not a proof of that cause.
+    /// windows open and a third closed. GroupName went as the likely cause of a stack overflow in the render scenes; this test is the behaviour check, not a proof of that cause.
     /// </summary>
     [Fact]
-    public void Wpf_layout_and_period_buttons_switch_back_and_forth() => WpfThread.RunThemed(() =>
+    public void Wpf_layout_buttons_switch_back_and_forth() => WpfThread.RunThemed(() =>
     {
         var settings = new AppSettings();
         var closed = Open(new ShareViewModel(ShareKind.Deck, Deck(15), "Deck", "file", settings, null));
@@ -159,9 +158,6 @@ public sealed class ShareCoverLayoutTests
         var second = new ShareViewModel(ShareKind.Deck, Deck(15), "Deck", "file", settings, null);
         var a = Open(first);
         var b = Open(second);
-        var stamps = new TimestampsViewModel([], settings, id => id, DateTime.Now);
-        var c = new TimestampsWindow(stamps) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false };
-        c.Show();
         try
         {
             for (var i = 0; i < 4; i++)
@@ -176,23 +172,14 @@ public sealed class ShareCoverLayoutTests
                     Assert.True(model.List);
                     Assert.False(Named<RadioButton>(window, "LayoutCover").IsChecked);
                 }
-
-                foreach (var name in new[] { "RangeToday", "RangeYesterday", "RangeSession" })
-                {
-                    Click(Named<RadioButton>(c, name));
-                    var buttons = new[] { "RangeSession", "RangeToday", "RangeYesterday" }.Select(n => Named<RadioButton>(c, n)).ToList();
-                    Assert.Equal([name], buttons.Where(r => r.IsChecked == true).Select(r => r.Name));
-                }
             }
 
-            Assert.True(stamps.RangeSession);
             Assert.True(first.List && second.List);
         }
         finally
         {
             a.Close();
             b.Close();
-            c.Close();
         }
     });
 

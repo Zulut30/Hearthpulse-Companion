@@ -8,7 +8,7 @@ using Hearthpulse.Core.Stats;
 
 namespace Hearthpulse.Tests;
 
-/// <summary>The sharing features' models (TASK-2026-11-07-growth-app): session recap, OBS session, timestamps, year, deck.</summary>
+/// <summary>The sharing features' models (TASK-2026-11-07-growth-app): session recap, OBS session, year, deck.</summary>
 [Collection(nameof(GlobalLanguage))]
 public sealed class ShareTests
 {
@@ -170,41 +170,6 @@ public sealed class ShareTests
         Assert.Equal(2, ranked.Steps);
 
         Assert.Equal(StreamSessionKind.None, StreamSession.Build(games, Start.AddHours(5)).Kind);
-    }
-
-    [Fact]
-    public void Timestamps_start_with_an_intro_at_zero_and_number_the_games_from_the_recording_start()
-    {
-        GameRecord[] games =
-        [
-            Game(0, "Win"),
-            Game(12, "Loss") with { OpponentClass = "MAGE" },
-            Bg(30, 3, 6000, 6050, "HERO"),
-            Game(-10, "Win"),
-        ];
-
-        var text = YouTubeTimestamps.Build(games, YouTubeTimestamps.DefaultStart([games[0]], 30), h => h == "HERO" ? "Rafaam" : h);
-
-        Assert.Equal(
-            "00:00 Intro\n00:30 Game 1 — Paladin vs Shaman (win)\n12:30 Game 2 — Paladin vs Mage (loss)\n30:30 Game 3 — Rafaam (place 3)",
-            text.ReplaceLineEndings("\n"));
-    }
-
-    [Fact]
-    public void Timestamps_of_a_video_over_an_hour_have_hours_on_every_line()
-    {
-        Assert.Equal("0:00:05", YouTubeTimestamps.Offset(TimeSpan.FromSeconds(5), TimeSpan.FromHours(2)));
-        Assert.Equal("1:02:03", YouTubeTimestamps.Offset(new TimeSpan(1, 2, 3), TimeSpan.FromHours(2)));
-        Assert.Equal("12:30", YouTubeTimestamps.Offset(new TimeSpan(0, 12, 30), TimeSpan.FromMinutes(40)));
-        Assert.Equal(string.Empty, YouTubeTimestamps.Build([Game(0, "Win")], Start.AddHours(1)));
-    }
-
-    [Fact]
-    public void A_game_starting_at_the_recording_start_needs_no_intro_line()
-    {
-        var text = YouTubeTimestamps.Build([Game(0, "Tie")], Start);
-
-        Assert.Equal("00:00 Game 1 — Paladin vs Shaman (tie)", text);
     }
 
     [Fact]

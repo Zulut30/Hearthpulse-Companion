@@ -24,9 +24,6 @@
         <Grid RowDefinitions="Auto,Auto">
             <c:PageBanner Name="Banner" Title="{i:Loc Main.Nav.History}" Subtitle="{i:Loc Banner.History.Subtitle}" Margin="0,0,0,24" />
             <WrapPanel Grid.Row="1" Margin="0,0,0,8">
-            <Button Name="TimestampsButton" Classes="ghost" Content="{i:Loc Growth.Timestamps.Button}" Padding="12,6" Margin="0,0,16,0"
-                    FontSize="{StaticResource FontSizeLabel}" VerticalAlignment="Center" Click="OnTimestamps" ToolTip.Tip="{i:Loc Growth.Timestamps.ButtonTip}"
-                    AutomationProperties.Name="{i:Loc Growth.Timestamps.Button}" />
             <Border Classes="segmentBar" ToolTip.Tip="{i:Loc Main.History.FilterTip}">
                 <WrapPanel>
                     <RadioButton Name="HistoryAll" Classes="segment" Content="{i:Loc Main.History.All}" GroupName="Hist" IsChecked="True" Command="{Binding SetHistoryFilter}" CommandParameter="All" />

@@ -30,17 +30,6 @@ internal static partial class OffscreenRenderer
             await RenderSharePictureAsync(year, folder, "share-year.png");
         }
 
-        // YouTube timestamps of the latest session.
-        var stamps = new TimestampsWindow(host.Main.Timestamps());
-        stamps.Show();
-        try
-        {
-            await Save(stamps, Path.Combine(folder, "share-timestamps.png"));
-        }
-        finally
-        {
-            stamps.Close();
-        }
 
         // The OBS window "Session" over the latest session of the history.
         var games = host.History.Recent(400);

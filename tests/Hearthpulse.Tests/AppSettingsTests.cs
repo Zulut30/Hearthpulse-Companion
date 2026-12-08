@@ -45,7 +45,6 @@ public sealed class AppSettingsTests : IDisposable
             LeaderboardTop = 0.3,
             LeaderboardSlotHeight = 0.08,
             LeaderboardWidth = 0.2,
-            TimestampLeadInSeconds = 4,
             Theme = "Shadow",
             ThemeAccentHue = 100,
             ThemeBaseHue = 90,
@@ -121,10 +120,18 @@ public sealed class AppSettingsTests : IDisposable
         var json = $$$"""
             {"PickHints":{{{hints}}},"PanelLooks":{"deck":{"Compact":true}},"PanelLooks":{},
              "SettingsTab":"Tracker","SettingsTab":"Data","LeaderboardGeometryVersion":2,"OverlayDefaultsVersion":3,
-             "OverlayDensityVersion":1,"MetaDefaultsVersion":1,"ClientLocale":{"ignored":true},"unknown":[1,{"nested":true}]}
+             "OverlayDensityVersion":1,"MetaDefaultsVersion":1,"ClientLocale":{"ignored":true},"TimestampLeadInSeconds":30,"unknown":[1,{"nested":true}]}
             """;
         var reference = JsonSerializer.Deserialize<AppSettings>(json, ReflectionJson);
         Assert.Equal(JsonSerializer.Serialize(reference, ReflectionJson), AppSettings.FromJson(json).ToJson());
+    }
+
+    /// <summary>A settings file from before the YouTube timestamps went (2026-12-08) still loads with its other values.</summary>
+    [Fact]
+    public void File_with_a_removed_setting_loads()
+    {
+        File.WriteAllText(FilePath, """{"TimestampLeadInSeconds":45,"Theme":"Grove"}""");
+        Assert.Equal("Grove", AppSettings.Load(FilePath).Theme);
     }
 
     [Fact]

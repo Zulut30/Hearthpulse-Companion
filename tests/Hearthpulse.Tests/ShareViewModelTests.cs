@@ -118,61 +118,6 @@ public sealed class ShareViewModelTests
     }
 
     [Fact]
-    public void Timestamps_start_at_the_lead_in_before_the_first_game_and_follow_a_typed_time()
-    {
-        var settings = new AppSettings { TimestampLeadInSeconds = 60 };
-        GameRecord[] games = [Game(0, "Win"), Game(15, "Loss"), Game(-60 * 24, "Win")];
-        var stamps = new TimestampsViewModel(games, settings, id => id, Start.AddHours(1));
-
-        Assert.Equal("17:59:00", stamps.StartText);
-        Assert.StartsWith("00:00 Intro\n01:00 Game 1", stamps.Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Equal(2, stamps.RangeGames().Count);
-
-        stamps.StartText = "18:00";
-        Assert.StartsWith("00:00 Game 1", stamps.Text, StringComparison.Ordinal);
-
-        stamps.StartText = "25:00";
-        Assert.Equal(Loc.T("Growth.Timestamps.BadTime"), stamps.Error);
-        Assert.False(stamps.HasText);
-
-        stamps.LeadInText = "10";
-        Assert.Equal(10, settings.TimestampLeadInSeconds);
-        Assert.Equal("17:59:50", stamps.StartText);
-        Assert.Equal(string.Empty, stamps.Error);
-
-        stamps.RangeYesterday = true;
-        Assert.Single(stamps.RangeGames());
-        stamps.RangeToday = true;
-        Assert.Equal(2, stamps.RangeGames().Count);
-
-        stamps.Copied(true);
-        Assert.Equal(Loc.T("Growth.Timestamps.Copied"), stamps.Status);
-    }
-
-    [Theory]
-    [InlineData("14:05:30", true)]
-    [InlineData("9:5", true)]
-    [InlineData("24:00", false)]
-    [InlineData("14-05", false)]
-    [InlineData("", false)]
-    [InlineData("1:2:3:4", false)]
-    public void A_typed_time_reads_as_hours_minutes_and_seconds(string text, bool ok)
-    {
-        Assert.Equal(ok, TimestampsViewModel.TryTime(text, out _));
-    }
-
-    [Fact]
-    public void A_typed_start_is_anchored_to_the_day_of_the_first_game()
-    {
-        var late = new[] { Game(5 * 60 + 50, "Win") };
-        var stamps = new TimestampsViewModel(late, new AppSettings(), id => id, Start.AddHours(8));
-
-        // The game starts at 23:50 and it is 2:00 now: "23:40" is that evening, not today.
-        stamps.StartText = "23:40:00";
-        Assert.StartsWith("00:00 Intro\n10:00 Game 1", stamps.Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void The_session_window_line_reads_rank_rating_and_nothing_yet()
     {
         var ranked = StreamSessionLine.Of(new StreamSessionView(StreamSessionKind.Ranked, Start, LadderSession.Wild, new WinLoss(3, 2, 1), new LadderRank(40, null), new LadderRank(42, null), null, null, [], 3));

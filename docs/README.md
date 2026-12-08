@@ -20,7 +20,7 @@ data comes from. Code comments and skills link to them by path, so keep the name
 | [opponent-deck.md](opponent-deck.md) | Likely deck panel: the opponent's likely meta list with its played cards marked |
 | [secrets-helper.md](secrets-helper.md) | Opponent Secrets panel |
 | [streaming.md](streaming.md) | OBS capture windows (deck, lobby, combat odds, session) and streamer mode: what each hides and shows |
-| [sharing.md](sharing.md) | Share pictures (session recap, deck list and 16:9 cover, year in review), YouTube timestamps, the year page |
+| [sharing.md](sharing.md) | Share pictures (session recap, deck list and 16:9 cover, year in review), the year page |
 | [achievements-page.md](achievements-page.md) | Achievements page: Hearthstone's achievements read from the game - points, tracked chains with their gain, nearly done, recent, the journal |
 | [wrapped-page.md](wrapped-page.md) | Recap page ("Wrapped"): the player's month or year from their own games and achievements |
 | [mulligan-v2.md](mulligan-v2.md) | Mulligan guide: research, what the app computes, proposed endpoints |

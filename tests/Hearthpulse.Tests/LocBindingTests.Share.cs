@@ -19,8 +19,7 @@ public sealed partial class LocBindingTests
 {
     /// <summary>
     /// The share pictures and windows (TASK-2026-11-07-growth-app) load and bind in Avalonia: every kind of picture, the
-    /// layout switch, the timestamps window, the Session panel, and the buttons that open them on Home, History and
-    /// Settings → Stream.
+    /// layout switch, the Session panel, and the buttons that open them on Home and Settings → Stream.
     /// </summary>
     [Fact]
     public void Share_windows_pictures_and_their_buttons_bind() => Headless.Run(ShareWindows);
@@ -72,13 +71,6 @@ public sealed partial class LocBindingTests
             Assert.Contains(yearWindow.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == "Highest rating");
             Assert.Contains(yearWindow.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.UniformGrid>(), g => g.Columns == 2 && g.Rows == 1);
 
-            var stamps = new TimestampsWindow(model.Timestamps());
-            windows.Add(stamps);
-            Show(stamps);
-            Dispatcher.UIThread.RunJobs();
-            Assert.False(Named<Button>(stamps, "CopyButton").IsEnabled);
-            Assert.Equal(Loc.T("Growth.Timestamps.Copy"), Named<Button>(stamps, "CopyButton").Content);
-
             var overlay = new OverlayViewModel();
             overlay.Update(Core.Tracking.LiveSnapshot.Empty with { StreamSession = StreamSessionView.None(DateTime.Now) }, Core.Cards.CardDb.Empty, settings, null);
             var stream = new StreamView { Spec = StreamWindowSpec.Session, DataContext = overlay };
@@ -94,9 +86,6 @@ public sealed partial class LocBindingTests
             Dispatcher.UIThread.RunJobs();
             var view = (MainView)main.Content!;
             Assert.Equal(Loc.T("Growth.Recap.Button"), Named<Button>(view, "SessionRecapButton").Content);
-            view.ShowPage("History");
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal(Loc.T("Growth.Timestamps.Button"), Named<Button>(view, "TimestampsButton").Content);
             view.ShowSettingsTab("Stream");
             Dispatcher.UIThread.RunJobs();
             var sessionSwitch = Named<CheckBox>(view, "StreamSessionSetting");
