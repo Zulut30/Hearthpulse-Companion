@@ -69,9 +69,12 @@ public sealed class HistoryListLayoutTests
             var bottom = card.TranslatePoint(new Point(0, card.ActualHeight), page).Y;
             Assert.InRange(page.ActualHeight - bottom, 23.5, 24.5);
 
-            // A short window: the banner is only as tall as its text (owner, 2026-12-08), else the full 200.
-            Assert.Equal(lowBanner, page.Banner.IsLow);
-            Assert.True(lowBanner ? page.Banner.ActualHeight < 160 : page.Banner.ActualHeight >= 200, $"banner {page.Banner.ActualHeight}");
+            // A short window: the banner is only as tall as its text (owner, 2026-12-08), else the full 200. The screen may
+            // cap the window below the size asked for (768 high on the CI runner), so the page's own height decides.
+            var low = page.ActualHeight < Hearthpulse.App.Main.Pages.HistoryPage.LowBannerBelow;
+            Assert.True(low || !lowBanner, $"page {page.ActualHeight}");
+            Assert.Equal(low, page.Banner.IsLow);
+            Assert.True(low ? page.Banner.ActualHeight < 160 : page.Banner.ActualHeight >= 200, $"banner {page.Banner.ActualHeight}");
 
             // The list's own viewport is bounded by the page: it scrolls, the page does not.
             var scroller = Descendants(list).OfType<ScrollViewer>().First();
