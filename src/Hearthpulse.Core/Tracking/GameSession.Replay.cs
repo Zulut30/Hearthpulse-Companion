@@ -12,6 +12,7 @@ public sealed partial class GameSession
 
     private GameRecord SaveReplay(GameRecord record, GameState game)
     {
+        record = WithStoredClientValues(record);
         try
         {
             // Live recordings replace an earlier file of the same game key: the part kept when the client left a game that
@@ -24,5 +25,36 @@ public sealed partial class GameSession
             Diag.Error("Saving the match replay failed", ex);
             return record;
         }
+    }
+
+    /// <summary>
+    /// A Battlegrounds game replayed from the log (the app restarted or resynced) is built without what only the client
+    /// gave while it was played: the lobby's minion types and the rating. Its saved row keeps them, and so must the replay
+    /// file written again over the live one.
+    /// </summary>
+    private GameRecord WithStoredClientValues(GameRecord record)
+    {
+        if (!record.IsBattlegrounds || (record.Races is { Length: > 0 } && record.RatingBefore is not null && record.RatingAfter is not null))
+        {
+            return record;
+        }
+
+        GameRecord? stored;
+        try
+        {
+            stored = _history.Game(record.Key);
+        }
+        catch (Exception ex)
+        {
+            Diag.Error("Reading the saved game failed", ex);
+            return record;
+        }
+
+        return stored is null ? record : record with
+        {
+            Races = record.Races is { Length: > 0 } ? record.Races : stored.Races,
+            RatingBefore = record.RatingBefore ?? stored.RatingBefore,
+            RatingAfter = record.RatingAfter ?? stored.RatingAfter,
+        };
     }
 }

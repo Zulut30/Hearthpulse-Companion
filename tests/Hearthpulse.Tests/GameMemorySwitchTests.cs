@@ -5,6 +5,7 @@ using Hearthpulse.Core.Collection;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Memory;
 using Hearthpulse.Core.Progression;
+using Hearthpulse.Core.Replay;
 using Hearthpulse.Core.Stats;
 using Hearthpulse.Core.Tracking;
 
@@ -199,6 +200,59 @@ public sealed class GameMemorySwitchTests
         now = now.AddSeconds(1);
         session.OnTick();
         Assert.Equal(-40, Assert.Single(history.Recent()).RatingDelta);
+    }
+
+    /// <summary>
+    /// Owner, 2026-12-08: 6 of 17 Battlegrounds replays had no lobby minion types. The app had started again after those
+    /// games and replayed the last one from the log, writing its replay over the live one; nothing is read from the client
+    /// for a game that is over, so the types and the rating were lost from the file, while its saved row kept them.
+    /// </summary>
+    [Fact]
+    public void A_battlegrounds_game_replayed_after_a_restart_keeps_its_lobby_minion_types_and_rating_in_the_replay()
+    {
+        var dir = TestDataFolder.Scratch("hp-replayed-types");
+        Directory.CreateDirectory(dir);
+        try
+        {
+            using var memory = new HearthstoneMemory();
+            var now = Noon;
+            var history = HistoryStore.InMemory();
+            var replays = new ReplayStore(dir);
+            var game = BgGame("12:30:00");
+            var lost = game.FindIndex(l => l.Contains("tag=PLAYSTATE value=LOST", StringComparison.Ordinal));
+
+            var live = ManualSession(memory, () => now, history);
+            live.Replays = replays;
+            live.OnSessionStarted("Hearthstone_2026_11_26_12_00_00", Noon, attachedMidSession: false);
+            live.OnLines("Power.log", game.Take(lost).ToList(), catchingUp: false);
+            now = now.AddSeconds(1);
+            live.OnTick();
+            live.MemoryReader.Deliver(new MemoryReading(live.BuildMemoryRequest(), new BattlegroundsRating(6000, 0), null, [20, 126, 11, 14, 43], null, null));
+            now = now.AddSeconds(1);
+            live.OnTick();
+            live.OnLines("Power.log", game.Skip(lost).ToList(), catchingUp: false);
+            now = now.AddSeconds(3);
+            live.OnTick();
+            var saved = Assert.Single(history.Recent());
+            string[] types = ["ABERRATION", "BEAST", "MURLOC", "QUILBOAR", "UNDEAD"];
+            Assert.Equal(string.Join(',', types), saved.Races);
+            Assert.Equal(types, replays.ReadHeader(saved.Replay)!.Summary!.Tribes);
+
+            var restarted = ManualSession(memory, () => now, history);
+            restarted.Replays = replays;
+            restarted.OnSessionStarted("Hearthstone_2026_11_26_12_00_00", Noon, attachedMidSession: true);
+            restarted.OnLines("Power.log", game, catchingUp: true);
+            now = now.AddSeconds(3);
+            restarted.OnTick();
+
+            var summary = replays.ReadHeader(Assert.Single(history.Recent()).Replay)!.Summary!;
+            Assert.Equal(types, summary.Tribes);
+            Assert.Equal(6000, summary.RatingBefore);
+        }
+        finally
+        {
+            TestDataFolder.TryDelete(dir);
+        }
     }
 
     [Fact]

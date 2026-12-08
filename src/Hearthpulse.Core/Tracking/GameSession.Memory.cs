@@ -192,6 +192,7 @@ public sealed partial class GameSession
                     .Select(id => Races.ById.GetValueOrDefault(id, $"RACE_{id}"))
                     .Order(StringComparer.Ordinal)
                     .ToList();
+                Diag.Info($"Lobby minion types read: {string.Join(',', _battlegrounds.MemoryRaces)}");
                 _dirty = true;
             }
         }
