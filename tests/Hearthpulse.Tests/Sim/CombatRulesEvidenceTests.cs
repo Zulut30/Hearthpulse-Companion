@@ -14,7 +14,7 @@ public sealed class CombatRulesEvidenceTests
 {
     private static readonly EffectRegistry Rules = Effects(
         typeof(TraceA), typeof(TraceB), typeof(SummonFive), typeof(SummonPlain), typeof(DestroyEnemies), typeof(AvengeBuffOthers), typeof(AvengeThree),
-        typeof(EngineTests.ExtraTrigger), typeof(BuffFriendlyAttacker), typeof(TraceRally), typeof(EndlessDeathrattle), typeof(HugeAura));
+        typeof(EngineTests.ExtraTrigger), typeof(BuffFriendlyAttacker), typeof(TraceRally), typeof(EndlessDeathrattle), typeof(ForkingDeathrattle), typeof(HugeAura));
 
     private static List<string> Deaths(FightResult result) =>
         result.Log.Where(l => l.EndsWith(" dies", StringComparison.Ordinal)).ToList();
@@ -281,6 +281,25 @@ public sealed class CombatRulesEvidenceTests
     }
 
     [Fact]
+    public void A_chain_that_doubles_at_every_level_stops_as_a_tie_and_is_logged()
+    {
+        // R_FORK's Deathrattle sets itself off twice: under the depth limit that is 2^24 Deathrattles. The fight stops at the
+        // trigger budget (20 000 deathrattles and summons) as a tie, not simulated, and the log says so once.
+        var result = Fight(Side(Minion(1, 1, cardId: "R_FORK")), Side(Minion(5, 5, cardId: "E")), oursFirst: true, Rules);
+
+        Assert.True(result.Truncated);
+        Assert.Equal(0, result.Outcome);
+        Assert.InRange(result.Lines("deathrattle of").Count, 1, 20_000);
+        Assert.Equal("stopped: more than 20000 deathrattles and summons", result.Log[^2]);
+        Assert.Contains("Combat simulator: a fight passed 20000 deathrattles and summons", TestDataFolder.ReadLog(), StringComparison.Ordinal);
+
+        var odds = CombatSimulator.Run(Side(Minion(1, 1, cardId: "R_FORK")), Side(Minion(5, 5, cardId: "E")), true,
+                                       new SimOptions { Runs = 20, Effects = Rules });
+        Assert.Equal(20, odds.Truncated);
+        Assert.Equal(1.0, odds.Tie);
+    }
+
+    [Fact]
     public void Fights_without_a_loop_never_reach_the_engine_limits()
     {
         var odds = CombatSimulator.Run(
@@ -443,6 +462,12 @@ public sealed class CombatRulesEvidenceTests
     private sealed class EndlessDeathrattle : CombatEffect
     {
         public override void Deathrattle(Fight fight, Unit self) => fight.TriggerDeathrattles(self, 1, withMultiplier: false);
+    }
+
+    [CardEffect("R_FORK")]
+    private sealed class ForkingDeathrattle : CombatEffect
+    {
+        public override void Deathrattle(Fight fight, Unit self) => fight.TriggerDeathrattles(self, 2, withMultiplier: false);
     }
 
     [CardEffect("R_HUGE")]

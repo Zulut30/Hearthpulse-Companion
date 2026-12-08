@@ -38,6 +38,12 @@ public sealed partial class Fight
     private const int MaxAttacks = 400;
     private const int MaxDepth = 24;
     private const int MaxDeathRounds = 64;
+    // Deathrattles run and summons tried in one fight. The depth and death-round limits bound how deep a chain goes, not
+    // how wide: a chain that doubles at each level stays under both and still runs millions of times.
+    private const int MaxTriggers = 20_000;
+
+    // Set by the first fight in the process that ran out of triggers, so the log gets one line, not one per fight.
+    private static int s_overloadLogged;
 
     // Order of play (Unit.Entry): starting minions 0..MaxMinions-1 per side, Start of Combat summons from the capture
     // after them by entity id, minions summoned by the simulation after those in summon order.
@@ -62,6 +68,7 @@ public sealed partial class Fight
     private bool _inDeathPhase;
     private int _depth;
     private int _attacks;
+    private int _triggers;
     private int _nextEntry;
     private int _attacksInProgress;
 
@@ -115,6 +122,8 @@ public sealed partial class Fight
         _inDeathPhase = false;
         _depth = 0;
         _attacks = 0;
+        _triggers = 0;
+        Overloaded = false;
         _nextEntry = SimSummonEntry;
         _attacksInProgress = 0;
         ExcessSummon = null;
@@ -155,8 +164,14 @@ public sealed partial class Fight
     /// </summary>
     internal Side? EnteredFirst { get; set; }
 
-    /// <summary>An engine limit (nesting depth, death phases) dropped an effect: the result is "not simulated".</summary>
+    /// <summary>An engine limit (nesting depth, death phases, trigger budget) dropped an effect: the result is "not simulated".</summary>
     internal bool Truncated { get; private set; }
+
+    /// <summary>
+    /// The fight ran more deathrattles and summons than the engine follows: it stopped there as a tie and is
+    /// <see cref="Truncated"/>.
+    /// </summary>
+    internal bool Overloaded { get; private set; }
 
     /// <summary>
     /// Effects of the captured minions and player-level cards, looked up once for many fights. A player-level card with an
@@ -281,7 +296,7 @@ public sealed partial class Fight
         StartFight();
 
         // BoardsStanding: both sides have minions; in Duos it first brings in the teammate of a side left without any.
-        while (BoardsStanding() && _attacks < MaxAttacks)
+        while (BoardsStanding() && _attacks < MaxAttacks && !Overloaded)
         {
             Attacking = side;
             var attacker = side.NextAttacker();
@@ -299,7 +314,7 @@ public sealed partial class Fight
 
             side.Gap = side.IndexOf(attacker) + 1;
             side.LastAttacker = attacker;
-            for (var swing = 0; swing < attacker.AttacksPerTurn && attacker.IsAlive && side.Enemy.Count > 0 && _attacks < MaxAttacks; swing++)
+            for (var swing = 0; swing < attacker.AttacksPerTurn && attacker.IsAlive && side.Enemy.Count > 0 && _attacks < MaxAttacks && !Overloaded; swing++)
             {
                 Attack(attacker, null);
                 RunQueuedAttacks();
@@ -308,7 +323,7 @@ public sealed partial class Fight
             side = side.Enemy;
         }
 
-        var outcome = Ours.Count > 0 && Theirs.Count == 0 ? 1 : Theirs.Count > 0 && Ours.Count == 0 ? -1 : 0;
+        var outcome = Overloaded ? 0 : Ours.Count > 0 && Theirs.Count == 0 ? 1 : Theirs.Count > 0 && Ours.Count == 0 ? -1 : 0;
         Trace(outcome switch { > 0 => "result: win", < 0 => "result: loss", _ => "result: tie" });
         return outcome;
     }
@@ -464,6 +479,33 @@ public sealed partial class Fight
 
         Truncated = true;
         return true;
+    }
+
+    /// <summary>
+    /// Counts one deathrattle or summon. Past <see cref="MaxTriggers"/> the fight is <see cref="Overloaded"/>: the caller
+    /// drops it, nothing more runs, and the first such fight of the process is logged with its boards.
+    /// </summary>
+    private bool OverBudget() => ++_triggers > MaxTriggers && Overload();
+
+    private bool Overload()
+    {
+        if (Overloaded)
+        {
+            return true;
+        }
+
+        Overloaded = true;
+        Truncated = true;
+        if (Tracing) Trace($"stopped: more than {MaxTriggers} deathrattles and summons");
+        if (Interlocked.Exchange(ref s_overloadLogged, 1) == 0)
+        {
+            Diag.Info($"Combat simulator: a fight passed {MaxTriggers} deathrattles and summons and stopped as a tie (not simulated); " +
+                      $"ours {Cards(Ours)}, theirs {Cards(Theirs)}. Further fights like it are not logged.");
+        }
+
+        return true;
+
+        static string Cards(Side side) => string.Join(' ', side.Info.Minions.Select(m => m.Golden ? m.CardId + "(G)" : m.CardId));
     }
 
     /// <summary>Board and extra units of a side at this moment, in a buffer owned by the current nesting depth.</summary>

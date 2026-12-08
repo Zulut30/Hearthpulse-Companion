@@ -1,4 +1,5 @@
 using Hearthpulse.Core.Battlegrounds.Effects.Attack;
+using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 
 namespace Hearthpulse.Core.Battlegrounds.Effects.Timewarped;
 
@@ -100,7 +101,8 @@ internal sealed class TimewarpedLilQuilboar : CombatEffect
 /// count, another Timewarped Warghoul never. Normal: one of them at random; golden: the left one, then the right one.
 /// The triggered Deathrattle runs with the side's extra triggers (Titus Rivendare), summons going to its right. Taunt is a
 /// keyword the engine handles. Assumption (no log with this card): mortally wounded neighbours still count, as for
-/// Deathstrider.
+/// Deathstrider. Assumption (no log): a Fish of N'Zoth that gained the Warghoul's Deathrattle counts as a Warghoul for the
+/// exception; by card id alone two such Fish set each other off without end (three golden Fish: 2^24 Deathrattles).
 /// </remarks>
 [CardEffect("BG34_Giant_331")]
 internal sealed class TimewarpedWarghoul : CombatEffect
@@ -137,7 +139,7 @@ internal sealed class TimewarpedWarghoul : CombatEffect
     }
 
     private static Unit? Eligible(Unit? unit) =>
-        unit is { IsOnBoard: true, HasDeathrattle: true } && unit.CardId != WarghoulId ? unit : null;
+        unit is { IsOnBoard: true, HasDeathrattle: true } && unit.CardId != WarghoulId && !FishOfNZoth.Carries<TimewarpedWarghoul>(unit) ? unit : null;
 
     /// <summary>The random adjacent minion: one of the two when both qualify.</summary>
     private static Unit? OneOf(Fight fight, Unit self, Unit? left, Unit? right) =>

@@ -172,8 +172,9 @@ last attacker. The deathrattle tokens and reborn copy of that last attacker take
 minions summoned into a slot left of that point wait for the next round; minions summoned right of it attack in turn.
 
 These rules are checked against 55 real fights (`CombatRulesEvidenceTests`, with the Power.log lines). A trigger chain
-deeper than the engine follows, or endless death phases, is not dropped silently: the fight counts as
-`CombatOdds.Truncated` and as one more "not simulated" item.
+deeper than the engine follows, endless death phases, or more than 20 000 deathrattles and summons in one fight (a
+chain that widens at every level; the fight stops there as a tie, logged once per process) are not dropped silently:
+the fight counts as `CombatOdds.Truncated` and as one more "not simulated" item.
 
 ## Testing an effect
 

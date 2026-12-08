@@ -9,7 +9,8 @@ namespace Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 /// was "not simulated". The Fish gains each Deathrattle effect the dead minion had (its card's and its enchantments'),
 /// once per death, for the rest of the fight. A gained Deathrattle runs with the Fish as its owner (its slot, its stats
 /// and its goldenness where the effect reads them: assumption, no log). A Deathrattle without an effect is not gained;
-/// the dead minion already marks the fight "not simulated".
+/// the dead minion already marks the fight "not simulated". A Fish that dies hands on the Deathrattles it gained: another
+/// Fish gains the card effects themselves, not a wrapper around a wrapper.
 /// </remarks>
 [CardEffect("TB_BaconShop_HP_105t")]
 internal sealed class FishOfNZoth : CombatEffect
@@ -28,7 +29,7 @@ internal sealed class FishOfNZoth : CombatEffect
                 continue;
             }
 
-            var gained = new GainedDeathrattle(effect);
+            var gained = effect as GainedDeathrattle ?? new GainedDeathrattle(effect);
             for (var n = self.Pick(1, 2); n > 0; n--)
             {
                 self.AddEffect(gained);
@@ -36,13 +37,26 @@ internal sealed class FishOfNZoth : CombatEffect
         }
     }
 
-    /// <summary>Only the Deathrattle of another minion's effect.</summary>
-    private sealed class GainedDeathrattle : CombatEffect
+    /// <summary>True when <paramref name="unit"/> carries a Deathrattle of type <typeparamref name="T"/>, its own or gained.</summary>
+    internal static bool Carries<T>(Unit unit)
+        where T : CombatEffect
     {
-        private readonly CombatEffect _inner;
+        foreach (var effect in unit.Effects)
+        {
+            if (effect is T || effect is GainedDeathrattle { Inner: T })
+            {
+                return true;
+            }
+        }
 
-        public GainedDeathrattle(CombatEffect inner) => _inner = inner;
+        return false;
+    }
 
-        public override void Deathrattle(Fight fight, Unit self) => _inner.Deathrattle(fight, self);
+    /// <summary>Only the Deathrattle of another minion's effect.</summary>
+    private sealed class GainedDeathrattle(CombatEffect inner) : CombatEffect
+    {
+        public CombatEffect Inner { get; } = inner;
+
+        public override void Deathrattle(Fight fight, Unit self) => Inner.Deathrattle(fight, self);
     }
 }

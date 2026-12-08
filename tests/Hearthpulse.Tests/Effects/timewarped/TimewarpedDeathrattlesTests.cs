@@ -1,6 +1,7 @@
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Battlegrounds.Effects;
 using Hearthpulse.Core.Battlegrounds.Effects.Deaths;
+using Hearthpulse.Core.Battlegrounds.Effects.Ongoing;
 using Hearthpulse.Core.Battlegrounds.Effects.Timewarped;
 using static Hearthpulse.Tests.Sim.Deaths.DeathsTestKit;
 using static Hearthpulse.Tests.Sim.SimTestKit;
@@ -152,6 +153,23 @@ public sealed class TimewarpedDeathrattlesTests
 
         Assert.Single(result.Lines("deathrattle of our BG34_Giant_331"));
         Assert.Equal(["BG34_Giant_331 9/3"], Board(result.Ours));
+    }
+
+    [Fact]
+    public void Fish_that_gained_a_warghoul_deathrattle_do_not_set_each_other_off()
+    {
+        // Found by SimulatorProperties.A_fixed_seed_gives_the_same_fight hanging: the Killer trades with the Taunt Warghoul
+        // and each golden Fish gains its Deathrattle twice; K2 then kills the Fish one by one. Counted by card id alone,
+        // each dying Fish set off its neighbour Fish, whose Warghoul Deathrattles set off the next one, and back: 2^24
+        // Deathrattles in this fight. A Fish carrying the Warghoul's Deathrattle is a Warghoul to the exception, so only
+        // the gained copies run: Warghoul 1, Fish 2, then 2 + 4 and 2 + 4 + 12 (each death hands its copies on twice).
+        var fish = Minion(0, 3, cardId: "TB_BaconShop_HP_105t", golden: true);
+        var result = Fight(Side(Warghoul(), fish, fish, fish), Side(Killer(9, 1), Minion(10, 100, cardId: "K2")), oursFirst: false,
+                           Only(typeof(FishOfNZoth), typeof(TimewarpedWarghoul)));
+
+        Assert.False(result.Truncated);
+        Assert.Equal(-1, result.Outcome);
+        Assert.Equal(1 + 2 + 6 + 18, result.Lines("deathrattle of").Count);
     }
     [Fact]
     public void Tide_razor_summons_four_random_pirates_up_to_the_tavern_tier()

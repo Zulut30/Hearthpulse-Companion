@@ -24,7 +24,7 @@ public sealed partial class Fight
         {
             var dead = _dead;
             var round = 0;
-            for (; round < MaxDeathRounds; round++)
+            for (; round < MaxDeathRounds && !Overloaded; round++)
             {
                 dead.Clear();
                 CollectDead(Attacking, dead);
@@ -236,6 +236,11 @@ public sealed partial class Fight
 
                 for (var t = 0; t < times; t++)
                 {
+                    if (OverBudget())
+                    {
+                        return;
+                    }
+
                     if (Tracing) Trace($"deathrattle of {Name(unit)}");
                     effect.Deathrattle(this, unit);
                     unit.Side.DeathrattlesTriggered++;
@@ -344,6 +349,11 @@ public sealed partial class Fight
 
     private Unit? SummonCore(Side side, SimMinion minion, int index, bool leftOfGap, Unit? rebornFrom)
     {
+        if (OverBudget())
+        {
+            return null;
+        }
+
         if (side.IsFull || TooDeep())
         {
             if (Tracing) Trace($"no room to summon {minion.CardId} for {(side.IsOpponent ? "them" : "us")}");
