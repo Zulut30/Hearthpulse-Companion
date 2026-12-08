@@ -22,8 +22,8 @@ MaxParallelThreads says. Split by class over N processes they run side by side.
   DURATIONS, the same on every runner of a commit, so the parts are disjoint and together the whole listing; each
   runner then shards its part as above. --processes sets the processes per suite (a 4-core runner's serial suite),
   --coverage collects coverlet's cobertura report per shard, --hang-timeout names a hung test (--blame-hang).
-- The tests' temporary files (TEMP, TMP, TMPDIR of each shard) go to the scratch folder's tmp/
-  (local_check_gate.scratch(): HEARTHPULSE_SCRATCH, else .hp-cache beside the main checkout), not the system drive.
+- The tests' temporary files (TEMP, TMP, TMPDIR of each shard) go to tmp/ of the scratch folder
+  (local_check_gate.scratch()), not to the system drive.
 - Every shard writes <results>/<suite>-<n>.log and .trx; a shard still running at --timeout is killed with its
   process tree. Exit 1 when a shard fails, times out or leaves no result.
 """
@@ -234,7 +234,8 @@ def run(args) -> int:
     for project, test_filter in args.suite:
         dll = assembly(ROOT / project, args.configuration, args.artifacts)
         listings.append((project, test_filter, dll, start_listing(dll, test_filter)))
-    extra = (["--collect:XPlat Code Coverage"] if args.coverage else [])         + (["--blame-hang-timeout", args.hang_timeout, "--blame-hang-dump-type", "none"] if args.hang_timeout else [])
+    extra = (["--collect:XPlat Code Coverage"] if args.coverage else []) \
+        + (["--blame-hang-timeout", args.hang_timeout, "--blame-hang-dump-type", "none"] if args.hang_timeout else [])
     batches = []
     for project, test_filter, dll, listing in listings:
         suite, classes = dll.stem, finish_listing(listing, dll)

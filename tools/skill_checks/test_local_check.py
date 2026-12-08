@@ -341,7 +341,12 @@ more</Message></ErrorInfo></Output></UnitTestResult>
             def wait(self, timeout=None):
                 return 0
 
-        with tempfile.TemporaryDirectory(prefix="hp-shard-test-") as folder,                 patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch")),                 patch.object(shards, "assembly", return_value=Path(folder) / "Hearthpulse.Tests.dll"),                 patch.object(shards, "start_listing"), patch.object(shards, "finish_listing", return_value=classes),                 patch.object(shards, "report", return_value=False), patch.object(shards.subprocess, "Popen", Done),                 redirect_stdout(StringIO()):
+        with tempfile.TemporaryDirectory(prefix="hp-shard-test-") as folder, \
+                patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch")), \
+                patch.object(shards, "assembly", return_value=Path(folder) / "Hearthpulse.Tests.dll"), \
+                patch.object(shards, "start_listing"), patch.object(shards, "finish_listing", return_value=classes), \
+                patch.object(shards, "report", return_value=False), patch.object(shards.subprocess, "Popen", Done), \
+                redirect_stdout(StringIO()):
             code = shards.main(["run", "--suite", "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj", "Category!=Timing",
                                 "--jobs", "4", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
                                 "--results", str(Path(folder) / "results")])

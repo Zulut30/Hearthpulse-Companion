@@ -23,12 +23,13 @@ For local development use `powershell -File tools/dev/check.ps1`. It takes a che
 once on every core; two workers while Hearthstone runs; `-Jobs N` overrides) and runs the tests through
 `tools/dev/test_shards.py`: both suites at once, split by class (a long class by method) over several `dotnet test`
 processes, so the serialized collections and the one-test-at-a-time Windows suite run side by side. Per-shard logs
-and `.trx` files: `%TEMP%\hpt-<worktree>`. `-All` (also `-Full`) builds the solution and runs every suite (about
-4 min in Release on the 16-core PC). Use `-Configuration Release` for integration. Selection by filename is a
-heuristic: confirm the intended cases ran. The individual project commands below are for focused diagnosis.
+and `.trx` files: `<scratch>\hpt-<worktree>`, the tests' temp files in `<scratch>\tmp` (the scratch folder:
+[hearthpulse-dev](../hearthpulse-dev/SKILL.md)). CI runs the suites the same way, a part per runner (`--part K/N`).
+`-All` (also `-Full`) builds the solution and runs every suite (about 4 min in Release on the 16-core PC). Use
+`-Configuration Release` for integration. Selection by filename is a heuristic: confirm the intended cases ran. The individual project commands below are for focused diagnosis.
 
 The shards are dealt by `tools/dev/test-durations.json` (seconds per class); after adding long tests refresh it from
-a full run: `python -B -I tools/dev/test_shards.py durations %TEMP%\hpt-<worktree>`. A test that reads a repository
+a full run: `python -B -I tools/dev/test_shards.py durations <scratch>\hpt-<worktree>`. A test that reads a repository
 file finds the checkout from its source file (`[CallerFilePath]`, `RepoFiles`), never from `AppContext.BaseDirectory`:
 the build output may sit outside the checkout (`--artifacts-path`, `check.ps1 -Artifacts`).
 
@@ -60,14 +61,14 @@ properties) in contract tests rather than forcing the two UIs to have identical 
 - Restore with the explicit NuGet source above; do not assume another machine's configured sources. `dotnet test`
   does not take `--source`, so restore first.
 - Parallel sessions: add `--artifacts-path <dir>` to restore and test so outputs do not collide. **Keep `<dir>`
-  short** (e.g. `%TEMP%\hpa`): under a long scratchpad path the native `e_sqlite3.dll` fails to load
+  short** (e.g. `<scratch>\hpa-<name>`): under a long scratchpad path the native `e_sqlite3.dll` fails to load
   ("file name or extension is too long", 0x800700CE) and every `HistoryStore` test fails with
   `TypeInitializationException` - that is the path, not your change.
 - Test output follows the machine's language. When parsing output, handle `Не пройден` / `пройдено` as well as
   `Failed` / `Passed`; prefer a TRX report for machine-readable results.
 - Coverage (coverlet, both suites): add `--collect:"XPlat Code Coverage" --results-directory <dir>`; the report is
   `<dir>/<guid>/coverage.cobertura.xml` (per assembly `line-rate` / `branch-rate`; the WPF app is `Hearthpulse`). CI's
-  Windows jobs collect it (the core suite in two halves by test class name: A-H with `Sim.*`, and the rest; the
+  Windows jobs collect it (the core suite in two parts dealt by `test-durations.json`, `test_shards.py --part`; the
   presentation suite in a job of its own beside the solution build; artifacts `coverage-windows-*`) and the
   `coverage` job runs `tools/coverage/coverage_ratchet.py`:
   line coverage per module (`src/` folder, every report merged, shared Presentation counted once) into the job

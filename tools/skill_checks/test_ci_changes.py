@@ -6,13 +6,31 @@ Run from the repository root: python -B -I -m unittest discover -s tools/skill_c
 import os
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / ".github/ci/code-changed.sh"
-BASH = shutil.which("bash")
+
+
+def find_bash() -> str | None:
+    """bash as the CI runners have it; on Windows Git for Windows' bash.exe, never the WSL launcher of System32 and
+    WindowsApps, which PATH may name first (it waits for a distribution)."""
+    if sys.platform != "win32":
+        return shutil.which("bash")
+    git = shutil.which("git")
+    if not git:
+        return None
+    for root in Path(git).resolve().parents[:3]:
+        candidate = root / "bin" / "bash.exe"
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+BASH = find_bash()
 
 
 @unittest.skipUnless(BASH and shutil.which("git"), "needs bash and git")

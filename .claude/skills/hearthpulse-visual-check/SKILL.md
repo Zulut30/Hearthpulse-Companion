@@ -21,8 +21,9 @@ The user's real app may be running at the same time. **Always** set `HEARTHPULSE
 
 Render only what the change touches: the groups of the pages you changed (`--only`, list below), one theme, both
 UIs; the whole set only when the change is global (theme, shared style, host start-up). A non-visual change renders
-nothing. The bundled script copies the data once per checkout to `%TEMP%\hpd-<checkout>`, builds into the short
-`%TEMP%\hpa-<checkout>` and sets the env vars for the child only:
+nothing. The bundled script copies the data once per checkout to `<scratch>\hpd-<checkout>`, builds into the short
+`<scratch>\hpa-<checkout>` (the scratch folder: [hearthpulse-dev](../hearthpulse-dev/SKILL.md)) and sets the env vars
+for the child only:
 
 ```
 python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out>/after both --only brawl,history
@@ -34,7 +35,7 @@ python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir>
   `--theme` = `HEARTHPULSE_THEME`; with `--only` or `--pages` one PNG is success, without them the mandatory set below.
 - `--base <rev>` gives the "before" frames of `<rev>` (usually `main`, or `$(git merge-base HEAD main)` when main has
   moved since the branch started) without a worktree of your own: rendered once per commit, options and data copy in
-  the shared checkout `%TEMP%\hpm`, cached in `%TEMP%\hp-base-renders\<sha>\` and copied to every session that asks.
+  the shared checkout `<scratch>\hpm`, cached in `<scratch>\hp-base-renders\<sha>\` and copied to every session that asks.
 - Each UI is built (20 min limit) and rendered (`--timeout`, default 10 min); past a limit its process tree is killed
   and the UI fails. A render takes a check slot (`tools/dev/local_check_gate.py`, shared with `check.ps1`): windows
   are drawn off-screen and never take the focus, so renders of several worktrees run side by side; `Waiting for a free
@@ -43,7 +44,7 @@ python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir>
 - WPF is Windows only and prints nothing (WinExe) - inspect the exit code and current PNG list. Avalonia prints `wrote <path>` and
   "`<scene>`: no kept Battlegrounds log reaches this moment, skipped".
 - Language: the data copy's `settings.json` decides (`"Language": "ru"` or `"en"`; `"auto"` = the machine's). Render
-  each language from its own copy (`--data %TEMP%\hpd-ru`, `--data %TEMP%\hpd-en`); see `docs/localization.md`.
+  each language from its own copy (`--data <scratch>\hpd-ru`, `--data <scratch>\hpd-en`); see `docs/localization.md`.
 - Pages: `--pages Overview,History` renders only those main-window pages (`Overview`, `Battlegrounds`, `Standard`,
   `Wild`, `History`, `Settings`) and stops, in both UIs.
 - Groups: `--only <group>[,<group>]` (`HEARTHPULSE_RENDER_ONLY`) renders only those groups: `brawl` (`main-brawl`, Avalonia

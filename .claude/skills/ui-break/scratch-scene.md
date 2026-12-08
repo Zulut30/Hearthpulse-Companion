@@ -59,7 +59,8 @@ Do not re-theme or translate inside the scene. Render again instead: WPF `--them
 1. Check the game is closed: `Get-Process Hearthstone -ErrorAction SilentlyContinue` prints nothing. If it runs, stop
    and say so.
 2. Render both UIs in the background:
-   `python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir> both --data %TEMP%\hpd-<name> --artifacts %TEMP%\hpa-<name>`,
+   `python -B -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir> both --data <scratch>\hpd-<name> --artifacts <scratch>\hpa-<name>`
+   (`<scratch>`: `Get-ScratchPath` of `tools/dev/LocalCheckGate.psm1`),
    with your own data copy and artifacts folder, so parallel sessions never share them.
 3. Open the `scratch-*` PNGs with the Read tool.
 

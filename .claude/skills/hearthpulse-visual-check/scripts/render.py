@@ -211,7 +211,8 @@ def render(out: Path, which: str, data: Path, artifacts: Path, opts: dict[str, s
         # disguise that failure; timestamp comparison would still accept files on coarse-resolution filesystems.
         scratch = local_gate.scratch()
         scratch.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="hp-render-", dir=scratch) as temporary,                 open(log, "w", encoding="utf-8") as handle:
+        with tempfile.TemporaryDirectory(prefix="hp-render-", dir=scratch) as temporary, \
+                open(log, "w", encoding="utf-8") as handle:
             staging = Path(temporary)
             code = local_gate.run(["dotnet", "build", project, "--source", NUGET, "--artifacts-path", str(artifacts),
                                    "-nologo", "-v:q", "-clp:NoSummary"], BUILD_MINUTES * 60, holder,

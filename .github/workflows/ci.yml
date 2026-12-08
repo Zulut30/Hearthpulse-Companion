@@ -371,7 +371,7 @@ jobs:
   # The whole suite in one process took 3 to 9.5 minutes on the Linux runner and 2 to 10 on macOS (Nov-Dec 2026). A macOS
   # job that ends cancelled with no steps never got a runner (GitHub's macOS arm64 capacity): re-run it, the code is not at fault.
   linux:
-    name: Linux ${{ matrix.part }}/2 (tests, a real start in part 1)
+    name: Linux tests ${{ matrix.part }}/2 (part 1 also starts the app)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -429,7 +429,7 @@ jobs:
         run: cat "$RUNNER_TEMP/hearthpulse-data/hearthpulse.log" 2>/dev/null || echo "no log"
 
   macos:
-    name: macOS ${{ matrix.part }}/2 (tests, a real start in part 1)
+    name: macOS tests ${{ matrix.part }}/2 (part 1 also starts the app)
     runs-on: macos-latest
     strategy:
       fail-fast: false
