@@ -89,8 +89,7 @@ jobs:
   # reports (a line counts as covered when any of them ran it) and applies the ratchet. Under coverlet a 4-core runner
   # is busy with one part: four processes there ran a half in 5.5 min against 2.8 for the other (run 48083780699), so
   # the suites spread over runners rather than over processes. Only this job builds with the analyzers (the 0-warning
-  # gate, every project of the solution); the Windows and macOS jobs compile the same code again without them. Linux
-  # keeps them: without, two BgIconSetTests took ~40 s instead of 1-6 in two runs of two (48109542097, 48112173105).
+  # gate, every project of the solution); the other .NET jobs (macos.yml too) compile the same code again without them.
   windows:
     name: Windows (whole solution, WPF app included)
     runs-on: windows-latest
@@ -406,10 +405,10 @@ jobs:
       # The WPF app targets Windows only; the Avalonia app and the tests cover Linux.
       - name: Publish the cross-platform app (linux-x64)
         if: steps.code.outputs.run == 'true' && matrix.part == 1
-        run: dotnet publish src/Hearthpulse.Desktop/Hearthpulse.Desktop.csproj -c Release -r linux-x64 --self-contained -o publish
+        run: dotnet publish src/Hearthpulse.Desktop/Hearthpulse.Desktop.csproj -c Release -r linux-x64 --self-contained -o publish -p:RunAnalyzers=false
       - name: Build the tests
         if: steps.code.outputs.run == 'true'
-        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj -c Release
+        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj -c Release -p:RunAnalyzers=false
       - name: Tests
         if: steps.code.outputs.run == 'true'
         timeout-minutes: 15
