@@ -19,7 +19,7 @@ public sealed class HistoryAggregateTests : IDisposable
     [Fact]
     public void Sql_aggregates_match_grouping_the_games()
     {
-        var store = new HistoryStore(_db);
+        var store = TestHistory.At(_db);
         var random = new Random(23);
         string[] modes = ["Ranked", "Casual", "Arena", "Battlegrounds", "Duos", "Mercenaries", "Brawl"];
         string[] classes = ["MAGE", "WARRIOR", "ROGUE", "PRIEST", ""];

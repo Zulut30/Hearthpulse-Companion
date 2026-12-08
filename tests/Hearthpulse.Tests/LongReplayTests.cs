@@ -102,7 +102,7 @@ public sealed class LongReplayTests(ITestOutputHelper output) : IDisposable
         var page = MatchPage.Load(game, store, CardDb.Empty, null);
         var load = clock.Elapsed;
         var pageHeld = LiveBytes() - before;
-        var model = new MatchViewModel(new MainViewModel(new HistoryStore(Path.Combine(_folder, "history.db")), new AppSettings(), TestDataFolder.App));
+        var model = new MatchViewModel(new MainViewModel(TestHistory.At(Path.Combine(_folder, "history.db")), new AppSettings(), TestDataFolder.App));
         model.Show(page);
         var held = LiveBytes() - before;
         output.WriteLine($"page {pageHeld / 1024 / 1024} MB, with the match view {held / 1024 / 1024} MB");
@@ -163,7 +163,7 @@ public sealed class LongReplayTests(ITestOutputHelper output) : IDisposable
     {
         var warm = MatchTimelineTests.Game(null) with { Key = "20261105110000|warm-up|GT_RANKED", Turns = 0 };
         warm = warm with { Replay = store.Save(warm.Key, ReplayFile.Write(new ReplayHeader(), Events(200))) };
-        var model = new MatchViewModel(new MainViewModel(new HistoryStore(Path.Combine(_folder, "warm.db")), new AppSettings(), TestDataFolder.App));
+        var model = new MatchViewModel(new MainViewModel(TestHistory.At(Path.Combine(_folder, "warm.db")), new AppSettings(), TestDataFolder.App));
         model.Show(MatchPage.Load(warm, store, CardDb.Empty, null));
         model.GoFrame.Execute(model.FrameMax);
     }
@@ -240,7 +240,7 @@ public sealed class LongReplayTests(ITestOutputHelper output) : IDisposable
         var clock = Stopwatch.StartNew();
         var page = MatchPage.Load(game, store, CardDb.Empty, null);
         var load = clock.Elapsed;
-        var model = new MatchViewModel(new MainViewModel(new HistoryStore(Path.Combine(_folder, "bg-history.db")), new AppSettings(), TestDataFolder.App));
+        var model = new MatchViewModel(new MainViewModel(TestHistory.At(Path.Combine(_folder, "bg-history.db")), new AppSettings(), TestDataFolder.App));
         model.Show(page);
         var held = LiveBytes() - before;
         Assert.True(model.ShowBattlegroundsTable);

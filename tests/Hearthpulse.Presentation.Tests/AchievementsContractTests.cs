@@ -27,7 +27,7 @@ public sealed class AchievementsContractTests
 {
     private static readonly DateTime Now = DateTime.Today.AddHours(12).ToUniversalTime();
 
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     /// <summary>The page's public state as text: every block, its rows and their texts, in order.</summary>
     private static List<string> State(object model)

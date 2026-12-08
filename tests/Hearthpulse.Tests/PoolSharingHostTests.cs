@@ -28,7 +28,7 @@ public sealed class PoolSharingHostTests : IDisposable
     public PoolSharingHostTests()
     {
         Directory.CreateDirectory(_dir);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = TestHistory.At(Path.Combine(_dir, "history.db"));
         _http = new HttpClient(_pool);
     }
 

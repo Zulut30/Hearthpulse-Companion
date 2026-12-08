@@ -29,7 +29,7 @@ public sealed class CollectionPageLayoutTests
     public void Every_tab_binds_its_content_and_the_sets_stack_in_compact(double width) => LocBindingTests.Headless.Run(() =>
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
-        var model = new MainViewModel(new HistoryStore(TestDataFolder.Scratch("hp-collection-page-layout") + ".db"), new AppSettings(), TestDataFolder.App)
+        var model = new MainViewModel(TestHistory.At(TestDataFolder.Scratch("hp-collection-page-layout") + ".db"), new AppSettings(), TestDataFolder.App)
         {
             Background = BackgroundWork.Inline,
             CollectionReadable = true,

@@ -16,7 +16,7 @@ public sealed class HistoryFilterViewModelTests : IDisposable
 
     public HistoryFilterViewModelTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         var start = new DateTime(2026, 10, 23, 12, 0, 0, DateTimeKind.Utc);
         foreach (var (key, mode, placement) in new[] { ("ranked-1", "Ranked Standard", 0), ("bg-1", "Battlegrounds", 3), ("ranked-2", "Ranked Wild", 0) })
         {

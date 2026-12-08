@@ -402,7 +402,7 @@ public sealed class CollectionPageViewModelTests
         Assert.Equal("Basic · 1/2", vm.CollectionBackGroups[0].Label);
     });
 
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, $"hp-collection-page-{Guid.NewGuid():N}.db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, $"hp-collection-page-{Guid.NewGuid():N}.db"));
 
     private static MainViewModel Model(CardDb? cards = null)
     {

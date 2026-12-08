@@ -21,7 +21,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed partial class UxPolishContractTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Busy_line_ends_in_an_ellipsis_and_its_tip_carries_the_whole_message() => Sta(() =>

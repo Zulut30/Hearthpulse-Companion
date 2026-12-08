@@ -32,7 +32,7 @@ public sealed partial class LocBindingTests
         var data = Directory.CreateTempSubdirectory("hp-report-view-").FullName;
         File.WriteAllText(Path.Combine(data, "hearthpulse.log"), "INFO Started\n");
         File.WriteAllText(Path.Combine(data, "settings.json"), "{ \"Theme\": \"Frost\" }");
-        var main = new MainViewModel(new HistoryStore(Path.Combine(AppPaths.Root, $"hp-report-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
+        var main = new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, $"hp-report-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
         var about = new AboutSettings { DataContext = main };
         var aboutWindow = new Window { Width = 780, Height = 1600, Content = about };
         var model = new ReportProblemViewModel(data, null, "0.16.0") { FindGameLogs = _ => GameLogsLookup.NotFound, Background = BackgroundWork.Inline };

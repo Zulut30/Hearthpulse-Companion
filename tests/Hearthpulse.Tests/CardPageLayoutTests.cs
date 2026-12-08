@@ -39,7 +39,7 @@ public sealed class CardPageLayoutTests
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
         Loc.Instance.SetLanguage(language == "ru" ? Loc.Russian : Loc.English);
-        var history = new HistoryStore(TestDataFolder.Scratch("hp-card-layout") + ".db");
+        var history = TestHistory.At(TestDataFolder.Scratch("hp-card-layout") + ".db");
         AddGame(history);
         var model = new MainViewModel(history, new AppSettings(), TestDataFolder.App);
         var cards = Cards(language);
@@ -166,7 +166,7 @@ public sealed class CardPageLayoutTests
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
         Loc.Instance.SetLanguage(language == "ru" ? Loc.Russian : Loc.English);
-        var model = new MainViewModel(new HistoryStore(TestDataFolder.Scratch("hp-card-link") + ".db"), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(TestDataFolder.Scratch("hp-card-link") + ".db"), new AppSettings(), TestDataFolder.App);
         var cards = Cards(language);
         model.SetCards(cards);
         var view = new MainView { DataContext = model };
@@ -270,7 +270,7 @@ public sealed class CardPageLayoutTests
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
         var cards = Cards("en");
-        var history = new HistoryStore(TestDataFolder.Scratch("hp-card-focus") + ".db");
+        var history = TestHistory.At(TestDataFolder.Scratch("hp-card-focus") + ".db");
         var code = DeckString.Encode(new Dictionary<string, int>(StringComparer.Ordinal) { ["T_LONG"] = 2, ["T_FILL"] = 2 }, "DEMONHUNTER", "FT_STANDARD", cards)!;
         for (var i = 0; i < 3; i++)
         {

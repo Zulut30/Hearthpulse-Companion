@@ -20,7 +20,7 @@ public sealed class ArenaRewardsPageTests : IDisposable
 
     public ArenaRewardsPageTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         foreach (var game in ArenaRunsScene.Games())
         {
             _history.Add(game);

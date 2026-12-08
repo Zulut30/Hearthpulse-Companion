@@ -26,7 +26,7 @@ public sealed class AbandonedGameTests : IDisposable
 
     public AbandonedGameTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         _session = new GameSession(_history, _memory)
         {
             Clock = () => _now,

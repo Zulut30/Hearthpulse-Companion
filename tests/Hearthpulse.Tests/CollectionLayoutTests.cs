@@ -35,7 +35,7 @@ public sealed partial class CollectionLayoutTests
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
         Loc.Instance.SetLanguage(language == "ru" ? Loc.Russian : Loc.English);
-        var model = new MainViewModel(new HistoryStore(TestDataFolder.Scratch("hp-collection-layout") + ".db"), new AppSettings(), TestDataFolder.App) { CollectionReadable = true };
+        var model = new MainViewModel(TestHistory.At(TestDataFolder.Scratch("hp-collection-layout") + ".db"), new AppSettings(), TestDataFolder.App) { CollectionReadable = true };
         model.SetCards(CollectionFixture.Cards);
         model.SetCollection(CollectionFixture.Collection(confirmed: false));
         var pages = new ResourceInclude(new Uri("avares://Hearthpulse.UI/")) { Source = new Uri("avares://Hearthpulse.UI/Main/CollectionResources.axaml") };

@@ -49,7 +49,7 @@ public sealed partial class GameStatsTests
     [Fact]
     public void A_ranked_game_sends_the_build_of_its_log_and_only_diamond_3_gets_the_diamond_4_to_1_band()
     {
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         var diamond3 = HistoryStoreBuildTests.Finished(LogBuild, starLevel: 48, time: "20:00:00");
         var diamond5 = HistoryStoreBuildTests.Finished(LogBuild, starLevel: 46, time: "20:30:00");
         Assert.Equal(("Diamond 3", "Diamond 5"), (diamond3.Rank, diamond5.Rank));
@@ -110,7 +110,7 @@ public sealed partial class GameStatsTests
     [Fact]
     public void A_battlegrounds_game_seen_live_sends_the_main_tribe_of_its_final_board_and_a_recovered_one_does_not()
     {
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         var game = new GameRecord
         {
             Key = "20261125200000|Me#1234|GT_BATTLEGROUNDS",

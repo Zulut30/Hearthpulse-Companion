@@ -27,7 +27,7 @@ public sealed class CardPageContractTests
 
     private static HistoryStore History()
     {
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         var at = new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Local);
         Assert.True(history.Add(new GameRecord
         {

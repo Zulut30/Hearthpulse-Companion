@@ -10,7 +10,7 @@ public sealed class MulliganRankViewModelTests : IDisposable
     private readonly string _db = Path.Combine(Path.GetTempPath(), $"hp-mulligan-rank-{Guid.NewGuid():N}.db");
     private readonly HistoryStore _history;
 
-    public MulliganRankViewModelTests() => _history = new HistoryStore(_db);
+    public MulliganRankViewModelTests() => _history = TestHistory.At(_db);
 
     public void Dispose()
     {

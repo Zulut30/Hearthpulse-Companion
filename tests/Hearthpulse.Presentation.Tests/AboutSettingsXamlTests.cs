@@ -72,7 +72,7 @@ public sealed class AboutSettingsXamlTests
         var app = Application.Current ?? new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Resources.MergedDictionaries.Clear();
         app.Resources.MergedDictionaries.Add(ThemeEngine.Build(ThemePalette.Resolve("Tavern", 0, 0, 1)));
-        var model = new WpfMain(new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), new AppSettings(), TestApp.Data);
+        var model = new WpfMain(TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), new AppSettings(), TestApp.Data);
         model.SetReleaseNotes("0.15.0", "Notes.", new Uri("https://github.com/Zulut30/Hearthpulse_App/releases/tag/v0.15.0"));
         // The theme sits on a parent here: a swap in Application.Resources reaches elements through their window, and
         // this control has none; a parent's swap reaches them the same way the app's reaches a window.

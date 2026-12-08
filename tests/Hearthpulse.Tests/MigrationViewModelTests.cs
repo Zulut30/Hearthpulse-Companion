@@ -20,7 +20,7 @@ public sealed class MigrationViewModelTests : IDisposable
     {
         _hdt = Path.Combine(_dir, "HearthstoneDeckTracker");
         HdtImportTests.WriteFixture(_hdt);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = TestHistory.At(Path.Combine(_dir, "history.db"));
     }
 
     public void Dispose()

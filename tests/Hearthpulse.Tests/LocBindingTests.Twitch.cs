@@ -30,7 +30,7 @@ public sealed partial class LocBindingTests
         var theme = Theme();
         var window = new Window { Width = 1260, Height = 840 };
         var settings = new AppSettings();
-        var model = new MainViewModel(new HistoryStore(Path.Combine(Path.GetTempPath(), $"hp-twitch-{Guid.NewGuid():N}.db")), settings, TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(Path.GetTempPath(), $"hp-twitch-{Guid.NewGuid():N}.db")), settings, TestDataFolder.App);
         using var http = new HttpClient(new NotLinkedSite());
         using var publisher = new TwitchPublisher(new TwitchClient(http, new Uri("https://site.test/api/v1/")), _ => Task.FromResult<string?>("token"), settings, () => CardDb.Empty);
         try

@@ -248,7 +248,7 @@ public sealed class GameFactsTests
     public void Backfill_fills_missing_fields_of_a_saved_game_and_keeps_saved_ones()
     {
         var path = Path.Combine(Path.GetTempPath(), $"hp-fill-{Guid.NewGuid():N}.db");
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         var at = new DateTime(2026, 10, 20, 21, 0, 0);
         var saved = new GameRecord { Key = "g", StartedAt = at, EndedAt = at.AddMinutes(9), Mode = "Ranked", Result = "Win", DeckId = 5 };
         Assert.True(store.Add(saved));

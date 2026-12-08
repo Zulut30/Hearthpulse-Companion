@@ -17,7 +17,7 @@ public sealed class FirestoneImportTests : IDisposable
     public FirestoneImportTests()
     {
         Directory.CreateDirectory(_dir);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = TestHistory.At(Path.Combine(_dir, "history.db"));
     }
 
     public void Dispose()

@@ -21,7 +21,7 @@ public sealed class MainWindowXamlLoadTests
 {
     // The window names its images by assembly ("/Hearthpulse;component/Assets/..."), so they load here too, where the
     // application resource assembly is the test host, whatever other test made the process's Application first.
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Wpf_main_window_loads_with_a_theme_and_builds_the_theme_tiles()

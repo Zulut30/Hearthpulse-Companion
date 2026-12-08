@@ -136,7 +136,7 @@ public sealed partial class GameStatsTests
     /// </summary>
     private JsonObject? HeroPowerRecord(IEnumerable<string> body, bool recovered = false)
     {
-        var history = new HistoryStore(Path.Combine(_folder, $"hp-{Guid.NewGuid():N}.db"));
+        var history = TestHistory.At(Path.Combine(_folder, $"hp-{Guid.NewGuid():N}.db"));
         using var memory = new HearthstoneMemory();
         var now = new DateTime(2026, 12, 2, 12, 30, 0, DateTimeKind.Utc);
         var session = new GameSession(history, memory)

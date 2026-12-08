@@ -31,7 +31,7 @@ public sealed partial class LocBindingTests
         var app = Application.Current!;
         var theme = Theme();
         var settings = new AppSettings();
-        var model = new MainViewModel(new HistoryStore(Path.Combine(Path.GetTempPath(), $"hp-share-{Guid.NewGuid():N}.db")), settings, TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(Path.GetTempPath(), $"hp-share-{Guid.NewGuid():N}.db")), settings, TestDataFolder.App);
         var windows = new List<Window>();
         try
         {

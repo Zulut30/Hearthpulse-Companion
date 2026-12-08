@@ -23,7 +23,7 @@ public sealed partial class GameStatsTests
         new() { PoolEndpoint = endpoint, PoolSecret = new string('5', 64) };
 
     private GameStatsUploader Uploader(AppSettings settings, HttpMessageHandler pool, GameStatsQueues queues) =>
-        new(settings, new HttpClient(pool), new HistoryStore(Path.Combine(_folder, "h.db")), () => null, () => null, null, queues) { Delay = TimeSpan.Zero, SaveSettings = () => { } };
+        new(settings, new HttpClient(pool), TestHistory.At(Path.Combine(_folder, "h.db")), () => null, () => null, null, queues) { Delay = TimeSpan.Zero, SaveSettings = () => { } };
 
     [Theory]
     [InlineData("https://Pool-A.test/stats/", PoolA)]
@@ -206,7 +206,7 @@ public sealed partial class GameStatsTests
     {
         var settings = Sharing(PoolA);
         var game = Ranked(null);
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         var replays = new ReplayStore(Path.Combine(_folder, "replays"));
         history.Add(game with { Replay = replays.Save(game.Key, Replay())! });
         var queues = new GameStatsQueues(_folder);
@@ -227,7 +227,7 @@ public sealed partial class GameStatsTests
     {
         var settings = Sharing(PoolA);
         var game = Ranked(null);
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         var replays = new ReplayStore(Path.Combine(_folder, "replays"));
         history.Add(game with { Replay = replays.Save(game.Key, Replay())! });
         var queues = new GameStatsQueues(_folder);
@@ -489,7 +489,7 @@ public sealed partial class GameStatsTests
         var pool = new HoldingPool();
         var blocked = true;
         var saves = 0;
-        using var uploader = new GameStatsUploader(settings, new HttpClient(pool), new HistoryStore(Path.Combine(_folder, "h.db")),
+        using var uploader = new GameStatsUploader(settings, new HttpClient(pool), TestHistory.At(Path.Combine(_folder, "h.db")),
             () => null, () => null, null, queues)
         {
             SaveSettings = () => { saves++; if (blocked) throw new IOException("test save failure"); },

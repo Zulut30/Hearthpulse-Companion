@@ -42,7 +42,7 @@ public sealed class HdtImportTests : IDisposable
         _output = output;
         _hdt = Path.Combine(_dir, "HearthstoneDeckTracker");
         Directory.CreateDirectory(_dir);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = TestHistory.At(Path.Combine(_dir, "history.db"));
         _replays = new ReplayStore(Path.Combine(_dir, "replays"));
         WriteFixture(_hdt);
     }
@@ -349,7 +349,7 @@ public sealed class HdtImportTests : IDisposable
         Assert.Equal(3, Import().Added);
 
         File.WriteAllText(stats + ".bak", "not xml");
-        Assert.Equal(MigrationErrors.Damaged, HdtImport.Import(_hdt, new HistoryStore(Path.Combine(_dir, "other.db")), _replays, Cards, Path.Combine(_dir, "work")).Error);
+        Assert.Equal(MigrationErrors.Damaged, HdtImport.Import(_hdt, TestHistory.At(Path.Combine(_dir, "other.db")), _replays, Cards, Path.Combine(_dir, "work")).Error);
     }
 
     [Fact]
@@ -458,7 +458,7 @@ public sealed class HdtImportTests : IDisposable
     [HdtDataFact]
     public void The_kept_hdt_data_imports_whole()
     {
-        var history = new HistoryStore(Path.Combine(_dir, "real.db"));
+        var history = TestHistory.At(Path.Combine(_dir, "real.db"));
         var found = HdtImport.Scan(HdtImport.DefaultFolder)!;
         var clock = Stopwatch.StartNew();
 

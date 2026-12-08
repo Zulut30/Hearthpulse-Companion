@@ -24,7 +24,7 @@ public sealed class MemoryTrimmerTests : IDisposable
 
     public MemoryTrimmerTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         _session = new GameSession(_history, _memory)
         {
             Clock = () => _now,

@@ -22,7 +22,7 @@ public sealed class HistoryExportTests : IDisposable
 
     public HistoryExportTests()
     {
-        _history = new HistoryStore(Path.Combine(_folder, "history.db"));
+        _history = HistoryStore.InMemory();
         Loc.Instance.SetLanguage(Loc.English);
     }
 
@@ -194,7 +194,7 @@ public sealed class HistoryExportTests : IDisposable
         HistoryExport.Save(path, HistoryExport.Bytes([Ranked]));
 
         Assert.Equal(HistoryExport.Bytes([Ranked]), File.ReadAllBytes(path));
-        Assert.Equal(["history.csv", "history.db"], Directory.GetFiles(_folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Equal(["history.csv"], Directory.GetFiles(_folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
     }
 
     [Fact]

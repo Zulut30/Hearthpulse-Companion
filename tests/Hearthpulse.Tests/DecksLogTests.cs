@@ -26,7 +26,7 @@ public sealed class DecksLogTests
     {
         var db = Path.Combine(Path.GetTempPath(), $"hp-decks-{Guid.NewGuid():N}.db");
         using var memory = new HearthstoneMemory();
-        var session = new GameSession(new HistoryStore(db), memory);
+        var session = new GameSession(TestHistory.At(db), memory);
 
         session.OnLines("Decks.log",
         [

@@ -14,7 +14,7 @@ public sealed class LicenceLinksContractTests
 {
     private static dynamic Model(bool wpf, string folder, List<string> opened, bool openWorks = true)
     {
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         dynamic model = wpf ? new WpfMain(history, new AppSettings(), TestApp.Data) : new AvaMain(history, new AppSettings(), TestApp.Data);
         model.ShippedFilesFolder = folder;
         model.OpenDocument = new Func<string, bool>(path =>

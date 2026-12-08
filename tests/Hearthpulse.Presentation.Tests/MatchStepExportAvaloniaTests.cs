@@ -24,7 +24,7 @@ public sealed class MatchStepExportAvaloniaTests
 
     private static void Check()
     {
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         var store = new ReplayStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N")));
         var battlegrounds = new GameRecord
         {

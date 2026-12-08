@@ -17,7 +17,7 @@ public sealed class RecentGameHeroTests
     public async Task A_game_without_its_hero_shows_the_class_hero(bool wpf)
     {
         var folder = Directory.CreateDirectory(Path.Combine(AppPaths.Root, "recent-hero-" + Guid.NewGuid().ToString("N"))).FullName;
-        var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        var history = TestHistory.At(Path.Combine(folder, "history.db"));
         var started = new DateTime(2026, 11, 2, 10, 0, 0, DateTimeKind.Utc);
         Assert.True(history.Add(new GameRecord
         {
@@ -64,7 +64,7 @@ public sealed class RecentGameHeroTests
     public async Task A_library_card_shows_the_class_heroes_and_a_format_only_where_one_was_picked(bool wpf)
     {
         var folder = Directory.CreateDirectory(Path.Combine(AppPaths.Root, "library-hero-" + Guid.NewGuid().ToString("N"))).FullName;
-        var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        var history = TestHistory.At(Path.Combine(folder, "history.db"));
         var started = new DateTime(2026, 11, 2, 10, 0, 0, DateTimeKind.Utc);
         Assert.True(history.Add(new GameRecord
         {

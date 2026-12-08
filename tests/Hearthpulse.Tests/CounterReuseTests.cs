@@ -235,7 +235,7 @@ public sealed class CounterReuseTests
         var memory = new HearthstoneMemory();
         GameSession Session(string name, List<string> published)
         {
-            var session = new GameSession(new HistoryStore(db + name + ".db"), memory)
+            var session = new GameSession(TestHistory.At(db + name + ".db"), memory)
             {
                 Clock = () => now,
                 IsHearthstoneRunning = () => true,

@@ -20,7 +20,7 @@ public sealed class ArenaPageKindTests : IDisposable
 
     public ArenaPageKindTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         foreach (var game in ArenaRunsScene.Games().Concat(Underground()))
         {
             _history.Add(game);

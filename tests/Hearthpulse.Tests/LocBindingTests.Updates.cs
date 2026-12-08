@@ -24,7 +24,7 @@ public sealed partial class LocBindingTests
         var app = Application.Current!;
         var theme = Theme();
         var window = new Window { Width = 1260, Height = 840 };
-        var model = new MainViewModel(new HistoryStore(Path.Combine(Path.GetTempPath(), $"hp-about-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(Path.GetTempPath(), $"hp-about-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
         var opened = new List<Uri>();
         model.OpenBrowser = u =>
         {

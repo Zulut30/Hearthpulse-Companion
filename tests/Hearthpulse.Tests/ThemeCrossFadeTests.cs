@@ -25,7 +25,7 @@ public sealed class ThemeCrossFadeTests
     public void Theme_changes_with_motion_off_leave_no_picture_and_keep_the_settings_scroll() => LocBindingTests.Headless.Run(() =>
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
-        var model = new MainViewModel(new HistoryStore(TestDataFolder.Scratch("hp-theme-fade") + ".db"), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(TestDataFolder.Scratch("hp-theme-fade") + ".db"), new AppSettings(), TestDataFolder.App);
         var view = new MainView { DataContext = model };
         var window = new Window { Width = 1260, Height = 840 };
         window.Resources["UiFont"] = FontFamily.Default;

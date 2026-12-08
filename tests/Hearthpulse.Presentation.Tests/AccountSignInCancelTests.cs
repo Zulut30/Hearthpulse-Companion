@@ -40,7 +40,7 @@ public sealed class AccountSignInCancelTests
                 return Task.Delay(Timeout.InfiniteTimeSpan, token);
             },
         };
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         dynamic model = wpf ? new WpfMain(history, new AppSettings(), TestApp.Data) : new AvaMain(history, new AppSettings(), TestApp.Data);
         model.AttachAccount(account);
 

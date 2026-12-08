@@ -17,7 +17,7 @@ public sealed partial class LocBindingTests
     [Fact]
     public void A_game_opened_off_the_history_page_stays_open() => Headless.Run(() =>
     {
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, $"hp-nav-match-{Guid.NewGuid():N}.db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, $"hp-nav-match-{Guid.NewGuid():N}.db"));
         var game = MatchTimelineTests.Game(null);
         Assert.True(history.Add(game));
         WithMainView((view, model) =>

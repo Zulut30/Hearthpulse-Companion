@@ -26,7 +26,7 @@ public sealed partial class LocBindingTests
     public void History_is_one_tab_stop_with_arrows_between_games_and_into_their_buttons() => Headless.Run(() =>
     {
         var theme = Theme();
-        var model = new MainViewModel(new HistoryStore(Path.Combine(AppPaths.Root, $"hp-keyboard-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, $"hp-keyboard-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
         var view = new ReplayLibraryView { DataContext = model.Library };
         var cards = Enumerable.Range(1, 3)
             .Select(i => new LibraryCard(ReplayShelf.Imported, $"{i}.hpr", $"key{i}", battlegrounds: false) { Title = "Game " + i, Caption = "Caption", When = "Today" })

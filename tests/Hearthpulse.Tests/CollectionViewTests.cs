@@ -23,7 +23,7 @@ public sealed partial class CollectionViewTests : IDisposable
 
     public CollectionViewTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         Loc.Instance.SetLanguage(Loc.English);
     }
 

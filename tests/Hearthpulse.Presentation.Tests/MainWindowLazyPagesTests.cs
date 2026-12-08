@@ -16,7 +16,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class MainWindowLazyPagesTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Arena_brawl_and_settings_are_built_on_their_first_visit() => WpfThread.RunFresh(() =>

@@ -324,7 +324,7 @@ public sealed partial class DeckPageTests
     public void Families_merge_split_rename_and_remember_dismissed_pairs()
     {
         var path = TempDb();
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         var changes = 0;
         store.DeckFamiliesChanged += () => changes++;
 
@@ -626,7 +626,7 @@ public sealed partial class DeckPageTests
     public void A_family_survives_its_games_getting_their_deck_code()
     {
         var path = TempDb();
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         var code = Code(Deck(1000));
         var other = Code(Deck(1000, 1014));
         // Games saved with the deck's name only, as before Decks.log was read; and a version with a code.
@@ -686,7 +686,7 @@ public sealed partial class DeckPageTests
     public void Merging_into_the_open_deck_keeps_its_name()
     {
         var path = TempDb();
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         var older = store.MergeDecks(["a", "b"], "Older");
         var newer = store.MergeDecks(["c", "d"], "Mine");
         Assert.Equal(newer, store.MergeDecks(["c", "d", "a", "b"], into: newer));
@@ -715,11 +715,11 @@ public sealed partial class DeckPageTests
         var path = TempDb();
         var v2 = Code(Deck(1000));
         var v3 = Code(Deck(1000, 1014));
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         var id = store.MergeDecks([v2, v3], "Blood DK", v2);
         store.DismissDeckPair(v2, "x");
 
-        store = new HistoryStore(path);
+        store = TestHistory.At(path);
         var family = Assert.Single(store.DeckFamilies());
         Assert.Equal(id, family.Id);
         Assert.Equal(new[] { DeckRecords.CardListKey(v2), DeckRecords.CardListKey(v3) }.Order(StringComparer.Ordinal), family.Members.Order(StringComparer.Ordinal));

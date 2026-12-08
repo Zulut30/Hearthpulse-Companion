@@ -23,7 +23,7 @@ public sealed partial class LocBindingTests
     {
         Loc.Instance.SetLanguage(Loc.English);
         var theme = Theme();
-        var model = new MainViewModel(new HistoryStore(Path.Combine(AppPaths.Root, $"hp-export-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, $"hp-export-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
         var view = new ReplayLibraryView { DataContext = model.Library };
         // The card of History at the minimum window (LocBindingTests.Library: about 676 px).
         var window = new Window { Width = 676, Height = 600, Content = view };

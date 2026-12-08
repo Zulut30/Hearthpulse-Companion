@@ -106,7 +106,7 @@ public sealed class LiveOddsTests : IDisposable
     /// </summary>
     private (IReadOnlyList<LiveGame> Games, IReadOnlyList<GameRecord> Rows) Replay(IEnumerable<string> lines, CardDb cards, DateTime start)
     {
-        var history = new HistoryStore(Path.Combine(_folder, $"history-{Guid.NewGuid():N}.db"));
+        var history = TestHistory.At(Path.Combine(_folder, $"history-{Guid.NewGuid():N}.db"));
         var now = start.ToUniversalTime();
         var session = new GameSession(history, _memory)
         {

@@ -25,7 +25,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class CollectionPageContractTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Both_view_models_show_the_same_page_in_every_state()

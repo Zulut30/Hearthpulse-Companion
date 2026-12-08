@@ -351,7 +351,7 @@ public sealed class PoolOutboxTests : IDisposable
     /// <summary>A host as the apps build it, not started.</summary>
     private PoolSharingHost Host(AppSettings settings)
     {
-        var host = new PoolSharingHost(settings, _http, new HistoryStore(_historyPath), () => CardDb.Empty, _root);
+        var host = new PoolSharingHost(settings, _http, TestHistory.At(_historyPath), () => CardDb.Empty, _root);
         host.Outbox.Delay = TimeSpan.Zero;
         _owned.Add(host);
         return host;

@@ -57,7 +57,7 @@ public sealed class ViewModelContractTests
         Assert.NotEqual(result.Caller, result.Worker);
     }
 
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     private static GameRecord Game(int number, string deck = "First deck", string opponent = "WARRIOR") => new()
     {

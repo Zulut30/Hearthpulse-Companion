@@ -19,7 +19,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class MainNavigationContractTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Page_names_pick_their_button_and_read_back_from_it_in_both_hosts()

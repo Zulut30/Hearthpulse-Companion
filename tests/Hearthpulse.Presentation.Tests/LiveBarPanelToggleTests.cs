@@ -20,7 +20,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class LiveBarPanelToggleTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Each_button_switches_only_its_own_setting_and_both_uis_list_the_same_panels()

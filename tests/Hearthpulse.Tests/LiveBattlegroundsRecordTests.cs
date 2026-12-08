@@ -22,7 +22,7 @@ public sealed class LiveBattlegroundsRecordTests : IDisposable
     public LiveBattlegroundsRecordTests()
     {
         Directory.CreateDirectory(_dir);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = TestHistory.At(Path.Combine(_dir, "history.db"));
         _session = new GameSession(_history, _memory)
         {
             Clock = () => _now,

@@ -19,7 +19,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class MainWindowLifetimeTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void A_closed_wpf_main_window_is_collected_while_its_view_model_lives_on() => WpfThread.RunFresh(() =>

@@ -123,7 +123,7 @@ public sealed class RevealTests
     [Fact]
     public void The_wpf_window_tabs_settle_on_one_whole_view_after_fast_clicks() => Run(() =>
     {
-        var model = new WpfMain(new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), new AppSettings(), TestApp.Data);
+        var model = new WpfMain(TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), new AppSettings(), TestApp.Data);
         var window = new WpfWindow(model)
         {
             WindowStartupLocation = WindowStartupLocation.Manual,

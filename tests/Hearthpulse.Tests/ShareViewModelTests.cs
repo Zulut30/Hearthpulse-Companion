@@ -213,7 +213,7 @@ public sealed class ShareViewModelTests
     public void Start_a_new_session_keeps_the_time_and_tells_the_host()
     {
         var settings = new AppSettings();
-        var model = new MainViewModel(new HistoryStore(Path.Combine(Path.GetTempPath(), $"hp-share-{Guid.NewGuid():N}.db")), settings, TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(Path.GetTempPath(), $"hp-share-{Guid.NewGuid():N}.db")), settings, TestDataFolder.App);
         var told = 0;
         model.StreamSettingsChanged += () => told++;
 

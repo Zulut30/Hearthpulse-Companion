@@ -14,7 +14,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class TableSortContractTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     private static GameRecord Game(int number, string opponent, string result) => new()
     {

@@ -28,7 +28,7 @@ public sealed class CardPageViewModelTests : IDisposable
 
     public CardPageViewModelTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         Loc.Instance.SetLanguage(Loc.English);
     }
 

@@ -278,7 +278,7 @@ internal sealed class SessionRig : IDisposable
         _start = start ?? SessionStart;
         Dir = TestDataFolder.Scratch(name);
         Directory.CreateDirectory(Dir);
-        History = new HistoryStore(Path.Combine(Dir, "history.db"));
+        History = TestHistory.At(Path.Combine(Dir, "history.db"));
         Session = Start();
     }
 

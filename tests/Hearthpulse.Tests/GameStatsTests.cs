@@ -326,7 +326,7 @@ public sealed partial class GameStatsTests : IDisposable
 
         var pool = new FakePool(HttpStatusCode.ServiceUnavailable);
         using var http = new HttpClient(pool);
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         using var uploader = new GameStatsUploader(settings, http, history, () => null, () => null, null, queues) { Delay = TimeSpan.Zero };
 
         Assert.False(await uploader.PassAsync(CancellationToken.None));
@@ -347,7 +347,7 @@ public sealed partial class GameStatsTests : IDisposable
         queue.Add(Record('a'));
         var pool = new FakePool(HttpStatusCode.ServiceUnavailable);
         using var http = new HttpClient(pool);
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         using var uploader = new GameStatsUploader(settings, http, history, () => null, () => null, null, queues) { Delay = TimeSpan.Zero };
         // As Start does: the settings are those of an install that could already send, so its pool may hold games.
         uploader.Prepare();
@@ -372,7 +372,7 @@ public sealed partial class GameStatsTests : IDisposable
         var queues = new GameStatsQueues(_folder);
         var queue = queues.For(Endpoint)!;
         using var http = new HttpClient(new FakePool(HttpStatusCode.OK));
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         using var uploader = new GameStatsUploader(settings, http, history, () => null, () => null, null, queues);
         uploader.OnGameFinished(new GameOutcome("Ranked", "Win", 0, null, null, "HERO_08") { Key = "k" });
         Assert.Equal(0, queue.Count);
@@ -385,7 +385,7 @@ public sealed partial class GameStatsTests : IDisposable
         var replays = new ReplayStore(Path.Combine(_folder, "replays"));
         var game = Ranked(null);
         var name = replays.Save(game.Key, Replay())!;
-        var history = new HistoryStore(Path.Combine(_folder, "h.db"));
+        var history = TestHistory.At(Path.Combine(_folder, "h.db"));
         history.Add(game with { Replay = name });
         using var http = new HttpClient(new FakePool(HttpStatusCode.OK));
         using var uploader = new GameStatsUploader(settings, http, history, () => replays, Cards, "0.18.0", new GameStatsQueues(_folder));

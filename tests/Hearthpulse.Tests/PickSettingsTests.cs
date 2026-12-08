@@ -191,7 +191,7 @@ public sealed class PickSettingsTests
     private static void CompChoiceAcrossGames(string db)
     {
         using var memory = new HearthstoneMemory();
-        var session = new GameSession(new HistoryStore(db), memory);
+        var session = new GameSession(TestHistory.At(db), memory);
 
         session.SetCompMode(CompMode.Manual, "murlocs");
         Assert.Equal("murlocs", session.Advisor.PinnedCompId);

@@ -19,12 +19,12 @@ public sealed class ArenaRewardsTests : IDisposable
     [Fact]
     public void Rewards_are_saved_changed_and_cleared_by_run()
     {
-        var history = new HistoryStore(_db);
+        var history = TestHistory.At(_db);
         Assert.Empty(history.ArenaRewards());
 
         history.SetArenaRewards("deck:1", new ArenaRewards(150, 40, 1, 0, 0));
         history.SetArenaRewards("deck:2", new ArenaRewards(0, 0, 1, 1, 2));
-        Assert.Equal(new ArenaRewards(150, 40, 1, 0, 0), new HistoryStore(_db).ArenaRewards()["deck:1"]);
+        Assert.Equal(new ArenaRewards(150, 40, 1, 0, 0), TestHistory.At(_db).ArenaRewards()["deck:1"]);
 
         history.SetArenaRewards("deck:1", new ArenaRewards(200, 40, 1, 0, 0));
         Assert.Equal(200, history.ArenaRewards()["deck:1"].Gold);
@@ -54,7 +54,7 @@ public sealed class ArenaRewardsTests : IDisposable
     [Fact]
     public void Out_of_range_rewards_are_refused()
     {
-        var history = new HistoryStore(_db);
+        var history = TestHistory.At(_db);
         Assert.Throws<ArgumentException>(() => history.SetArenaRewards("deck:1", new ArenaRewards(-1, 0, 0, 0, 0)));
         Assert.Throws<ArgumentException>(() => history.SetArenaRewards("deck:1", new ArenaRewards(0, ArenaRewards.MaxValue + 1, 0, 0, 0)));
         Assert.Empty(history.ArenaRewards());

@@ -15,7 +15,7 @@ public sealed class DeckSuggestionsContractTests
 {
     private static readonly DateTime At = new(2026, 10, 23, 16, 0, 0);
 
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     /// <summary>A Standard Death Knight deck code: 15 cards of two copies from <paramref name="first"/>, swaps 500 higher.</summary>
     private static string Code(int first, params int[] swaps)

@@ -22,7 +22,7 @@ public sealed class ReplayHistoryTests : IDisposable
         Directory.CreateDirectory(_dir);
         _db = Path.Combine(_dir, "history.db");
         _store = new ReplayStore(Path.Combine(_dir, "replays"));
-        _history = new HistoryStore(_db) { Replays = _store };
+        _history = TestHistory.At(_db, _store);
     }
 
     public void Dispose()

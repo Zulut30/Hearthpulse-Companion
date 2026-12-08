@@ -26,7 +26,7 @@ public sealed class DataHealthContractTests
     private static readonly DateTime Collected = new(2026, 11, 15, 17, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime Late = new(2026, 11, 12, 3, 35, 0, DateTimeKind.Utc);
 
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     private static dynamic Model(bool wpf) =>
         wpf ? new WpfMain(History(), new AppSettings(), TestApp.Data) : new AvaMain(History(), new AppSettings(), TestApp.Data);

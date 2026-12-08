@@ -140,7 +140,7 @@ public sealed class DeckRecordsTests
     public void Filling_keeps_saved_names_and_codes()
     {
         var db = Path.Combine(Path.GetTempPath(), $"hp-deckfill-{Guid.NewGuid():N}.db");
-        var history = new HistoryStore(db);
+        var history = TestHistory.At(db);
         history.Add(Game("a", new DateTime(2026, 10, 22, 21, 55, 15), "ROGUE"));
         history.Add(Game("b", new DateTime(2026, 10, 22, 22, 10, 0), "ROGUE", deck: "My Rogue"));
         history.Add(Game("c", new DateTime(2026, 10, 22, 22, 20, 0), "ROGUE", deck: "Kept", code: HunterCode));
@@ -224,7 +224,7 @@ public sealed class DeckRecordsTests
     [Fact]
     public void Live_record_reads_the_deck_and_does_not_depend_on_the_opponent()
     {
-        var history = new HistoryStore(Path.Combine(Path.GetTempPath(), $"hp-live-{Guid.NewGuid():N}.db"));
+        var history = TestHistory.At(Path.Combine(Path.GetTempPath(), $"hp-live-{Guid.NewGuid():N}.db"));
         var start = new DateTime(2026, 10, 22, 12, 0, 0);
         history.Add(Game("1", start, "ROGUE", "Win", "Разбойник", RogueCode) with { OpponentClass = "MAGE" });
         history.Add(Game("2", start.AddHours(1), "ROGUE", "Loss", "Разбойник", RogueCode) with { OpponentClass = "MAGE" });

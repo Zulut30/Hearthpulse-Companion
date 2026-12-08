@@ -21,7 +21,7 @@ public sealed class LibraryViewModelTests : IDisposable
     public LibraryViewModelTests()
     {
         Directory.CreateDirectory(_dir);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = TestHistory.At(Path.Combine(_dir, "history.db"));
         _files = new ReplayLibrary(new ReplayStore(Path.Combine(_dir, "replays")), Path.Combine(_dir, "saved"), Path.Combine(_dir, "imported"));
         var start = new DateTime(2026, 10, 28, 12, 0, 0);
         _bgReplay = _files.Recent.Save("20261028090000|me#1|GT_BATTLEGROUNDS", ReplayFile.WriteBattlegrounds(

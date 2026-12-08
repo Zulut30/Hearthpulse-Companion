@@ -52,7 +52,7 @@ public sealed class StatsXamlLoadTests
         app.Resources.MergedDictionaries.Add(ThemeEngine.Build(ThemePalette.Resolve("Tavern", 0, 0, 1)));
         app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/Hearthpulse;component/Main/MainLook.xaml") });
 
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         for (var i = 0; i < 6; i++)
         {
             history.Add(new GameRecord
@@ -80,7 +80,7 @@ public sealed class StatsXamlLoadTests
         Assert.NotEmpty(deck.DeckList);
 
         // With rows, then with an empty main view model (every empty state shown).
-        foreach (var model in new object[] { main, new MainViewModel(new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), new AppSettings(), TestApp.Data) })
+        foreach (var model in new object[] { main, new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), new AppSettings(), TestApp.Data) })
         {
             foreach (var view in new FrameworkElement[] { new ConstructedStatsView(), new BattlegroundsStatsView(), new ArenaStatsView() })
             {

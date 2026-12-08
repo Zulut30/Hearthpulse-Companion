@@ -20,7 +20,7 @@ public sealed class CardPoolSettingsContractTests
     public void The_wpf_overlay_tab_has_the_pool_rows_and_follows_the_pool_and_client_switches() => WpfThread.RunFresh(() =>
     {
         var settings = new AppSettings();
-        var model = new WpfMain(new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), settings, TestApp.Data);
+        var model = new WpfMain(TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), settings, TestApp.Data);
         var tab = new Hearthpulse.App.Main.SettingsTabs.OverlaySettings { DataContext = model };
         tab.Measure(new Size(780, double.PositiveInfinity));
         tab.Arrange(new Rect(tab.DesiredSize));

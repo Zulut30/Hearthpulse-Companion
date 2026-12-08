@@ -15,7 +15,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class GameStatsSharingTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     private static dynamic Model(bool wpf, AppSettings settings) =>
         wpf ? new WpfMain(History(), settings, TestApp.Data) : new AvaMain(History(), settings, TestApp.Data);

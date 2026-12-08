@@ -39,7 +39,7 @@ public sealed class BgOpponentMmrTests : IDisposable
     {
         Directory.CreateDirectory(_folder);
         _db = Path.Combine(_folder, "history.db");
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         _session = new GameSession(_history, _memory)
         {
             Clock = () => _now,

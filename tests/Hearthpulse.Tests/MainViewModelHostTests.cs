@@ -24,7 +24,7 @@ public sealed class MainViewModelHostTests : IDisposable
 
     public MainViewModelHostTests()
     {
-        _history = new HistoryStore(_db);
+        _history = TestHistory.At(_db);
         Language(Loc.English);
     }
 

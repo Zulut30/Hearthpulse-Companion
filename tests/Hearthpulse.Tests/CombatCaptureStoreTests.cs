@@ -471,7 +471,7 @@ public sealed class CombatCaptureStoreTests : IDisposable
     {
         Directory.CreateDirectory(_dir);
         var memory = new HearthstoneMemory();
-        var history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        var history = TestHistory.At(Path.Combine(_dir, "history.db"));
         var now = new DateTime(2026, 10, 28, 1, 0, 0, DateTimeKind.Utc);
         var session = new GameSession(history, memory)
         {

@@ -15,7 +15,7 @@ public sealed class PageColumnsTests
     [Fact]
     public void Hero_tables_start_with_the_essential_columns_and_the_switch_tells_the_views()
     {
-        var model = new MainViewModel(new HistoryStore(Path.Combine(Path.GetTempPath(), $"hp-columns-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(Path.GetTempPath(), $"hp-columns-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
         Assert.False(model.BgHeroAllColumns);
 
         var changed = new List<string?>();

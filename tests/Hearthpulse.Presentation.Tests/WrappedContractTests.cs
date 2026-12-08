@@ -27,7 +27,7 @@ public sealed class WrappedContractTests
 
     private static HistoryStore History()
     {
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         var games = new (int Month, int Day, int Hour, string Mode, string Result, int Place)[]
         {
             (10, 1, 20, "Ranked", "Win", 0), (11, 2, 21, "Ranked", "Win", 0), (11, 3, 21, "Ranked", "Loss", 0), (11, 4, 9, "Arena", "Win", 0),

@@ -625,7 +625,7 @@ public sealed class MainCompactLayoutTests
     /// <param name="rated">The Battlegrounds games carry a rating; without one My stats has three tiles.</param>
     private static HistoryStore History(CardDb cards, bool rated = true)
     {
-        var history = new HistoryStore(TestDataFolder.Scratch("hp-main-compact") + ".db");
+        var history = HistoryStore.InMemory();
         var code = DeckString.Encode(new Dictionary<string, int>(StringComparer.Ordinal) { ["T_LONG"] = 2, ["T_FILL"] = 2 }, "DEMONHUNTER", "FT_STANDARD", cards)!;
         var at = DateTime.Now.AddDays(-1);
         for (var i = 0; i < 3; i++)

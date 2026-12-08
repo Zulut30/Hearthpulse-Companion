@@ -25,7 +25,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed partial class CollectionContractTests
 {
-    internal static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    internal static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Both_view_models_show_the_same_for_the_same_collection_in_every_state()

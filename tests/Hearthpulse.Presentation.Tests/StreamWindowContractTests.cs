@@ -25,7 +25,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class StreamWindowContractTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     private static LiveSnapshot Game(string type) => LiveSnapshot.Empty with { Scene = "GAMEPLAY", HearthstoneRunning = true, InGame = true, GameType = type };
 

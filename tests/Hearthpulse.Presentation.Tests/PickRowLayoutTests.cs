@@ -294,7 +294,7 @@ public sealed class PickRowLayoutTests
     public void Wpf_size_slider_spans_the_scale_limits_and_keeps_a_saved_160_percent() => WpfThread.RunThemed(() =>
     {
         var settings = new AppSettings { OverlayScale = AppSettings.MaxScale };
-        var model = new WpfMain(new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), settings, TestApp.Data);
+        var model = new WpfMain(TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db")), settings, TestApp.Data);
         var host = new Border();
         host.Resources.MergedDictionaries.Add(ThemeEngine.Build(ThemePalette.Resolve("Tavern", 0, 0, 1)));
         var tab = new Hearthpulse.App.Main.SettingsTabs.OverlaySettings { DataContext = model };

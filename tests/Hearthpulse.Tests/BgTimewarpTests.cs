@@ -62,7 +62,7 @@ public sealed class BgTimewarpTests : IDisposable
     public BgTimewarpTests()
     {
         Directory.CreateDirectory(_folder);
-        _history = new HistoryStore(Path.Combine(_folder, "history.db"));
+        _history = TestHistory.At(Path.Combine(_folder, "history.db"));
         _session = new GameSession(_history, _memory)
         {
             Clock = () => _now,

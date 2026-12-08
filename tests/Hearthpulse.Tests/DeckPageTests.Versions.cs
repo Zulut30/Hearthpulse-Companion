@@ -10,7 +10,7 @@ public sealed partial class DeckPageTests
     public void A_merge_is_undone_back_to_the_families_and_dismissed_pairs_before_it()
     {
         var path = TempDb();
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         var alpha = store.MergeDecks(["a1", "a2"], "Alpha");
         var other = store.MergeDecks(["o1", "o2"], "Other");
         store.DismissDeckPair("a1", "b1");
@@ -45,7 +45,7 @@ public sealed partial class DeckPageTests
         Assert.Equal("o2", store.DeckFamilies().Single(f => f.Id == other).MainKey);
 
         // The undo survives reopening the history like any other family change.
-        store = new HistoryStore(path);
+        store = TestHistory.At(path);
         AssertSameFamilies(before, store.DeckFamilies());
         Assert.Equal(7, changes);
         Drop(path);
@@ -55,7 +55,7 @@ public sealed partial class DeckPageTests
     public void A_second_merge_of_stale_decks_changes_nothing_and_the_first_undo_still_works()
     {
         var path = TempDb();
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         store.MergeDecks(["a1", "a2"], "Alpha", "a1");
         var before = store.DeckFamilies();
 
@@ -113,7 +113,7 @@ public sealed partial class DeckPageTests
             Game("g3", "Рыцарь смерти4", v4Code, "Loss", 20),
         ]);
         var path = TempDb();
-        var store = new HistoryStore(path);
+        var store = TestHistory.At(path);
         store.MergeDecks([v2, v3], null, v2);
         var families = DeckFamilies.Build(versions, store.DeckFamilies());
         var family = families.Single(f => f.IsMerged);
@@ -123,7 +123,7 @@ public sealed partial class DeckPageTests
         store.DismissDecks(family.Versions.Select(v => v.Key).ToList(), lone.Versions.Select(v => v.Key).ToList());
 
         // Kept in the history file: a restart still knows.
-        store = new HistoryStore(path);
+        store = TestHistory.At(path);
         var dismissed = store.DismissedDeckPairs();
         Assert.Contains(HistoryStore.DeckPair(v2, v4), dismissed);
         Assert.Contains(HistoryStore.DeckPair(v3, v4), dismissed);

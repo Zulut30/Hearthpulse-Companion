@@ -19,7 +19,7 @@ public sealed class LibraryTabLoadingTests : IDisposable
     public LibraryTabLoadingTests()
     {
         Directory.CreateDirectory(_dir);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = TestHistory.At(Path.Combine(_dir, "history.db"));
         _files = new ReplayLibrary(new ReplayStore(Path.Combine(_dir, "replays")), Path.Combine(_dir, "saved"), Path.Combine(_dir, "imported"));
         var start = new DateTime(2026, 10, 28, 12, 0, 0);
         for (var i = 0; i < 2; i++)

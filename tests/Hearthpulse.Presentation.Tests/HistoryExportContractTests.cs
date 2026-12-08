@@ -44,7 +44,7 @@ public sealed class HistoryExportContractTests
     {
         Loc.Instance.SetLanguage(Loc.English);
         var folder = Directory.CreateDirectory(Path.Combine(AppPaths.Root, "export-" + Guid.NewGuid().ToString("N"))).FullName;
-        var history = new HistoryStore(Path.Combine(folder, "history.db"));
+        var history = TestHistory.At(Path.Combine(folder, "history.db"));
         for (var i = 0; i < 5; i++)
         {
             Assert.True(history.Add(Game(i, battlegrounds: i % 2 == 1)));
@@ -104,7 +104,7 @@ public sealed class HistoryExportContractTests
     public void Wpf_library_bar_has_the_export_button_bound_to_the_model() => WpfThread.RunThemed(() =>
     {
         Loc.Instance.SetLanguage(Loc.English);
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         var model = new WpfMain(history, new AppSettings(), TestApp.Data);
         var view = new WpfLibraryView { DataContext = model.Library };
         view.Measure(new Size(900, 600));

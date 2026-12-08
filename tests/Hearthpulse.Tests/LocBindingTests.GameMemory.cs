@@ -25,7 +25,7 @@ public sealed partial class LocBindingTests
         Loc.Instance.SetLanguage(language);
         var theme = Theme();
         var app = Application.Current!;
-        var model = new MainViewModel(new HistoryStore(Path.Combine(AppPaths.Root, $"hp-game-memory-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, $"hp-game-memory-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
         var changes = 0;
         model.GameMemoryChanged += () => changes++;
         var view = new Hearthpulse.UI.Main.SettingsTabs.DataSettings { DataContext = model };

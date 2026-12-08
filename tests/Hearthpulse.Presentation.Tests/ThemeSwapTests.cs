@@ -20,7 +20,7 @@ namespace Hearthpulse.Presentation.Tests;
 [Collection(MotionCollection.Name)]
 public sealed class ThemeSwapTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     [Fact]
     public void Rebuilt_window_opens_on_the_settings_scroll_and_the_tile_that_had_focus() => WpfThread.RunFresh(() =>

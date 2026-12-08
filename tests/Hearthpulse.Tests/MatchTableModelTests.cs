@@ -84,7 +84,7 @@ public sealed class MatchTableModelTests : IDisposable
     private MatchViewModel Model()
     {
         Directory.CreateDirectory(_folder);
-        return new MatchViewModel(new MainViewModel(new HistoryStore(Path.Combine(_folder, $"{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App),
+        return new MatchViewModel(new MainViewModel(TestHistory.At(Path.Combine(_folder, $"{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App),
             (_, token) => Task.Delay(Timeout.Infinite, token));
     }
 

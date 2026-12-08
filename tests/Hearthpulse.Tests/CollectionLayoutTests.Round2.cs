@@ -24,7 +24,7 @@ namespace Hearthpulse.Tests;
 public sealed partial class CollectionLayoutTests
 {
     private static MainViewModel Model() =>
-        new(new HistoryStore(TestDataFolder.Scratch("hp-collection-layout") + ".db"), new AppSettings(), TestDataFolder.App) { CollectionReadable = true };
+        new(TestHistory.At(TestDataFolder.Scratch("hp-collection-layout") + ".db"), new AppSettings(), TestDataFolder.App) { CollectionReadable = true };
 
     private static DeckFamily SampleDeck()
     {

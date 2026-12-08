@@ -29,7 +29,7 @@ public sealed class ProfileUploadTests : IDisposable
     public ProfileUploadTests()
     {
         Directory.CreateDirectory(_dir);
-        _history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        _history = HistoryStore.InMemory();
     }
 
     public void Dispose()

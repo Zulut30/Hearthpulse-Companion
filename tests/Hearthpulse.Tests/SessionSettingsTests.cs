@@ -16,7 +16,7 @@ public sealed class SessionSettingsTests : IDisposable
     private readonly GameSession _session;
 
     public SessionSettingsTests() =>
-        _session = new GameSession(new HistoryStore(_db), _memory) { IsHearthstoneRunning = () => false, ReadsMemory = false };
+        _session = new GameSession(TestHistory.At(_db), _memory) { IsHearthstoneRunning = () => false, ReadsMemory = false };
 
     public void Dispose()
     {

@@ -24,7 +24,7 @@ public sealed class DeckLookContractTests
         ]
         """u8.ToArray()));
 
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     private static GameRecord Game(int number, string result, string code) => new()
     {

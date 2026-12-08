@@ -21,7 +21,7 @@ public sealed partial class LocBindingTests
         var (view, model, window, theme) = OpenMatch(folder);
         try
         {
-            model.SetReplay("bookmarks.hpr", null, new HistoryStore(Path.Combine(folder, "history.db")));
+            model.SetReplay("bookmarks.hpr", null, TestHistory.At(Path.Combine(folder, "history.db")));
             Dispatcher.UIThread.RunJobs();
 
             // The "Turn" list holds the timeline's stretches and shows the one on screen.

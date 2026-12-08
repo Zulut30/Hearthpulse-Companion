@@ -41,7 +41,7 @@ public sealed class GameStatsArenaRunTests : IDisposable
     public GameStatsArenaRunTests()
     {
         Directory.CreateDirectory(_folder);
-        _history = new HistoryStore(Path.Combine(_folder, "history.db"));
+        _history = HistoryStore.InMemory();
         _queues = Queues();
         _uploader = Uploader(_queues);
 

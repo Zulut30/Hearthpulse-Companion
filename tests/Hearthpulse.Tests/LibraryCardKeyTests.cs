@@ -70,5 +70,5 @@ public sealed class LibraryCardKeyTests
     }
 
     private static ReplayLibraryViewModel Library() =>
-        new MainViewModel(new HistoryStore(Path.Combine(AppPaths.Root, $"hp-card-keys-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App).Library;
+        new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, $"hp-card-keys-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App).Library;
 }

@@ -20,7 +20,7 @@ namespace Hearthpulse.Presentation.Tests;
 /// </summary>
 public sealed class HistoryListLayoutTests
 {
-    private static HistoryStore History() => new(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+    private static HistoryStore History() => TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
 
     private static List<LibraryCard> Games(int count) => [.. Enumerable.Range(0, count).Select(Game)];
 

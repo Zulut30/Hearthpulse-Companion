@@ -359,7 +359,7 @@ public sealed class ReportProblemContractTests : IDisposable
     [InlineData(false)]
     public void The_main_model_opens_a_report_on_its_data_folder(bool wpf)
     {
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         dynamic main = wpf ? new WpfMain(history, new AppSettings(), TestApp.Data) : new AvaMain(history, new AppSettings(), TestApp.Data);
 
         dynamic report = main.ReportProblem();

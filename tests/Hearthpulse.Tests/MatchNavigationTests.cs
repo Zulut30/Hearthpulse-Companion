@@ -35,7 +35,7 @@ public sealed class MatchNavigationTests : IDisposable
     private HistoryStore History()
     {
         Directory.CreateDirectory(_folder);
-        return new HistoryStore(Path.Combine(_folder, "history.db"));
+        return TestHistory.At(Path.Combine(_folder, "history.db"));
     }
 
     /// <summary>The Constructed game of <see cref="MatchTimelineTests.Events"/>: ten steps over the mulligan and three turns.</summary>

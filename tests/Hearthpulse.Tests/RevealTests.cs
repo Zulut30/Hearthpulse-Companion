@@ -102,7 +102,7 @@ public sealed class RevealTests
     public void The_view_tabs_settle_on_one_whole_view_after_fast_clicks() => Run(() =>
     {
         var theme = PageRowsPanelAvaloniaTests.Theme();
-        var model = new MainViewModel(new HistoryStore(TestDataFolder.Scratch("hp-reveal") + ".db"), new AppSettings(), TestDataFolder.App);
+        var model = new MainViewModel(TestHistory.At(TestDataFolder.Scratch("hp-reveal") + ".db"), new AppSettings(), TestDataFolder.App);
         var view = new MainView { DataContext = model };
         var window = new Window { Width = 1280, Height = 800 };
         window.Resources["UiFont"] = FontFamily.Default;

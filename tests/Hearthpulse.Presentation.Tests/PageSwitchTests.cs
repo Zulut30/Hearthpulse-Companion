@@ -123,7 +123,7 @@ public sealed class PageSwitchTests
     [Fact]
     public void The_wpf_window_settles_on_one_page_after_fast_navigation() => WpfThread.RunFresh(() =>
     {
-        var history = new HistoryStore(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
+        var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
         Assert.True(history.Add(new GameRecord
         {
             Key = "page-switch-game",

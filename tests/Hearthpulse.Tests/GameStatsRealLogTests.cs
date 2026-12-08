@@ -143,7 +143,7 @@ public sealed class GameStatsRealLogTests(ITestOutputHelper output) : IDisposabl
         var (game, builds) = KeptGames().FirstOrDefault(g => g.Game.Mode == "Ranked" && g.Builds.Count > 0);
         Assert.True(game is not null, "The kept logs hold a finished Ranked game, but the backfill gave none with a build number.");
         Directory.CreateDirectory(_dir);
-        var history = new HistoryStore(Path.Combine(_dir, "history.db"));
+        var history = TestHistory.At(Path.Combine(_dir, "history.db"));
         var diamond3 = game with { Key = game.Key + "|d3", Rank = "Diamond 3", RankStarLevel = 48 };
         var diamond5 = game with { Key = game.Key + "|d5", Rank = "Diamond 5", RankStarLevel = 46 };
         Assert.True(history.Add(diamond3));

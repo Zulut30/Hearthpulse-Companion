@@ -78,7 +78,7 @@ public sealed class CombatWarmupTests : IDisposable
 
     private GameSession Session(bool running, Action warmUp)
     {
-        _history = new HistoryStore(Path.Combine(_folder, "history.db"));
+        _history = TestHistory.At(Path.Combine(_folder, "history.db"));
         var now = new DateTime(2026, 10, 23, 0, 10, 0, DateTimeKind.Utc);
         var session = new GameSession(_history, _memory)
         {
