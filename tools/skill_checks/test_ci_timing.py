@@ -175,8 +175,8 @@ class RunnerRetryTests(unittest.TestCase):
 
     def test_the_script_re_runs_through_gh_only_with_numeric_ids(self):
         calls = []
-        answers = {f"repos/o/r/actions/runs/100": self.RUN | {"name": "CI macOS", "workflow_id": 7},
-                   f"repos/o/r/actions/workflows/7/runs": {"workflow_runs": []}}
+        answers = {"repos/o/r/actions/runs/100": self.RUN | {"name": "CI macOS", "workflow_id": 7},
+                   "repos/o/r/actions/workflows/7/runs": {"workflow_runs": []}}
 
         def gh(*args):
             calls.append(args)

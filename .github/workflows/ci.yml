@@ -202,9 +202,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # A quarter of the classes each (test_shards.py --part); four parts beat three by ~20 s of the slowest job,
-        # five would add a runner for ~10 s. Tests that assert on wall-clock time (Category=Timing) run once, in part 1,
-        # in a step of their own without the coverage instrumentation, which slows hot code.
+        # A quarter of the classes each (test_shards.py --part): ~2 min of tests a part (run 48109542097); three parts
+        # would put ~2.5 min on each and the Windows jobs back on the run's critical path. Tests that assert on
+        # wall-clock time (Category=Timing) run once, in part 1, without the coverage instrumentation that slows hot code.
         part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4

@@ -1,8 +1,6 @@
-# GitHub sometimes hands out no runner for a job (macOS arm64 capacity, Dec 2026): it waits about 15 min, ends cancelled
-# without a step, and the run goes red with nothing wrong in the code. This re-runs such a run's failed jobs, at most
-# twice, so a stall costs no manual re-run. A job that ran and failed stays red: .github/ci/runner_retry.py decides.
-# workflow_run fires only for this file as it is on main, and runs main's script: nothing from the triggering branch
-# is checked out or executed, the run is touched only through the API by its numeric id.
+# Re-runs a CI run whose only failures are jobs GitHub found no runner for (macOS arm64, Dec 2026), at most twice;
+# .github/ci/runner_retry.py decides. workflow_run runs main's copy of this file and the script: nothing from the
+# triggering branch is checked out or executed, the run is touched only through the API by its numeric id.
 name: Re-run jobs that got no runner
 
 on:

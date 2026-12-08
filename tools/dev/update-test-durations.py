@@ -9,10 +9,9 @@ Why a table of its own: CI runs the Windows suites under coverlet on 4-core runn
 else than on a developer's 16 cores (a simulator class 2 s locally, 35 s there; a layout class 120 s locally, 49 s
 there). Dealt by the local table, the core-suite parts ran 3.4 / 4.9 / 6.0 min (Dec 2026).
 
-The script downloads the artifacts test-results-windows-* of each run with `gh run download` (read access is
-enough), reads the shard results <suite>-<n>.trx (timing.trx and other names are left out) and sums each class's
-test time per run. A class's new value is the mean over the given runs, averaged with the value already in the table
-(runner speed varies from run to run; one slow run moves a class half way). Classes no run measured keep their value.
+A class's new value is the mean over the given runs, averaged with the value already in the table: its time
+depends on its neighbours (classes filling a SQLite history in every test slowed each other 4-40x on one runner,
+run 48106711348), so one run moves it half way.
 """
 import argparse
 import importlib.util

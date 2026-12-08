@@ -1,8 +1,6 @@
-# The macOS part of CI: the cross-platform app published for osx-arm64, the tests and a real start, on each push to main
-# and each pull request. A workflow of its own beside ci.yml: GitHub's macOS arm64 runners are sometimes not handed out
-# (the job waits 15 min and ends cancelled without a step, three runs of four on 2026-12-08), and ci.yml's result, which
-# the coordinating session waits for, should not wait for them. runner-retry.yml re-runs such a stalled run; a job that
-# ran and failed stays red.
+# The macOS part of CI (osx-arm64 app, tests, a real start), beside ci.yml so that ci.yml's result does not wait for a
+# macOS runner: GitHub handed none out for 15 min in three runs of four on 2026-12-08. runner-retry.yml re-runs such a
+# stall; a job that ran and failed stays red.
 name: CI macOS
 
 on:
