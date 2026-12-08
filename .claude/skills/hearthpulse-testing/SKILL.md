@@ -201,7 +201,10 @@ cores beside CPU-bound work on the pool; inventory and numbers in `docs/mutation
 - Scratch files of a test: `TestDataFolder.Scratch("hp-<area>")` and `TestDataFolder.TryDelete(path)` in `Dispose`
   (no retry loop: a file a background read still holds goes with the run's folder). Elsewhere, a unique temp path: `Path.Combine(Path.GetTempPath(), "hp-<area>-" + Guid.NewGuid().ToString("N"))`
   or `Directory.CreateTempSubdirectory("hl-platform-")`.
-- Pass paths into the class under test (`new TokenStore(path)`, `new HistoryStore(dbPath)`,
+- A history in a test: `HistoryStore.InMemory()` when no file is needed, else `TestHistory.At(dbPath)` - a new file
+  is a copy of a schema built once per run (3 ms against ~0.3 s for `new HistoryStore`, ~10 ms more per `Add` on a
+  file). Keep the constructor only in tests of creating or upgrading the schema itself.
+- Pass paths into the class under test (`new TokenStore(path)`, `TestHistory.At(dbPath)`,
   `new HearthpulseData(api, cacheDir)`). `AppPaths` is static and creates the real folder on first use - code you
   want to test should take a path instead of reading `AppPaths`.
 - Changing `CultureInfo.CurrentCulture` is per thread: set it in the test and restore it in `finally`
