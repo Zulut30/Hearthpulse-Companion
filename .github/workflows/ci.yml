@@ -370,11 +370,13 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python3 -B -I tools/coverage/coverage_ratchet.py --floors-not-below "$env:RUNNER_TEMP/baseline-before.json"
 
-  # Linux and macOS: the tests, and in part 1 the self-contained app as the installers ship it (native SQLite, Skia,
+  # Linux and macOS: the tests, and (Linux part 1) the self-contained app as the installers ship it (native SQLite, Skia,
   # HarfBuzz for the runtime identifier), started for real with an empty data folder: windows, tray, overlay platform,
   # card data. A hung test fails its shard with the test's name (--blame-hang) instead of running into the job limit.
-  # The whole suite in one process took 3 to 9.5 minutes on the Linux runner and 2 to 10 on macOS (Nov-Dec 2026). A macOS
-  # job that ends cancelled with no steps never got a runner (GitHub's macOS arm64 capacity): re-run it, the code is not at fault.
+  # The whole suite in one process took 3 to 9.5 minutes on the Linux runner and 2 to 10 on macOS (Nov-Dec 2026). macOS
+  # stays one job: a second one waited about 5 min for a runner in each of three runs, once until cancelled (Dec 2026).
+  # A macOS job that ends cancelled with no steps never got a runner (GitHub's macOS arm64 capacity): re-run it, the
+  # code is not at fault.
   linux:
     name: Linux tests ${{ matrix.part }}/2 (part 1 also starts the app)
     runs-on: ubuntu-latest
@@ -434,12 +436,8 @@ jobs:
         run: cat "$RUNNER_TEMP/hearthpulse-data/hearthpulse.log" 2>/dev/null || echo "no log"
 
   macos:
-    name: macOS tests ${{ matrix.part }}/2 (part 1 also starts the app)
+    name: macOS (cross-platform app, tests and a real start)
     runs-on: macos-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - name: Code changed?
@@ -456,7 +454,7 @@ jobs:
           dotnet-version: 10.0.x
       # The WPF app targets Windows only; the Avalonia app and the tests cover macOS.
       - name: Publish the cross-platform app (osx-arm64)
-        if: steps.code.outputs.run == 'true' && matrix.part == 1
+        if: steps.code.outputs.run == 'true'
         run: dotnet publish src/Hearthpulse.Desktop/Hearthpulse.Desktop.csproj -c Release -r osx-arm64 --self-contained -o publish
       - name: Build the tests
         if: steps.code.outputs.run == 'true'
@@ -464,21 +462,20 @@ jobs:
       - name: Tests
         if: steps.code.outputs.run == 'true'
         timeout-minutes: 15
-        run: python3 -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs "$(getconf _NPROCESSORS_ONLN)" --part ${{ matrix.part }}/2 --hang-timeout 5m --timeout 840 --results TestResults/tests
-      # Part 2 has no app to publish, so the tests on wall-clock time run there, after the rest, alone.
+        run: python3 -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs "$(getconf _NPROCESSORS_ONLN)" --hang-timeout 5m --timeout 840 --results TestResults/tests
       - name: Timing tests
-        if: steps.code.outputs.run == 'true' && matrix.part == 2
+        if: steps.code.outputs.run == 'true'
         timeout-minutes: 5
         run: dotnet test tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --no-build -c Release --filter "Category=Timing" --blame-hang-timeout 3m --blame-hang-dump-type none
       - name: Test results
         if: always() && steps.code.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-macos-${{ matrix.part }}
+          name: test-results-macos
           path: TestResults
           if-no-files-found: ignore
       - name: Start the app
-        if: steps.code.outputs.run == 'true' && matrix.part == 1
+        if: steps.code.outputs.run == 'true'
         shell: bash
         timeout-minutes: 4
         run: |
@@ -486,6 +483,6 @@ jobs:
           ./publish/Hearthpulse --smoke-test | tee smoke.txt
           grep -q "start-up done" smoke.txt
       - name: App log
-        if: always() && steps.code.outputs.run == 'true' && matrix.part == 1
+        if: always() && steps.code.outputs.run == 'true'
         shell: bash
         run: cat "$RUNNER_TEMP/hearthpulse-data/hearthpulse.log" 2>/dev/null || echo "no log"
