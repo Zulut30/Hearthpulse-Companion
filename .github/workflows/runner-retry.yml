@@ -1,0 +1,32 @@
+# GitHub sometimes hands out no runner for a job (macOS arm64 capacity, Dec 2026): it waits about 15 min, ends cancelled
+# without a step, and the run goes red with nothing wrong in the code. This re-runs such a run's failed jobs, at most
+# twice, so a stall costs no manual re-run. A job that ran and failed stays red: .github/ci/runner_retry.py decides.
+# workflow_run fires only for this file as it is on main, and runs main's script: nothing from the triggering branch
+# is checked out or executed, the run is touched only through the API by its numeric id.
+name: Re-run jobs that got no runner
+
+on:
+  workflow_run:
+    workflows: [CI, CI macOS]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  rerun:
+    if: github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read  # the checkout of the script
+      actions: write  # gh run rerun: the only write scope, on this job only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/ci
+          persist-credentials: false
+      - name: Re-run when the only failures are jobs without a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: python3 -B -I .github/ci/runner_retry.py

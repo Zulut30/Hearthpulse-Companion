@@ -1,5 +1,6 @@
-# Builds every project and runs the tests on each push to main and each pull request (Windows, Linux, macOS).
-# Releases (installers) are made by release.yml when a version tag like v0.8.0 is pushed.
+# Builds every project and runs the tests on each push to main and each pull request (Windows, Linux). macOS runs in
+# macos.yml beside it: GitHub's macOS runners are sometimes not handed out for 15 min, and this run's result does not
+# wait for them. Releases (installers) are made by release.yml when a version tag like v0.8.0 is pushed.
 name: CI
 
 on:
@@ -30,8 +31,10 @@ env:
 # rendered depends on (tests, tools, server) skips the visual baselines; every job still ends green. The skill and pool
 # checks always run: they read the Markdown files.
 # The test suites run through tools/dev/test_shards.py as on a developer's PC: each runner takes one part of a suite
-# (--part K/N, whole classes dealt by tools/dev/test-durations.json) and splits it over a few `dotnet test` processes,
-# so the serialized collections run beside the rest instead of after it.
+# (--part K/N, whole classes dealt by seconds per class) and splits it over a few `dotnet test` processes, so the
+# serialized collections run beside the rest instead of after it. The Windows coverage jobs deal by
+# tools/dev/test-durations-ci.json, measured on these runners under coverlet (tools/dev/update-test-durations.py <run>);
+# Linux by the local tools/dev/test-durations.json.
 jobs:
   scripts:
     name: Pool API and skill scripts
@@ -63,12 +66,30 @@ jobs:
         run: python -m pip install Pillow PyYAML
       - name: Skill script tests
         run: python -B -I -m unittest discover -s tools/skill_checks -v
+      # The coverage floors in tools/coverage/baseline.json only go up: none may be lower than before this change (on a
+      # push the pushed range's previous commit, on a pull request its base branch). Needs no test result, so it runs
+      # here rather than at the end of the coverage job.
+      - name: Coverage floors only go up
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then base="$BASE_REF"
+          elif [ -n "$BEFORE" ] && ! [[ "$BEFORE" =~ ^0+$ ]]; then base="$BEFORE"
+          else echo "Coverage floors: no earlier commit to compare with, skipped."; exit 0; fi
+          # A force-push leaves the earlier commit unreachable: nothing to compare with.
+          git fetch --no-tags --depth=1 origin "$base" || { echo "Coverage floors: $base could not be fetched, skipped."; exit 0; }
+          git cat-file -e FETCH_HEAD:tools/coverage/baseline.json 2>/dev/null ||
+            { echo "Coverage floors: no baseline.json before this change, skipped."; exit 0; }
+          git show FETCH_HEAD:tools/coverage/baseline.json > "$RUNNER_TEMP/baseline-before.json"
+          python -B -I tools/coverage/coverage_ratchet.py --floors-not-below "$RUNNER_TEMP/baseline-before.json"
 
-  # Windows is the longest part of CI, so it runs as six jobs at once: the whole solution (WPF app included), the
-  # presentation contracts in two parts and the core suite in three. The coverage job then merges their cobertura
+  # Windows is the longest part of CI, so it runs as seven jobs at once: the whole solution (WPF app included), the
+  # presentation contracts in two parts and the core suite in four. The coverage job then merges their cobertura
   # reports (a line counts as covered when any of them ran it) and applies the ratchet. Under coverlet a 4-core runner
   # is busy with one part: four processes there ran a half in 5.5 min against 2.8 for the other (run 48083780699), so
-  # the suites spread over runners rather than over processes.
+  # the suites spread over runners rather than over processes. Only this job builds with the analyzers (the 0-warning
+  # gate); the test jobs compile the same code again without them, for time.
   windows:
     name: Windows (whole solution, WPF app included)
     runs-on: windows-latest
@@ -154,12 +175,12 @@ jobs:
         run: dotnet restore tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj --source https://api.nuget.org/v3/index.json
       - name: Build
         if: steps.code.outputs.run == 'true'
-        run: dotnet build tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj --no-restore -c Release
+        run: dotnet build tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj --no-restore -c Release -p:RunAnalyzers=false
       # Code coverage (coverlet, cobertura XML) is collected on Windows only, where every suite runs.
       - name: WPF and Avalonia presentation contracts
         if: steps.code.outputs.run == 'true'
         timeout-minutes: 10
-        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --part ${{ matrix.part }}/2 --coverage --hang-timeout 5m --timeout 540 --results TestResults/presentation
+        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Presentation.Tests/Hearthpulse.Presentation.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --part ${{ matrix.part }}/2 --durations tools/dev/test-durations-ci.json --coverage --hang-timeout 5m --timeout 540 --results TestResults/presentation
       - name: Test results
         if: always() && steps.code.outputs.run == 'true'
         uses: actions/upload-artifact@v4
@@ -176,14 +197,15 @@ jobs:
           if-no-files-found: ignore
 
   windows-tests:
-    name: Windows tests ${{ matrix.part }}/3 (core suite, coverage)
+    name: Windows tests ${{ matrix.part }}/4 (core suite, coverage)
     runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        # A third of the classes each (test_shards.py --part). Tests that assert on wall-clock time (Category=Timing)
-        # run once, in part 1, in a step of their own without the coverage instrumentation, which slows hot code.
-        part: [1, 2, 3]
+        # A quarter of the classes each (test_shards.py --part); four parts beat three by ~20 s of the slowest job,
+        # five would add a runner for ~10 s. Tests that assert on wall-clock time (Category=Timing) run once, in part 1,
+        # in a step of their own without the coverage instrumentation, which slows hot code.
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - name: Code changed?
@@ -212,11 +234,11 @@ jobs:
         run: dotnet restore tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --source https://api.nuget.org/v3/index.json
       - name: Build
         if: steps.code.outputs.run == 'true'
-        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --no-restore -c Release
+        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --no-restore -c Release -p:RunAnalyzers=false
       - name: Tests
         if: steps.code.outputs.run == 'true'
         timeout-minutes: 12
-        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --part ${{ matrix.part }}/3 --coverage --hang-timeout 5m --timeout 660 --results TestResults/tests
+        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --part ${{ matrix.part }}/4 --durations tools/dev/test-durations-ci.json --coverage --hang-timeout 5m --timeout 660 --results TestResults/tests
       - name: Timing tests (without coverage)
         if: steps.code.outputs.run == 'true' && matrix.part == 1
         timeout-minutes: 5
@@ -337,46 +359,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/coverage
       - uses: actions/download-artifact@v4
         with:
           pattern: coverage-windows-*
           path: TestResults
       # Line and branch coverage per module (src/ folder; the reports merged, shared Presentation counted once) into the
       # job summary, also when a test failed. Timing tests are not instrumented and do not count. No external service.
-      - name: Coverage by module
-        run: python3 -B -I tools/coverage/coverage_ratchet.py TestResults --report-only --summary "$GITHUB_STEP_SUMMARY"
       # The ratchet, only on green tests (a failed suite covers less): a module more than 0.5 pp under its floor in
-      # tools/coverage/baseline.json fails the job, and no floor may be lower than before this change: on a push the
-      # pushed range's previous commit, on a pull request its base branch (nothing to compare with: skipped).
-      - name: Coverage ratchet
-        if: needs.windows.result == 'success' && needs.windows-presentation.result == 'success' && needs.windows-tests.result == 'success'
-        shell: pwsh
+      # tools/coverage/baseline.json fails the job. That the floors only go up is checked by the scripts job.
+      - name: Coverage by module and ratchet
         env:
-          BEFORE: ${{ github.event.before }}
-          BASE_REF: ${{ github.base_ref }}
+          GREEN: ${{ needs.windows.result == 'success' && needs.windows-presentation.result == 'success' && needs.windows-tests.result == 'success' }}
         run: |
-          # pwsh goes on after a failed program: each exit code is checked.
-          python3 -B -I tools/coverage/coverage_ratchet.py TestResults
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { $base = $env:BASE_REF }
-          elseif ($env:BEFORE -and $env:BEFORE -notmatch '^0+$') { $base = $env:BEFORE }
-          else { 'Coverage floors: no earlier commit to compare with, skipped.'; exit 0 }
-          git fetch --no-tags --depth=1 origin $base
-          # A force-push leaves the earlier commit unreachable: nothing to compare with.
-          if ($LASTEXITCODE) { "Coverage floors: $base could not be fetched, skipped."; exit 0 }
-          git cat-file -e FETCH_HEAD:tools/coverage/baseline.json 2>$null
-          if ($LASTEXITCODE) { 'Coverage floors: no baseline.json before this change, skipped.'; exit 0 }
-          git show FETCH_HEAD:tools/coverage/baseline.json | Set-Content -Encoding utf8 "$env:RUNNER_TEMP/baseline-before.json"
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          python3 -B -I tools/coverage/coverage_ratchet.py --floors-not-below "$env:RUNNER_TEMP/baseline-before.json"
+          mode=--report-only
+          [ "$GREEN" = true ] && mode=
+          python3 -B -I tools/coverage/coverage_ratchet.py TestResults --summary "$GITHUB_STEP_SUMMARY" $mode
 
-  # Linux and macOS: the tests, and (Linux part 1) the self-contained app as the installers ship it (native SQLite, Skia,
-  # HarfBuzz for the runtime identifier), started for real with an empty data folder: windows, tray, overlay platform,
-  # card data. A hung test fails its shard with the test's name (--blame-hang) instead of running into the job limit.
-  # The whole suite in one process took 3 to 9.5 minutes on the Linux runner and 2 to 10 on macOS (Nov-Dec 2026). macOS
-  # stays one job: a second one waited about 5 min for a runner in each of three runs, once until cancelled (Dec 2026).
-  # A macOS job that ends cancelled with no steps never got a runner (GitHub's macOS arm64 capacity): re-run it, the
-  # code is not at fault.
+  # Linux: the tests, and (part 1) the self-contained app as the installers ship it (native SQLite, Skia, HarfBuzz for
+  # the runtime identifier), started for real with an empty data folder: windows, tray, overlay platform, card data. A
+  # hung test fails its shard with the test's name (--blame-hang) instead of running into the job limit. The whole suite
+  # in one process took 3 to 9.5 minutes on the Linux runner (Nov-Dec 2026). macOS: macos.yml.
   linux:
     name: Linux tests ${{ matrix.part }}/2 (part 1 also starts the app)
     runs-on: ubuntu-latest
@@ -432,58 +436,5 @@ jobs:
           grep -q "start-up done" smoke.txt
       - name: App log
         if: always() && steps.code.outputs.run == 'true' && matrix.part == 1
-        shell: bash
-        run: cat "$RUNNER_TEMP/hearthpulse-data/hearthpulse.log" 2>/dev/null || echo "no log"
-
-  macos:
-    name: macOS (cross-platform app, tests and a real start)
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Code changed?
-        id: code
-        shell: bash
-        env:
-          BEFORE: ${{ github.event.before }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          GH_TOKEN: ${{ github.token }}
-        run: bash .github/ci/code-changed.sh
-      - uses: actions/setup-dotnet@v4
-        if: steps.code.outputs.run == 'true'
-        with:
-          dotnet-version: 10.0.x
-      # The WPF app targets Windows only; the Avalonia app and the tests cover macOS.
-      - name: Publish the cross-platform app (osx-arm64)
-        if: steps.code.outputs.run == 'true'
-        run: dotnet publish src/Hearthpulse.Desktop/Hearthpulse.Desktop.csproj -c Release -r osx-arm64 --self-contained -o publish
-      - name: Build the tests
-        if: steps.code.outputs.run == 'true'
-        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj -c Release
-      # --jobs 4 on the 3-core runner: two processes; its own core count gave one, 5 min (run 48089568230).
-      - name: Tests
-        if: steps.code.outputs.run == 'true'
-        timeout-minutes: 15
-        run: python3 -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --hang-timeout 5m --timeout 840 --results TestResults/tests
-      - name: Timing tests
-        if: steps.code.outputs.run == 'true'
-        timeout-minutes: 5
-        run: dotnet test tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --no-build -c Release --filter "Category=Timing" --blame-hang-timeout 3m --blame-hang-dump-type none
-      - name: Test results
-        if: always() && steps.code.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-macos
-          path: TestResults
-          if-no-files-found: ignore
-      - name: Start the app
-        if: steps.code.outputs.run == 'true'
-        shell: bash
-        timeout-minutes: 4
-        run: |
-          export HEARTHPULSE_DATA="$RUNNER_TEMP/hearthpulse-data"
-          ./publish/Hearthpulse --smoke-test | tee smoke.txt
-          grep -q "start-up done" smoke.txt
-      - name: App log
-        if: always() && steps.code.outputs.run == 'true'
         shell: bash
         run: cat "$RUNNER_TEMP/hearthpulse-data/hearthpulse.log" 2>/dev/null || echo "no log"

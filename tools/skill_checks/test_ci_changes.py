@@ -88,6 +88,31 @@ class CodeChangedTests(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertEqual({"run": "true", "visual": "true"}, self.outputs(changed))
 
+    def test_a_documentation_push_asks_its_own_workflow_whether_the_commit_before_passed(self):
+        self.git("reset", "-q", "--hard", self.first)
+        self.commit(["docs/b.md"])
+        fake = self.repo.parent / "bin"
+        fake.mkdir()
+        asked = self.repo.parent / "asked.txt"
+        (fake / "gh").write_text(f'#!/bin/bash\necho "$*" >> "{asked.as_posix()}"\necho 1\n', newline="\n")
+        (fake / "gh").chmod(0o755)
+        # The fake gh first on bash's PATH (a POSIX path under Git for Windows' bash).
+        posix = subprocess.run([BASH, "-c", 'cygpath -u "$1" 2>/dev/null || echo "$1"', "_", fake.as_posix()],
+                               capture_output=True, text=True).stdout.strip()
+        script = f'PATH="{posix}:$PATH"\n' + SCRIPT.read_text(encoding="utf-8").replace("\r\n", "\n")
+        for ref, workflow in (("o/r/.github/workflows/macos.yml@refs/heads/main", "macos.yml"), ("", "ci.yml")):
+            with self.subTest(workflow=workflow):
+                output = self.repo.parent / "output.txt"
+                output.write_text("")
+                asked.write_text("")
+                env = dict(os.environ, GITHUB_EVENT_NAME="push", BEFORE=self.first, GITHUB_OUTPUT=str(output),
+                           GITHUB_REPOSITORY="o/r", GITHUB_WORKFLOW_REF=ref)
+                result = subprocess.run([BASH, "-c", script], cwd=self.repo, env=env, capture_output=True, text=True,
+                                        timeout=120)
+                self.assertEqual(0, result.returncode, result.stderr)
+                self.assertIn(f"repos/o/r/actions/workflows/{workflow}/runs?head_sha={self.first}", asked.read_text())
+                self.assertIn("run=false", output.read_text())
+
     def test_an_unknown_base_runs_everything(self):
         self.base = "0" * 40
         self.assertEqual({"run": "true", "visual": "true"}, self.outputs(["docs/b.md"]))

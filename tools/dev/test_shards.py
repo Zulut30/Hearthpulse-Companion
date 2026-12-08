@@ -3,7 +3,7 @@
 
 Usage (repository root, isolated interpreter; tools/dev/check.ps1 calls it):
   python -B -I tools/dev/test_shards.py run --suite <test.csproj> <filter> [--suite ...] --configuration Release
-      --jobs 32 --results <dir> [--timeout 1800] [--part 1/2] [--coverage] [--hang-timeout 5m]
+      --jobs 32 --results <dir> [--timeout 1800] [--part 1/2] [--coverage] [--hang-timeout 5m] [--durations <json>]
   python -B -I tools/dev/test_shards.py durations <results-dir>...   # rewrite DURATIONS from the .trx files
 
 Why processes and not threads: a suite's serialized parts (the Avalonia Headless session, the nonparallel
@@ -19,9 +19,12 @@ MaxParallelThreads says. Split by class over N processes they run side by side.
   serial one a process per shard; a small selection runs as one process. With --jobs 4 or more every suite runs at
   once, with fewer one suite after another.
 - CI (.github/workflows/ci.yml) splits a suite over runners with --part K/N: whole classes dealt longest first by
-  DURATIONS, the same on every runner of a commit, so the parts are disjoint and together the whole listing; each
-  runner then shards its part as above. --coverage collects coverlet's cobertura report per shard, --hang-timeout
-  names a hung test (--blame-hang).
+  the wall time they add (a class of a serialized collection all of it, a parallel one its share of the threads), the
+  same on every runner of a commit, so the parts are disjoint and together the whole listing; each runner then shards
+  its part as above. The Windows coverage jobs pass --durations test-durations-ci.json, measured on CI's runners
+  under coverlet (tools/dev/update-test-durations.py). --coverage collects coverlet's cobertura report per shard
+  (generated sources left out, as tools/coverage/coverage_ratchet.py leaves them out), --hang-timeout names a hung
+  test (--blame-hang).
 - The tests' temporary files (TEMP, TMP, TMPDIR of each shard) go to tmp/ of the scratch folder
   (local_check_gate.scratch()), not to the system drive.
 - Every shard writes <results>/<suite>-<n>.log and .trx; a shard still running at --timeout is killed with its
@@ -51,6 +54,7 @@ SERIAL_SUITES = {"Hearthpulse.Presentation.Tests"}  # DisableTestParallelization
 # missed mid-fade frames (2026-12-08, three full checks at once), so they run at BelowNormal - still below the game.
 RAISED_SUITES = {"Hearthpulse.Presentation.Tests"}
 BELOW_NORMAL_PRIORITY_CLASS = 0x4000
+COVERAGE_SKIPS = "**/obj/**,**/*.g.cs"  # coverage_ratchet.locate() leaves these out of every module
 SHARD_COPIES = "shard-bin"  # the scratch folder's copies of the test folders for coverage shards
 TRX = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
@@ -152,22 +156,28 @@ def shards_of(suite: str, classes: dict[str, dict[str, int]], known: dict[str, f
     return groups, threads, max(sum(seconds[t] for t in g) for g in groups)
 
 
-def part_of(classes: dict[str, dict[str, int]], known: dict[str, float], part: int,
-            parts: int) -> dict[str, dict[str, int]]:
-    """The classes of part `part` (from 1) of `parts`: whole classes, heaviest first onto the lightest part."""
+def part_of(classes: dict[str, dict[str, int]], known: dict[str, float], part: int, parts: int,
+            serial: set[str] = frozenset(), threads: int = 1) -> dict[str, dict[str, int]]:
+    """The classes of part `part` (from 1) of `parts`: whole classes, heaviest first onto the lightest part, each
+    weighed by the wall time it adds to its process (as in shards_of)."""
     if parts <= 1:
         return classes
-    weight = class_weights(classes, known)
+    weight = {c: w if threads == 1 or c.rsplit(".", 1)[-1].split("+")[0] in serial else w / threads
+              for c, w in class_weights(classes, known).items()}
     groups = split([(cls, weight[cls]) for cls in classes], parts)
     mine = set(groups[part - 1]) if part <= len(groups) else set()
     return {cls: methods for cls, methods in classes.items() if cls in mine}
 
 
-def runsettings(test_filter: str, threads: int) -> str:
+def runsettings(test_filter: str, threads: int, coverage: bool = False) -> str:
     # The filter goes in the settings file: a few hundred classes would pass the command line's length limit.
+    # coverlet skips instrumenting and reporting the generated files the coverage ratchet does not count anyway.
+    collector = ("<DataCollectionRunSettings><DataCollectors><DataCollector friendlyName=\"XPlat code coverage\">"
+                 "<Configuration><ExcludeByFile>" + COVERAGE_SKIPS + "</ExcludeByFile></Configuration>"
+                 "</DataCollector></DataCollectors></DataCollectionRunSettings>") if coverage else ""
     return ("<RunSettings><RunConfiguration><TestCaseFilter>" + escape(test_filter) + "</TestCaseFilter>"
             "</RunConfiguration><xUnit><MaxParallelThreads>" + str(threads) + "</MaxParallelThreads></xUnit>"
-            "</RunSettings>\n")
+            + collector + "</RunSettings>\n")
 
 
 def assembly(project: Path, configuration: str, artifacts: str | None) -> Path:
@@ -247,7 +257,7 @@ def trx_summary(path: Path) -> dict:
 
 
 def run(args) -> int:
-    known = load_durations()
+    known = load_durations(Path(args.durations))
     results = Path(args.results).resolve()
     results.mkdir(parents=True, exist_ok=True)
     began = time.monotonic()
@@ -259,11 +269,12 @@ def run(args) -> int:
     batches = []
     for project, test_filter, dll, listing in listings:
         suite, classes = dll.stem, finish_listing(listing, dll)
-        classes = part_of(classes, known.get(suite, {}), *args.part)
+        serial = serial_classes((ROOT / project).parent)
+        threads = 1 if suite in SERIAL_SUITES else min(SHARD_THREADS, args.jobs)
+        classes = part_of(classes, known.get(suite, {}), *args.part, serial, threads)
         if not classes:
             print(f"{suite}: no test matches {test_filter}" + (f" in part {args.part[0]}/{args.part[1]}" if args.part[1] > 1 else ""))
             continue
-        serial = serial_classes((ROOT / project).parent)
         coverage = ["--collect:XPlat Code Coverage", "--test-adapter-path", str(coverage_collector(ROOT / project))] \
             if args.coverage else []
         groups, threads, predicted = shards_of(suite, classes, known.get(suite, {}), args.jobs, serial)
@@ -273,7 +284,7 @@ def run(args) -> int:
         for number, terms in enumerate(groups, 1):
             name = f"{suite}-{number}"
             settings = results / f"{name}.runsettings"
-            settings.write_text(runsettings(shard_filter(test_filter, terms), threads), encoding="utf-8")
+            settings.write_text(runsettings(shard_filter(test_filter, terms), threads, args.coverage), encoding="utf-8")
             # coverlet instruments the assemblies of the test's folder in place: two shards collecting coverage from one
             # folder break each other's loads (run 48081368598), so every shard but the first runs a copy.
             target = shard_copy(dll, name) if args.coverage and number > 1 else dll
@@ -367,6 +378,7 @@ def main(argv: list[str]) -> int:
     runner.add_argument("--part", type=part_argument, default=(1, 1), metavar="K/N")
     runner.add_argument("--coverage", action="store_true")
     runner.add_argument("--hang-timeout")
+    runner.add_argument("--durations", default=str(DURATIONS), help="seconds per class to deal by (default: local)")
     table = commands.add_parser("durations")
     table.add_argument("folders", nargs="+")
     args = parser.parse_args(argv)

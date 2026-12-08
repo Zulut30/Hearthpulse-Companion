@@ -1,0 +1,83 @@
+# The macOS part of CI: the cross-platform app published for osx-arm64, the tests and a real start, on each push to main
+# and each pull request. A workflow of its own beside ci.yml: GitHub's macOS arm64 runners are sometimes not handed out
+# (the job waits 15 min and ends cancelled without a step, three runs of four on 2026-12-08), and ci.yml's result, which
+# the coordinating session waits for, should not wait for them. runner-retry.yml re-runs such a stalled run; a job that
+# ran and failed stays red.
+name: CI macOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # code-changed.sh asks whether this workflow passed on the commit before a documentation-only push.
+  actions: read
+
+# As in ci.yml: a newer run on a branch or pull request cancels the older one, every push to main runs to the end.
+concurrency:
+  group: ci-macos-${{ github.ref == 'refs/heads/main' && format('{0}-{1}', github.event_name, github.sha) || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  HEARTHPULSE_STRICT: "true"
+
+jobs:
+  # The whole suite in one process took 2 to 10 minutes on macOS (Nov-Dec 2026). One job: a second one waited about
+  # 5 min for a runner in each of three runs, once until cancelled (Dec 2026).
+  macos:
+    name: macOS (cross-platform app, tests and a real start)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Code changed?
+        id: code
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/ci/code-changed.sh
+      - uses: actions/setup-dotnet@v4
+        if: steps.code.outputs.run == 'true'
+        with:
+          dotnet-version: 10.0.x
+      # The WPF app targets Windows only; the Avalonia app and the tests cover macOS.
+      - name: Publish the cross-platform app (osx-arm64)
+        if: steps.code.outputs.run == 'true'
+        run: dotnet publish src/Hearthpulse.Desktop/Hearthpulse.Desktop.csproj -c Release -r osx-arm64 --self-contained -o publish
+      - name: Build the tests
+        if: steps.code.outputs.run == 'true'
+        run: dotnet build tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj -c Release
+      # --jobs 4 on the 3-core runner: two processes; its own core count gave one, 5 min (run 48089568230).
+      - name: Tests
+        if: steps.code.outputs.run == 'true'
+        timeout-minutes: 15
+        run: python3 -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --hang-timeout 5m --timeout 840 --results TestResults/tests
+      - name: Timing tests
+        if: steps.code.outputs.run == 'true'
+        timeout-minutes: 5
+        run: dotnet test tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj --no-build -c Release --filter "Category=Timing" --blame-hang-timeout 3m --blame-hang-dump-type none
+      - name: Test results
+        if: always() && steps.code.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-macos
+          path: TestResults
+          if-no-files-found: ignore
+      - name: Start the app
+        if: steps.code.outputs.run == 'true'
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          export HEARTHPULSE_DATA="$RUNNER_TEMP/hearthpulse-data"
+          ./publish/Hearthpulse --smoke-test | tee smoke.txt
+          grep -q "start-up done" smoke.txt
+      - name: App log
+        if: always() && steps.code.outputs.run == 'true'
+        shell: bash
+        run: cat "$RUNNER_TEMP/hearthpulse-data/hearthpulse.log" 2>/dev/null || echo "no log"

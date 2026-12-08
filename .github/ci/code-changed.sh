@@ -6,8 +6,9 @@
 #   visual=false no changed file reaches the rendered frames: nothing under src/, tests/visual/, tools/visual/,
 #                .github/ or a build file at the root (a test-, tool- or server-only change).
 # Both stay true whenever the change set is unknown (manual run, new branch, force-push). A push skips only on top of a
-# commit CI passed on: otherwise a skipped push over a red commit would turn CI green (and the commit before may still
-# be running: run). Needs BEFORE (push) or BASE_SHA (pull request), GH_TOKEN with actions: read.
+# commit the same workflow passed on (ci.yml or macos.yml, from GITHUB_WORKFLOW_REF): otherwise a skipped push over a
+# red commit would turn CI green (and the commit before may still be running: run). Needs BEFORE (push) or BASE_SHA
+# (pull request), GH_TOKEN with actions: read.
 set -u
 case "${GITHUB_EVENT_NAME:-}" in
   push) base="${BEFORE:-}" ;;
@@ -29,7 +30,9 @@ if [ -n "$base" ] && ! [[ "$base" =~ ^0+$ ]] && git fetch --no-tags --depth=1 -q
     if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
       passed=1
     else
-      passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$base&status=success" \
+      workflow=${GITHUB_WORKFLOW_REF%@*}
+      workflow=${workflow##*/}
+      passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/${workflow:-ci.yml}/runs?head_sha=$base&status=success" \
         --jq '.total_count' 2>/dev/null || echo 0)
     fi
     if [ "${passed:-0}" -gt 0 ]; then
