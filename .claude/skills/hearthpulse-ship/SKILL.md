@@ -1,6 +1,6 @@
 ---
 name: hearthpulse-ship
-description: Use for every Hearthpulse feature or fix request in the coordinating session - on by default, no trigger word needed ("сделай", "добавь", "исправь", "доработай") - to carry it from request to a working feature in the app without confirmations - split into sessions, verify, merge into main, push, build, restart the app, delete the finished sessions. Also "/hearthpulse-ship", "доведи до приложения", "сделай и залей", "без подтверждений". A session started in a wt-* worktree does not run it.
+description: Use for every Hearthpulse feature or fix request in the coordinating session - on by default, no trigger word needed ("сделай", "добавь", "исправь", "доработай") - to carry it from request to a working feature in the app without confirmations - do it in a worktree or split it into sessions, verify, merge into main, push, build, restart the app, delete the finished sessions. Also "/hearthpulse-ship", "доведи до приложения", "сделай и залей", "без подтверждений". A session started in a wt-* worktree does not run it.
 ---
 
 # From a task to a working feature in the app
@@ -28,13 +28,15 @@ so; owner, 2026-10-29). A brief may forbid them. Resolve `$repo` with `git rev-p
 | Size | Scope | Sessions | Review |
 |---|---|---|---|
 | **S** | 1-3 files, one area, no [hotspot](../hearthpulse-parallel-work/SKILL.md) file | the coordinator itself, in a worktree of its own; render only the changed group, none for a non-visual change | the coordinator reads its diff |
-| **M** | one area, several files | one session | the coordinator, by the [hearthpulse-review](../hearthpulse-review/SKILL.md) checklist |
+| **M** | one area, several files | the coordinator itself, as S | the coordinator, by the [hearthpulse-review](../hearthpulse-review/SKILL.md) checklist |
 | **L** | several areas | parallel sessions ([hearthpulse-parallel-work](../hearthpulse-parallel-work/SKILL.md)), roles from [hearthpulse-team](../hearthpulse-team/SKILL.md) | reviewer and QA agents |
 
-Related small asks of one owner message go to **one** session (or one S worktree). Code is written in a worktree,
-never in the main checkout `$repo`.
+A session pays for a fresh start: it reads the skills and the code again, then writes a report the coordinator checks.
+For one area that costs more than it saves (owner, 2026-12-08), so S and M stay with the coordinator. Start a session
+for an M task only when the coordinator has other work to run beside it or its context is nearly full. Related asks of
+one owner message go to **one** worktree. Code is written in a worktree, never in the main checkout `$repo`.
 
-**S by the coordinator** (no session start and handoff):
+**S and M by the coordinator** (no session start and handoff):
 
 ```powershell
 git -C $repo worktree add "$repo\..\wt-<name>" -b claude/<name> main
@@ -88,17 +90,16 @@ powershell -File tools/dev/check.ps1 -Base $pre -Configuration Release
 app runs from. Conflicts: keep both sides'
 intent; a combination fix is its own commit. Red: fix it or send it back; never push red.
 
-## 4. Full check once per batch, push, restart, report
+## 4. Push, restart, report
 
-When every branch of the batch is merged:
+When every branch of the batch is merged and its scoped merge check is green: `git push origin main`. CI is the full
+check (every suite, ~4 min, in the background): no local `check.ps1 -All` before the push (owner, 2026-12-08; it took
+~2.5 min with the game closed and over 10 beside it). The price: a test outside the scoped selection can turn `main`
+red for a few minutes, so a red CI run is the coordinator's next task (7). `check.ps1` still runs everything by itself
+when shared build settings change (`Directory.Build.*`, `.editorconfig`, the solution). Run `-All` on purpose only to
+reproduce a CI failure or before a release.
 
-```powershell
-powershell -File tools/dev/check.ps1 -All -Configuration Release
-git push origin main
-```
-
-The full check takes about 4 minutes with the game closed, much longer beside it (two workers). Then, without waiting
-for CI: restart the app (5), clean up (6) and report to the owner. CI runs in the background (7).
+Then, without waiting for CI: restart the app (5), clean up (6) and report to the owner. CI runs in the background (7).
 
 Commit messages of the coordinator: written to a file as UTF-8 without BOM
 (`[IO.File]::WriteAllText($f, $msg, [Text.UTF8Encoding]::new($false))`), `git commit -F $f`, no `Co-Authored-By` or

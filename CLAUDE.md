@@ -97,10 +97,10 @@ suppress it in place with a `Justification`); coverage:
 Local checks on the shared PC go through `powershell -File tools/dev/check.ps1` (changed projects and matching
 tests; worktrees check side by side in slots, two workers while Hearthstone runs). Check the selected cases against
 the task and reuse results for the same code and configuration. The coordinator merges each branch with a scoped
-check and runs the full .NET check once per batch.
+check and pushes; CI is the full check.
 
 **Default workflow (owner's standing permission, 2026-10-27).** The coordinating session (the one the owner talks to
-in `D:\HeartLens-main`) carries every feature or fix task end to end with `hearthpulse-ship`: sized S/M/L, one session per S or M task,
+in `D:\HeartLens-main`) carries every feature or fix task end to end with `hearthpulse-ship`: sized S/M/L, S and M by the coordinator itself,
 verify, merge into `main`, push, rebuild and restart the app, delete the finished sessions, with no "commit? merge?
 push?" questions. A session started in a `wt-*` worktree commits to its own `claude/*` branch only and never merges
 or pushes. Releases (version bump, tag) still wait for the owner's word.

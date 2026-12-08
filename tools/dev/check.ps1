@@ -35,7 +35,7 @@
   powershell -File tools/dev/check.ps1 -Fast        # no analyzers, warnings stay warnings: an edit-compile loop, not a final check
   powershell -File tools/dev/check.ps1 -Base HEAD~1 # only the last commit
   powershell -File tools/dev/check.ps1 -Jobs 4      # a quieter run: 4 cores whatever the game does
-  powershell -File tools/dev/check.ps1 -All -Configuration Release  # the coordinator's full check before a push
+  powershell -File tools/dev/check.ps1 -All -Configuration Release  # everything, as CI (a CI failure, a release)
   powershell -File tools/dev/check.ps1 -InPlace     # build into the checkout's bin\ and obj\
 #>
 [CmdletBinding()]
