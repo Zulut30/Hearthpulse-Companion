@@ -185,7 +185,7 @@ public sealed partial class OverlayViewModel
         _lobbySettings = settings;
         FoldLobbyByDefault();
         LobbyToggleTip = Loc.T(LobbyCollapsed ? "Overlay.BgLobby.Expand" : "Overlay.BgLobby.Collapse");
-        ShowBgLobby = view is { IsHeroSelection: false } && settings.ShowBgLobbyPanel;
+        ShowBgLobby = PastHeroPick(view) && settings.ShowBgLobbyPanel;
         LobbyWaitText = Loc.T(settings.ReadGameMemory ? "Overlay.Bar.ReadingLobby" : "Overlay.Bar.LobbyReadingOff");
         if (view is null)
         {

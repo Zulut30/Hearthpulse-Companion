@@ -104,7 +104,7 @@ public sealed partial class OverlayViewModel
         _hubSettings = settings;
         HubTab = settings.BgHubTab is HubLibrary or HubStrategies or HubTimewarp ? settings.BgHubTab : string.Empty;
 
-        ShowBgHub = view is { IsHeroSelection: false } && settings.ShowBgHub;
+        ShowBgHub = PastHeroPick(view) && settings.ShowBgHub;
         HubTurnTip = Loc.F("Overlay.BgHub.TurnTip", Turn);
         if (view is not null)
         {

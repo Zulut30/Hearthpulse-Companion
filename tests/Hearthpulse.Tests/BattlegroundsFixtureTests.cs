@@ -56,6 +56,37 @@ public sealed class BattlegroundsFixtureTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// The server writes the next round's TURN right after it resolves a fight, while the client plays the fight for
+    /// another twenty seconds: until it ends on screen the view stays on the round being fought (the hub's turn number,
+    /// how old an opponent's board is).
+    /// </summary>
+    [Fact]
+    public void A_fight_on_screen_keeps_the_round_it_is_fought_in()
+    {
+        var parser = new PowerParser(new DateOnly(2026, 10, 23));
+        var tracker = new BattlegroundsTracker { Cards = Cards.Value };
+        parser.AddListener(tracker);
+        var turns = new List<(int Game, int View)>();
+        foreach (var line in Lines())
+        {
+            parser.Feed(line);
+            if (!line.Contains(" TAG_CHANGE ", StringComparison.Ordinal) || parser.Game is not { IsBattlegrounds: true, LocalPlayerId: > 0 } game)
+            {
+                continue;
+            }
+
+            parser.Flush();
+            if (tracker.BuildView(game) is { InCombat: true } view)
+            {
+                turns.Add((game.BattlegroundsTurn, view.Turn));
+            }
+        }
+
+        Assert.Contains(turns, t => t.Game == 2);
+        Assert.All(turns, t => Assert.Equal(1, t.View));
+    }
+
+    /// <summary>
     /// The minions in play counted at every block end (what a combat's result is read from) are what the two filtered
     /// scans of every entity counted before stage 10 of the audit made it one pass.
     /// </summary>
