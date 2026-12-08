@@ -405,10 +405,25 @@ internal static class CoreBench
         foreach (var n in new[] { 1000, 5000, options.Games }.Where(n => n > 0).Distinct())
         {
             var db = Path.Combine(Path.GetTempPath(), $"hp-bench-history-{Guid.NewGuid():N}.db");
+            // HP_BENCH_HISTORY_KEEP=1: the filled history is kept in the temp folder and copied by the next run, which
+            // then measures the queries and the saved games without the fill (its time is the disk's, not the code's).
+            var kept = Path.Combine(Path.GetTempPath(), $"hp-bench-history-kept-{n}.db");
+            var keep = Environment.GetEnvironmentVariable("HP_BENCH_HISTORY_KEEP") == "1";
+            if (keep && File.Exists(kept))
+            {
+                File.Copy(kept, db);
+            }
+
             var store = new HistoryStore(db);
             var started = Stopwatch.StartNew();
             Fill(store, seed, n);
             Console.WriteLine($"[history n={n}] insert {started.ElapsedMilliseconds:N0} ms ({(double)started.ElapsedMilliseconds / n:N2} ms/game), db {Mb(new FileInfo(db).Length)}");
+            if (keep && !File.Exists(kept))
+            {
+                File.Copy(db, kept);
+            }
+
+            PerGameCosts(store, seed, n);
 
             T Time<T>(string name, Func<T> query)
             {
@@ -450,6 +465,42 @@ internal static class CoreBench
         }
 
         return seed;
+    }
+
+    /// <summary>
+    /// What one more saved game costs on a history of <paramref name="n"/> games: 50 new games, the wall time (mostly the
+    /// commit's write to disk) and the process CPU time (the statements' own work, which grows with the history when a
+    /// statement reads the whole table).
+    /// </summary>
+    private static void PerGameCosts(HistoryStore store, IReadOnlyList<GameRecord> seed, int n)
+    {
+        const int Count = 50;
+        var process = Process.GetCurrentProcess();
+        var cpu = process.TotalProcessorTime;
+        var wall = Stopwatch.StartNew();
+        for (var i = 0; i < Count; i++)
+        {
+            var r = seed[i % seed.Count];
+            var at = r.StartedAt.AddMinutes(30 - (i * 60));
+            store.Add(r with { Key = r.Key + "#more" + i.ToString(CultureInfo.InvariantCulture), StartedAt = at, EndedAt = at + (r.EndedAt - r.StartedAt) });
+        }
+
+        process.Refresh();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"[history n={n}] one more saved game: wall {wall.Elapsed.TotalMilliseconds / Count:N2} ms, CPU {(process.TotalProcessorTime - cpu).TotalMilliseconds / Count:N2} ms (avg of {Count})"));
+
+        // What a game brought over from another tracker costs to match against the history (HdtImport, FirestoneImport).
+        cpu = process.TotalProcessorTime;
+        wall.Restart();
+        for (var i = 0; i < Count; i++)
+        {
+            var r = seed[i % seed.Count];
+            _ = store.FindSameGame(r with { Key = "import#" + i.ToString(CultureInfo.InvariantCulture), StartedAt = r.StartedAt.AddHours(-i).AddSeconds(20) });
+        }
+
+        process.Refresh();
+        Console.WriteLine(string.Create(CultureInfo.InvariantCulture,
+            $"[history n={n}] same game of an import: wall {wall.Elapsed.TotalMilliseconds / Count:N2} ms, CPU {(process.TotalProcessorTime - cpu).TotalMilliseconds / Count:N2} ms (avg of {Count})"));
     }
 
     /// <summary>Clones the seed games, one hour apart, until the store holds <paramref name="n"/> games.</summary>

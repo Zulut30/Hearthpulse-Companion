@@ -208,16 +208,23 @@ public sealed partial class HistoryStore
         return files;
     }
 
-    // Start times are stored as round-trip text; the second-precision prefix orders like the time itself.
-    private const string InWindow = "game_type = $type AND substr(started_at, 1, 19) BETWEEN $from AND $to";
+    // Start times are stored as round-trip text; the second-precision prefix orders like the time itself. The plain
+    // range on started_at selects the same rows (a prefix >= $from is a text >= $from, a prefix <= $to one < $after) and
+    // lets ix_games_started find them: the prefix alone scanned the whole table on every saved game.
+    internal const string InWindow = """
+        game_type = $type AND started_at >= $from AND started_at < $after AND substr(started_at, 1, 19) BETWEEN $from AND $to
+        """;
 
-    private static void BindWindow(SqliteCommand command, GameRecord game)
+    internal static void BindWindow(SqliteCommand command, GameRecord game)
     {
         command.Parameters.AddWithValue("$key", game.Key);
         command.Parameters.AddWithValue("$type", game.GameType);
         command.Parameters.AddWithValue("$hero", game.HeroCardId);
         command.Parameters.AddWithValue("$oclass", game.OpponentClass);
-        command.Parameters.AddWithValue("$from", (game.StartedAt - SameGameWindow).ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
-        command.Parameters.AddWithValue("$to", (game.StartedAt + SameGameWindow).ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("$from", Second(game.StartedAt - SameGameWindow));
+        command.Parameters.AddWithValue("$to", Second(game.StartedAt + SameGameWindow));
+        command.Parameters.AddWithValue("$after", Second(game.StartedAt + SameGameWindow + TimeSpan.FromSeconds(1)));
     }
+
+    private static string Second(DateTime time) => time.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture);
 }

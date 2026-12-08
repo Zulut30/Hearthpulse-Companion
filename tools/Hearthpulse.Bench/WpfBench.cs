@@ -186,6 +186,17 @@ internal static partial class WpfBench
         var serial = Environment.GetEnvironmentVariable("HP_BENCH_SERIAL") == "1";
         using var http = Http();
         var prefetch = serial ? null : StartupPrefetch.Start(settings, http);
+        if (Environment.GetEnvironmentVariable("HP_BENCH_SQLITE_SPLIT") == "1")
+        {
+            // The native SQLite library and the provider's first connection, apart from the history's own statements.
+            using (var probe = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=:memory:"))
+            {
+                probe.Open();
+            }
+
+            Step("  SQLite first connection");
+        }
+
         var history = new HistoryStore(AppPaths.Database);
         Step("HistoryStore open");
         if (Environment.GetEnvironmentVariable("HP_BENCH_PAGE_COST") == "1")
@@ -215,9 +226,13 @@ internal static partial class WpfBench
                 Step($"  new {name}");
             }
         }
-        var main = OffScreen(new MainWindow(new MainViewModel(history, settings, Hearthpulse.Core.Hosting.AppData.FromAppPaths())));
+        var mainModel = new MainViewModel(history, settings, Hearthpulse.Core.Hosting.AppData.FromAppPaths());
+        Step("  new MainViewModel");
+        var main = OffScreen(new MainWindow(mainModel));
         Step("new MainWindow");
-        var overlay = new OverlayWindow(new OverlayViewModel(), settings);
+        var overlayModel = new OverlayViewModel();
+        Step("  new OverlayViewModel");
+        var overlay = new OverlayWindow(overlayModel, settings);
         Step("new OverlayWindow");
         // The app's order: the main window first, the overlay after its first frame (HP_BENCH_OVERLAY_FIRST=1: the order
         // before stage 4, the overlay first).

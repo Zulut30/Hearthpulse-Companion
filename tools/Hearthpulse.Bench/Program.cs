@@ -32,9 +32,12 @@ internal static class Program
                     30/s and when shown again (HP_BENCH_SIZES=WxH,... other sizes)
           hover     replay: game time during which the card under the mouse is read from the game, before and now
           cleanup   run the start-up cache clean-up on HEARTHPULSE_DATA: size of cache/ before and after (deletes files)
-          history   history store and My Stats queries on 1 000 / 5 000 (/ --games) synthetic games
+          history   history store and My Stats queries on 1 000 / 5 000 (/ --games) synthetic games; one more saved game and
+                    an imported game's match against them, wall and CPU (HP_BENCH_HISTORY_KEEP=1: the filled histories kept in
+                    the temp folder and reused by the next run)
           startup   WPF start-up steps up to the first rendered main window and until the log watcher can start
-                    (HP_BENCH_SERIAL=1: game and cards looked up after the first frame, the order before stage 6)
+                    (HP_BENCH_SERIAL=1: game and cards looked up after the first frame, the order before stage 6;
+                    HP_BENCH_SQLITE_SPLIT=1: SQLite's first connection timed apart from opening the history)
           ram       working set step by step (cards, meta, window, every page and tab), image cache bytes, page times
           games     memory after every game of the kept logs replayed into the main window and the shown 4K overlay
                     (--rounds n: the logs n times over; HP_BENCH_ONSCREEN=1: the overlay on the primary screen at 2 %;
