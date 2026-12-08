@@ -240,9 +240,10 @@ class VisualBaselineTests(unittest.TestCase):
 
     def test_accept_ci_stores_the_ci_frames_and_takes_their_scenes_out_of_pending(self):
         baselines, script = self.root / "baselines", self.root / "visual_check.py"
-        script.write_text((ROOT / "tools/visual/visual_check.py").read_text(encoding="utf-8").replace(
-            "PENDING: dict[str, str] = {}",
-            'PENDING: dict[str, str] = {\n    "main-overview": "V4 home",\n    "main-history": "V4 history",\n}'),
+        # Whatever the script's own PENDING holds now (a branch lists its redesign there)
+        script.write_text(visual.PENDING_BLOCK.sub(
+            lambda _: 'PENDING: dict[str, str] = {\n    "main-overview": "V4 home",\n    "main-history": "V4 history",\n}',
+            (ROOT / "tools/visual/visual_check.py").read_text(encoding="utf-8"), count=1),
             encoding="utf-8")
         frame = Image.new("RGB", (6, 6), (1, 2, 3))
 
