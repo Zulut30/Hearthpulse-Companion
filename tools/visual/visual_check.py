@@ -5,6 +5,7 @@ Usage (from the repository root, isolated interpreter, needs Pillow with WebP):
   python -B -I tools/visual/visual_check.py render <out-dir> [--ui wpf|ava|both] [--theme <name>]... [--no-build] [--artifacts <dir>]
   python -B -I tools/visual/visual_check.py compare <out-dir> [--ui wpf|ava|both] [--theme <name>]...
   python -B -I tools/visual/visual_check.py update <out-dir> [--ui wpf|ava|both] [--scene <name>]...
+  python -B -I tools/visual/visual_check.py accept-ci <run-id> [--ui wpf|ava|both] [--scene <name>]... [--repo <owner/name>]
 
 --theme (Tavern, Frost, Shadow; repeatable) limits render and compare to those themes' frames: CI renders each WPF
 theme in a job of its own, since one WPF render run takes about a minute whatever the number of frames kept.
@@ -13,14 +14,17 @@ theme in a job of its own, since one WPF render run takes about a minute whateve
   `baseline` (the built executable itself, found by one MSBuild evaluation, or `dotnet run --no-build` when that fails;
   each run's time is printed) on a fresh copy of the fixture data folder tests/visual/data, isolated (HEARTHPULSE_ISOLATED=1: no network, no Hearthstone install), and keeps
   that theme's frames as <out-dir>/<ui>/<theme>-<scene>.png. The real data folder is never read or written. On Windows
-  the build and runs hold the mutex Hearthpulse.LocalCheck (tools/dev/local_check_gate.py, shared with check.ps1), so
-  they queue behind local checks and renders of other worktrees.
+  the build and runs hold a check slot (tools/dev/local_check_gate.py, shared with check.ps1). A build past 20 min or a
+  theme's run past 10 min is killed with its process tree and fails.
 - compare: each kept frame against tests/visual/baselines/<ui>/<theme>-<scene>.webp. A pixel counts as changed when
   one channel moves by more than THRESHOLD; a frame fails when more than MAX_CHANGED of its pixels changed or its size
   changed (boxes in MASKS, such as the app version, are left out). Writes before | after | diff sheets to <out-dir>/diff/<ui>/. Frames listed in PENDING are reported, never
   failed (their screens are being redesigned). Exit 1 on a failure or a missing frame or baseline.
 - update: stores the rendered frames as the new baselines (lossless WebP), all of them or only the --scene ones
   (e.g. --scene Tavern-main-overview). Look at the diff sheets first.
+- accept-ci: a wanted change in one step: downloads the artifact visual-renders of CI run <run-id> (`gh run download`)
+  into a new temporary folder, lists its diff sheets, stores its frames as the baselines (as update) and takes the
+  scenes whose frames were all stored out of PENDING in this file. Read the listed sheets before committing.
 
 Baselines are taken from the CI runner's renders (job "Visual baselines", artifact visual-renders): WPF draws text
 with the system's fonts, so a PC with other fonts renders other pixels.
@@ -28,6 +32,7 @@ with the system's fonts, so a PC with other fonts renders other pixels.
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -46,6 +51,8 @@ _gate_spec = importlib.util.spec_from_file_location("hearthpulse_local_check_gat
 local_gate = importlib.util.module_from_spec(_gate_spec)
 _gate_spec.loader.exec_module(local_gate)
 
+BUILD_SECONDS = 1200  # a build past this is killed with its process tree and fails
+RENDER_SECONDS = 600  # the same for one theme's render run
 THRESHOLD = 8  # per-channel difference that counts as a change: renders on the same runner differ by less
 MAX_CHANGED = 0.0002  # share of changed pixels a frame may have and still pass (0.02 %)
 
@@ -110,17 +117,21 @@ def chosen_themes(themes: list[str] | None) -> dict[str, list[str]]:
 
 
 def render(out: Path, which: str, build: bool, artifacts: str | None, themes: list[str] | None = None) -> int:
-    with local_gate.held():
-        return render_queued(out, which, build, artifacts, themes)
+    with local_gate.held("visual_check.py render " + str(out), 3600) as holder:
+        return render_queued(out, which, build, artifacts, themes, holder)
 
 
-def render_queued(out: Path, which: str, build: bool, artifacts: str | None, themes: list[str] | None) -> int:
+def render_queued(out: Path, which: str, build: bool, artifacts: str | None, themes: list[str] | None, holder=None) -> int:
     failed = False
     extra = ["--artifacts-path", artifacts] if artifacts else []
     for ui in uis(which):
         project = PROJECTS[ui]
         if build:
-            subprocess.run(["dotnet", "build", project, "-c", "Release", "--source", NUGET, "-v", "q", *extra], check=True)
+            if local_gate.run(["dotnet", "build", project, "-c", "Release", "--source", NUGET, "-v", "q", *extra],
+                              BUILD_SECONDS, holder):
+                print(f"{ui}: build failed")
+                failed = True
+                continue
         start = launcher(project, artifacts)
         target = out / ui
         target.mkdir(parents=True, exist_ok=True)
@@ -135,8 +146,8 @@ def render_queued(out: Path, which: str, build: bool, artifacts: str | None, the
                 log = out / f"{ui}-{theme}-render.log"
                 began = time.monotonic()
                 with open(log, "w", encoding="utf-8") as handle:
-                    code = subprocess.run([*start, "--render-ui", str(staging)],
-                                          env=env, stdout=handle, stderr=subprocess.STDOUT, timeout=600).returncode
+                    code = local_gate.run([*start, "--render-ui", str(staging)], RENDER_SECONDS, holder,
+                                          env=env, stdout=handle, stderr=subprocess.STDOUT)
                 seconds = time.monotonic() - began
                 # The app's own log (timestamps of start-up, loading and each frame) goes away with the data copy.
                 app_log = data / "hearthpulse.log"
@@ -227,8 +238,9 @@ def compare(out: Path, which: str, themes: list[str] | None = None) -> int:
     return 0
 
 
-def update(out: Path, which: str, only: list[str]) -> int:
-    written = 0
+def store(out: Path, which: str, only: list[str]) -> tuple[list[str], list[str]]:
+    """Writes the rendered frames as baselines; returns the frames written and those not rendered (as <ui>/<frame>)."""
+    written, missing = [], []
     for ui in uis(which):
         (BASELINES / ui).mkdir(parents=True, exist_ok=True)
         for frame in frames():
@@ -237,22 +249,78 @@ def update(out: Path, which: str, only: list[str]) -> int:
             source = out / ui / f"{frame}.png"
             if not source.is_file():
                 print(f"{ui}/{frame}: not rendered, kept as it was")
+                missing.append(f"{ui}/{frame}")
                 continue
             with Image.open(source) as image:
                 image.save(BASELINES / ui / f"{frame}.webp", "WEBP", lossless=True, quality=100, method=6)
-            written += 1
-    print(f"{written} baseline(s) written to {BASELINES}")
+            written.append(f"{ui}/{frame}")
+    print(f"{len(written)} baseline(s) written to {BASELINES}")
+    return written, missing
+
+
+def update(out: Path, which: str, only: list[str]) -> int:
+    store(out, which, only)
+    return 0
+
+
+PENDING_BLOCK = re.compile(r"^PENDING: dict\[str, str\] = \{.*?\}$", re.M | re.S)
+
+
+def without_pending(source: str, scenes: set[str]) -> str:
+    """This script's text with those scenes taken out of the PENDING literal (the rest kept in order)."""
+    block = PENDING_BLOCK.search(source)
+    if block is None:
+        raise ValueError("PENDING literal not found")
+    entries = [(k, v) for k, v in re.findall(r'"([^"]+)":\s*"([^"]*)"', block.group()) if k not in scenes]
+    body = "{}" if not entries else "{\n" + "".join(f'    "{k}": "{v}",\n' for k, v in entries) + "}"
+    return source[:block.start()] + "PENDING: dict[str, str] = " + body + source[block.end():]
+
+
+def accept_ci(run_id: str, which: str, only: list[str], repo: str | None) -> int:
+    if not run_id.isdigit():
+        print(f"accept-ci takes the numeric id of a CI run (gh run list --workflow ci.yml), not {run_id!r}")
+        return 2
+    folder = Path(tempfile.mkdtemp(prefix="hp-visual-ci-"))
+    command = ["gh", "run", "download", run_id, "-n", "visual-renders", "-D", str(folder)] + (["-R", repo] if repo else [])
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=600, check=False)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        print(f"gh run download failed: {error}")
+        return 1
+    if result.returncode != 0:
+        print(f"gh run download failed: {(result.stderr or result.stdout).strip()}\n"
+              "The artifact exists only for a run with a difference or a manual one: gh workflow run ci.yml --ref <branch>")
+        return 1
+    sheets = sorted((folder / "diff").rglob("*.png"))
+    print(f"run {run_id}: {len(sheets)} diff sheet(s) in {folder / 'diff'}")
+    for sheet_path in sheets:
+        print(f"  {sheet_path.relative_to(folder)}")
+    written, missing = store(folder, which, only)
+    if not written:
+        return 1
+    taken = {scene_of(f.split("/", 1)[1]) for f in written} - {scene_of(f.split("/", 1)[1]) for f in missing}
+    cleared = sorted(taken & PENDING.keys())
+    if cleared:
+        script = Path(__file__)
+        script.write_text(without_pending(script.read_text(encoding="utf-8"), set(cleared)), encoding="utf-8")
+        for scene in cleared:
+            del PENDING[scene]
+        print(f"taken out of PENDING: {', '.join(cleared)}")
+    print("Commit tests/visual/baselines" + (" and tools/visual/visual_check.py" if cleared else "") + " with the change.")
     return 0
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 2 or argv[0] not in ("render", "compare", "update"):
+    if len(argv) < 2 or argv[0] not in ("render", "compare", "update", "accept-ci"):
         print(__doc__)
         return 2
-    command, out, rest = argv[0], Path(argv[1]).resolve(), argv[2:]
-    which, build, artifacts, only, themes = "both", True, None, [], []
+    command, target, rest = argv[0], argv[1], argv[2:]
+    which, build, artifacts, only, themes, repo = "both", True, None, [], [], None
     while rest:
         flag = rest.pop(0)
+        if not rest and flag != "--no-build":
+            print(f"{flag} takes a value")
+            return 2
         if flag == "--ui":
             which = rest.pop(0)
         elif flag == "--theme":
@@ -263,6 +331,8 @@ def main(argv: list[str]) -> int:
             artifacts = rest.pop(0)
         elif flag == "--scene":
             only.append(rest.pop(0))
+        elif flag == "--repo" and command == "accept-ci":
+            repo = rest.pop(0)
         else:
             print(f"unknown option {flag}")
             return 2
@@ -272,6 +342,9 @@ def main(argv: list[str]) -> int:
     if unknown := [theme for theme in themes if theme not in THEMES]:
         print(f"--theme is one of {', '.join(THEMES)}, not {', '.join(unknown)}")
         return 2
+    if command == "accept-ci":
+        return accept_ci(target, which, only, repo)
+    out = Path(target).resolve()
     if command == "render":
         return render(out, which, build, artifacts, themes)
     if command == "compare":

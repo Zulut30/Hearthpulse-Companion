@@ -2,22 +2,32 @@
 """Render Hearthpulse UI scenes to PNG on a COPY of the data folder.
 
 Usage (from the repository root, isolated interpreter):
-  python -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir> [wpf|ava|both] [--theme NAME]
+  python -I .claude/skills/hearthpulse-visual-check/scripts/render.py <out-dir> [wpf|ava|both] [--only GROUP[,GROUP]]
+      [--pages PAGE[,PAGE]] [--width PX] [--theme NAME] [--base REV] [--timeout MIN]
       [--data <data-copy-dir>] [--artifacts <short-build-dir>]
 
 - Copies settings.json, history.db, cache/ and what was read from the game client (collection.json, cosmetics.json,
-  achievements.json) from the real data folder into <data-copy-dir> once (default
-  %TEMP%/hpd, or $TMPDIR/hpd); account.dat (the signed-in session), logs, backups and updates are never copied.
-  Delete the copy to refresh it.
+  achievements.json) from the real data folder into <data-copy-dir> once (default %TEMP%/hpd-<checkout>, one per
+  checkout); account.dat (the signed-in session), logs, backups and updates are never copied. Delete the copy to
+  refresh it.
 - Sets HEARTHPULSE_DATA to the copy for the child process only, so the real folder is never written.
-- --theme sets HEARTHPULSE_THEME for both UIs (a preset name from ThemePalette.Presets, e.g. Frost).
-- --artifacts must be a SHORT path (default %TEMP%/hpa): a long one breaks loading of e_sqlite3.dll.
+- --only sets HEARTHPULSE_RENDER_ONLY (render groups, e.g. `brawl,history`), --pages HEARTHPULSE_RENDER_PAGES,
+  --width HEARTHPULSE_RENDER_WIDTH. With either filter success is at least one PNG instead of the mandatory set.
+- --theme sets HEARTHPULSE_THEME for both UIs (a preset name from ThemePalette.Presets, e.g. Frost); one theme a run,
+  the default colours without it.
+- --base REV renders REV (e.g. `main`) instead of this checkout, for "before" frames: once per commit, data copy and
+  options, kept under %TEMP%/hp-base-renders/<sha>/ and reused by every session; REV is checked out (detached) in the
+  shared checkout %TEMP%/hpm and built into %TEMP%/hpma. <out-dir> gets a copy.
+- --artifacts must be a SHORT path (default %TEMP%/hpa-<checkout>): a long one breaks loading of e_sqlite3.dll.
 - Writes <out-dir>/wpf and/or <out-dir>/ava plus a render log per UI.
-- Each render starts in an empty temporary folder; exit zero alone is not success: the six main pages and
-  overlay-layout must be present and nonempty. Optional log-dependent scenes may be absent.
-- On Windows the whole run holds the named mutex Hearthpulse.LocalCheck (tools/dev/local_check_gate.py), so it
-  queues behind tools/dev/check.ps1 and other renders: one build or app window at a time across worktrees.
+- Each render starts in an empty temporary folder; exit zero alone is not success: without a filter the six main
+  pages and overlay-layout must be present and nonempty. Optional log-dependent scenes may be absent.
+- Each UI is built (20 min limit) and then rendered (--timeout, default 10 min): past a limit its process tree is
+  killed and the UI fails.
+- On Windows the whole run holds a check slot (tools/dev/local_check_gate.py, shared with tools/dev/check.ps1): renders
+  draw off-screen and never take the focus, so they run beside other worktrees' checks and renders.
 """
+import hashlib
 import importlib.util
 import os
 import shutil
@@ -32,6 +42,11 @@ REQUIRED_SCENES = frozenset({
     "main-overview.png", "main-battlegrounds.png", "main-standard.png", "main-wild.png",
     "main-history.png", "main-settings.png", "main-constructed-full.png", "overlay-layout.png",
 })
+OPTIONS = {"--only": "HEARTHPULSE_RENDER_ONLY", "--pages": "HEARTHPULSE_RENDER_PAGES",
+           "--width": "HEARTHPULSE_RENDER_WIDTH", "--theme": "HEARTHPULSE_THEME"}
+VALUED = {*OPTIONS, "--data", "--artifacts", "--base", "--timeout"}
+BUILD_MINUTES = 20
+KEEP_BASES = 3  # commits whose base renders stay in the cache
 
 
 def load_gate():
@@ -90,28 +105,93 @@ def publish_scenes(source: Path, target: Path, out: Path) -> list[str]:
     return [p.name for p in pngs]
 
 
+def parse(args: list[str]) -> tuple[Path, str, dict[str, str]] | None:
+    if not args or args[0].startswith("--"):
+        return None
+    out, rest = Path(args[0]).resolve(), args[1:]
+    which = rest.pop(0) if rest and rest[0] in ("wpf", "ava", "both") else "both"
+    opts: dict[str, str] = {}
+    while rest:
+        flag = rest.pop(0)
+        if flag not in VALUED or not rest:
+            print(f"unknown option or missing value: {flag}")
+            return None
+        opts[flag] = rest.pop(0)
+    return out, which, opts
+
+
 def main() -> int:
-    args = sys.argv[1:]
-    if not args:
+    parsed = parse(sys.argv[1:])
+    if parsed is None:
         print(__doc__)
         return 2
-    out = Path(args.pop(0)).resolve()
-    which = "both"
-    if args and args[0] in ("wpf", "ava", "both"):
-        which = args.pop(0)
-    opts = dict(zip(args[::2], args[1::2]))
+    out, which, opts = parsed
     temp = Path(tempfile.gettempdir())
-    data = Path(opts.get("--data", temp / "hpd"))
-    artifacts = Path(opts.get("--artifacts", temp / "hpa"))
-    with local_gate.held():
-        return render(out, which, data, artifacts, opts)
+    # Each checkout its own build output and data copy: renders of several worktrees run at once (a render writes
+    # settings, history and caches into its data copy).
+    tag = hashlib.sha256(str(Path(__file__).resolve().parents[4]).lower().encode()).hexdigest()[:6]
+    data = Path(opts.get("--data", temp / f"hpd-{tag}"))
+    timeout = float(opts.get("--timeout", 10)) * 60
+    with local_gate.held("render.py " + " ".join(sys.argv[1:]), 2 * (BUILD_MINUTES * 60 + timeout)) as holder:
+        if "--base" in opts:
+            return render_base(out, which, data, opts, timeout, holder)
+        artifacts = Path(opts.get("--artifacts", temp / f"hpa-{tag}"))
+        return render(out, which, data, artifacts, opts, timeout, holder)
 
 
-def render(out: Path, which: str, data: Path, artifacts: Path, opts: dict[str, str]) -> int:
+def base_key(sha: str, which: str, data: Path, opts: dict[str, str]) -> str:
+    """The cache folder name for one base render: the commit, the UIs, the options and the data copy's state."""
+    state = [str(data.resolve())] + [f"{name}={(data / name).stat().st_mtime_ns}" for name in ("settings.json", "history.db")
+                                      if (data / name).exists()]
+    chosen = sorted(f"{k}={v}" for k, v in opts.items() if k in OPTIONS)
+    digest = hashlib.sha256("\n".join([which, *chosen, *state]).encode()).hexdigest()[:12]
+    return f"{sha[:12]}/{which}-{digest}"
+
+
+def git(*args: str, cwd: Path | None = None) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True, timeout=600).stdout.strip()
+
+
+def render_base(out: Path, which: str, data: Path, opts: dict[str, str], timeout: float, holder) -> int:
+    temp = Path(tempfile.gettempdir())
+    sha = git("rev-parse", "--verify", opts["--base"] + "^{commit}")
+    cache = temp / "hp-base-renders" / base_key(sha, which, data, opts)
+    with local_gate.exclusive("base"):  # the base checkout, its build output and the cache are shared
+        return base_frames(sha, cache, out, which, data, opts, timeout, holder)
+
+
+def base_frames(sha: str, cache: Path, out: Path, which: str, data: Path, opts: dict[str, str], timeout: float,
+                holder) -> int:
+    temp = Path(tempfile.gettempdir())
+    if not (cache / "done").is_file():
+        checkout = temp / "hpm"
+        if (checkout / ".git").exists():
+            git("checkout", "--detach", "--force", sha, cwd=checkout)
+        else:
+            git("worktree", "add", "--detach", str(checkout), sha)
+        if cache.exists():
+            shutil.rmtree(cache)
+        code = render(cache, which, data, temp / "hpma", opts, timeout, holder, repo=checkout)
+        if code:
+            return code
+        (cache / "done").write_text(sha, encoding="utf-8")
+        for old in sorted((temp / "hp-base-renders").iterdir(), key=lambda p: p.stat().st_mtime)[:-KEEP_BASES]:
+            shutil.rmtree(old, ignore_errors=True)
+    else:
+        print(f"base {sha[:12]}: reusing {cache}")
+    for ui in ("wpf", "ava"):
+        if (cache / ui).is_dir():
+            publish_scenes(cache / ui, out / ui, out)
+    print(f"base {sha[:12]} frames in {out}")
+    return 0
+
+
+def render(out: Path, which: str, data: Path, artifacts: Path, opts: dict[str, str], timeout: float, holder=None,
+           repo: Path = Path(".")) -> int:
     ensure_copy(data)
     env = dict(os.environ, HEARTHPULSE_DATA=str(data))
-    if "--theme" in opts:
-        env["HEARTHPULSE_THEME"] = opts["--theme"]
+    env.update({name: opts[flag] for flag, name in OPTIONS.items() if flag in opts})
+    filtered = "--only" in opts or "--pages" in opts
 
     failed = False
     ran = False
@@ -119,27 +199,28 @@ def render(out: Path, which: str, data: Path, artifacts: Path, opts: dict[str, s
         if ui == "wpf" and sys.platform != "win32":
             print("wpf: skipped (Windows only)")
             continue
-        project = PROJECTS[ui]
+        project = str(repo / PROJECTS[ui])
         target = out / ui
         out.mkdir(parents=True, exist_ok=True)
-        subprocess.run(["dotnet", "restore", project, "--source", NUGET, "--artifacts-path", str(artifacts)],
-                       check=True, stdout=subprocess.DEVNULL)
         log = out / f"{ui}-render.log"
         # A process can exit before rendering, or render only a few scenes. Files from an earlier run must not
         # disguise that failure; timestamp comparison would still accept files on coarse-resolution filesystems.
-        with tempfile.TemporaryDirectory(prefix="hp-render-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="hp-render-") as temporary, open(log, "w", encoding="utf-8") as handle:
             staging = Path(temporary)
-            with open(log, "w", encoding="utf-8") as handle:
-                code = subprocess.run(["dotnet", "run", "--project", project, "--no-restore", "--artifacts-path",
-                                       str(artifacts), "--", "--render-ui", str(staging)],
-                                      env=env, stdout=handle, stderr=subprocess.STDOUT).returncode
-            missing = missing_scenes(staging)
+            code = local_gate.run(["dotnet", "build", project, "--source", NUGET, "--artifacts-path", str(artifacts),
+                                   "-nologo", "-v:q", "-clp:NoSummary"], BUILD_MINUTES * 60, holder,
+                                  stdout=handle, stderr=subprocess.STDOUT)
+            if code == 0:
+                code = local_gate.run(["dotnet", "run", "--project", project, "--no-build", "--artifacts-path",
+                                       str(artifacts), "--", "--render-ui", str(staging)], timeout, holder,
+                                      env=env, stdout=handle, stderr=subprocess.STDOUT)
+            missing = [] if filtered else missing_scenes(staging)
             pngs = publish_scenes(staging, target, out)
         ran = True
-        print(f"{ui}: exit {code}, {len(pngs)} PNG in {target} (log {log})")
+        print(f"{ui}: exit {code}{' (timed out)' if code == local_gate.TIMED_OUT else ''}, {len(pngs)} PNG in {target} (log {log})")
         if missing:
             print(f"{ui}: missing or empty required scenes: {', '.join(missing)}")
-        failed |= code != 0 or bool(missing)
+        failed |= code != 0 or bool(missing) or (filtered and not pngs)
     return 1 if failed or not ran else 0
 
 

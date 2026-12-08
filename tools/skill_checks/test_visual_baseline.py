@@ -3,6 +3,7 @@
 Run from the repository root: python -B -I -m unittest discover -s tools/skill_checks -v
 Requires Pillow with WebP, the dependency of visual_check.py itself.
 """
+import contextlib
 import importlib.util
 import json
 import re
@@ -12,6 +13,7 @@ import unittest
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from PIL import Image
@@ -22,27 +24,16 @@ visual = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(visual)
 
 
-class FakeKernel32:
-    """The mutex calls of tools/dev/local_check_gate.py, logged, always granted at once."""
-
-    def __init__(self, log):
-        self.log = log
-
-    def CreateMutexW(self, security, owned, name):
-        self.log.append(("create", name))
-        return 7
-
-    def WaitForSingleObject(self, handle, milliseconds):
-        self.log.append(("wait", milliseconds))
-        return 0
-
-    def ReleaseMutex(self, handle):
-        self.log.append(("release",))
-        return 1
-
-    def CloseHandle(self, handle):
-        self.log.append(("close",))
-        return 1
+def fake_slot(log):
+    """local_check_gate.held, logged: the render's steps must run between "held" and "released"."""
+    @contextlib.contextmanager
+    def held(command="", timeout=0, workers=None):
+        log.append("held")
+        try:
+            yield SimpleNamespace(slot=0, workers=2, extend=lambda seconds: None)
+        finally:
+            log.append("released")
+    return held
 
 
 class VisualBaselineTests(unittest.TestCase):
@@ -167,18 +158,18 @@ class VisualBaselineTests(unittest.TestCase):
         (out / "wpf/Tavern-main-overview.png").write_bytes(b"kept")
         started = []
 
-        def run(args, env, **_):
+        def run(args, timeout, holder=None, env=None, **_):
             # The app saves every frame of the group into the folder after --render-ui.
             started.append(env["HEARTHPULSE_THEME"])
             staging = Path(args[args.index("--render-ui") + 1])
             staging.mkdir(parents=True)
             for scene in visual.THEMES[env["HEARTHPULSE_THEME"]]:
                 Image.new("RGB", (4, 4)).save(staging / f"{scene}.png")
-            return subprocess.CompletedProcess(args, 0)
+            return 0
 
-        with patch.object(visual, "launcher", return_value=["app"]), patch.object(visual.subprocess, "run", side_effect=run), \
+        with patch.object(visual, "launcher", return_value=["app"]), patch.object(visual.local_gate, "run", side_effect=run), \
                 patch.object(visual, "uis", lambda which: [which]), \
-                patch.object(visual.local_gate, "kernel32", return_value=FakeKernel32([])), redirect_stdout(StringIO()):
+                patch.object(visual.local_gate, "held", fake_slot([])), redirect_stdout(StringIO()):
             self.assertEqual(0, visual.render(out, "wpf", False, None, ["Frost"]))
         self.assertEqual(["Frost"], started)
         self.assertEqual(b"kept", (out / "wpf/Tavern-main-overview.png").read_bytes())
@@ -201,29 +192,82 @@ class VisualBaselineTests(unittest.TestCase):
         with redirect_stdout(StringIO()):
             self.assertEqual(2, visual.main(["render", str(out), "--theme", "Winter"]))
 
-    def test_render_holds_the_local_check_mutex_around_the_build_and_runs_and_releases_it_on_failure(self):
-        for fail in (False, True):
-            with self.subTest(fail=fail):
+    def test_render_builds_and_runs_inside_a_check_slot_and_a_timed_out_run_fails(self):
+        for code in (1, visual.local_gate.TIMED_OUT):
+            with self.subTest(code=code):
                 log = []
 
-                def run(args, **_):
+                def run(args, timeout, holder=None, **_):
                     log.append(args[1] if args[0] == "dotnet" else "app")
-                    if fail and args[0] == "app":
-                        raise subprocess.TimeoutExpired(args, 600)
-                    return subprocess.CompletedProcess(args, 1)
+                    return 0 if args[0] == "dotnet" else code
 
                 with patch.object(visual, "launcher", return_value=["app"]), \
-                        patch.object(visual.subprocess, "run", side_effect=run), \
+                        patch.object(visual.local_gate, "run", side_effect=run), \
                         patch.object(visual, "uis", lambda which: [which]), \
-                        patch.object(visual.local_gate, "kernel32", return_value=FakeKernel32(log)), \
-                        redirect_stdout(StringIO()):
-                    if fail:
-                        with self.assertRaises(subprocess.TimeoutExpired):
-                            visual.render(self.root / "out", "ava", True, None, ["Frost"])
-                    else:
-                        self.assertEqual(1, visual.render(self.root / "out", "ava", True, None, ["Frost"]))
-                self.assertEqual([("create", "Hearthpulse.LocalCheck"), ("wait", 0), "build", "app",
-                                  ("release",), ("close",)], log)
+                        patch.object(visual.local_gate, "held", fake_slot(log)), redirect_stdout(StringIO()):
+                    self.assertEqual(1, visual.render(self.root / "out", "ava", True, None, ["Frost"]))
+                self.assertEqual(["held", "build", "app", "released"], log)
+
+    def accept(self, run_id, download=None, extra=()):
+        """accept-ci with `gh run download` replaced by `download(folder)`; returns (exit code, output, gh calls)."""
+        calls, printed = [], StringIO()
+
+        def gh(command, **_):
+            calls.append(command)
+            if download is None:
+                return subprocess.CompletedProcess(command, 1, "", "no valid artifacts found to download")
+            download(Path(command[command.index("-D") + 1]))
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        with patch.object(visual.subprocess, "run", side_effect=gh), redirect_stdout(printed):
+            code = visual.main(["accept-ci", run_id, *extra])
+        return code, printed.getvalue(), calls
+
+    def test_accept_ci_takes_a_numeric_run_and_says_how_to_get_the_artifact(self):
+        code, printed, calls = self.accept("latest")
+        self.assertEqual((2, []), (code, calls))
+        code, printed, calls = self.accept("123", extra=("--scene",))
+        self.assertEqual((2, []), (code, calls))
+        code, printed, calls = self.accept("123", extra=("--repo", "owner/name"))
+        self.assertEqual(1, code)
+        self.assertEqual(["gh", "run", "download", "123", "-n", "visual-renders"], calls[0][:6])
+        self.assertEqual(["-R", "owner/name"], calls[0][-2:])
+        self.assertIn("gh workflow run ci.yml", printed)
+
+    def test_accept_ci_stores_the_ci_frames_and_takes_their_scenes_out_of_pending(self):
+        baselines, script = self.root / "baselines", self.root / "visual_check.py"
+        script.write_text((ROOT / "tools/visual/visual_check.py").read_text(encoding="utf-8").replace(
+            "PENDING: dict[str, str] = {}",
+            'PENDING: dict[str, str] = {\n    "main-overview": "V4 home",\n    "main-history": "V4 history",\n}'),
+            encoding="utf-8")
+        frame = Image.new("RGB", (6, 6), (1, 2, 3))
+
+        def download(folder):
+            for ui in ("wpf", "ava"):
+                (folder / ui).mkdir(parents=True)
+                frame.save(folder / ui / "Tavern-main-overview.png")
+            (folder / "diff/ava").mkdir(parents=True)
+            frame.save(folder / "diff/ava/Tavern-main-overview.png")
+
+        pending = {"main-overview": "V4 home", "main-history": "V4 history"}
+        with patch.object(visual, "BASELINES", baselines), patch.object(visual, "__file__", str(script)), \
+                patch.object(visual, "frames", lambda: ["Tavern-main-overview", "Tavern-main-history"]), \
+                patch.object(visual, "uis", lambda which: ["wpf", "ava"]), patch.object(visual, "PENDING", pending):
+            code, printed, _ = self.accept("42", download, ("--scene", "Tavern-main-overview"))
+        self.assertEqual(0, code)
+        self.assertIn("diff/ava/Tavern-main-overview.png", printed.replace("\\", "/"))
+        for ui in ("wpf", "ava"):
+            with Image.open(baselines / ui / "Tavern-main-overview.webp") as stored:
+                self.assertEqual(frame.tobytes(), stored.convert("RGB").tobytes())
+        self.assertEqual({"main-history": "V4 history"}, pending)
+        text = script.read_text(encoding="utf-8")
+        self.assertIn('PENDING: dict[str, str] = {\n    "main-history": "V4 history",\n}', text)
+        self.assertNotIn('"main-overview": "V4 home"', text)
+
+    def test_pending_without_its_last_scene_is_an_empty_literal(self):
+        text = 'A = 1\nPENDING: dict[str, str] = {\n    "main-overview": "V4",\n}\nB = 2\n'
+        self.assertEqual("A = 1\nPENDING: dict[str, str] = {}\nB = 2\n", visual.without_pending(text, {"main-overview"}))
+        self.assertEqual(text, visual.without_pending(text, {"main-history"}))
 
 
 if __name__ == "__main__":
