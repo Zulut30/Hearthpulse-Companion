@@ -181,6 +181,19 @@ def assembly(project: Path, configuration: str, artifacts: str | None) -> Path:
     return found[0]
 
 
+def coverage_collector(project: Path) -> Path:
+    """coverlet.collector's folder in the NuGet packages, at the version the project references: `dotnet test <dll>`
+    finds the collector only through --test-adapter-path (for a project its build targets add the folder)."""
+    reference = re.search(r'Include="coverlet\.collector" Version="([^"]+)"', project.read_text(encoding="utf-8"))
+    if not reference:
+        raise RuntimeError(f"{project.name} does not reference coverlet.collector")
+    packages = Path(os.environ.get("NUGET_PACKAGES") or Path.home() / ".nuget" / "packages")
+    folder = packages / "coverlet.collector" / reference[1].lower() / "build" / "netstandard2.0"
+    if not folder.is_dir():
+        raise FileNotFoundError(f"{folder} is missing: restore {project.name} first")
+    return folder
+
+
 def start_listing(dll: Path, test_filter: str) -> subprocess.Popen:
     command = ["dotnet", "test", str(dll), "--list-tests", "--nologo"] + (["--filter", test_filter] if test_filter else [])
     return subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
@@ -234,8 +247,7 @@ def run(args) -> int:
     for project, test_filter in args.suite:
         dll = assembly(ROOT / project, args.configuration, args.artifacts)
         listings.append((project, test_filter, dll, start_listing(dll, test_filter)))
-    extra = (["--collect:XPlat Code Coverage"] if args.coverage else []) \
-        + (["--blame-hang-timeout", args.hang_timeout, "--blame-hang-dump-type", "none"] if args.hang_timeout else [])
+    hang = ["--blame-hang-timeout", args.hang_timeout, "--blame-hang-dump-type", "none"] if args.hang_timeout else []
     batches = []
     for project, test_filter, dll, listing in listings:
         suite, classes = dll.stem, finish_listing(listing, dll)
@@ -244,6 +256,8 @@ def run(args) -> int:
             print(f"{suite}: no test matches {test_filter}" + (f" in part {args.part[0]}/{args.part[1]}" if args.part[1] > 1 else ""))
             continue
         serial = serial_classes((ROOT / project).parent)
+        coverage = ["--collect:XPlat Code Coverage", "--test-adapter-path", str(coverage_collector(ROOT / project))] \
+            if args.coverage else []
         groups, threads, predicted = shards_of(suite, classes, known.get(suite, {}), args.jobs, serial, args.processes)
         print(f"{suite}: {len(classes)} classes in {len(groups)} process(es) x {threads} thread(s), "
               f"predicted {predicted:.0f} s", flush=True)
@@ -254,7 +268,7 @@ def run(args) -> int:
             settings.write_text(runsettings(shard_filter(test_filter, terms), threads), encoding="utf-8")
             batch.append((name, suite in RAISED_SUITES, ["dotnet", "test", str(dll), "--settings", str(settings), "--nologo",
                                  "--logger", f"trx;LogFileName={name}.trx", "--results-directory", str(results)]
-                          + extra))
+                          + coverage + hang))
         batches.append(batch)
     if args.jobs >= 4:
         batches = [[shard for batch in batches for shard in batch]]  # every suite at once

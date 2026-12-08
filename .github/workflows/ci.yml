@@ -176,8 +176,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Half the classes each (test_shards.py --part). Tests that assert on wall-clock time (Category=Timing) run
-        # once, in part 1, in a step of their own without the coverage instrumentation, which slows hot code.
+        # Half the classes each (test_shards.py --part), in four processes: with two, the one holding the serialized
+        # LocBindingTests ran 3:12 under coverage beside 2:16 (run 48078733008). Tests that assert on wall-clock time
+        # (Category=Timing) run once, in part 1, in a step of their own without the coverage instrumentation.
         part: [1, 2]
     steps:
       - uses: actions/checkout@v4
@@ -211,7 +212,7 @@ jobs:
       - name: Tests
         if: steps.code.outputs.run == 'true'
         timeout-minutes: 12
-        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --part ${{ matrix.part }}/2 --coverage --hang-timeout 5m --timeout 660 --results TestResults/tests
+        run: python -B -I tools/dev/test_shards.py run --suite tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj "Category!=Timing" --configuration Release --jobs 4 --processes 4 --part ${{ matrix.part }}/2 --coverage --hang-timeout 5m --timeout 660 --results TestResults/tests
       - name: Timing tests (without coverage)
         if: steps.code.outputs.run == 'true' && matrix.part == 1
         timeout-minutes: 5

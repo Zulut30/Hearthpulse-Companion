@@ -7,6 +7,7 @@ The slot tests use mutexes and holder files of their own name and folder, never 
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -342,11 +343,17 @@ more</Message></ErrorInfo></Output></UnitTestResult>
                 return 0
 
         with tempfile.TemporaryDirectory(prefix="hp-shard-test-") as folder, \
-                patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch")), \
+                patch.dict(os.environ, HEARTHPULSE_SCRATCH=str(Path(folder) / "scratch"),
+                           NUGET_PACKAGES=str(Path(folder) / "nuget")), \
                 patch.object(shards, "assembly", return_value=Path(folder) / "Hearthpulse.Tests.dll"), \
                 patch.object(shards, "start_listing"), patch.object(shards, "finish_listing", return_value=classes), \
                 patch.object(shards, "report", return_value=False), patch.object(shards.subprocess, "Popen", Done), \
                 redirect_stdout(StringIO()):
+            # The collector's folder at the version the test project references.
+            version = re.search(r'"coverlet\.collector" Version="([^"]+)"',
+                                (ROOT / "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj").read_text(encoding="utf-8"))[1]
+            collector = Path(folder) / "nuget" / "coverlet.collector" / version / "build" / "netstandard2.0"
+            collector.mkdir(parents=True)
             code = shards.main(["run", "--suite", "tests/Hearthpulse.Tests/Hearthpulse.Tests.csproj", "Category!=Timing",
                                 "--jobs", "4", "--part", "2/2", "--coverage", "--hang-timeout", "5m",
                                 "--results", str(Path(folder) / "results")])
@@ -360,6 +367,7 @@ more</Message></ErrorInfo></Output></UnitTestResult>
         self.assertTrue(commands)
         for command, env in zip(commands, envs):
             self.assertIn("--collect:XPlat Code Coverage", command)
+            self.assertEqual(str(collector), command[command.index("--test-adapter-path") + 1])
             self.assertEqual(["--blame-hang-timeout", "5m"], command[command.index("--blame-hang-timeout"):][:2])
             self.assertEqual((str(temp),) * 3, (env["TEMP"], env["TMP"], env["TMPDIR"]))
 
