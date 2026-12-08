@@ -82,32 +82,6 @@
                 </Border>
             </DataTemplate>
 
-            <!-- A chain close to done: star, name, level and category, a thin bar under them; the share and the progress -->
-            <DataTemplate x:Key="NearRow" DataType="{x:Type m:AchievementRow}">
-                <Border Style="{StaticResource RowBorder}" ToolTip="{Binding Tip}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="32" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="12" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource AchievementStar}" />
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource ChainName}" />
-                            <TextBlock Text="{Binding NearDetail}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                            <ProgressBar Style="{StaticResource ShareBar}" Foreground="{StaticResource Accent}" Height="4" Margin="0,4,0,0" Value="{Binding Share, Mode=OneWay}"
-                                         Opacity="{Binding GraphicsOpacity}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Percent}" FontWeight="Bold" HorizontalAlignment="Right" />
-                            <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Caption}" HorizontalAlignment="Right" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </DataTemplate>
-
             <!-- A completed tier: a check, its name (or "Hidden achievement"), where; the date and the points -->
             <DataTemplate x:Key="RecentRow" DataType="{x:Type m:AchievementRecentRow}">
                 <Border Style="{StaticResource RowBorder}" ToolTip="{Binding Tip}">
@@ -240,30 +214,14 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Nearly done beside recently completed -->
-                <Grid Margin="0,0,0,24">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource Card}" VerticalAlignment="Top">
-                        <StackPanel>
-                            <c:Ornament Text="{i:Loc Achievements.Near.Title}" Icon="&#xF012A;" Size="13" Margin="0,0,0,12" />
-                            <ItemsControl ItemsSource="{Binding NearlyDoneRows}" ItemTemplate="{StaticResource NearRow}" Focusable="False" />
-                            <ContentControl Style="{StaticResource EmptyState}" Tag="&#xF012A;" Content="{i:Loc Achievements.Near.Empty}"
-                                            Visibility="{Binding NearlyDoneEmpty, Converter={StaticResource Vis}}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Grid.Column="2" Style="{StaticResource Card}" VerticalAlignment="Top">
-                        <StackPanel>
-                            <c:Ornament Text="{i:Loc Achievements.Recent.Title}" Icon="&#xF05E0;" Size="13" Margin="0,0,0,12" />
-                            <ItemsControl ItemsSource="{Binding RecentAchievementRows}" ItemTemplate="{StaticResource RecentRow}" Focusable="False" />
-                            <ContentControl Style="{StaticResource EmptyState}" Tag="&#xF05E0;" Content="{i:Loc Achievements.Recent.Empty}"
-                                            Visibility="{Binding RecentAchievementsEmpty, Converter={StaticResource Vis}}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,24">
+                    <StackPanel>
+                        <c:Ornament Text="{i:Loc Achievements.Recent.Title}" Icon="&#xF05E0;" Size="13" Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding RecentAchievementRows}" ItemTemplate="{StaticResource RecentRow}" Focusable="False" />
+                        <ContentControl Style="{StaticResource EmptyState}" Tag="&#xF05E0;" Content="{i:Loc Achievements.Recent.Empty}"
+                                        Visibility="{Binding RecentAchievementsEmpty, Converter={StaticResource Vis}}" />
+                    </StackPanel>
+                </Border>
 
                 <!-- The whole journal: categories, the chosen category's subcategories, the chosen subcategory's rows -->
                 <Border x:Name="BrowseCard" Style="{StaticResource Card}">

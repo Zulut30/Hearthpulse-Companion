@@ -62,7 +62,7 @@
 
         <!-- Every shortcut in one place (they were only in tips). The overlay's global ones exist on Windows only
              (WindowsOverlayPlatform), so their rows show there (MainView.axaml.cs); there is no hard refresh here. -->
-        <Border Name="ShortcutsCard" Classes="card" Margin="0,16,0,0">
+        <Border Name="ShortcutsCard" Classes="card" Margin="0,24,0,0">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.Shortcuts.Title}" Icon="&#xF030C;" Size="13" Margin="0,0,0,14" />
                 <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,10">

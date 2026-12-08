@@ -12,7 +12,7 @@
     </UserControl.Resources>
     <StackPanel>
         <!-- Theme gallery: the preview follows the pointer and the keyboard, a click applies -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
                 <Grid Margin="0,0,0,12">
                     <c:Ornament Text="{i:Loc Settings.Gallery.Title}" Icon="&#xF03D8;" Size="13" />

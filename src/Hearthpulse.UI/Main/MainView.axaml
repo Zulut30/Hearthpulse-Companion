@@ -348,7 +348,7 @@
             <Setter Property="Grid.ColumnSpan" Value="3" />
             <Setter Property="Grid.Row" Value="1" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="Margin" Value="0,16,0,0" />
+            <Setter Property="Margin" Value="0,24,0,0" />
         </Style>
     </UserControl.Styles>
 

@@ -48,8 +48,6 @@
   "Achievements.Gain.Date": "{0:d MMMM}",
   "Achievements.Gain.DateYear": "{0:d MMMM yyyy}",
   "Achievements.Gain.Tip": "Последнее изменение по сравнению с прошлым чтением из игры",
-  "Achievements.Near.Title": "Близки к выполнению",
-  "Achievements.Near.Empty": "Начатых достижений, близких к выполнению, пока нет.",
   "Achievements.Recent.Title": "Недавно выполненные",
   "Achievements.Recent.Empty": "Выполненных достижений пока нет.",
   "Achievements.Browse.Title": "Все достижения",

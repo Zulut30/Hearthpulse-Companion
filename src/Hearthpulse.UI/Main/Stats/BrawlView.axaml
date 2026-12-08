@@ -21,7 +21,7 @@
     <Grid Classes="statsPair" i:Tight.Below="760" Margin="0,0,0,24" RowDefinitions="Auto,Auto">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="24" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <Border Classes="card statsLeft" VerticalAlignment="Top">
@@ -42,7 +42,7 @@
         </Border>
         <StackPanel Classes="statsRight" VerticalAlignment="Top">
             <!-- The week's article of hs-manacost.ru (the owner's site, docs/brawl.md): shown while one is current -->
-            <Border Classes="card" Margin="0,0,0,16" IsVisible="{Binding BrawlArticleShown}">
+            <Border Classes="card" Margin="0,0,0,24" IsVisible="{Binding BrawlArticleShown}">
                 <StackPanel>
                     <c:Ornament Text="{i:Loc Brawl.Article.Title}" Icon="&#xF0219;" Size="13" Margin="0,0,0,8" />
                     <Border CornerRadius="8" ClipToBounds="True" Height="150" Margin="0,0,0,8" Background="{StaticResource Surface3}" IsVisible="{Binding BrawlArticleHasCover}">

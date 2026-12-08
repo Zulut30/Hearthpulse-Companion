@@ -21,7 +21,8 @@ public sealed partial class MatchPage
             StripTag(game.PlayerName),
             hero,
             cards.NameOf(hero),
-            bg ? ModeText(game.Mode) : ConstructedMeta.ClassName(ClassOf(game, cards)),
+            // No mode plate in Battlegrounds: the page title names the hero and the mode (owner, 2026-12-09).
+            bg ? string.Empty : ConstructedMeta.ClassName(ClassOf(game, cards)),
             bg ? Rating(game) : RankInfo.Localize(replay?.LocalRank ?? game.Rank) ?? string.Empty);
         var opponent = new MatchPlayerView(
             bg ? Loc.T("Match.Lobby") : StripTag(game.OpponentName) is { Length: > 0 } name && !name.StartsWith("UNKNOWN", StringComparison.Ordinal) ? name : Loc.T("Match.Opponent"),

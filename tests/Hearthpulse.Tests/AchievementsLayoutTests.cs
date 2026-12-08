@@ -57,6 +57,9 @@ public sealed class AchievementsLayoutTests
         try
         {
             Assert.Equal(width < 900, view.Classes.Contains("compact"));
+            // With nothing tracked the stars are the journal's, whose rows are built only near the viewport.
+            Page(view).BrowseCard.BringIntoView();
+            PageRowsPanelAvaloniaTests.Settle(window);
             var stars = view.GetVisualDescendants().OfType<Button>().Where(b => b.Classes.Contains("star") && b.IsEffectivelyVisible).ToList();
             Assert.NotEmpty(stars);
             var star = stars.First(b => b.DataContext is AchievementRow { Tracked: false });

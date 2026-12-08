@@ -17,7 +17,7 @@
         <ResourceDictionary Source="/Hearthpulse;component/Main/SettingsTabs/SettingsLook.xaml" />
     </UserControl.Resources>
     <StackPanel>
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
                 <Grid Margin="0,0,0,12">
                     <c:Ornament Text="{i:Loc Stream.Mode.Title}" Icon="&#xF05E9;" Size="13" />
@@ -56,7 +56,7 @@
             </StackPanel>
         </Border>
 
-        <st:TwitchSettingsCard Margin="0,0,0,16" Visibility="{Binding ShowTwitchCard, Converter={StaticResource Vis}}" />
+        <st:TwitchSettingsCard Margin="0,0,0,24" Visibility="{Binding ShowTwitchCard, Converter={StaticResource Vis}}" />
         <Border Style="{StaticResource Card}">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Stream.Windows.Title}" Icon="&#xF0379;" Size="13" Margin="0,0,0,14" />

@@ -22,8 +22,8 @@ Backlog A2 (data and card scores), A1 (draft helper on the overlay), W2 (communi
   tooltip says the scores come from Underground Arena games (the only slice the server has, see Data). The date of
   the scores shows only while their collection is late. A hero without class numbers gets no badge.
 - **Arena page** (main window, My Stats Arena): each run row shows "Deck score N" when the run saved a deck code; a
-  "Deck score" card for the latest run (average, tier, curve, three strongest and weakest cards); a "Class win rates"
-  card with the community numbers.
+  "Deck score" card for the latest run (average, tier, curve, three strongest and weakest cards; on regular Arena only
+  while there is a score, owner 2026-12-09); a "Class win rates" card with the community numbers.
 - Setting: `AppSettings.ShowArenaDraft`, **beta, off by default**; Settings → Overlay in both apps, labelled
   "(beta)". Off, the draft screen is not read from memory at all (`GameSession.SetArenaDraftEnabled`, hosts call it
   next to `SetCardPoolEnabled`); Arena.log is still followed so turning it on mid-draft knows the deck. While it is a

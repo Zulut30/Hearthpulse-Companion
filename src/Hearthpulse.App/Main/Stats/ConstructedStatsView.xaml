@@ -9,7 +9,7 @@
     </UserControl.Resources>
     <StackPanel>
         <!-- The period bar and the headline tiles sit in the page (ConstructedPageView), above the decks -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,24">
             <DockPanel>
                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                     <c:Ornament Text="{i:Loc Stats.Ct.RankTitle}" Icon="&#xF012A;" Size="13" HorizontalAlignment="Left" ToolTip="{i:Loc Stats.Ct.RankHint}" />
@@ -29,10 +29,10 @@
         <ToggleButton x:Name="CtMore" Style="{StaticResource MoreToggle}" />
         <StackPanel i:Motion.RevealOnShow="True" Visibility="{Binding IsChecked, ElementName=CtMore, Converter={StaticResource Vis}}">
             <ItemsControl ItemsSource="{Binding CtMoreTiles}" Style="{StaticResource StatsTiles}" ItemsPanel="{StaticResource StatsTilesPanel}" />
-            <Grid Margin="0,0,0,16">
+            <Grid Margin="0,0,0,24">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="24" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Card}" VerticalAlignment="Top">
@@ -56,7 +56,7 @@
             <Grid Margin="0,0,0,24">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="24" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Card}" VerticalAlignment="Top">

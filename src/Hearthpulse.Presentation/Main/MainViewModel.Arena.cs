@@ -43,7 +43,17 @@ public sealed partial class MainViewModel
     private IReadOnlyList<StatGroupRow> _arenaCommunity = [];
 
     /// <summary>The latest run has a deck with scored cards.</summary>
-    public bool HasArenaDeck { get => _hasArenaDeck; private set => Set(ref _hasArenaDeck, value); }
+    public bool HasArenaDeck
+    {
+        get => _hasArenaDeck;
+        private set
+        {
+            if (Set(ref _hasArenaDeck, value))
+            {
+                Raise(nameof(ArenaDeckCardShown));
+            }
+        }
+    }
 
     /// <summary>"Warlock · 7–3 · 2 days ago".</summary>
     public string ArenaDeckTitle { get => _arenaDeckTitle; private set => Set(ref _arenaDeckTitle, value); }

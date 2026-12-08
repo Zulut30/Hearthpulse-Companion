@@ -27,6 +27,12 @@ public sealed partial class MainViewModel
     public bool ArenaCommunityNoSplit => _arenaKind == ArenaKind.Underground;
 
     /// <summary>
+    /// The deck score card: regular Arena shows it only with a score (owner, 2026-12-09: without one it only said there
+    /// is none); Underground keeps its line, which also names the slice the scores are of.
+    /// </summary>
+    public bool ArenaDeckCardShown => HasArenaDeck || _arenaKind == ArenaKind.Underground;
+
+    /// <summary>
     /// The deck score card's line without a score: the card scores the API has are of the other Arena (said, not hidden),
     /// else how to get one.
     /// </summary>
@@ -68,6 +74,7 @@ public sealed partial class MainViewModel
         Raise(nameof(ArenaKindShown));
         Raise(nameof(ArenaCommunityNoSplit));
         Raise(nameof(ArenaDeckEmptyText));
+        Raise(nameof(ArenaDeckCardShown));
         RaiseArenaCommunityStates();
         RebuildArenaStats();
     }

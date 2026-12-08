@@ -35,9 +35,9 @@ dispatched to the UI thread, `MainViewModel.SetAchievements`).
   · Collection › Outland", a bar, "34 of 50" and the latest gain since the previous read ("+7 · today at 14:05", "+1 level
   · yesterday"; no line while nothing changed). A tracked chain missing from the book is not shown and stays in the settings; a line
   under the block counts them. "3 of 10" counts the settings' entries.
-- **Nearly done**: up to 12 chains not done, not secret, with a quota of at least 2 and some progress, by share
-  (`AchievementBook.NearlyDone`). **Recently completed**: up to 12 completed tiers by date (`RecentlyCompleted`); a
-  secret one without a name is "Hidden achievement".
+- **Recently completed**: up to 12 completed tiers by date (`RecentlyCompleted`); a secret one without a name is
+  "Hidden achievement". (A "Nearly done" block stood beside it until 2026-12-09; the owner removed it: it nearly
+  repeated Tracked.)
 - **All achievements**: the categories as tabs (client's names), the chosen category's subcategories as a table of
   contents (completed tiers of each), and the chosen subcategory's rows on `PageRows` (one height, 56): a heading row
   for each named section, then its chains - star, name, description, progress or "Completed" / "All levels completed" /
@@ -51,7 +51,7 @@ dispatched to the UI thread, `MainViewModel.SetAchievements`).
 
 ## The star
 
-A 32 px round icon button on tracked, nearly done and journal rows (not on recent completions, not on secret chains not
+A 32 px round icon button on tracked and journal rows (not on recent completions, not on secret chains not
 done unless they are tracked: a tracked chain whose current tier turned secret keeps its star, so its place can be
 freed). The command never adds a chain whose current tier is secret. Its accessible name is its tip: "Track “Name”" / "Stop tracking “Name”". A press saves the settings at once
 (`Settings.Save`). At 10 tracked chains the other stars are disabled with "You can track up to 10 chains…" in their tip
@@ -70,7 +70,7 @@ closing changes the status line and the empty state at once (`HearthstoneRunning
 ## Checks
 
 - `tests/Hearthpulse.Tests/AchievementsViewModelTests.cs`: the summary (AC23), the star, the settings file it writes,
-  limit, missing chain and gains (AC24), the two lists and the edges of "nearly done" (AC25), the journal (AC26), every
+  limit, missing chain and gains (AC24), recently completed (AC25), the journal (AC26), every
   state and an older book worked out last (AC27), the language switch.
 - `tests/Hearthpulse.Tests/AchievementsLayoutTests.cs` (Avalonia Headless): the star's name and Tab stop, one subcategory
   built, compact chips and the progress under a chain's name, the status line read out.

@@ -152,14 +152,14 @@
              rewards' total wait under «Подробнее» -->
 
         <!-- The runs (and «Подробнее» under them) beside the latest run's deck score and the community class win rates -->
-        <Grid Classes="statsPair" i:Tight.Below="760" Margin="0,0,0,16" RowDefinitions="Auto,Auto">
+        <Grid Classes="statsPair" i:Tight.Below="760" Margin="0,0,0,24" RowDefinitions="Auto,Auto">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <StackPanel Classes="statsLeft">
-                <Border Classes="card" Margin="0,0,0,16">
+                <Border Classes="card" Margin="0,0,0,24">
                     <StackPanel>
                         <c:Ornament Text="{i:Loc Stats.Arena.Runs}" Icon="&#xF0538;" Size="13" Margin="0,0,0,8" />
                         <ItemsControl ItemsSource="{Binding ArenaRuns}">
@@ -232,7 +232,7 @@
                 <ToggleButton Name="ArenaMore" Classes="more" />
                 <StackPanel IsVisible="{Binding #ArenaMore.IsChecked}" i:Motion.RevealOnShow="True">
                     <ItemsControl ItemsSource="{Binding ArenaMoreTiles}" ItemTemplate="{StaticResource StatsTile}" ItemsPanel="{StaticResource StatsKpiPanel}" Margin="0,0,-12,4" />
-                    <Border Classes="card" Margin="0,0,0,16">
+                    <Border Classes="card" Margin="0,0,0,24">
                         <StackPanel>
                             <c:Ornament Text="{i:Loc Stats.Arena.Classes}" Icon="&#xF0004;" Size="13" Margin="0,0,0,8" />
                             <ContentControl Content="{i:Loc Stats.Table.Class}" Tag="{Binding ArenaClassesSort}" c:StickyHeader.IsEnabled="True" ContentTemplate="{StaticResource StatsTableHead}" IsVisible="{Binding ArenaClasses, Converter={StaticResource Truthy}}" />
@@ -253,7 +253,7 @@
                 </StackPanel>
             </StackPanel>
             <StackPanel Classes="statsRight">
-                <Border Classes="card" Margin="0,0,0,16">
+                <Border Classes="card" Margin="0,0,0,24" IsVisible="{Binding ArenaDeckCardShown}">
                     <StackPanel>
                         <c:Ornament Text="{i:Loc Arena.Page.DeckTitle}" Icon="&#xF0D8F;" Size="13" Margin="0,0,0,8" />
                         <StackPanel IsVisible="{Binding HasArenaDeck}">

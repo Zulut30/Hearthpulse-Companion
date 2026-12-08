@@ -53,7 +53,7 @@ public sealed class MatchHeaderTests
     }
 
     [Fact]
-    public void A_battlegrounds_subtitle_does_not_repeat_the_mode_of_its_title()
+    public void A_battlegrounds_subtitle_and_player_card_do_not_repeat_the_mode_of_its_title()
     {
         var bg = Underground with { Mode = "Battlegrounds", GameType = "GT_BATTLEGROUNDS", HeroCardId = "TB_BaconShop_HERO_01", Placement = 3 };
 
@@ -62,6 +62,7 @@ public sealed class MatchHeaderTests
         Assert.Contains(Loc.T("Main.Mode.Battlegrounds"), header.Title, StringComparison.Ordinal);
         Assert.DoesNotContain(Loc.T("Main.Mode.Battlegrounds"), header.Subtitle, StringComparison.Ordinal);
         Assert.Equal(Start.ToString("d MMM yyyy, HH:mm", Loc.DateCulture), header.Subtitle);
+        Assert.Equal(string.Empty, header.Local.Class);
     }
 
     [Theory]

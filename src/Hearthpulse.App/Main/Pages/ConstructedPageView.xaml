@@ -48,7 +48,7 @@
             <!-- My stats: your decks (the way into a deck page), then the rank and the rest (Main/Stats ConstructedStatsView);
                  the headline numbers are under the banner -->
             <StackPanel x:Name="MyDecksPanel">
-                <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,24">
                     <StackPanel>
                         <c:Ornament Text="{i:Loc Main.Ct.Decks}" Icon="&#xF0639;" Size="13" Margin="0,0,0,10" />
                         <!-- Decks that look like versions of one -->

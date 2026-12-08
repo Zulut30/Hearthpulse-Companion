@@ -165,7 +165,10 @@ public sealed class AchievementsViewModelTests : IDisposable
 
         Assert.True(vm.TrackedAchievementsFull);
         Assert.Equal(Loc.F("Achievements.Tracked.Full", 10), vm.TrackedAchievementsFullText);
-        var other = vm.NearlyDoneRows.First(r => !r.Tracked);
+        var chain = book.Chain(heads[10])!;
+        vm.ShowAchievementCategory.Execute(Key(chain.CategoryId));
+        vm.ShowAchievementSubcategory.Execute(Key(chain.SubcategoryId));
+        var other = vm.AchievementBrowseRows.OfType<AchievementRow>().Single(r => r.HeadId == heads[10]);
         Assert.False(other.StarEnabled);
         Assert.Equal(Loc.P("Achievements.Star.Limit", 10), other.StarTip);
         Assert.StartsWith("Отслеживать «", other.StarName, StringComparison.Ordinal);
@@ -180,19 +183,13 @@ public sealed class AchievementsViewModelTests : IDisposable
         Assert.False(vm.TrackedAchievementsFull);
     }
 
-    // ------------------------------------------------------------------------------------------ AC25 the two lists
+    // ------------------------------------------------------------------------------------------ AC25 recently completed
 
     [Fact]
-    public void Nearly_done_and_recently_completed_follow_the_book_and_a_secret_completion_is_named_hidden()
+    public void Recently_completed_follows_the_book_and_a_secret_completion_is_named_hidden()
     {
         var book = Book();
         var vm = Shown(book);
-
-        Assert.Equal(book.NearlyDone(12).Select(c => c.HeadId), vm.NearlyDoneRows.Select(r => r.HeadId));
-        Assert.Equal(12, vm.NearlyDoneRows.Count);
-        Assert.All(vm.NearlyDoneRows, r => Assert.True(r.CanStar));
-        var first = book.NearlyDone(1)[0];
-        Assert.Equal(((double)first.Progress / first.Quota).ToString("P0", CultureInfo.CurrentCulture), vm.NearlyDoneRows[0].Percent);
 
         var recent = book.RecentlyCompleted(12);
         Assert.Equal(12, vm.RecentAchievementRows.Count);
@@ -216,29 +213,6 @@ public sealed class AchievementsViewModelTests : IDisposable
     };
 
     [Fact]
-    public void Nearly_done_takes_a_quota_of_two_or_more_and_some_progress()
-    {
-        // Four chains of one tier each, at the edges of the rule: a quota of 1 is done or not (even "in progress" with
-        // its 1 of 1), a quota of 2 with 1 counts; no progress at all does not count, the first point does.
-        var vm = Shown(Small(
-            [
-                new AchievementDef(1, 111, 1, "Один шаг", "Сыграйте игру.", false, 1, 5, 0),
-                new AchievementDef(2, 111, 2, "Два шага", "Сыграйте $q игры.", false, 2, 5, 0),
-                new AchievementDef(3, 111, 3, "Не начато", "Сыграйте $q игр.", false, 50, 5, 0),
-                new AchievementDef(4, 111, 4, "Первый шаг", "Сыграйте $q игр.", false, 50, 5, 0),
-            ],
-            [
-                new AchievementState(1, AchievementStatus.InProgress, 1, null),
-                new AchievementState(2, AchievementStatus.InProgress, 1, null),
-                new AchievementState(3, AchievementStatus.InProgress, 0, null),
-                new AchievementState(4, AchievementStatus.InProgress, 1, null),
-            ]));
-
-        Assert.Equal([2, 4], vm.NearlyDoneRows.Select(r => r.HeadId));
-        Assert.Equal([Loc.F("Achievements.Progress", 1, 2), Loc.F("Achievements.Progress", 1, 50)], vm.NearlyDoneRows.Select(r => r.ProgressText));
-    }
-
-    [Fact]
     public void A_chain_not_done_never_shows_a_hundred_percent()
     {
         var done = Now.AddDays(-3);
@@ -246,9 +220,9 @@ public sealed class AchievementsViewModelTests : IDisposable
             [new AchievementDef(1, 111, 1, "Почти", "Сыграйте $q игр.", false, 500, 10, 0), new AchievementDef(2, 111, 2, "Готово", "Победите.", false, 3, 5, 0)],
             [new AchievementState(1, AchievementStatus.InProgress, 499, null), new AchievementState(2, AchievementStatus.Completed, 3, done)]));
 
-        var near = Assert.Single(vm.NearlyDoneRows);
-        Assert.Equal(0.99.ToString("P0", CultureInfo.CurrentCulture), near.Percent);
-        Assert.Equal(Loc.F("Achievements.Progress", 499, 500), near.ProgressText);
+        var almost = vm.AchievementBrowseRows.OfType<AchievementRow>().Single(r => r.HeadId == 1);
+        Assert.Equal(0.99.ToString("P0", CultureInfo.CurrentCulture), almost.Percent);
+        Assert.Equal(Loc.F("Achievements.Progress", 499, 500), almost.ProgressText);
         var completed = vm.AchievementBrowseRows.OfType<AchievementRow>().Single(r => r.HeadId == 2);
         Assert.Equal(1.0.ToString("P0", CultureInfo.CurrentCulture), completed.Percent);
         Assert.Equal(Loc.F("Achievements.CompletedOn", done.ToLocalTime()), completed.Date);
@@ -370,7 +344,7 @@ public sealed class AchievementsViewModelTests : IDisposable
         Assert.Equal(Loc.F(key, Loc.F("Collection.When.Date", book.ReadAt.ToLocalTime())), line.Text);
         Assert.True(line.Saved);
         Assert.Equal(DeckBuildView.SavedOpacity, vm.AchievementsGraphicsOpacity);
-        Assert.All(vm.NearlyDoneRows, r => Assert.Equal(DeckBuildView.SavedOpacity, r.GraphicsOpacity));
+        Assert.All(vm.AchievementBrowseRows.OfType<AchievementRow>(), r => Assert.Equal(DeckBuildView.SavedOpacity, r.GraphicsOpacity));
     }
 
     [Fact]
@@ -425,7 +399,7 @@ public sealed class AchievementsViewModelTests : IDisposable
         vm.SetAchievements(Book(confirmed: false));
         held.Release(1);
         Assert.True(vm.AchievementsStatusLine!.Saved);
-        Assert.All(vm.NearlyDoneRows, r => Assert.Equal(DeckBuildView.SavedOpacity, r.GraphicsOpacity));
+        Assert.All(vm.AchievementBrowseRows.OfType<AchievementRow>(), r => Assert.Equal(DeckBuildView.SavedOpacity, r.GraphicsOpacity));
 
         vm.SetAchievements(null);
         Assert.Equal(2, held.Count);
@@ -483,8 +457,8 @@ public sealed class AchievementsViewModelTests : IDisposable
         vm.SetAchievements(scene);
         vm.PageShown("Achievements");
         held.Release(0);
-        var sceneRows = scene.NearlyDone(MainViewModel.AchievementListLength).Select(c => c.HeadId).ToList();
-        Assert.Equal(sceneRows, vm.NearlyDoneRows.Select(r => r.HeadId));
+        var sceneRows = vm.AchievementBrowseRows.OfType<AchievementRow>().Select(r => r.HeadId).ToList();
+        Assert.NotEmpty(sceneRows);
 
         // Two newer books: the scene's rows stay until the newest is worked out; the one between, done last, is dropped.
         var between = Small([new AchievementDef(1, 111, 1, "Между", "Сыграйте $q игр.", false, 10, 5, 0)], [new AchievementState(1, AchievementStatus.InProgress, 4, null)]);
@@ -492,13 +466,11 @@ public sealed class AchievementsViewModelTests : IDisposable
         vm.SetAchievements(between);
         vm.SetAchievements(newest);
         Assert.Equal(3, held.Count);
-        Assert.Equal(sceneRows, vm.NearlyDoneRows.Select(r => r.HeadId));
+        Assert.Equal(sceneRows, vm.AchievementBrowseRows.OfType<AchievementRow>().Select(r => r.HeadId));
 
         held.Release(2);
-        Assert.Equal([2], vm.NearlyDoneRows.Select(r => r.HeadId));
         Assert.Equal([2], vm.AchievementBrowseRows.OfType<AchievementRow>().Select(r => r.HeadId));
         held.Release(1);
-        Assert.Equal([2], vm.NearlyDoneRows.Select(r => r.HeadId));
         Assert.Equal([2], vm.AchievementBrowseRows.OfType<AchievementRow>().Select(r => r.HeadId));
     });
 

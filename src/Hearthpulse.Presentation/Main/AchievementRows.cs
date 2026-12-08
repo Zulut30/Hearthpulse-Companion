@@ -71,7 +71,7 @@ public sealed class AchievementRow : Observable
     private bool _tracked;
     private bool _starEnabled = true;
 
-    internal AchievementRow(AchievementChain chain, AchievementRowTexts texts, AchievementGain? gain, double graphicsOpacity)
+    internal AchievementRow(AchievementChain chain, string path, AchievementGain? gain, double graphicsOpacity)
     {
         HeadId = chain.HeadId;
         Key = chain.HeadId.ToString(CultureInfo.InvariantCulture);
@@ -81,8 +81,7 @@ public sealed class AchievementRow : Observable
         Muted = Secret || chain.Current.Name.Length == 0;
         Description = Secret ? Loc.T("Achievements.HiddenNote") : AchievementText.Describe(chain.Current);
         Level = chain.Tiers.Count > 1 ? Loc.F("Achievements.Level", Math.Min(chain.CompletedTiers + 1, chain.Tiers.Count), chain.Tiers.Count) : string.Empty;
-        Path = texts.Path;
-        Category = texts.Category;
+        Path = path;
         Done = chain.Completed;
         Binary = chain.Current.Quota <= 0;
         ShowsBar = !Secret && !Done && !Binary;
@@ -117,7 +116,6 @@ public sealed class AchievementRow : Observable
         }
 
         Detail = Level.Length > 0 ? Loc.F("Achievements.Detail", Level, Path) : Path;
-        NearDetail = Level.Length > 0 ? Loc.F("Achievements.Detail", Level, Category) : Category;
         Tip = string.Join(Environment.NewLine, new[] { Title, Description, Level, ProgressText, Points, Done ? Date : string.Empty }
             .Where(line => line.Length > 0));
     }
@@ -146,14 +144,8 @@ public sealed class AchievementRow : Observable
     /// <summary>"Collection › Outland" (category › subcategory; the category alone when they are named alike).</summary>
     public string Path { get; }
 
-    /// <summary>The category's name.</summary>
-    public string Category { get; }
-
     /// <summary>"Level 2 of 3 · Collection › Outland" (tracked rows).</summary>
     public string Detail { get; }
-
-    /// <summary>"Level 2 of 3 · Gameplay" (close-to-done rows).</summary>
-    public string NearDetail { get; }
 
     /// <summary>Every tier is completed.</summary>
     public bool Done { get; }
@@ -263,6 +255,3 @@ public sealed class AchievementRow : Observable
             : Loc.F("Achievements.Gain.DateYear", local);
     }
 }
-
-/// <summary>Where a chain stands in the book, as the row says it.</summary>
-internal readonly record struct AchievementRowTexts(string Category, string Path);

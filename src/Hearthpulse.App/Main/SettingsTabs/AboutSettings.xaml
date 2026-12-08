@@ -16,7 +16,7 @@
         <ResourceDictionary Source="/Hearthpulse;component/Main/MainPages.xaml" />
     </UserControl.Resources>
     <StackPanel>
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.About.Title}" Icon="&#xF02FD;" Size="13" Margin="0,0,0,10" />
                 <!-- The version and updates first: what players come here for; the description and credits under them -->

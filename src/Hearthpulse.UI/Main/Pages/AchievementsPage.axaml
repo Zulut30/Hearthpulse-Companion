@@ -56,24 +56,6 @@
                 </Border>
             </DataTemplate>
 
-            <!-- A chain close to done: star, name, level and category, a thin bar under them; the share and the progress -->
-            <DataTemplate x:Key="NearRow" x:DataType="m:AchievementRow">
-                <Border Classes="row" ToolTip.Tip="{Binding Tip}">
-                    <Grid ColumnDefinitions="32,8,*,12,Auto">
-                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource AchievementStar}" Focusable="False" />
-                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Title}" Classes="chainName" Classes.muted="{Binding Muted}" />
-                            <TextBlock Text="{Binding NearDetail}" Classes="caption" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" />
-                            <ProgressBar Classes="shareBar fill" Height="4" MinHeight="4" Margin="0,4,0,0" Value="{Binding Share}" Opacity="{Binding GraphicsOpacity}" />
-                        </StackPanel>
-                        <StackPanel Grid.Column="4" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Percent}" FontWeight="Bold" HorizontalAlignment="Right" />
-                            <TextBlock Text="{Binding ProgressText}" Classes="caption" HorizontalAlignment="Right" Margin="0,2,0,0" />
-                        </StackPanel>
-                    </Grid>
-                </Border>
-            </DataTemplate>
-
             <!-- A completed tier: a check, its name (or "Hidden achievement"), where; the date and the points -->
             <DataTemplate x:Key="RecentRow" x:DataType="m:AchievementRecentRow">
                 <Border Classes="row" ToolTip.Tip="{Binding Tip}">
@@ -268,28 +250,13 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Nearly done beside recently completed (one under the other in compact) -->
-                <Grid RowDefinitions="Auto,Auto" Margin="0,0,0,24">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Classes="card statsLeft" VerticalAlignment="Top">
-                        <StackPanel>
-                            <c:Ornament Text="{i:Loc Achievements.Near.Title}" Icon="&#xF012A;" Size="13" Margin="0,0,0,12" />
-                            <ItemsControl ItemsSource="{Binding NearlyDoneRows}" ItemTemplate="{StaticResource NearRow}" />
-                            <ContentControl Classes="emptyState" Tag="&#xF012A;" Content="{i:Loc Achievements.Near.Empty}" IsVisible="{Binding NearlyDoneEmpty}" />
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="card statsRight" VerticalAlignment="Top">
-                        <StackPanel>
-                            <c:Ornament Text="{i:Loc Achievements.Recent.Title}" Icon="&#xF05E0;" Size="13" Margin="0,0,0,12" />
-                            <ItemsControl ItemsSource="{Binding RecentAchievementRows}" ItemTemplate="{StaticResource RecentRow}" />
-                            <ContentControl Classes="emptyState" Tag="&#xF05E0;" Content="{i:Loc Achievements.Recent.Empty}" IsVisible="{Binding RecentAchievementsEmpty}" />
-                        </StackPanel>
-                    </Border>
-                </Grid>
+                <Border Classes="card" Margin="0,0,0,24">
+                    <StackPanel>
+                        <c:Ornament Text="{i:Loc Achievements.Recent.Title}" Icon="&#xF05E0;" Size="13" Margin="0,0,0,12" />
+                        <ItemsControl ItemsSource="{Binding RecentAchievementRows}" ItemTemplate="{StaticResource RecentRow}" />
+                        <ContentControl Classes="emptyState" Tag="&#xF05E0;" Content="{i:Loc Achievements.Recent.Empty}" IsVisible="{Binding RecentAchievementsEmpty}" />
+                    </StackPanel>
+                </Border>
 
                 <!-- The whole journal: categories, the chosen category's subcategories (chips in compact), the chosen subcategory's rows -->
                 <Border Name="BrowseCard" Classes="card">

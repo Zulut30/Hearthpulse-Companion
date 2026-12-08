@@ -14,10 +14,10 @@
         <!-- Rating over time beside where you finish; the places card keeps room for its Russian title at the minimum
              window width (1040), the chart gives it up. Without a rating the places card takes the row, unless reading the game
              client is off: then the rating card stays with its reason line (BgRatingShown). -->
-        <Grid Margin="0,0,0,16">
+        <Grid Margin="0,0,0,24">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="2*" />
-                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="*" MinWidth="300" />
             </Grid.ColumnDefinitions>
             <Border Style="{StaticResource Card}" Visibility="{Binding BgRatingShown, Converter={StaticResource Vis}}">

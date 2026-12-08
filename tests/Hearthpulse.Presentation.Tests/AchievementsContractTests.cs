@@ -36,7 +36,7 @@ public sealed class AchievementsContractTests
         [
             "AchievementsStatusLine", "AchievementsEmpty", "AchievementsEmptyShown", "AchievementsShown", "AchievementsGraphicsOpacity",
             "AchievementSummary", "TrackedAchievementRows", "TrackedAchievementsCount", "TrackedAchievementsFull", "TrackedAchievementsMissing",
-            "TrackedAchievementsEmpty", "NearlyDoneRows", "RecentAchievementRows", "AchievementCategories", "AchievementSubcategories",
+            "TrackedAchievementsEmpty", "RecentAchievementRows", "AchievementCategories", "AchievementSubcategories",
             "AchievementBrowseRows",
         ];
         var lines = new List<string>();
@@ -170,7 +170,6 @@ public sealed class AchievementsContractTests
             Assert.Contains(model.AchievementsStatusLine!.Text, texts);
             Assert.Contains(model.AchievementSummary.Points, texts);
             Assert.Contains(model.TrackedAchievementRows[0].Detail, texts);
-            Assert.Contains(model.NearlyDoneRows[0].NearDetail, texts);
             Assert.Contains(model.RecentAchievementRows[0].Title, texts);
 
             // The stars: buttons named for their chain, in the Tab order; one per chain row that can be starred.

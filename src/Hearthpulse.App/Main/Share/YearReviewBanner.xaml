@@ -8,7 +8,7 @@
         <ResourceDictionary Source="/Hearthpulse;component/Main/MainPages.xaml" />
     </UserControl.Resources>
     <Border Background="{StaticResource AccentContainer}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1" CornerRadius="{StaticResource RadiusLarge}"
-            Padding="16,12" Margin="0,0,0,16" Visibility="{Binding ShowYearReview, Converter={StaticResource Vis}}">
+            Padding="16,12" Margin="0,0,0,24" Visibility="{Binding ShowYearReview, Converter={StaticResource Vis}}">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />

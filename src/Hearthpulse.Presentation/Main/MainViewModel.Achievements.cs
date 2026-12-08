@@ -23,7 +23,7 @@ namespace Hearthpulse.UI.Main;
 /// </summary>
 public sealed partial class MainViewModel
 {
-    /// <summary>How many chains "Nearly done" and "Recently completed" show.</summary>
+    /// <summary>How many rows "Recently completed" shows.</summary>
     internal const int AchievementListLength = 12;
 
     private const string GlyphConfirmed = "\U000F05E0";
@@ -42,7 +42,6 @@ public sealed partial class MainViewModel
     private int _achievementCategory;
     private int _achievementSubcategory;
     private AchievementSummaryView _achievementSummary = AchievementSummaryView.Empty;
-    private IReadOnlyList<AchievementRow> _nearlyDoneRows = [];
     private IReadOnlyList<AchievementRecentRow> _recentAchievementRows = [];
     private IReadOnlyList<MetaChoice> _achievementCategories = [];
     private SyncList<AchievementSubcategoryRow> _achievementSubcategories = [];
@@ -173,11 +172,6 @@ public sealed partial class MainViewModel
 
     /// <summary>Nothing tracked: the block says how to track a chain.</summary>
     public bool TrackedAchievementsEmpty => Settings.TrackedAchievements.Count == 0;
-
-    /// <summary>Chains close to done, the largest share first.</summary>
-    public IReadOnlyList<AchievementRow> NearlyDoneRows { get => _nearlyDoneRows; private set => Set(ref _nearlyDoneRows, value); }
-
-    public bool NearlyDoneEmpty => _nearlyDoneRows.Count == 0;
 
     /// <summary>Tiers completed most recently, newest first.</summary>
     public IReadOnlyList<AchievementRecentRow> RecentAchievementRows { get => _recentAchievementRows; private set => Set(ref _recentAchievementRows, value); }
@@ -336,7 +330,6 @@ public sealed partial class MainViewModel
         if (_achievementsData is not { } data)
         {
             AchievementSummary = AchievementSummaryView.Empty;
-            NearlyDoneRows = [];
             RecentAchievementRows = [];
             AchievementCategories = [];
             _achievementSubcategories.Clear();
@@ -365,7 +358,6 @@ public sealed partial class MainViewModel
                 opacity))],
             opacity);
 
-        NearlyDoneRows = [.. data.Nearly.Select(c => Row(data, c))];
         RecentAchievementRows = [.. data.Recent.Select(c => RecentRow(data, c))];
         ShowTrackedAchievements(reuse: false);
         ShowAchievementBrowse();
@@ -474,26 +466,26 @@ public sealed partial class MainViewModel
     {
         var tracked = Settings.TrackedAchievements.ToHashSet();
         var room = tracked.Count < AppSettings.MaxTrackedAchievements;
-        foreach (var row in TrackedAchievementRows.Concat(_nearlyDoneRows).Concat(_achievementBrowseRows.OfType<AchievementRow>()))
+        foreach (var row in TrackedAchievementRows.Concat(_achievementBrowseRows.OfType<AchievementRow>()))
         {
             row.SetStar(tracked.Contains(row.HeadId), room);
         }
     }
 
     private AchievementRow Row(AchievementsData data, AchievementChain chain) =>
-        new(chain, data.Texts(chain.CategoryId, chain.SubcategoryId), data.Book.Gains.GetValueOrDefault(chain.HeadId), AchievementsGraphicsOpacity);
+        new(chain, data.PathOf(chain.CategoryId, chain.SubcategoryId), data.Book.Gains.GetValueOrDefault(chain.HeadId), AchievementsGraphicsOpacity);
 
     private static AchievementRecentRow RecentRow(AchievementsData data, CompletedAchievement done)
     {
         var chain = data.Book.Chain(done.HeadId);
-        var texts = chain is null ? default : data.Texts(chain.CategoryId, chain.SubcategoryId);
+        var path = chain is null ? string.Empty : data.PathOf(chain.CategoryId, chain.SubcategoryId);
         var muted = done.Achievement.Name.Length == 0;
         var title = muted ? Loc.T("Achievements.Hidden") : done.Achievement.Name;
         var local = done.CompletedAt.ToLocalTime();
         var date = Loc.F(local.Year == DateTime.Today.Year ? "Achievements.Gain.Date" : "Achievements.Gain.DateYear", local);
         var points = Loc.P("Wrapped.Ach.Points", done.Achievement.Points);
-        return new AchievementRecentRow(title, muted, texts.Path ?? string.Empty, date, points,
-            string.Join(Environment.NewLine, new[] { title, texts.Path ?? string.Empty, Loc.F("Achievements.CompletedOn", local), points }.Where(l => l.Length > 0)));
+        return new AchievementRecentRow(title, muted, path, date, points,
+            string.Join(Environment.NewLine, new[] { title, path, Loc.F("Achievements.CompletedOn", local), points }.Where(l => l.Length > 0)));
     }
 
     private void RaiseAchievementsStatus()
@@ -511,7 +503,6 @@ public sealed partial class MainViewModel
 
     private void RaiseAchievementBlocks()
     {
-        Raise(nameof(NearlyDoneEmpty));
         Raise(nameof(RecentAchievementsEmpty));
         Raise(nameof(AchievementBrowseEmpty));
     }
@@ -548,7 +539,6 @@ public sealed partial class MainViewModel
             Sections = book.Sections.GroupBy(s => s.Id).ToDictionary(g => g.Key, g => g.First());
             BySubcategory = book.Chains.GroupBy(c => c.SubcategoryId).ToDictionary(g => g.Key, g => (IReadOnlyList<AchievementChain>)[.. g]);
             Counts = BySubcategory.ToDictionary(p => p.Key, p => (p.Value.Sum(c => c.CompletedTiers), p.Value.Sum(c => c.Tiers.Count)));
-            Nearly = book.NearlyDone(AchievementListLength);
             Recent = book.RecentlyCompleted(AchievementListLength);
             _ = book.Summary;
         }
@@ -567,21 +557,18 @@ public sealed partial class MainViewModel
         /// <summary>Completed and all tiers of each subcategory.</summary>
         public IReadOnlyDictionary<int, (int Completed, int Total)> Counts { get; }
 
-        public IReadOnlyList<AchievementChain> Nearly { get; }
-
         public IReadOnlyList<CompletedAchievement> Recent { get; }
 
         public static AchievementsData Of(AchievementBook book) => new(book);
 
-        /// <summary>A chain's category and "category › subcategory" (the category alone when the two are named alike).</summary>
-        public AchievementRowTexts Texts(int categoryId, int subcategoryId)
+        /// <summary>A chain's "category › subcategory" (the category alone when the two are named alike).</summary>
+        public string PathOf(int categoryId, int subcategoryId)
         {
             var category = Categories.GetValueOrDefault(categoryId)?.Name ?? string.Empty;
             var subcategory = Subcategories.GetValueOrDefault(subcategoryId)?.Name ?? string.Empty;
-            var path = subcategory.Length == 0 || string.Equals(subcategory, category, StringComparison.Ordinal) ? category
+            return subcategory.Length == 0 || string.Equals(subcategory, category, StringComparison.Ordinal) ? category
                 : category.Length == 0 ? subcategory
                 : Loc.F("Achievements.Path", category, subcategory);
-            return new AchievementRowTexts(category, path);
         }
     }
 }

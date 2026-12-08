@@ -371,7 +371,7 @@
         <Setter Property="Grid.Row" Value="1" />
         <Setter Property="Grid.Column" Value="0" />
         <Setter Property="Grid.ColumnSpan" Value="3" />
-        <Setter Property="Margin" Value="0,16,0,0" />
+        <Setter Property="Margin" Value="0,24,0,0" />
     </Style>
     <Style Selector="m|MainView.compact Border.first">
         <Setter Property="Grid.ColumnSpan" Value="3" />
@@ -398,7 +398,7 @@
         <Setter Property="Grid.Row" Value="1" />
         <Setter Property="Grid.Column" Value="0" />
         <Setter Property="Grid.ColumnSpan" Value="3" />
-        <Setter Property="Margin" Value="0,16,0,0" />
+        <Setter Property="Margin" Value="0,24,0,0" />
     </Style>
     <Style Selector="m|MainView.compact ScrollViewer.feed">
         <Setter Property="MaxHeight" Value="360" />

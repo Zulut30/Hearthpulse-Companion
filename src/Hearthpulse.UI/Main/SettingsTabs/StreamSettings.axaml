@@ -25,7 +25,7 @@
         <StyleInclude Source="avares://Hearthpulse.UI/Main/SettingsTabs/SettingsStyles.axaml" />
     </UserControl.Styles>
     <StackPanel>
-        <Border Classes="card" Margin="0,0,0,16">
+        <Border Classes="card" Margin="0,0,0,24">
             <StackPanel>
                 <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto">
                     <c:Ornament Text="{i:Loc Stream.Mode.Title}" Icon="&#xF05E9;" Size="13" />
@@ -52,7 +52,7 @@
             </StackPanel>
         </Border>
 
-        <st:TwitchSettingsCard Margin="0,0,0,16" IsVisible="{Binding ShowTwitchCard}" />
+        <st:TwitchSettingsCard Margin="0,0,0,24" IsVisible="{Binding ShowTwitchCard}" />
         <Border Classes="card">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Stream.Windows.Title}" Icon="&#xF0379;" Size="13" Margin="0,0,0,14" />

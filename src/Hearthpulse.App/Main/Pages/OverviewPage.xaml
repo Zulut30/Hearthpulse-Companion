@@ -27,7 +27,7 @@
                 </Border>
             </Grid>
 
-            <Border x:Name="SetupBanner" Background="{StaticResource AccentContainer}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1" CornerRadius="12" Padding="17,13" Margin="0,0,0,16"
+            <Border x:Name="SetupBanner" Background="{StaticResource AccentContainer}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1" CornerRadius="12" Padding="17,13" Margin="0,0,0,24"
                     Visibility="{Binding SetupWarning, Converter={StaticResource Vis}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -40,7 +40,7 @@
             </Border>
 
             <!-- First start: games and decks of HDT / Firestone found on this PC (Main/Migration) -->
-            <mg:MigrationCard DataContext="{Binding Migration}" Margin="0,0,0,16"
+            <mg:MigrationCard DataContext="{Binding Migration}" Margin="0,0,0,24"
                               Visibility="{Binding ShowOnHome, Converter={StaticResource Vis}}" />
 
             <!-- December and January: the year in review is ready (Main/Share) -->
@@ -48,7 +48,7 @@
 
             <!-- Until the first game is recorded: three steps (the first two follow the app's state) and the two things
                  worth doing before a match. The buttons are the existing import and layout actions. -->
-            <Border x:Name="GettingStartedCard" Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding ShowGettingStarted, Converter={StaticResource Vis}}">
+            <Border x:Name="GettingStartedCard" Style="{StaticResource Card}" Margin="0,0,0,24" Visibility="{Binding ShowGettingStarted, Converter={StaticResource Vis}}">
                 <StackPanel>
                     <c:Ornament Text="{i:Loc Main.Home.Start.Title}" Icon="&#xF040A;" Size="13" Margin="0,0,0,14" />
                     <Grid Margin="0,0,0,8">
@@ -91,7 +91,7 @@
 
 
             <!-- Ranked ladder session: Standard and Wild apart (the overlay shows it in the game's menus) -->
-            <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding ShowLadder, Converter={StaticResource Vis}}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,24" Visibility="{Binding ShowLadder, Converter={StaticResource Vis}}">
                 <StackPanel>
                     <Grid Margin="0,0,0,10">
                         <c:Ornament Text="{i:Loc Widgets.Ladder.Title}" Icon="&#xF0538;" Size="13" Margin="0,0,120,0" VerticalAlignment="Center" />
@@ -150,7 +150,7 @@
             </Border>
 
             <!-- Your decks (V3): the three decks played last as banners over their class hero's art; a click opens the deck -->
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding HomeDecks, Converter={StaticResource Vis}}">
+            <Border Style="{StaticResource Card}" Margin="0,24,0,0" Visibility="{Binding HomeDecks, Converter={StaticResource Vis}}">
                 <StackPanel>
                     <c:Ornament Text="{i:Loc Main.Home.YourDecks}" Icon="&#xF063A;" Size="13" Margin="0,0,0,12" />
                     <!-- As many banners in a row as keep their name beside the art (code-behind, three at most; bug-hunt #29),
@@ -207,7 +207,7 @@
                 </StackPanel>
             </Border>
             <!-- Battlegrounds rating over time; where you finish is on the Battlegrounds page (My stats) -->
-            <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding HasBgGames, Converter={StaticResource Vis}}">
+            <Border Style="{StaticResource Card}" Margin="0,24,0,0" Visibility="{Binding HasBgGames, Converter={StaticResource Vis}}">
                 <DockPanel>
                     <c:Ornament DockPanel.Dock="Top" Text="{i:Loc Main.Home.BgRating}" Icon="&#xF012A;" Size="13" Margin="0,0,0,12" />
                     <!-- Reading the game client is off: one reason line over the earlier games' rating; without them the chart says it -->

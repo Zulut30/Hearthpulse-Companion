@@ -20,7 +20,7 @@
     </UserControl.Styles>
     <StackPanel>
         <!-- Theme gallery: the preview follows the pointer and the keyboard, a click applies -->
-        <Border Classes="card" Margin="0,0,0,16">
+        <Border Classes="card" Margin="0,0,0,24">
             <StackPanel>
                 <Grid Margin="0,0,0,12" ColumnDefinitions="*,Auto">
                     <c:Ornament Text="{i:Loc Settings.Gallery.Title}" Icon="&#xF03D8;" Size="13" />

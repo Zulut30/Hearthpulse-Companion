@@ -90,7 +90,7 @@
                     <TextBlock Text="{Binding HeaderCard.ConfirmText, FallbackValue=''}" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
-            <Border Classes="card" Margin="0,0,0,16">
+            <Border Classes="card" Margin="0,0,0,24">
                 <StackPanel>
                     <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto,Auto">
                         <DockPanel Classes="local" VerticalAlignment="Center">
@@ -99,7 +99,7 @@
                             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Header.Local.Name}" FontWeight="Bold" FontSize="{StaticResource FontSizeIcon}" TextTrimming="CharacterEllipsis" />
                                 <!-- Class and hero on one line while they fit, the hero under the class when not -->
-                                <WrapPanel Margin="0,4,0,0" HorizontalAlignment="Left">
+                                <WrapPanel Margin="0,4,0,0" HorizontalAlignment="Left" IsVisible="{Binding !IsBattlegrounds}">
                                     <Border Classes="pill" Background="{StaticResource AccentContainer}" Margin="0,0,8,2" VerticalAlignment="Center"
                                             IsVisible="{Binding Header.Local.Class, Converter={StaticResource Truthy}}">
                                         <TextBlock Text="{Binding Header.Local.Class}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource OnAccentContainer}" />
@@ -169,7 +169,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Classes="card" Margin="0,0,0,16" IsVisible="{Binding Missing, Converter={StaticResource Truthy}}">
+            <Border Classes="card" Margin="0,0,0,24" IsVisible="{Binding Missing, Converter={StaticResource Truthy}}">
                 <ContentControl Classes="emptyState" Tag="&#xF02FC;" Content="{Binding Missing}" />
             </Border>
 
@@ -197,7 +197,7 @@
 
             <!-- ===== Replay: the player (timeline over the bar), then the table of the mode ===== -->
             <StackPanel IsVisible="{Binding ShowReplay}" i:Motion.RevealOnShow="True">
-                <Border Classes="card" Padding="16,12" Margin="0,0,0,16">
+                <Border Classes="card" Padding="16,12" Margin="0,0,0,24">
                     <StackPanel>
                         <!-- "Turn" (G) on the left; the bookmark, ‹ "Bookmarks" › on the right (two lines at phone width) -->
                         <Grid Classes="playerNav" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" Margin="0,0,0,10">
@@ -282,7 +282,7 @@
                     <Grid RowDefinitions="Auto,Auto">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="24" />
                             <ColumnDefinition Width="0.5*" MinWidth="260" MaxWidth="320" />
                         </Grid.ColumnDefinitions>
                         <!-- The table, the step's arrow over it (it never takes the pointer) -->
@@ -333,7 +333,7 @@
 
                 <!-- Battlegrounds (format 4): the step's table, ours at the bottom; the leaderboard and the stretch's events
                      (under the table at phone width) -->
-                <Grid x:Name="BattlegroundsTable" ColumnDefinitions="*,16,300" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowBattlegroundsTable}">
+                <Grid x:Name="BattlegroundsTable" ColumnDefinitions="*,24,300" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowBattlegroundsTable}">
                     <Border x:Name="BattlegroundsCard" Classes="card table" Padding="18,14" VerticalAlignment="Top">
                         <StackPanel x:Name="BattlegroundsStepCard" DataContext="{Binding BgTable}" x:DataType="mt:MatchBgTable">
                             <!-- Top: Bob's offer in the tavern, the combat opponent in combat, the hero choice before the first
@@ -417,7 +417,7 @@
                                     <ItemsControl ItemsSource="{Binding Leaders}" ItemTemplate="{StaticResource LeaderRow}" />
                                 </StackPanel>
                             </Border>
-                            <Border Classes="card" Padding="16,14" Margin="0,16,0,0">
+                            <Border Classes="card" Padding="16,14" Margin="0,24,0,0">
                                 <DockPanel>
                                     <c:Ornament DockPanel.Dock="Top" Text="{Binding ActionsTitle}" Icon="{Binding ActionsIcon}" Size="13" Margin="0,0,0,8" />
                                     <ScrollViewer x:Name="BgActionsScroll" MaxHeight="360" VerticalScrollBarVisibility="Auto">
@@ -436,7 +436,7 @@
             </StackPanel>
 
             <!-- ===== Decks ===== -->
-            <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowDecks}" i:Motion.RevealOnShow="True">
+            <Grid ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto" IsVisible="{Binding ShowDecks}" i:Motion.RevealOnShow="True">
                 <Border Classes="card first" VerticalAlignment="Top">
                     <StackPanel>
                         <c:Ornament Text="{i:Loc Match.View.YourDeck}" Icon="&#xF0638;" Size="13" Margin="0,0,0,4" />
@@ -456,7 +456,7 @@
                             </StackPanel>
                         </Border>
                         <!-- The archetype's most played meta list: a guess, and says so -->
-                        <Border Classes="card" Margin="0,16,0,0" IsVisible="{Binding OpponentPredicted, Converter={StaticResource Truthy}}">
+                        <Border Classes="card" Margin="0,24,0,0" IsVisible="{Binding OpponentPredicted, Converter={StaticResource Truthy}}">
                             <StackPanel>
                                 <DockPanel Margin="0,0,0,4">
                                     <Border DockPanel.Dock="Right" Classes="pill" Background="{StaticResource SecondaryContainer}" VerticalAlignment="Center">
@@ -475,7 +475,7 @@
 
             <!-- ===== Analysis (Core MatchAnalysis) ===== -->
             <StackPanel IsVisible="{Binding ShowAnalysis}" i:Motion.RevealOnShow="True">
-                <Border Classes="card" Margin="0,0,0,16">
+                <Border Classes="card" Margin="0,0,0,24">
                     <ItemsControl ItemsSource="{Binding Analysis.Tiles}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -494,7 +494,7 @@
                     </ItemsControl>
                 </Border>
 
-                <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto" Margin="0,0,0,16">
+                <Grid ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
                     <Border Classes="card first">
                         <StackPanel>
                             <c:Ornament Text="{i:Loc Match.View.HealthChart}" Icon="&#xF02D1;" Size="13" HorizontalAlignment="Left" Margin="0,0,0,10"
@@ -511,7 +511,7 @@
                     </Border>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto" Margin="0,0,0,16">
+                <Grid ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
                     <Border Classes="card first" VerticalAlignment="Top">
                         <StackPanel>
                             <c:Ornament Text="{i:Loc Match.View.KeyCards}" Icon="&#xF01A5;" Size="13" HorizontalAlignment="Left" Margin="0,0,0,10"
@@ -576,7 +576,7 @@
                     </Border>
                 </Grid>
 
-                <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,Auto" Margin="0,0,0,16">
+                <Grid ColumnDefinitions="*,24,*" RowDefinitions="Auto,Auto" Margin="0,0,0,24">
                     <Border Classes="card first" VerticalAlignment="Top">
                         <StackPanel>
                             <c:Ornament Text="{i:Loc Match.View.ManaChart}" Icon="&#xF05E0;" Size="13" HorizontalAlignment="Left" Margin="0,0,0,10"

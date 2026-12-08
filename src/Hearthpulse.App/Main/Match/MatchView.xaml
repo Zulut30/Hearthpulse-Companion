@@ -86,7 +86,7 @@
                     <TextBlock Text="{Binding HeaderCard.ConfirmText}" Margin="8,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
                 </DockPanel>
             </Border>
-            <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,24">
                 <StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
@@ -100,7 +100,7 @@
                             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Header.Local.Name}" FontWeight="Bold" FontSize="{StaticResource FontSizeIcon}" TextTrimming="CharacterEllipsis" />
                                 <!-- Class and hero on one line while they fit, the hero under the class when not (never cut at 1040) -->
-                                <WrapPanel Margin="0,4,0,0" HorizontalAlignment="Left">
+                                <WrapPanel Margin="0,4,0,0" HorizontalAlignment="Left" Visibility="{Binding IsBattlegrounds, Converter={StaticResource Vis}, ConverterParameter=!}">
                                     <Border Style="{StaticResource Pill}" Background="{StaticResource AccentContainer}" Margin="0,0,8,2" VerticalAlignment="Center"
                                             Visibility="{Binding Header.Local.Class, Converter={StaticResource Vis}}">
                                         <TextBlock Text="{Binding Header.Local.Class}" FontSize="{StaticResource FontSizeLabel}" FontWeight="SemiBold" Foreground="{StaticResource OnAccentContainer}" />
@@ -196,7 +196,7 @@
                 </StackPanel>
             </Border>
 
-            <Border Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding Missing, Converter={StaticResource Vis}}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,24" Visibility="{Binding Missing, Converter={StaticResource Vis}}">
                 <ContentControl Style="{StaticResource EmptyState}" Tag="&#xF02FC;" Content="{Binding Missing}" />
             </Border>
 
@@ -224,7 +224,7 @@
 
             <!-- ===== Replay: the player (timeline over the bar), then the table of the mode ===== -->
             <StackPanel i:Motion.RevealOnShow="True" Visibility="{Binding ShowReplay, Converter={StaticResource Vis}}">
-                <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,16">
+                <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,24">
                     <StackPanel>
                         <!-- "Turn" (G) on the left; the bookmark, ‹ "Bookmarks" › on the right -->
                         <Grid Margin="0,0,0,10">
@@ -310,7 +310,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="24" />
                             <ColumnDefinition Width="0.5*" MinWidth="260" MaxWidth="320" />
                         </Grid.ColumnDefinitions>
                         <!-- The table, the step's arrow over it (it never takes the mouse) -->
@@ -395,7 +395,7 @@
                 <Grid x:Name="BattlegroundsTable" Visibility="{Binding ShowBattlegroundsTable, Converter={StaticResource Vis}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="24" />
                         <ColumnDefinition Width="300" />
                     </Grid.ColumnDefinitions>
                     <Border x:Name="BattlegroundsStepCard" Style="{StaticResource Card}" Padding="18,14" VerticalAlignment="Top" DataContext="{Binding BgTable}">
@@ -512,7 +512,7 @@
                                 <ItemsControl ItemsSource="{Binding Leaders}" ItemTemplate="{StaticResource LeaderRow}" />
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,16,0,0">
+                        <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,24,0,0">
                             <DockPanel>
                                 <c:Ornament DockPanel.Dock="Top" Text="{Binding ActionsTitle}" Icon="{Binding ActionsIcon}" Size="13" Margin="0,0,0,8" />
                                 <ScrollViewer x:Name="BgActionsScroll" MaxHeight="360" VerticalScrollBarVisibility="Auto">
@@ -533,7 +533,7 @@
             <Grid i:Motion.RevealOnShow="True" Visibility="{Binding ShowDecks, Converter={StaticResource Vis}}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="24" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource Card}">
@@ -554,7 +554,7 @@
                         </StackPanel>
                     </Border>
                     <!-- The archetype's most played meta list: a guess, and says so -->
-                    <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding OpponentPredicted, Converter={StaticResource Vis}}">
+                    <Border Style="{StaticResource Card}" Margin="0,24,0,0" Visibility="{Binding OpponentPredicted, Converter={StaticResource Vis}}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,4">
                                 <Border DockPanel.Dock="Right" Style="{StaticResource Pill}" Background="{StaticResource SecondaryContainer}" VerticalAlignment="Center">
@@ -572,7 +572,7 @@
 
             <!-- ===== Analysis (Core MatchAnalysis) ===== -->
             <StackPanel i:Motion.RevealOnShow="True" Visibility="{Binding ShowAnalysis, Converter={StaticResource Vis}}">
-                <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+                <Border Style="{StaticResource Card}" Margin="0,0,0,24">
                     <ItemsControl ItemsSource="{Binding Analysis.Tiles}" ItemsPanel="{StaticResource StatsTilesPanel}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type r:AnalysisTile}">
@@ -586,10 +586,10 @@
                     </ItemsControl>
                 </Border>
 
-                <Grid Margin="0,0,0,16">
+                <Grid Margin="0,0,0,24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="24" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource Card}">
@@ -608,10 +608,10 @@
                     </Border>
                 </Grid>
 
-                <Grid Margin="0,0,0,16">
+                <Grid Margin="0,0,0,24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="24" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource Card}" VerticalAlignment="Top">
@@ -709,10 +709,10 @@
                     </Border>
                 </Grid>
 
-                <Grid Margin="0,0,0,16">
+                <Grid Margin="0,0,0,24">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="24" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource Card}" VerticalAlignment="Top">

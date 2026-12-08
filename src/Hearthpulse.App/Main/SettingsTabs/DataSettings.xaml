@@ -18,7 +18,7 @@
     <StackPanel>
         <!-- Each sending switch has a one-line hint; its full notice (what goes, how long it is kept, how it is deleted) is
              one click away under it, in a disclosure that names what it opens -->
-        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.Data.Title}" Icon="&#xF01BC;" Size="13" Margin="0,0,0,14" />
                 <CheckBox Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.PoolSharing}" IsChecked="{Binding PoolSharing}"
@@ -56,7 +56,7 @@
         </Border>
         <!-- Reading the game client (AppSettings.ReadGameMemory, docs/adr/0006-client-read-only.md): on by default; off, the
              pages that need it say so and send the player here -->
-        <Border x:Name="GameClientCard" Style="{StaticResource Card}" Margin="0,0,0,16" Visibility="{Binding GameMemorySwitchShown, Converter={StaticResource Vis}}">
+        <Border x:Name="GameClientCard" Style="{StaticResource Card}" Margin="0,0,0,24" Visibility="{Binding GameMemorySwitchShown, Converter={StaticResource Vis}}">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.Data.ClientTitle}" Icon="&#xF0208;" Size="13" Margin="0,0,0,14" />
                 <CheckBox x:Name="GameMemorySwitch" Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.GameMemory}" IsChecked="{Binding ReadGameMemory}" Margin="0,0,0,4" />
@@ -70,7 +70,7 @@
         </Border>
 
         <!-- How current the numbers from the data API are, by part of the app (Core/Api/DataHealth.cs) -->
-        <Border x:Name="DataHealthCard" Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border x:Name="DataHealthCard" Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Source.Health.Title}" Icon="&#xF0450;" Size="13" Margin="0,0,0,14" />
                 <TextBlock Text="{i:Loc Source.Health.Caption}" Style="{StaticResource CardNote}" TextWrapping="Wrap" />
@@ -101,7 +101,7 @@
         </Border>
 
         <!-- The settings file (export / import) and "reset everything", which asks first in place -->
-        <Border x:Name="SettingsFileCard" Style="{StaticResource Card}" Margin="0,0,0,16">
+        <Border x:Name="SettingsFileCard" Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.File.Title}" Icon="&#xF0219;" Size="13" Margin="0,0,0,14" />
                 <TextBlock Text="{i:Loc Settings.File.Caption}" Style="{StaticResource CardNote}" />

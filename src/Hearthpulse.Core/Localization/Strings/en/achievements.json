@@ -48,8 +48,6 @@
   "Achievements.Gain.Date": "{0:MMMM d}",
   "Achievements.Gain.DateYear": "{0:MMMM d, yyyy}",
   "Achievements.Gain.Tip": "The latest change since the previous read from the game",
-  "Achievements.Near.Title": "Nearly done",
-  "Achievements.Near.Empty": "No started achievements are close to done yet.",
   "Achievements.Recent.Title": "Recently completed",
   "Achievements.Recent.Empty": "No completed achievements yet.",
   "Achievements.Browse.Title": "All achievements",
