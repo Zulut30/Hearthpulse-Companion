@@ -49,6 +49,8 @@ public partial class App : Application
     private MulliganGuideSource _mulliganGuide = null!;
     private LogWatcher? _watcher;
     private MainViewModel _mainViewModel = null!;
+    // Null until the main window's first frame on a normal start (OnStartup): the hotkey, the watchdog, a theme change
+    // and Quit check for it; renders and a minimized start build it at once.
     private OverlayWindow _overlay = null!;
     private OverlayViewModel _overlayViewModel = null!;
     private string? _installDir;
@@ -210,7 +212,11 @@ public partial class App : Application
             _mainLife.Open(CreateMainWindow);
         }
 
-        _overlay = CreateOverlay();
+        if (_renderDir is not null || _settings.StartMinimized)
+        {
+            _overlay = CreateOverlay();
+        }
+
         SetupStream();
         if (_renderDir is not null)
         {
@@ -223,10 +229,12 @@ public partial class App : Application
         else
         {
             // The window shown first pays for the first frame of the whole app: the main window is on screen about
-            // 180 ms sooner when the overlay (with no game to cover yet) comes up after it.
+            // 180 ms sooner when the overlay (with no game to cover yet) comes up after it, and 170-210 ms sooner again
+            // when the overlay is also built after it (Bench, 2026-12-08). A theme change may have built it meanwhile.
             void ShowOverlay(object? sender, EventArgs e)
             {
                 ((Window)sender!).ContentRendered -= ShowOverlay;
+                _overlay ??= CreateOverlay();
                 _overlay.Show();
             }
 
@@ -517,7 +525,7 @@ public partial class App : Application
     {
         _releaseMain.Stop();
         _mainLife.Release()?.CloseForReal();
-        _overlay.Close();
+        _overlay?.Close();
         Shutdown(exitCode);
     }
 }

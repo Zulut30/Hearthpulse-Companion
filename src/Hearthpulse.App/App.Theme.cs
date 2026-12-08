@@ -84,8 +84,12 @@ public partial class App
 
         var oldOverlay = _overlay;
         _overlay = CreateOverlay();
-        _overlay.Suppressed = oldOverlay.Suppressed;
-        oldOverlay.Close();
+        if (oldOverlay is not null)
+        {
+            _overlay.Suppressed = oldOverlay.Suppressed;
+            oldOverlay.Close();
+        }
+
         _overlay.Show();
         _stream?.Recreate();
     }

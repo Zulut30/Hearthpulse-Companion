@@ -72,8 +72,8 @@ public partial class App
 
         Diag.Info($"Hard refresh ({reason})");
         _watcher.RequestResync(replayCurrentGame: true);
-        _overlay.Suppressed = false;
-        _overlay.ReassertTopmost();
+        _overlay?.Suppressed = false;
+        _overlay?.ReassertTopmost();
         _lastPending = -1;
         _stallSince = default;
         if (!quiet)
@@ -99,7 +99,7 @@ public partial class App
             using var process = System.Diagnostics.Process.GetCurrentProcess();
             var (applied, slowestApply, longestWait) = _feed.TakeStats();
             Diag.Debug($"Window: showed {applied} snapshots (BG turn {_feed.Last.Battlegrounds?.Turn}), slowest {slowestApply:N0} ms, "
-                       + $"longest wait {longestWait:N0} ms, slowest UI answer {_slowestUi:N0} ms, overlay {(_overlay.Suppressed ? "hidden" : "on")}, "
+                       + $"longest wait {longestWait:N0} ms, slowest UI answer {_slowestUi:N0} ms, overlay {(_overlay is null ? "not built" : _overlay.Suppressed ? "hidden" : "on")}, "
                        + $"RAM {process.WorkingSet64 / (1024 * 1024):N0} MB, managed {GC.GetTotalMemory(false) / (1024 * 1024):N0} MB");
             _slowestUi = 0;
         }

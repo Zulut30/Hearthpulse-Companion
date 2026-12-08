@@ -99,6 +99,11 @@ public partial class App
         _hotkeys = new HotkeyWindow();
         if (!_hotkeys.Register(HotkeyId, 0x48, () =>
             {
+                if (_overlay is null)
+                {
+                    return;
+                }
+
                 _overlay.Suppressed = !_overlay.Suppressed;
                 Notify(_overlay.Suppressed ? Loc.T("Host.Notify.OverlayHiddenTitle") : Loc.T("Host.Notify.OverlayShownTitle"),
                     _overlay.Suppressed ? Loc.T("Host.Notify.OverlayHidden") : Loc.T("Host.Notify.OverlayShown"));
