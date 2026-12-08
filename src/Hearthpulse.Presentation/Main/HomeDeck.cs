@@ -26,6 +26,18 @@ public sealed record HomeDeck(string Key, string Name, string HeroCardId, string
     /// <summary>Costs 0 to 6 and "7+".</summary>
     private const int CurveCosts = 8;
 
+    /// <summary>
+    /// The narrowest a banner may be: the key card's art (102) and beside it the name, the line and the mana curve
+    /// (bug-hunt #29: three in a row at the narrowest window left the name three letters long).
+    /// </summary>
+    public const double BannerMinWidth = 260;
+
+    /// <summary>The gap right of each banner; the list reaches that far past the card's right edge, so the last banner ends on it.</summary>
+    public const double BannerGap = 12;
+
+    /// <summary>How many banners a list <paramref name="width"/> wide (gaps included) shows in a row: each keeps <see cref="BannerMinWidth"/>, three at most.</summary>
+    public static int ColumnsFor(double width) => Math.Clamp((int)(width / (BannerMinWidth + BannerGap)), 1, 3);
+
     /// <summary>The <paramref name="count"/> decks played last, of any format, with games recorded.</summary>
     public static IReadOnlyList<HomeDeck> Latest(IEnumerable<DeckFamily> families, Func<string, string> classHero, CardDb cards, int count = 3)
     {

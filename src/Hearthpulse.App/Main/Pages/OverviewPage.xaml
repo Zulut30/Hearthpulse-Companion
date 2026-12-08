@@ -153,15 +153,17 @@
             <Border Style="{StaticResource Card}" Margin="0,16,0,0" Visibility="{Binding HomeDecks, Converter={StaticResource Vis}}">
                 <StackPanel>
                     <c:Ornament Text="{i:Loc Main.Home.YourDecks}" Icon="&#xF063A;" Size="13" Margin="0,0,0,12" />
-                    <ItemsControl ItemsSource="{Binding HomeDecks}">
+                    <!-- As many banners in a row as keep their name beside the art (code-behind, three at most; bug-hunt #29),
+                         12 between them and 8 between rows; the list reaches past the card's edge by the gaps -->
+                    <ItemsControl x:Name="HomeDecksList" ItemsSource="{Binding HomeDecks}" Margin="0,0,-12,-8" SizeChanged="OnHomeDecksSizeChanged">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <UniformGrid Columns="3" />
+                                <UniformGrid Columns="3" Loaded="OnHomeDecksPanelLoaded" />
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type m:HomeDeck}">
-                                <Button Style="{StaticResource BareRow}" Margin="0,0,12,0" ToolTip="{i:Loc Main.Home.OpenDeckTip}" AutomationProperties.Name="{Binding Name}"
+                                <Button Style="{StaticResource BareRow}" Margin="0,0,12,8" ToolTip="{i:Loc Main.Home.OpenDeckTip}" AutomationProperties.Name="{Binding Name}"
                                         Command="{Binding DataContext.OpenDeck, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Key}">
                                     <!-- The key card's art in a square at its own proportions (256 px art in 104): never stretched -->
                                     <Border Height="104" CornerRadius="{StaticResource RadiusLarge}" BorderBrush="{StaticResource CardEdge}" BorderThickness="1"

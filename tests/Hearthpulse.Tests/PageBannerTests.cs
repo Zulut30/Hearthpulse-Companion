@@ -258,6 +258,46 @@ public sealed class PageBannerTests
     });
 
     /// <summary>
+    /// A one-word title wider than the narrow text column ("Стандартный" in compact) shrinks instead of breaking in the
+    /// middle of the word ("Стандартн / ый"); a title whose words fit keeps the 24 of the narrow look.
+    /// </summary>
+    [Theory]
+    [InlineData("Стандартный", true)]
+    [InlineData("Поля сражений", false)]
+    public void A_word_wider_than_the_text_column_shrinks_the_title(string text, bool shrinks) => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = PageRowsPanelAvaloniaTests.Theme();
+        try
+        {
+            var banner = new PageBanner { Title = text, Subtitle = "Ваши колоды, матчапы и ранг" };
+            PageBanner.SetHero(banner, Hero());
+            var window = new Window { Width = 300, Height = 600, Content = new StackPanel { Children = { banner } } };
+            window.Show();
+            PageRowsPanelAvaloniaTests.Settle(window);
+
+            var title = Named<TextBlock>(banner, "PART_Title");
+            var column = Named<StackPanel>(banner, "PART_Text");
+            Assert.True(banner.IsNarrow);
+            Assert.Equal(shrinks, title.FontSize < 24);
+            Assert.True(title.FontSize >= 16);
+            // Every line starts a word
+            Assert.All(title.TextLayout.TextLines, l => Assert.True(l.FirstTextSourceIndex == 0 || text[l.FirstTextSourceIndex - 1] == ' ', $"a line starts at {l.FirstTextSourceIndex}"));
+            Assert.True(title.Bounds.Width <= column.Width + 0.5, $"title {title.Bounds.Width:0.0} in {column.Width:0.0}");
+
+            // Wider again: the style's size comes back.
+            window.Width = 1010;
+            PageRowsPanelAvaloniaTests.Settle(window);
+            Assert.Equal(32, title.FontSize);
+            window.Close();
+        }
+        finally
+        {
+            Application.Current!.Styles.Remove(theme);
+            Dispatcher.UIThread.RunJobs();
+        }
+    });
+
+    /// <summary>
     /// A section heading (not centered) is its cookie and its title and nothing after: measured with room to spare it asks
     /// for the icon, the 10 gap and the title only; its code draws the gold rules only in the centered variant.
     /// </summary>

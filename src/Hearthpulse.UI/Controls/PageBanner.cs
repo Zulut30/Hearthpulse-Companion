@@ -6,6 +6,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Hearthpulse.UI.Infrastructure;
@@ -73,6 +75,7 @@ public sealed class PageBanner : ContentControl
     private Control? _text;
     private Border? _artA;
     private Border? _artB;
+    private TextBlock? _title;
     private TextBlock? _subtitle;
     private ContentPresenter? _subtitleContent;
 
@@ -126,6 +129,7 @@ public sealed class PageBanner : ContentControl
         _text = e.NameScope.Find<Control>("PART_Text");
         _artA = e.NameScope.Find<Border>("PART_ArtA");
         _artB = e.NameScope.Find<Border>("PART_ArtB");
+        _title = e.NameScope.Find<TextBlock>("PART_Title");
         _subtitle = e.NameScope.Find<TextBlock>("PART_Subtitle");
         _subtitleContent = e.NameScope.Find<ContentPresenter>("PART_SubtitleContent");
         _swap = e.NameScope.Find<Border>("PART_GlowA") is { } glowA && _artA is not null
@@ -152,6 +156,7 @@ public sealed class PageBanner : ContentControl
         else if (change.Property == TitleProperty)
         {
             Announce(AutomationElementIdentifiers.NameProperty, change);
+            FitTitle();
         }
         else if (change.Property == PaddingProperty || change.Property == BorderThicknessProperty)
         {
@@ -338,6 +343,7 @@ public sealed class PageBanner : ContentControl
         {
             // Whole pixels down: layout rounding must not eat into the gap.
             _text.Width = Math.Max(0, Math.Floor(inner - box - ArtGap - Padding.Left));
+            FitTitle();
         }
 
         var height = size.Height - BorderThickness.Top - BorderThickness.Bottom;
@@ -350,6 +356,37 @@ public sealed class PageBanner : ContentControl
                 square.Height = side;
                 Canvas.SetTop(square, -0.3 * (side - height));
             }
+        }
+    }
+
+    /// <summary>The smallest a title shrinks to so its longest word fits.</summary>
+    private const double TitleMinFontSize = 16;
+
+    /// <summary>
+    /// The title wraps between words; a word wider than the text column ("Стандартный" in compact) would break in its
+    /// middle, so the title shrinks until its longest word fits. A title that fits keeps the style's size.
+    /// </summary>
+    private void FitTitle()
+    {
+        if (_title is null || _text is null || double.IsNaN(_text.Width))
+        {
+            return;
+        }
+
+        _title.ClearValue(TextBlock.FontSizeProperty);
+        var styled = _title.FontSize;
+        var typeface = new Typeface(_title.FontFamily, _title.FontStyle, _title.FontWeight);
+        var longest = Title.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(word =>
+            {
+                using var layout = new TextLayout(word, typeface, styled, null);
+                return layout.WidthIncludingTrailingWhitespace;
+            })
+            .DefaultIfEmpty(0)
+            .Max();
+        if (longest > _text.Width && _text.Width > 0)
+        {
+            _title.FontSize = Math.Max(TitleMinFontSize, Math.Floor(styled * _text.Width / longest));
         }
     }
 

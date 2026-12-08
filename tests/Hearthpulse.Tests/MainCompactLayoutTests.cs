@@ -119,8 +119,8 @@ public sealed class MainCompactLayoutTests
         foreach (var deck in Shown<Button>(view, "homeDeck"))
         {
             Assert.True(deck.Bounds.Width >= 248, $"deck banner {deck.Bounds.Width}");
-            // One in a row takes the whole row; in a row of more, each keeps its 12 to the right.
-            var expected = (list.Bounds.Width / decks.Columns) - (decks.Columns == 1 ? 0 : 12);
+            // Each keeps its 12 to the right; the list reaches 12 past the card's content, so the last ends on its edge.
+            var expected = (list.Bounds.Width / decks.Columns) - HomeDeck.BannerGap;
             Assert.True(Math.Abs(expected - deck.Bounds.Width) <= 1, $"deck banner {deck.Bounds.Width}, expected {expected}");
             var name = deck.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == ((HomeDeck)deck.DataContext!).Name);
             Assert.True(name.Bounds.Width >= 80, $"deck name {name.Bounds.Width}");
