@@ -349,7 +349,8 @@ public sealed partial class AppHost : IDisposable
                     Main.SetUpdateReady(info.Version);
                     Main.SetReleaseNotes(info.Version, info.Notes, info.PageUrl);
                 });
-                Notification?.Invoke(Loc.T("Host.Update.ReadyTitle"), Loc.F("Host.Update.Ready", info.Version));
+                // What follows differs per install: at exit, or a system installer that asks for the password.
+                Notification?.Invoke(Loc.T("Host.Update.ReadyTitle"), UpdateService.ReadyText(info));
             },
             // Failed check, unverifiable file, failed download or a version left to a manual install: About only.
             Failed: status => Dispatcher.UIThread.Post(() => Main.SetUpdateStatus(status)),
@@ -364,8 +365,9 @@ public sealed partial class AppHost : IDisposable
         _updateLoop.Start(stop => UpdateService.WatchAsync(Http, UpdateService.NotifyOnly, Settings.AutoUpdate, callbacks, _updateTrigger, stop));
     }
 
-    /// <summary>The "Update ready" chip: install the downloaded update now. Windows restarts into the new version,
-    /// elsewhere the downloaded package is handed to the OS installer.</summary>
+    /// <summary>The "Update ready" chip: install the downloaded update now. Windows, a Linux AppImage and a writable
+    /// tar.gz install restart into the new version; a .deb/.rpm/.pkg (or a folder only root can write) goes to the OS
+    /// installer.</summary>
     private void OnInstallUpdateRequested()
     {
         if (_stagedUpdate is null)
@@ -380,20 +382,16 @@ public sealed partial class AppHost : IDisposable
             return;
         }
 
-        if (!OperatingSystem.IsWindows())
-        {
-            if (UpdateService.StagedFileMatches(staged))
-            {
-                UpdateService.OpenInstaller(UpdateService.StagedPath(staged));
-            }
-
-            return;
-        }
-
         if (UpdateService.ApplyStaged(staged, relaunch: true))
         {
             _stagedUpdate = null;
             ExitRequested?.Invoke();
+            return;
+        }
+
+        if (!OperatingSystem.IsWindows() && UpdateService.StagedFileMatches(staged))
+        {
+            UpdateService.OpenInstaller(UpdateService.StagedPath(staged));
         }
     }
 
