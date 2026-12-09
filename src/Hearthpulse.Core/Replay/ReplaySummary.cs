@@ -55,6 +55,12 @@ public sealed record ReplaySummary
     /// <summary>The card id of <see cref="DeityDbfId"/>, when the card data knows it.</summary>
     public string? DeityCardId { get; init; }
 
+    /// <summary>
+    /// Battlegrounds: true when the file's events would carry the Deity's sigil (<c>docs/match-replay.md</c>, "The
+    /// Deity's sigil"), so a lobby without one showed no medallion; null in files recorded before the sigil was.
+    /// </summary>
+    public bool? DeitySigils { get; init; }
+
     public IReadOnlyList<string> Tribes { get; init; } = [];
 
     /// <summary>Battlegrounds: hero power card ids at the end of the game.</summary>

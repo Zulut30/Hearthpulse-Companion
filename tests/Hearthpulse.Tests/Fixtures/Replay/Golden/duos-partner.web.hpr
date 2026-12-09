@@ -1,5 +1,5 @@
 HPR5
-{"kind":"battlegrounds","summary":{"mode":"Duos","gameType":"GT_BATTLEGROUNDS_DUO","format":"","startedAt":"2026-11-05T12:30:00Z","seconds":0,"heroCardId":"TB_BaconShop_HERO_50","playerClass":"NEUTRAL","result":"Win","turns":2,"placement":1,"tavernTier":1,"tribes":[],"heroPowers":["TB_BaconShop_HP_050"],"trinkets":[],"finalBoard":[{"cardId":"BG26_801","attack":4,"health":6,"golden":false,"keywords":[]}],"finalHand":[]},"truncated":false,"events":45}
+{"kind":"battlegrounds","summary":{"mode":"Duos","gameType":"GT_BATTLEGROUNDS_DUO","format":"","startedAt":"2026-11-05T12:30:00Z","seconds":0,"heroCardId":"TB_BaconShop_HERO_50","playerClass":"NEUTRAL","result":"Win","turns":2,"placement":1,"tavernTier":1,"deitySigils":true,"tribes":[],"heroPowers":["TB_BaconShop_HP_050"],"trinkets":[],"finalBoard":[{"cardId":"BG26_801","attack":4,"health":6,"golden":false,"keywords":[]}],"finalHand":[]},"truncated":false,"events":45}
 E 1 L PLAY 0 TB_BaconShop_HERO_50 HERO HEALTH=30
 E 2 L PLAY 0 TB_BaconShop_HP_050 HERO_POWER
 L 1 L TB_BaconShop_HERO_50 1 30 0 0

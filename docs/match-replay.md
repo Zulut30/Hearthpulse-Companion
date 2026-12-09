@@ -319,7 +319,10 @@ GameState.DebugPrintPower() -     TAG_CHANGE Entity=[id=393] tag=EXHAUSTED value
 - **Not every lobby with a Deity has one.** In 5 of the 15 games the game entity named a Deity
   (`BACON_GLOBAL_OLD_GOD_DBID`, so the summary's `deityDbfId` is there) but the log has no sigil at all and hardly an
   Aberration (0-10 `CARDRACE` lines naming one, against 73-431 in the games with a sigil). Draw the medallion from the
-  sigil's line, not from the summary.
+  sigil's line, not from the summary. A file whose events would carry the sigil says so in its summary,
+  `"deitySigils":true` (written since 2026-12-09 whenever the Battlegrounds events are written): there, no sigil line
+  means the game showed no medallion. An older file has no such field and cannot tell; a reader may fall back to
+  `deityDbfId` for it.
 - **Its tags**, written on its `E` line (after `BACON_DEITY_SIGIL=1`, when not 0) and as `V` lines:
   - `BACON_EVOLUTION_CARD_ID` - the Deity it shows (dbf id; always the lobby's here: 130610 `BGFYM_000`, 132532
     `BGFYM_011`, 132510).

@@ -24,8 +24,10 @@ public static class ReplayCapture
         string? text = null;
         if (game.IsBattlegrounds)
         {
-            var header = new ReplayHeader { Summary = Summary(record, recorder.IsBattlegrounds ? recorder.Battlegrounds : null, battlegrounds, game) };
-            text = recorder.IsBattlegrounds && recorder.HasGame
+            var events = recorder.IsBattlegrounds && recorder.HasGame;
+            var summary = Summary(record, recorder.IsBattlegrounds ? recorder.Battlegrounds : null, battlegrounds, game);
+            var header = new ReplayHeader { Summary = events ? summary with { DeitySigils = true } : summary };
+            text = events
                 ? recorder.Battlegrounds.Text(header, battlegrounds.ReplayData(game))
                 : ReplayFile.WriteBattlegrounds(header, battlegrounds.ReplayData(game));
         }

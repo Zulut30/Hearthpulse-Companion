@@ -1,5 +1,5 @@
 HPR4
-{"kind":"battlegrounds","summary":{"mode":"Battlegrounds","gameType":"GT_BATTLEGROUNDS","format":"","startedAt":"2026-11-05T12:30:00Z","seconds":0,"heroCardId":"TB_BaconShop_HERO_50","playerClass":"NEUTRAL","result":"Loss","turns":2,"placement":5,"tavernTier":2,"tribes":[],"heroPowers":["TB_BaconShop_HP_050"],"trinkets":[],"finalBoard":[{"cardId":"BG26_801","attack":9,"health":4,"golden":false,"keywords":[]}],"finalHand":["BGS_039"]},"truncated":false,"events":64}
+{"kind":"battlegrounds","summary":{"mode":"Battlegrounds","gameType":"GT_BATTLEGROUNDS","format":"","startedAt":"2026-11-05T12:30:00Z","seconds":0,"heroCardId":"TB_BaconShop_HERO_50","playerClass":"NEUTRAL","result":"Loss","turns":2,"placement":5,"tavernTier":2,"deitySigils":true,"tribes":[],"heroPowers":["TB_BaconShop_HP_050"],"trinkets":[],"finalBoard":[{"cardId":"BG26_801","attack":9,"health":4,"golden":false,"keywords":[]}],"finalHand":["BGS_039"]},"truncated":false,"events":64}
 E 1 L PLAY 0 TB_BaconShop_HERO_50 HERO HEALTH=30
 E 2 L PLAY 0 TB_BaconShop_HP_050 HERO_POWER
 L 1 L TB_BaconShop_HERO_50 1 30 0 0

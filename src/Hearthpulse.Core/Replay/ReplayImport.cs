@@ -403,6 +403,7 @@ public static partial class ReplayImport
             AnomalyCardId = s.AnomalyCardId,
             DeityDbfId = s.DeityDbfId is > 0 and < 10_000_000 ? s.DeityDbfId : null,
             DeityCardId = s.DeityCardId,
+            DeitySigils = s.DeitySigils == true ? true : null,
             Tribes = [.. tribes],
             HeroPowers = [.. powers],
             Trinkets = [.. trinkets],

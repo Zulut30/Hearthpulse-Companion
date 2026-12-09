@@ -164,7 +164,10 @@ public sealed class ReplayFileV4Tests : IDisposable
         Assert.Equal(DateTimeKind.Utc, summary.StartedAt.Kind);
         Assert.Equal(1320, summary.Seconds);
         Assert.Null(summary.DeityDbfId);
-        Assert.DoesNotContain("\"deity", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"deityDbfId", text, StringComparison.Ordinal);
+
+        // Its events would carry a sigil: a lobby without one showed no medallion.
+        Assert.True(summary.DeitySigils);
         foreach (var name in new[] { "Me#1234", "Rival", "#" })
         {
             Assert.DoesNotContain(name, text);
@@ -183,6 +186,8 @@ public sealed class ReplayFileV4Tests : IDisposable
         var shared = ReplayImport.Sanitize(text, CardDb.Empty, out _, dateOnly: true)!;
         var (header, body) = ReplayFile.Read(shared)!.Value;
         Assert.Equal((130610, "BGFYM_000"), (header.Summary!.DeityDbfId, header.Summary.DeityCardId));
+        Assert.Contains("\"deitySigils\":true", text, StringComparison.Ordinal);
+        Assert.True(header.Summary.DeitySigils);
         Assert.Equal(8, body.Count(l => l.StartsWith("H ", StringComparison.Ordinal)));
         Assert.Equal(
             body.Where(l => l.StartsWith("H ", StringComparison.Ordinal)),
@@ -192,6 +197,9 @@ public sealed class ReplayFileV4Tests : IDisposable
         tracker.Cards = CardDb.Empty;
         var summary = ReplayCapture.Summary(Record(), recorder.Battlegrounds, tracker, game);
         Assert.Equal((130610, null), (summary.DeityDbfId, summary.DeityCardId));
+
+        // The summary alone says nothing about the sigil: only a file written with its events does.
+        Assert.Null(summary.DeitySigils);
     }
 
     [Fact]
