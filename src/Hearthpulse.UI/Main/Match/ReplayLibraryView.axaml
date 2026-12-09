@@ -113,10 +113,10 @@
                                  buttons (star, Share, open on the site, the cloud: an uploaded game shows all four). A card is about 676 px wide at a 1040 window and 896 at the default (1260): window -
                                  nav 250 - page margins 80 - list card border 2 and padding 32 (the scroll bar overlays); its row
                                  is 24 less (the plate's padding). -->
-                            <!-- Battlegrounds: hero · name and caption (190, one line each: long hero names stay whole) · hero power and trinket chips · result ·
+                            <!-- Battlegrounds: hero · name and caption (244 with its gap, one line each: Russian hero names up to about 230 px stay whole) · hero power and trinket chips · result ·
                                  actions; under them, from the name's column to the result's, the whole final board. Seven minions
-                                 with their stat badges take 371 px; the room there is about 458 at the minimum window (1040) and
-                                 678 at the default (1260), so the board is always whole ("+N" only guards a narrower card). -->
+                                 with their stat badges take 371 px; the room there is about 404 at the minimum window (1040) and
+                                 624 at the default (1260), so the board is always whole ("+N" only guards a narrower card). -->
                             <Grid Classes="bgCard" ColumnDefinitions="56,Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto" IsVisible="{Binding IsBattlegrounds}">
                                 <Border Width="44" Height="44" CornerRadius="22" ClipToBounds="True" Background="{StaticResource Surface4}" HorizontalAlignment="Left" VerticalAlignment="Top"
                                         i:CardArt.Portrait="{Binding HeroCardId}" c:CardPreview.CardId="{Binding HeroCardId}" />
@@ -242,10 +242,10 @@
         <Style Selector="Button.cardIcon.delete:pointerover">
             <Setter Property="Foreground" Value="{StaticResource Negative}" />
         </Style>
-        <!-- The outer columns of both kinds (hero 56 · ... · result 150 · actions 128; the Battlegrounds name 190 with its
+        <!-- The outer columns of both kinds (hero 56 · ... · result 150 · actions 128; the Battlegrounds name 244 with its
              12 px gap): set here, not on the columns, so compact can move the result and the buttons under the name -->
         <Style Selector="StackPanel.bgName">
-            <Setter Property="Width" Value="178" />
+            <Setter Property="Width" Value="232" />
         </Style>
         <Style Selector="ContentControl.cardResult">
             <Setter Property="Grid.Column" Value="3" />

@@ -269,7 +269,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="64" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="132" />
                 </Grid.ColumnDefinitions>
                 <Border Width="30" Height="30" Margin="0,0,8,0" Style="{StaticResource StatsPortrait}" i:CardArt.Portrait="{Binding CardId}"
@@ -278,8 +278,9 @@
                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding Games}" Style="{StaticResource Caption}" FontSize="{StaticResource FontSizeLabel}" />
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="{Binding Record}" Style="{StaticResource Caption}" HorizontalAlignment="Right" VerticalAlignment="Center"
-                           ToolTip="{i:Loc Stats.RecordTip}" />
+                <!-- Rows without a record (everyone's win rates by class) give its 64 px to the caption -->
+                <TextBlock Grid.Column="2" Width="64" Text="{Binding Record}" Style="{StaticResource Caption}" TextAlignment="Right" VerticalAlignment="Center"
+                           ToolTip="{i:Loc Stats.RecordTip}" Visibility="{Binding Record, Converter={StaticResource Vis}}" />
                 <StackPanel Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource WinScaleBar}" Focusable="False" Margin="0,0,8,0" />

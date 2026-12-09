@@ -276,11 +276,17 @@
             </Grid.ColumnDefinitions>
             <StackPanel Classes="statsLeft">
                 <Border Classes="card" Margin="0,0,0,24">
-                    <StackPanel>
+                    <StackPanel Grid.IsSharedSizeScope="True">
                         <c:Ornament Text="{i:Loc Deck.Matchups.Title}" Icon="&#xF04E5;" Size="13" HorizontalAlignment="Left" Margin="0,0,0,8"
                                     ToolTip.Tip="{i:Loc Deck.Matchups.Hint}" />
                         <Border Classes="tableHead" IsVisible="{Binding Matchups, Converter={StaticResource Truthy}}">
-                            <Grid ColumnDefinitions="*,56,Auto">
+                            <Grid>
+                                <!-- The win rate's column is as wide as the rows' (bar and value; the value alone in compact), so the heads sit over their columns -->
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="56" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="MatchupWin" />
+                                </Grid.ColumnDefinitions>
                                 <c:SortHeader Text="{i:Loc Deck.Matchups.Opponent}" Column="Name" Sort="{Binding MatchupSort}" HorizontalAlignment="Left"
                                               ToolTip.Tip="{i:Loc Stats.Table.NameTip}" />
                                 <c:SortHeader Grid.Column="1" Text="{i:Loc Deck.Matchups.Record}" Column="Games" Sort="{Binding MatchupSort}" Classes="num"
@@ -295,7 +301,13 @@
                                     <Button Classes="bare" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                                             Command="{Binding $parent[ItemsControl].((d:DeckDetailsViewModel)DataContext).SelectMatchup}" CommandParameter="{Binding Key}">
                                         <Border Classes="row" Classes.selected="{Binding Selected}" BorderThickness="1" BorderBrush="Transparent" Padding="8,4">
-                                            <Grid Classes.archetype="{Binding IsArchetype}" Classes.few="{Binding Few}" ColumnDefinitions="Auto,*,56,Auto">
+                                            <Grid Classes.archetype="{Binding IsArchetype}" Classes.few="{Binding Few}">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="56" />
+                                                    <ColumnDefinition Width="Auto" SharedSizeGroup="MatchupWin" />
+                                                </Grid.ColumnDefinitions>
                                                 <Border Width="28" Height="28" CornerRadius="14" Margin="0,0,8,0" Background="{StaticResource Surface4}" ClipToBounds="True"
                                                         VerticalAlignment="Center" i:CardArt.Portrait="{Binding HeroCardId}" IsVisible="{Binding !IsArchetype}" />
                                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
