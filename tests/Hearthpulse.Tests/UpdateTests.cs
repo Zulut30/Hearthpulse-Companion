@@ -31,7 +31,9 @@ public sealed class UpdateTests
             { "name": "hearthpulse-99.0.0-1.x86_64.rpm", "browser_download_url": "https://example.invalid/rpm-x86_64" },
             { "name": "hearthpulse-99.0.0-1.aarch64.rpm", "browser_download_url": "https://example.invalid/rpm-aarch64" },
             { "name": "Hearthpulse-99.0.0-linux-x64.tar.gz", "browser_download_url": "https://example.invalid/tar-x64" },
-            { "name": "Hearthpulse-99.0.0-linux-arm64.tar.gz", "browser_download_url": "https://example.invalid/tar-arm64" }
+            { "name": "Hearthpulse-99.0.0-linux-arm64.tar.gz", "browser_download_url": "https://example.invalid/tar-arm64" },
+            { "name": "Hearthpulse-99.0.0-linux-x64.AppImage", "browser_download_url": "https://example.invalid/appimage-x64" },
+            { "name": "Hearthpulse-99.0.0-linux-arm64.AppImage", "browser_download_url": "https://example.invalid/appimage-arm64" }
           ]
         }
         """;
@@ -66,6 +68,8 @@ public sealed class UpdateTests
     [InlineData(UpdateTarget.LinuxPackage, "x64", "rpm", "hearthpulse-0.5.0-1.x86_64.rpm")]
     [InlineData(UpdateTarget.LinuxPackage, "arm64", "rpm", "hearthpulse-0.5.0-1.aarch64.rpm")]
     [InlineData(UpdateTarget.LinuxPackage, "x64", "", "Hearthpulse-0.5.0-linux-x64.tar.gz")]
+    [InlineData(UpdateTarget.LinuxAppImage, "x64", "", "Hearthpulse-0.5.0-linux-x64.AppImage")]
+    [InlineData(UpdateTarget.LinuxAppImage, "arm64", "", "Hearthpulse-0.5.0-linux-arm64.AppImage")]
     public void Asset_names_match_the_released_files(UpdateTarget target, string architecture, string flavor, string expected) =>
         Assert.Equal(expected, UpdateService.AssetName("0.5.0", target, architecture, flavor));
 

@@ -12,9 +12,11 @@ namespace Hearthpulse.Core.Updates;
 public static partial class UpdateService
 {
     /// <summary>
-    /// Installs a downloaded Windows update. The helper script waits for this process to exit, so the file it replaces
-    /// is never locked, then runs the setup silently (or unpacks the zip) and optionally starts the app again.
-    /// Returns false when there is nothing to do (not Windows, nothing downloaded, unpack failed).
+    /// Installs a downloaded update. Windows: the helper script waits for this process to exit, so the file it replaces
+    /// is never locked, then runs the setup silently (or unpacks the zip) and optionally starts the app again. Linux:
+    /// an AppImage is replaced, a tar.gz install in a folder the player can write is swapped for the new one at exit
+    /// (<see cref="ApplyStagedOnLinux"/>). Returns false when there is nothing to do (a package for the system installer,
+    /// nothing downloaded, unpack failed): the host then hands the package to <see cref="OpenInstaller"/>.
     /// </summary>
     public static bool ApplyStaged(UpdateInfo info, bool relaunch) =>
         ApplyStaged(info, relaunch, AppContext.BaseDirectory, UpdateContext.Default().StateDirectory);
@@ -24,7 +26,8 @@ public static partial class UpdateService
     {
         if (!OperatingSystem.IsWindows())
         {
-            return false;
+            return OperatingSystem.IsLinux()
+                   && ApplyStagedOnLinux(info, relaunch, appDirectory, state, CurrentUnixRoute(appDirectory), AppImagePath());
         }
 
         var targetDir = appDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -270,7 +273,10 @@ public static partial class UpdateService
         return string.Join("\r\n", lines) + "\r\n";
     }
 
-    /// <summary>Hands a downloaded package to the OS installer (macOS .pkg, Linux .deb/.rpm/.tar.gz).</summary>
+    /// <summary>
+    /// Hands a downloaded package to the OS installer (macOS .pkg, Linux .deb/.rpm, a tar.gz Hearthpulse cannot put in
+    /// place itself); <see cref="ReadyText(UpdateInfo)"/> tells the player what follows.
+    /// </summary>
     public static bool OpenInstaller(string path)
     {
         try

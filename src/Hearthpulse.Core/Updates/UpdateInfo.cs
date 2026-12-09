@@ -21,8 +21,14 @@ public enum UpdateTarget
     /// <summary>macOS: download the .pkg and hand it to the installer.</summary>
     MacPackage,
 
-    /// <summary>Linux: download the package that fits this distribution and hand it to the installer.</summary>
+    /// <summary>
+    /// Linux: the package that fits how this copy was installed. A .deb/.rpm goes to the system installer; the tar.gz
+    /// replaces a folder the player can write at exit, else it is opened for a manual install.
+    /// </summary>
     LinuxPackage,
+
+    /// <summary>Linux, run from an AppImage: the new AppImage replaces the file at exit when its folder is writable.</summary>
+    LinuxAppImage,
 }
 
 /// <summary>A newer release than the running one, together with the file this platform needs.</summary>
