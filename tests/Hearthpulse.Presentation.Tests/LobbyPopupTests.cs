@@ -614,6 +614,34 @@ public sealed class LobbyPopupTests
         Assert.False((bool)model.ShowOdds);
     }
 
+    /// <summary>
+    /// The popup drops from the top centre over the tavern row: the row's capsules and rings wait under it instead of
+    /// sticking out from under its edges, through snapshots too, and come back when the mouse leaves the leaderboard.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_tavern_hints_hide_while_the_popup_shows_and_come_back_after(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        var recruit = Live(View([Bob]) with
+        {
+            Shop = [new BgMinion("BG_ELEM", "Elemental", 2, 2, false, 1, [])],
+            ShopAdvice = [new ShopPick("BG_ELEM", "Elemental", 1, 60, "Pair", false, 0)],
+        });
+        model.Update(recruit, Cards, new AppSettings(), null);
+        Assert.True((bool)model.ShowShop);
+
+        model.HoverLeaderboard(4);
+        Assert.False((bool)model.ShowShop);
+        model.Update(recruit, Cards, new AppSettings(), null);
+        Assert.False((bool)model.ShowShop);
+
+        model.HoverLeaderboard(0);
+        Assert.True((bool)model.ShowShop);
+    }
+
     /// <summary>The popup is rebuilt only when what it shows changes: the mouse resting on a tile does not rebuild it 10 times a second.</summary>
     [Theory]
     [InlineData(true)]

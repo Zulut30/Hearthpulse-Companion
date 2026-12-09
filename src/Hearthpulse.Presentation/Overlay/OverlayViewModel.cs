@@ -38,6 +38,7 @@ public sealed partial class OverlayViewModel : Observable
     private bool _showDiscover;
     private bool _showOdds;
     private bool _oddsWanted;
+    private bool _shopWanted;
 
     public bool ShowConstructed { get => _showConstructed; private set => Set(ref _showConstructed, value); }
     public bool ShowOpponent { get => _showOpponent; private set => Set(ref _showOpponent, value); }
@@ -206,7 +207,8 @@ public sealed partial class OverlayViewModel : Observable
     public IReadOnlyList<BrowserGroup> Browser { get => _browser; private set => Set(ref _browser, value); }
     /// <summary>
     /// The opponent under the mouse on the leaderboard ("lobby-popup"); null when none. The odds share its spot at the
-    /// top centre and hide while it shows (<see cref="ShowOdds"/>).
+    /// top centre and hide while it shows (<see cref="ShowOdds"/>), and so do the tavern row's hints it would half cover
+    /// (<see cref="ShowShop"/>).
     /// </summary>
     public LobbyPopup? Lobby
     {
@@ -216,6 +218,7 @@ public sealed partial class OverlayViewModel : Observable
             if (Set(ref _lobby, value))
             {
                 ShowOdds = _oddsWanted && value is null;
+                ShowShop = _shopWanted && value is null;
                 Raise(nameof(ShowLobbyPopup));
             }
         }
@@ -354,16 +357,18 @@ public sealed partial class OverlayViewModel : Observable
         ShowBattlegrounds = PastHeroPick(bg);
         ApplyPickSettings(settings);
         UpdatePickRows(settings);
-        ShowHeroPick = overlayBg is { IsHeroSelection: true } && ShowPickPanels && overlayBg.HeroOptions.Count > 0;
+        var heroPick = overlayBg is { IsHeroSelection: true } && ShowPickPanels && overlayBg.HeroOptions.Count > 0;
         var playing = overlayBg is { IsHeroSelection: false, HeroCardId: not null } && ShowPickPanels;
-        ShowTrinkets = playing && overlayBg!.TrinketOptions.Count > 0;
+        var trinketPick = playing && overlayBg!.TrinketOptions.Count > 0;
         ShowDiscover = playing && overlayBg!.DiscoverAdvice.Count > 0 && (ShowBestBadges || !TimewarpOffered(overlayBg));
         _oddsWanted = settings.ShowCombatOdds && bg is { InCombat: true, CombatOdds: not null };
         ShowOdds = _oddsWanted && Lobby is null;
         // Buy hints sit on the tavern row, so only while recruiting and while no choice covers the shop; the Timewarped
         // tavern's options lie on the row itself and get their letters there.
-        ShowShop = playing && !overlayBg!.InCombat && overlayBg.TrinketOptions.Count == 0
+        // The opponent popup drops over the row from the top centre: its capsules would stick out from under it, so they wait.
+        _shopWanted = playing && !overlayBg!.InCombat && overlayBg.TrinketOptions.Count == 0
             && (TimewarpOffered(overlayBg) || (overlayBg.DiscoverOptions.Count == 0 && overlayBg.ShopAdvice.Count > 0));
+        ShowShop = _shopWanted && Lobby is null;
         ShowLobby = bg is { IsHeroSelection: false } && settings.ShowLobbyPanel && bg.Opponents.Count > 0;
         if (bg is not null)
         {
@@ -375,6 +380,11 @@ public sealed partial class OverlayViewModel : Observable
             SelectedTiers = [];
             ShowBrowser([]);
         }
+
+        // Without any hero's or trinket's numbers the badge rows are empty (the meta not loaded yet, or not served): no row,
+        // and no frame over the game's cards when Ctrl arms it.
+        ShowHeroPick = heroPick && (HeroPicks.Count > 0 || UsageNote.Length > 0);
+        ShowTrinkets = trinketPick && TrinketPicks.Count > 0;
 
         UpdateBgPools(bg, overlayBg, snapshot, settings);
 
