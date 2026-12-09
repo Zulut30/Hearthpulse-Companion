@@ -59,7 +59,9 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        if (!AllowClose && _host?.Settings.MinimizeToTray == true)
+        // Only the player closing the window hides it: quitting (Cmd+Q and the Dock's Quit on macOS) and logging out close
+        // every window with another reason, and a cancel there called the whole quit off.
+        if (!AllowClose && e.CloseReason == WindowCloseReason.WindowClosing && _host?.Settings.MinimizeToTray == true)
         {
             e.Cancel = true;
             Hide();

@@ -169,6 +169,7 @@ jobs:
             HEARTHPULSE_DATA="$dir/data" $launch "$app/Contents/MacOS/Hearthpulse" --smoke-test | tee "$dir/smoke.txt"
             grep -q "start-up done" "$dir/smoke.txt"
             grep -q "shortcuts hide=ok layout=ok refresh=ok, esc probe ok" "$dir/smoke.txt"
+            if grep -q "Quit was refused" "$dir/smoke.txt"; then exit 1; fi
           done
       - uses: actions/upload-artifact@v4
         with:

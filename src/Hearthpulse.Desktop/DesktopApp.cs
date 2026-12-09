@@ -227,6 +227,16 @@ internal sealed partial class DesktopApp : HearthpulseApp
         Console.WriteLine($"Smoke test: start-up {(finished ? "done" : "timed out")}, {cards} cards, "
                           + $"overlay {(_platform!.Supported ? _platform.GetType().Name : "unsupported")}, data {AppPaths.Root}");
         Console.WriteLine($"Smoke test: {await SmokeProbesAsync()}");
+        if (OperatingSystem.IsMacOS() && finished && cards > 0)
+        {
+            // Quit as Cmd+Q does, with the dashboard open and "minimize to tray" on: the app must close. A window that
+            // cancels its closing calls the whole quit off, and the line below is all that is left.
+            MacApplication.Terminate();
+            await Task.Delay(TimeSpan.FromSeconds(15));
+            Console.WriteLine("Smoke test: the system's Quit was refused");
+            finished = false;
+        }
+
         if (_main is not null)
         {
             _main.AllowClose = true;

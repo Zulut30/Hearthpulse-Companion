@@ -78,6 +78,8 @@ jobs:
           # Carbon hot keys, the key-state call and an osascript notification, on a real Mac session.
           grep -q "shortcuts hide=ok layout=ok refresh=ok, esc probe ok" smoke.txt
           grep -q "notify exit 0" smoke.txt
+          # The smoke test ends by quitting as Cmd+Q does (DesktopApp.ReportSmokeTestAsync).
+          if grep -q "Quit was refused" smoke.txt; then exit 1; fi
       - name: App log
         if: always() && steps.code.outputs.run == 'true'
         shell: bash
