@@ -162,23 +162,16 @@ internal sealed partial class DesktopApp : HearthpulseApp
             _host.FollowBgHub();
             _overlay.Show();
             // Ctrl+Shift+H, L and R on every desktop that has them (GlobalHotkeys); Settings lists what registered.
-            _overlay.Opened += (_, _) =>
+            // Windows ties them to a window handle, so they come with the overlay window; Carbon and X11 need none and
+            // register at once: the overlay window opens only once the game does.
+            if (OperatingSystem.IsWindows())
             {
-                _hotkeys ??= GlobalHotkeys.Register(_overlay,
-                [
-                    new GlobalShortcut("hide", 'H', () =>
-                    {
-                        ToggleSuppressed();
-                        // As in the WPF app: a notification says the overlay was hidden on purpose.
-                        var hidden = _overlay.Suppressed;
-                        Deliver(Loc.T(hidden ? "Host.Notify.OverlayHiddenTitle" : "Host.Notify.OverlayShownTitle"),
-                            Loc.T(hidden ? "Host.Notify.OverlayHidden" : "Host.Notify.OverlayShown"));
-                    }),
-                    new GlobalShortcut("layout", 'L', ToggleLayout),
-                    new GlobalShortcut("refresh", 'R', () => _host?.HardRefresh("Ctrl+Shift+R")),
-                ]);
-                _hotkeysAsked = true;
-            };
+                _overlay.Opened += (_, _) => RegisterShortcuts();
+            }
+            else
+            {
+                RegisterShortcuts();
+            }
         }
         else
         {
@@ -243,6 +236,29 @@ internal sealed partial class DesktopApp : HearthpulseApp
         }
 
         desktop.Shutdown(finished && cards > 0 ? 0 : 1);
+    }
+
+    private void RegisterShortcuts()
+    {
+        if (_overlay is null)
+        {
+            return;
+        }
+
+        _hotkeys ??= GlobalHotkeys.Register(_overlay,
+        [
+            new GlobalShortcut("hide", 'H', () =>
+            {
+                ToggleSuppressed();
+                // As in the WPF app: a notification says the overlay was hidden on purpose.
+                var hidden = _overlay?.Suppressed == true;
+                Deliver(Loc.T(hidden ? "Host.Notify.OverlayHiddenTitle" : "Host.Notify.OverlayShownTitle"),
+                    Loc.T(hidden ? "Host.Notify.OverlayHidden" : "Host.Notify.OverlayShown"));
+            }),
+            new GlobalShortcut("layout", 'L', ToggleLayout),
+            new GlobalShortcut("refresh", 'R', () => _host?.HardRefresh("Ctrl+Shift+R")),
+        ]);
+        _hotkeysAsked = true;
     }
 
     /// <summary>The platform calls the smoke test can reach without a player: shortcuts, the Esc key state, a notification.</summary>
