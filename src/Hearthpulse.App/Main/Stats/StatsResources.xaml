@@ -183,16 +183,18 @@
         </Setter>
     </Style>
 
-    <!-- The same heads over rows without a record (everyone's win rates by class on the Arena page): no "Score" head over an
-         empty column. -->
+    <!-- The same heads over rows without a record (everyone's win rates by class on the Arena and Brawl pages): no "Score"
+         head over an empty column; sortable by name and win rate when Tag is the table's TableSort. -->
     <Style x:Key="StatsRatesHead" TargetType="ContentControl" BasedOn="{StaticResource StatsTableHead}">
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <Border Background="{TemplateBinding Background}" BorderBrush="{StaticResource Border}" BorderThickness="0,0,0,1" Padding="10,0,10,6">
                         <Grid>
-                            <c:SortHeader Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Column="Name" HorizontalAlignment="Left" ToolTip="{i:Loc Stats.Table.NameTip}" />
-                            <c:SortHeader Text="{i:Loc Stats.Table.WinRate}" Column="WinRate" HorizontalAlignment="Right" ToolTip="{i:Loc Stats.Table.WinRateTip}" />
+                            <c:SortHeader Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Column="Name" HorizontalAlignment="Left" ToolTip="{i:Loc Stats.Table.NameTip}"
+                                          Sort="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <c:SortHeader Text="{i:Loc Stats.Table.WinRate}" Column="WinRate" HorizontalAlignment="Right" ToolTip="{i:Loc Stats.Table.WinRateTip}"
+                                          Sort="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
                         </Grid>
                     </Border>
                 </ControlTemplate>
