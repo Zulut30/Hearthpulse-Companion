@@ -213,11 +213,11 @@ public sealed partial class LocBindingTests
         var card = Named<Border>(view, "ShortcutsCard")!;
         Assert.Same(view.FindControl<UserControl>("SettingsGeneral")!.Content, card.Parent);
         var rows = card.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("settingLabel")).ToList();
-        Assert.Equal(new[] { "Pages", "Back", "Hide", "Layout" }.Select(r => Loc.T("Settings.Shortcuts." + r)), rows.Select(r => r.Text));
-        // Ctrl+Shift+H and Ctrl+Shift+L are registered on Windows only; there is no hard refresh in this app.
+        Assert.Equal(new[] { "Pages", "Back", "Hide", "Layout", "Refresh" }.Select(r => Loc.T("Settings.Shortcuts." + r)), rows.Select(r => r.Text));
+        // The overlay's global shortcuts (Ctrl+Shift+H, L and R: hard refresh, AppHost.HardRefresh) show where they exist.
         Assert.Equal(global, Named<Grid>(view, "ShortcutHideRow")!.IsVisible);
         Assert.Equal(global, Named<Grid>(view, "ShortcutLayoutRow")!.IsVisible);
-        Assert.DoesNotContain(card.GetLogicalDescendants().OfType<TextBlock>(), t => t.Text == Loc.T("Settings.Shortcuts.RefreshKeys"));
+        Assert.Equal(global, Named<Grid>(view, "ShortcutRefreshRow")!.IsVisible);
 
         Assert.Equal(Loc.T(global ? "Main.Live.ArrangeTip" : "Main.Live.ArrangeTipShort"), ToolTip.GetTip(view.FindControl<Button>("ArrangeButton")!));
         Assert.Equal(Loc.T(global ? "Main.Live.OverlayTip" : "Main.Live.OverlayTipShort"), ToolTip.GetTip(view.FindControl<CheckBox>("OverlaySwitch")!));

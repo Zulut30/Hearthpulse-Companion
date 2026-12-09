@@ -86,6 +86,7 @@ public sealed partial class AppHost : IDisposable
             OnSettingsChanged();
         };
         Main.CountersChanged += OnSettingsChanged;
+        Session.SetCompFocus(Settings.CompFocus);
         // Plan 2.4: the mulligan's rank filter in the settings; the overlay's guide follows it.
         Main.LoadCardStats = new HearthpulseData(Api).LoadCardStatsAsync;
         Main.MulliganRankChanged += () =>
@@ -193,6 +194,9 @@ public sealed partial class AppHost : IDisposable
     /// <summary>Something the player should know (title, text), e.g. "restart Hearthstone"; shells show it as a notification.</summary>
     public event Action<string, string>? Notification;
 
+    /// <summary>A settings change was applied (<see cref="OnSettingsChanged"/>): the shell syncs what it shows of them (the tray).</summary>
+    public event Action? SettingsApplied;
+
     /// <summary>The shell should close the app, e.g. because an update was just handed to its helper.</summary>
     public event Action? ExitRequested;
 
@@ -264,6 +268,7 @@ public sealed partial class AppHost : IDisposable
 
             _watcher = new LogWatcher(Session, () => InstallDirectory);
             _watcher.Start();
+            StartWatchdog();
             Uploader.Start();
             _services.GameStats.Start();
             _services.SourceCaptures.Start();
@@ -466,6 +471,8 @@ public sealed partial class AppHost : IDisposable
         {
             ApplyAutostart?.Invoke(Settings.StartWithWindows);
         }
+
+        SettingsApplied?.Invoke();
     }
 
     public void RefreshOverlay() => Overlay.Update(_feed.Last, Cards, Settings, _feed.Deck);
@@ -553,6 +560,7 @@ public sealed partial class AppHost : IDisposable
     {
         Main.StopMigration();
         Loc.Instance.LanguageChanged -= OnLanguageChanged;
+        _watchdog?.Stop();
         _watcher?.Dispose();
         Uploader.Dispose();
         _services.GameStats.Dispose();

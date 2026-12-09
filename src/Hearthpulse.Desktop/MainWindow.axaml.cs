@@ -46,10 +46,15 @@ public partial class MainWindow : Window
         View.DataContext = null;
     }
 
-    public void Notify(string title, string text)
+    public void Notify(string title, string text) => ShowNotification(new Notification(title, text, NotificationType.Information, TimeSpan.FromSeconds(8)));
+
+    /// <summary>A notice that stays until the player closes it (a lasting limit of this system, not an event).</summary>
+    public void NotifyUntilClosed(string title, string text) => ShowNotification(new Notification(title, text, NotificationType.Information, TimeSpan.Zero));
+
+    private void ShowNotification(Notification notification)
     {
         _notifications ??= new WindowNotificationManager(this) { Position = NotificationPosition.BottomRight, MaxItems = 3 };
-        _notifications.Show(new Notification(title, text, NotificationType.Information, TimeSpan.FromSeconds(8)));
+        _notifications.Show(notification);
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)

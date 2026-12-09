@@ -4,6 +4,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Hearthpulse.Core;
+using Hearthpulse.Core.Hosting;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Desktop.Platform;
 using Hearthpulse.UI;
@@ -40,6 +41,13 @@ internal sealed class DesktopApp : HearthpulseApp
     private OverlayWindow? _overlay;
     private IOverlayPlatform? _platform;
     private NativeMenuItem? _overlayItem;
+    private readonly MissedNotifications _missed = new();
+
+    /// <summary>Linux without an X11 display: the overlay cannot run, and Settings and the dashboard say so.</summary>
+    private bool _overlayUnavailable;
+
+    /// <summary>The dashboard has not yet shown the "overlay unavailable" notice this run.</summary>
+    private bool _overlayNoticeDue;
     private NativeMenuItem? _streamerItem;
     private TrayIcon? _tray;
     private StreamWindows? _stream;
@@ -123,8 +131,11 @@ internal sealed class DesktopApp : HearthpulseApp
         Motion.Apply(settings.ReduceMotion);
         _releaseMain = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _releaseMain.Tick += (_, _) => ReleaseMain();
-        // Started minimized, the dashboard is built the first time it is opened from the tray. A notification with no
-        // dashboard goes to the log, as it would not show in a hidden one either.
+        // Before the dashboard: its Settings show whether the overlay can run here at all.
+        _platform = OverlayPlatform.Create();
+        _overlayUnavailable = !_platform.Supported && OperatingSystem.IsLinux();
+        _overlayNoticeDue = _overlayUnavailable;
+        // Started minimized, the dashboard is built the first time it is opened from the tray.
         if (!settings.StartMinimized)
         {
             _mainLife.Open(CreateMain);
@@ -132,20 +143,11 @@ internal sealed class DesktopApp : HearthpulseApp
 
         // The update check raises it on a pool thread, where showing a notification threw (and the update loop took it
         // for a failed check, so a portable copy never told about a new version): it is shown on the UI thread.
-        _host.Notification += (title, text) => Dispatcher.UIThread.Post(() =>
-        {
-            if (_main is null)
-            {
-                Diag.Info($"Notification while the dashboard is let go: {title}. {text}");
-            }
-            else
-            {
-                _main.Notify(title, text);
-            }
-        });
+        _host.Notification += (title, text) => Dispatcher.UIThread.Post(() => Deliver(title, text));
         _host.ExitRequested += Quit;
+        _host.HardRefreshed += OnHardRefreshed;
+        _host.SettingsApplied += SyncOverlayTray;
 
-        _platform = OverlayPlatform.Create();
         if (_platform.Supported)
         {
             _overlay = new OverlayWindow(_host, _platform);
@@ -170,6 +172,7 @@ internal sealed class DesktopApp : HearthpulseApp
 
         _main?.Show();
         SyncWindowInUse();
+        ShowWaitingNotices();
 
         // The OBS capture windows left on open again where they were (docs/streaming.md).
         _stream = new StreamWindows(_host);
@@ -178,6 +181,18 @@ internal sealed class DesktopApp : HearthpulseApp
 
         SetupTray();
         ListenForActivation();
+        // macOS: a click on the Dock icon while the dashboard is hidden in the tray (or closed) opens it again.
+        if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime activatable)
+        {
+            activatable.Activated += (_, e) =>
+            {
+                if (e.Kind == ActivationKind.Reopen)
+                {
+                    ShowMain();
+                }
+            };
+        }
+
         desktop.Exit += (_, _) => Shutdown();
         var startup = _host.InitializeAsync();
         if (SmokeTest)
@@ -212,12 +227,12 @@ internal sealed class DesktopApp : HearthpulseApp
             ToggleType = MenuItemToggleType.CheckBox,
             IsChecked = _host!.Settings.OverlayEnabled,
         };
+        // Its check mark follows every settings change (SyncOverlayTray), from the dashboard's switches too.
         _overlayItem.Click += (_, _) =>
         {
             _host.Settings.OverlayEnabled = !_host.Settings.OverlayEnabled;
             _main?.View.SyncOverlaySwitch();
             _host.OnSettingsChanged();
-            _overlayItem.IsChecked = _host.Settings.OverlayEnabled;
         };
 
         _streamerItem = new NativeMenuItem(Loc.T("Stream.Tray.Mode"))
@@ -231,6 +246,10 @@ internal sealed class DesktopApp : HearthpulseApp
         open.Click += (_, _) => ShowMain();
         var arrange = new NativeMenuItem(Loc.T("Host.Tray.Arrange"));
         arrange.Click += (_, _) => ToggleLayout();
+        // The text names Ctrl+Shift+R only where the overlay's global shortcuts are registered.
+        var refreshKey = UI.Overlay.OverlayView.GlobalShortcuts ? "Host.Tray.HardRefresh" : "Host.Tray.HardRefreshNoKey";
+        var refresh = new NativeMenuItem(Loc.T(refreshKey));
+        refresh.Click += (_, _) => _host.HardRefresh("tray menu");
         var quit = new NativeMenuItem(Loc.T("Host.Tray.Quit"));
         quit.Click += (_, _) => Quit();
 
@@ -238,15 +257,81 @@ internal sealed class DesktopApp : HearthpulseApp
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://Hearthpulse.UI/Assets/hearthpulse.ico"))),
             ToolTipText = StreamerTrayTip(),
-            Menu = new NativeMenu { open, _overlayItem, _streamerItem, arrange, new NativeMenuItemSeparator(), quit },
+            Menu = new NativeMenu { open, _overlayItem, _streamerItem, arrange, refresh, new NativeMenuItemSeparator(), quit },
         };
         _tray = tray;
         tray.Clicked += (_, _) => ShowMain();
         TrayIcon.SetIcons(this, [tray]);
 
         // A language switch retitles the menu (the event fires on the UI thread).
-        _trayTexts.AddRange([(open, "Host.Tray.Open"), (_overlayItem, "Host.Tray.Overlay"), (_streamerItem, "Stream.Tray.Mode"), (arrange, "Host.Tray.Arrange"), (quit, "Host.Tray.Quit")]);
+        _trayTexts.AddRange([(open, "Host.Tray.Open"), (_overlayItem, "Host.Tray.Overlay"), (_streamerItem, "Stream.Tray.Mode"), (arrange, "Host.Tray.Arrange"), (refresh, refreshKey), (quit, "Host.Tray.Quit")]);
         Loc.Instance.LanguageChanged += SetTrayTexts;
+    }
+
+    private void SyncOverlayTray()
+    {
+        if (_overlayItem is not null && _host is not null)
+        {
+            _overlayItem.IsChecked = _host.Settings.OverlayEnabled;
+        }
+    }
+
+    /// <summary>
+    /// Shown in the dashboard when it is on screen; otherwise kept for it (the newest few) and, where the system can,
+    /// shown as a desktop notification: nothing is lost while the dashboard is hidden.
+    /// </summary>
+    private void Deliver(string title, string text)
+    {
+        if (DashboardOnScreen() is { } main)
+        {
+            main.Notify(title, text);
+            return;
+        }
+
+        _missed.Add(title, text);
+        if (!OsNotifier.Show(title, text))
+        {
+            Diag.Info($"Notification while the dashboard is away: {title}. {text}");
+        }
+    }
+
+    /// <summary>The dashboard is on screen now: what waited for it is shown.</summary>
+    private void ShowWaitingNotices()
+    {
+        if (DashboardOnScreen() is not { } main)
+        {
+            return;
+        }
+
+        if (_overlayNoticeDue)
+        {
+            _overlayNoticeDue = false;
+            main.NotifyUntilClosed(Loc.T("Host.Overlay.UnavailableTitle"), Loc.T("Host.Overlay.Unavailable"));
+        }
+
+        foreach (var notice in _missed.TakeAll())
+        {
+            main.Notify(notice.Title, notice.Text);
+        }
+    }
+
+    private MainWindow? DashboardOnScreen() => _main is { IsVisible: true, WindowState: not WindowState.Minimized } main ? main : null;
+
+    /// <summary>A hard refresh also brings a vanished overlay back: un-hidden, and on top again.</summary>
+    private void OnHardRefreshed()
+    {
+        if (_overlay is null)
+        {
+            return;
+        }
+
+        _overlay.Suppressed = false;
+        // macOS keeps the overlay on a window level of its own (MacOverlayPlatform.Attach); Topmost would reset it.
+        if (!OperatingSystem.IsMacOS())
+        {
+            _overlay.Topmost = false;
+            _overlay.Topmost = true;
+        }
     }
 
     private void SetTrayTexts()
@@ -306,6 +391,7 @@ internal sealed class DesktopApp : HearthpulseApp
 
         main.Activate();
         SyncWindowInUse();
+        ShowWaitingNotices();
     }
 
     /// <summary>A collection asked for by a meta load waits while the dashboard is on screen or waiting in the tray.</summary>
@@ -322,6 +408,7 @@ internal sealed class DesktopApp : HearthpulseApp
     {
         var main = new MainWindow(_host!);
         ThemeEngine.Dress(main);
+        main.View.SettingsOverlay.OverlayUnavailable = _overlayUnavailable;
         main.HiddenToTray += () =>
         {
             // No collection of its own: the one after the release takes the pages and the rest.
@@ -351,6 +438,10 @@ internal sealed class DesktopApp : HearthpulseApp
             if (main.WindowState == WindowState.Minimized)
             {
                 _host!.Session.RequestMemoryTrimWhenWindowAway();
+            }
+            else
+            {
+                ShowWaitingNotices();
             }
         };
         if (place is not null)
@@ -454,6 +545,8 @@ internal sealed class DesktopApp : HearthpulseApp
         if (_host is not null)
         {
             _host.Main.StreamSettingsChanged -= OnStreamSettingsChanged;
+            _host.HardRefreshed -= OnHardRefreshed;
+            _host.SettingsApplied -= SyncOverlayTray;
         }
 
         _stream?.CloseAll();

@@ -48,6 +48,15 @@
                         <TextBlock Name="OverlayOffNote" Grid.Column="1" Text="{i:Loc Settings.Overlay.OffNote}" TextWrapping="Wrap" Foreground="{StaticResource OnAccentContainer}" />
                     </Grid>
                 </Border>
+                <!-- This session has no X11 display (pure Wayland): no overlay at all, whatever the switch says. The desktop
+                     shell turns it on (OverlayUnavailable); the way forward is in the text -->
+                <Border Name="OverlayUnavailableBanner" Background="{StaticResource AccentContainer}" BorderBrush="{StaticResource GoldTrim}" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,-4,0,14"
+                        IsVisible="False">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <TextBlock Text="&#xF002A;" Classes="icon" Foreground="{StaticResource OnAccentContainer}" Margin="0,0,10,0" />
+                        <TextBlock Name="OverlayUnavailableNote" Grid.Column="1" Text="{i:Loc Host.Overlay.Unavailable}" TextWrapping="Wrap" Foreground="{StaticResource OnAccentContainer}" />
+                    </Grid>
+                </Border>
                 <!-- How the overlay looks (D5): density, size and opacity on the left act on the whole overlay, right under its
                      switch; on the right the real deck panel over a sample game follows them and the theme (not in compact,
                      where the controls take the width). The preview sits on a card's art, as panels sit on the board. Density

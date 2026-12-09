@@ -1,6 +1,7 @@
 using System.Windows.Threading;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Hearthstone;
+using Hearthpulse.Core.Hosting;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Logs;
 
@@ -13,10 +14,7 @@ namespace Hearthpulse.App;
 public partial class App
 {
     private DispatcherTimer? _watchdog;
-    private long _lastPending = -1;
-    private DateTime _stallSince;
-    private DateTime _lastRecovery;
-    private DateTime _lastRestart;
+    private readonly PipelineWatchdog _pipelineWatchdog = new();
 
     // Diagnostics: how fast the UI thread shows snapshots and answers at all.
     private System.Threading.Timer? _uiProbe;
@@ -24,7 +22,6 @@ public partial class App
     private long _lastFreezeNote;
     private long _slowestUi;
     private int _watchTicks;
-    private bool _capNotified;
 
     /// <summary>
     /// Watches the UI thread from a background thread. When the window stops answering, this writes it to the log while
@@ -74,8 +71,7 @@ public partial class App
         _watcher.RequestResync(replayCurrentGame: true);
         _overlay?.Suppressed = false;
         _overlay?.ReassertTopmost();
-        _lastPending = -1;
-        _stallSince = default;
+        _pipelineWatchdog.Reset();
         if (!quiet)
         {
             Notify(Loc.T("Host.Notify.RefreshedTitle"), Loc.T("Host.Notify.Refreshed"));
@@ -83,9 +79,8 @@ public partial class App
     }
 
     /// <summary>
-    /// Watches the log pipeline itself. A watcher that stops polling was killed by an error on a background
-    /// thread; a log that keeps growing while nothing is delivered means the parser is wedged. Either way the
-    /// overlay would stay frozen, so the pipeline is restarted or the current game is replayed.
+    /// Watches the log pipeline itself (the decisions: <see cref="PipelineWatchdog"/>, shared with the Avalonia host): a
+    /// stuck watcher is restarted, a stalled game is read again, a capped Power.log gets its limit removed.
     /// </summary>
     private void WatchPipeline()
     {
@@ -104,67 +99,22 @@ public partial class App
             _slowestUi = 0;
         }
 
-        if (_watcher.PowerLogCapped)
+        var actions = _pipelineWatchdog.Check(PipelineReading.Of(_watcher), DateTime.UtcNow);
+        if ((actions & PipelineActions.NotifyLogCapped) != 0)
         {
-            if (!_capNotified)
-            {
-                _capNotified = true;
-                var install = _installDir;
-                Task.Run(() => LogConfig.EnsureAll(install)).Forget("log.config update");
-                Notify(Loc.T("Host.Notify.RestartTitle"), Loc.T("Host.Notify.LogCapped"));
-            }
-        }
-        else
-        {
-            _capNotified = false;
+            var install = _installDir;
+            Task.Run(() => LogConfig.EnsureAll(install)).Forget("log.config update");
+            Notify(Loc.T("Host.Notify.RestartTitle"), Loc.T("Host.Notify.LogCapped"));
         }
 
-        if (_watcher.LastProgressAgeMs > 15_000)
+        if ((actions & PipelineActions.RestartWatcher) != 0)
         {
-            // A long replay delivers batches and keeps the clock moving, so only a pass stuck in one place gets here.
-            // At most one restart a minute: restarting a watcher that is still busy only adds work.
-            if (DateTime.UtcNow - _lastRestart >= TimeSpan.FromSeconds(60))
-            {
-                _lastRestart = DateTime.UtcNow;
-                Diag.Info($"Log watcher stuck for {_watcher.LastProgressAgeMs / 1000}s while {_watcher.Stage}; restarting it.");
-                RestartWatcher();
-            }
-
-            return;
+            RestartWatcher();
         }
-
-        if (_watcher.LastPollAgeMs > 2_000)
+        else if ((actions & PipelineActions.ReplayGame) != 0)
         {
-            // A pass is still running (a replay or a big batch): that is busy, not stalled. Replaying the game now
-            // would only pile more work on a slow PC.
-            _stallSince = default;
-            return;
+            HardRefresh("automatic recovery", quiet: true);
         }
-
-        var pending = _watcher.PendingBytes;
-        if (pending <= 0 || pending < _lastPending)
-        {
-            // Caught up, or still draining a backlog (progress) — not a stall.
-            _stallSince = default;
-            _lastPending = pending;
-            return;
-        }
-
-        _lastPending = pending;
-        if (_stallSince == default)
-        {
-            _stallSince = DateTime.UtcNow;
-            return;
-        }
-
-        if (DateTime.UtcNow - _stallSince < TimeSpan.FromSeconds(12) || DateTime.UtcNow - _lastRecovery < TimeSpan.FromSeconds(30))
-        {
-            return;
-        }
-
-        _lastRecovery = DateTime.UtcNow;
-        Diag.Info($"Log pipeline stalled with {pending} unread bytes; re-reading the current game.");
-        HardRefresh("automatic recovery", quiet: true);
     }
 
     private void RestartWatcher()
@@ -180,7 +130,6 @@ public partial class App
 
         _watcher = new LogWatcher(_session, () => _installDir);
         _watcher.Start();
-        _lastPending = -1;
-        _stallSince = default;
+        _pipelineWatchdog.Reset();
     }
 }

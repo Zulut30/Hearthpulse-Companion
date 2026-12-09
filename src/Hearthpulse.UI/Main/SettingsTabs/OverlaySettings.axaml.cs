@@ -32,6 +32,16 @@ public partial class OverlaySettings : UserControl
     }
 
     /// <summary>
+    /// The overlay cannot run in this desktop session (Linux without an X11 display): a banner under the switch says so
+    /// and how to get it. Set by the desktop shell.
+    /// </summary>
+    public bool OverlayUnavailable
+    {
+        get => OverlayUnavailableBanner.IsVisible;
+        set => OverlayUnavailableBanner.IsVisible = value;
+    }
+
+    /// <summary>
     /// Narrow: the preview's columns close (fixed widths would keep the grid 296 wide however narrow the page is) and the
     /// styles of <c>lookNarrow</c> span the controls over the width and put the preview under them.
     /// </summary>
