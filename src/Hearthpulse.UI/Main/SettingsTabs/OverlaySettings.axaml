@@ -204,6 +204,9 @@
                           ToolTip.Tip="{i:Loc OpponentDeck.SettingTip}" />
                 <CheckBox Classes="switch" Content="{i:Loc Arena.Settings.Show}" IsChecked="{Binding ShowArenaDraft}" Margin="0,0,0,14"
                           ToolTip.Tip="{i:Loc Arena.Settings.ShowTip}" />
+                <!-- The offer is read from the game client: a system without the read gets the picks panel only, and says so -->
+                <TextBlock Name="ArenaPicksUnsupportedNote" Text="{i:Loc Arena.Settings.PicksUnsupported}" Classes="caption" TextWrapping="Wrap" Margin="0,-8,0,14"
+                           IsVisible="{Binding $parent[UserControl].((m:MainViewModel)DataContext).GameMemoryUnsupported}" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.Tracker.Summary}" IsChecked="{Binding ShowGameToasts}" Margin="0,0,0,14" />
                 <TextBlock Text="{i:Loc Settings.Overlay.BgPanels}" Classes="label settingGroup" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.Overlay.Timewarped}" IsChecked="{Binding ShowTimewarpPool}" Margin="0,0,0,14"

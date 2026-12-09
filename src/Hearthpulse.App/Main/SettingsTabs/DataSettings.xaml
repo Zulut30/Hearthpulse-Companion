@@ -55,10 +55,14 @@
             </StackPanel>
         </Border>
         <!-- Reading the game client (AppSettings.ReadGameMemory, docs/adr/0006-client-read-only.md): on by default; off, the
-             pages that need it say so and send the player here -->
-        <Border x:Name="GameClientCard" Style="{StaticResource Card}" Margin="0,0,0,24" Visibility="{Binding GameMemorySwitchShown, Converter={StaticResource Vis}}">
+             pages that need it say so and send the player here. A system that cannot read it (Windows only) gets the card as
+             a read-only list of what it does not get. -->
+        <Border x:Name="GameClientCard" Style="{StaticResource Card}" Margin="0,0,0,24">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.Data.ClientTitle}" Icon="&#xF0208;" Size="13" Margin="0,0,0,14" />
+                <TextBlock x:Name="GameMemoryUnsupportedNote" Text="{i:Loc Settings.Data.GameMemoryUnsupported}" Style="{StaticResource Caption}" TextWrapping="Wrap"
+                           Visibility="{Binding GameMemoryUnsupported, Converter={StaticResource Vis}}" />
+                <StackPanel x:Name="GameMemorySwitchBlock" Visibility="{Binding GameMemorySwitchShown, Converter={StaticResource Vis}}">
                 <CheckBox x:Name="GameMemorySwitch" Style="{StaticResource Switch}" Content="{i:Loc Settings.Data.GameMemory}" IsChecked="{Binding ReadGameMemory}" Margin="0,0,0,4" />
                 <TextBlock Text="{i:Loc Settings.Data.GameMemoryHint}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                 <ToggleButton x:Name="GameMemoryMoreToggle" Style="{StaticResource AdvancedToggle}" Content="{i:Loc Settings.Data.GameMemoryMore}" Margin="0,4,0,0"
@@ -66,6 +70,7 @@
                 <TextBlock Text="{i:Loc Settings.Data.GameMemoryNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0"
                            Tag="{Binding ElementName=GameMemoryMoreToggle}" i:Motion.RevealOnShow="True"
                            Visibility="{Binding IsChecked, ElementName=GameMemoryMoreToggle, Converter={StaticResource Vis}}" />
+                </StackPanel>
             </StackPanel>
         </Border>
 

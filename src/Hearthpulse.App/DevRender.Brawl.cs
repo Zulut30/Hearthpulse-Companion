@@ -79,6 +79,11 @@ public partial class App
             await RenderDataHealthAsync(folder);
         }
 
+        if (RenderOnly("nomemory"))
+        {
+            await RenderNoGameMemoryAsync(folder);
+        }
+
         if (RenderOnly("card"))
         {
             await RenderCardPageAsync(folder);

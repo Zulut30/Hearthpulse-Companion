@@ -126,8 +126,8 @@ instances or a new DLL. See `src/Hearthpulse.Presentation/README.md` for the bou
 Shared keyboard, focus, selection and popup rules (a port of UI SDK) are in `Presentation/Behaviors/`, with the
 framework adapters (`RovingFocus`, `PopupFocus`) in App/UI `Behaviors/`: [docs/ui-behaviors.md](../../../docs/ui-behaviors.md).
 App/UI keep views/code-behind in `Main/` (including `Stats/`), overlay controls/windows and platform partials.
-The local `MainViewModel*.cs` files contain only platform behavior (dispatch, clipboard, wording, the WPF-only
-Constructed feature); `OverlayViewModel.Platform.cs` and `OverlayModels.Platform.cs` adapt framework
+The local `MainViewModel*.cs` files contain only platform behavior (the account card's dispatch and clipboard, WPF's
+language preview cache, Avalonia's counter choice keys); every Constructed feature is shared; `OverlayViewModel.Platform.cs` and `OverlayModels.Platform.cs` adapt framework
 types. `Infrastructure/` keeps converters, art, native integration and each
 framework's `RelayCommand`; its notification semantics differ. Edit shared behavior once and add local code only
 for a concrete platform difference. WPF composition root: `App.xaml.cs` (+ `App.*.cs` partials, `DevRender.cs`); Avalonia:

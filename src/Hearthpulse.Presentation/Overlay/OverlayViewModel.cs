@@ -388,11 +388,12 @@ public sealed partial class OverlayViewModel : Observable
 
         UpdateBgPools(bg, overlayBg, snapshot, settings);
 
-        // The session's rating and places while picking a hero, with a rating to show (O-20); with reading the client off
-        // no rating will come, and the panel says why in one line, as the main window's rating blocks do (P5).
-        var readingOff = !settings.ReadGameMemory;
-        SessionOffReason = readingOff && !_sessionRated ? Loc.T("Overlay.Session.ReadingOff") : string.Empty;
-        ShowSession = bg is { IsHeroSelection: true } && settings.ShowSessionPanel && (_sessionRated || readingOff);
+        // The session's rating and places while picking a hero, with a rating to show (O-20); with the client not read
+        // (another system, or reading off) no rating will come, and the panel says why in one line, as the main window's
+        // rating blocks do (P5).
+        var notRead = !GameMemorySupported || !settings.ReadGameMemory;
+        SessionOffReason = notRead && !_sessionRated ? Loc.T(GameMemorySupported ? "Overlay.Session.ReadingOff" : "Overlay.Session.Unsupported") : string.Empty;
+        ShowSession = bg is { IsHeroSelection: true } && settings.ShowSessionPanel && (_sessionRated || notRead);
 
         UpdateBgBadges(overlayBg, settings);
         PrepareLobbyPopups(bg, settings);

@@ -348,6 +348,9 @@
             <TextBlock Text="{Binding StatusGlyph}" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center"
                        Foreground="{Binding StatusKey, Converter={StaticResource KeyBrush}}" />
             <TextBlock Text="{Binding Status}" Style="{StaticResource Caption}" Margin="4,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <!-- A saved or exported file: its folder, with the file selected -->
+            <TextBlock x:Name="StatusFolderLink" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center"
+                       Visibility="{Binding HasStatusFolder, Converter={StaticResource Vis}}"><Hyperlink Command="{Binding OpenStatusFolder}" Foreground="{StaticResource Accent}"><Run Text="{i:Loc Library.OpenFolder}" /></Hyperlink></TextBlock>
         </StackPanel>
 
         <Border Grid.Row="3" Style="{StaticResource Card}" Padding="16,12">

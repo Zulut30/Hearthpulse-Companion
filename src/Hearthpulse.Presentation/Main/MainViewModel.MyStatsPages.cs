@@ -27,28 +27,27 @@ public sealed partial class MainViewModel
     private void RebuildBattlegroundsStats()
     {
         var (all, mode, period, sort, minGames, cards, meta, metaFailed) = (_allGames, BgMode, _bgPeriod, _bgSort, _bgMinGames, _cards, _meta, _bgMetaFailed);
-        var readingOff = GameMemoryOff;
+        var notReadNote = ClientNotReadNote;
         _statsBgMode = mode;
         _statsCards = cards;
-        RunStatsBuild(0, () => BuildBattlegroundsStats(all, mode == "Duos", period, sort, minGames, cards, meta, metaFailed, readingOff));
+        RunStatsBuild(0, () => BuildBattlegroundsStats(all, mode == "Duos", period, sort, minGames, cards, meta, metaFailed, notReadNote));
     }
 
     private Action BuildBattlegroundsStats(IReadOnlyList<GameRecord> all, bool duos, StatsPeriod period, BgHeroSort sort, int minGames, CardDb cards, BattlegroundsMeta? meta, bool metaFailed,
-        bool readingOff)
+        string notReadNote)
     {
         var games = StatsFilter.Apply(all.Where(g => BattlegroundsStats.IsGame(g, duos)), period, DateTime.Now);
         var summary = BattlegroundsStats.Summary(games, duos);
         var timed = Math.Max(1, games.Count(g => g.Duration > TimeSpan.Zero));
-        // The highest MMR with a rating. Without one the tile goes (G-3), unless reading the client is off: then it stays
-        // and says why no rating comes.
-        var readingOffNote = readingOff ? Loc.T("Main.Tile.ReadingOff") : string.Empty;
+        // The highest MMR with a rating. Without one the tile goes (G-3), unless the client is not read (another system, or
+        // reading off): then it stays and says why no rating comes.
         IReadOnlyList<StatTile> tiles =
         [
             .. summary.HighestRating is { } top
                 ? [new StatTile(Loc.T("Stats.Bg.HighestMmr"), top.ToString("N0", CultureInfo.CurrentCulture),
-                    summary.NetRating is { } net ? Loc.F("Stats.Bg.NetDetail", Signed(net)) : readingOffNote, Math.Sign(summary.NetRating ?? 0))]
-                : readingOff
-                    ? [new StatTile(Loc.T("Stats.Bg.HighestMmr"), "—", readingOffNote)]
+                    summary.NetRating is { } net ? Loc.F("Stats.Bg.NetDetail", Signed(net)) : notReadNote, Math.Sign(summary.NetRating ?? 0))]
+                : notReadNote.Length > 0
+                    ? [new StatTile(Loc.T("Stats.Bg.HighestMmr"), "—", notReadNote)]
                     : (StatTile[])[],
             new StatTile(Loc.T("Stats.Bg.AvgPlacement"), summary.AveragePlacement is { } avg ? avg.ToString("0.00", CultureInfo.CurrentCulture) : "—", string.Empty),
             new StatTile(Loc.T("Stats.TotalGames"), summary.Games.ToString("N0", CultureInfo.CurrentCulture), string.Empty),
@@ -131,17 +130,17 @@ public sealed partial class MainViewModel
     {
         var (all, format, period, cards) = (_allGames, _ctFormat, _ctPeriod, _cards);
         var meta = ConstructedMetaFor(format);
-        var readingOff = GameMemoryOff;
+        var notReadNote = ClientNotReadNote;
         _statsCards = cards;
-        RunStatsBuild(1, () => BuildConstructedStats(all, format, period, cards, meta, readingOff));
+        RunStatsBuild(1, () => BuildConstructedStats(all, format, period, cards, meta, notReadNote));
     }
 
-    private Action BuildConstructedStats(IReadOnlyList<GameRecord> all, string format, StatsPeriod period, CardDb cards, ConstructedMeta? meta, bool readingOff)
+    private Action BuildConstructedStats(IReadOnlyList<GameRecord> all, string format, StatsPeriod period, CardDb cards, ConstructedMeta? meta, string notReadNote)
     {
         var games = StatsFilter.Apply(all.Where(g => StatsFilter.IsConstructed(g, format)), period, DateTime.Now);
         var summary = ConstructedStats.Summary(games);
-        // No rank in the period: ranked games show it, or (reading the client off) none is read.
-        var noRank = Loc.T(readingOff ? "Main.Tile.ReadingOff" : "Stats.Ct.RankHidden");
+        // No rank in the period: ranked games show it, or (client not read: another system, or reading off) none comes.
+        var noRank = notReadNote.Length > 0 ? notReadNote : Loc.T("Stats.Ct.RankHidden");
         IReadOnlyList<StatTile> tiles =
         [
             new StatTile(Loc.T("Stats.WinRate"), Percent(summary.Record.WinRate), $"{summary.Record.Wins}–{summary.Record.Losses}"),

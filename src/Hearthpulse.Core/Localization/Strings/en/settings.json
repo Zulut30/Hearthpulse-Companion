@@ -190,6 +190,7 @@
   "Settings.Data.GameMemoryNote": "The app only reads and changes nothing in the game. Without reading there is no rating or rank, collection, coins, card backs or achievements, confirmed Battlegrounds lobby tribes, Arena draft offer or card pool when you hover a card in hand. The tracker and your game history work from the game's logs either way.",
   "Settings.Data.GameMemoryHint": "Read-only: nothing in the game changes.",
   "Settings.Data.GameMemoryMore": "What needs it",
+  "Settings.Data.GameMemoryUnsupported": "The game client is read on Windows only. On this system there is no rating or MMR, rank, collection or achievements, Arena pick scores, confirmed Battlegrounds lobby tribes and tavern costs, or card pool when you hover a card in hand. Everything from the game's logs works: the tracker and the overlay, your game history and replays.",
   "Settings.Tab.Appearance": "Appearance",
   "Settings.Search.Placeholder": "Search settings…",
   "Settings.Search.Name": "Search settings",

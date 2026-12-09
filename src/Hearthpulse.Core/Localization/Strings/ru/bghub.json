@@ -16,6 +16,7 @@
   "Overlay.BgHub.You": "Вы",
   "Overlay.BgHub.Mmr.BelowTip": "Нет в публичной таблице: рейтинг ниже её нижней границы",
   "Overlay.BgHub.Mmr.AmbiguousTip": "Это имя у нескольких игроков — рейтинг не выбран",
+  "Overlay.BgHub.Mmr.UnsupportedTip": "Рейтинг читается из клиента игры только на Windows",
   "Overlay.BgHub.Mmr.LoadingTip": "Таблица рейтингов ещё загружается",
   "Overlay.BgHub.Tribes": "Типы существ",
   "Overlay.BgHub.Guessed": "Пока только по таверне",

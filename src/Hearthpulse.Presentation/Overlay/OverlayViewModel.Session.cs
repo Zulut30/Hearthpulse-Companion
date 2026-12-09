@@ -1,4 +1,5 @@
 using System.Globalization;
+using Hearthpulse.Core.Memory;
 using Hearthpulse.Core.Tracking;
 
 #if HEARTHPULSE_WPF
@@ -20,6 +21,13 @@ public sealed partial class OverlayViewModel
     private bool _sessionRated;
     private string _sessionOffReason = string.Empty;
 
+    /// <summary>
+    /// Whether this system can read the game client at all (Windows, <see cref="HearthstoneMemory.IsSupported"/>): without
+    /// it no rating comes, and the session panel and the lobby's own row say so. The host leaves the default; a test or a
+    /// render scene sets it to see another system, applied on the next update.
+    /// </summary>
+    public bool GameMemorySupported { get; set; } = HearthstoneMemory.IsSupported;
+
     /// <summary>"+28" / "−12" since the session's start; empty without a start, at the start, and in Duos.</summary>
     public string SessionDelta { get => _sessionDelta; private set => Set(ref _sessionDelta, value); }
 
@@ -27,8 +35,8 @@ public sealed partial class OverlayViewModel
     public int SessionDeltaValue { get => _sessionDeltaValue; private set => Set(ref _sessionDeltaValue, value); }
 
     /// <summary>
-    /// Reading the game client is off and no rating is known: the line in place of "MMR —" (no rating will come until it
-    /// is on again); empty otherwise.
+    /// The game client is not read (this system cannot, or reading is off) and no rating is known: the line in place of
+    /// "MMR —", as no rating will come; empty otherwise.
     /// </summary>
     public string SessionOffReason { get => _sessionOffReason; private set => Set(ref _sessionOffReason, value); }
 

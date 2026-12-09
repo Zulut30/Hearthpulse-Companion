@@ -16,6 +16,7 @@
   "Overlay.BgHub.You": "You",
   "Overlay.BgHub.Mmr.BelowTip": "Not on the public leaderboard: below its lowest rating",
   "Overlay.BgHub.Mmr.AmbiguousTip": "Several players have this name: no rating is picked",
+  "Overlay.BgHub.Mmr.UnsupportedTip": "Your rating is read from the game client on Windows only",
   "Overlay.BgHub.Mmr.LoadingTip": "The leaderboard is still loading",
   "Overlay.BgHub.Tribes": "Minion types",
   "Overlay.BgHub.Guessed": "Seen in the tavern so far",

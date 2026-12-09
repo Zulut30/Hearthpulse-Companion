@@ -348,9 +348,6 @@ public sealed partial class MainViewModel
                     f.Record.WinRate ?? 0,
                     When(f.LastPlayed),
                     f.Main.DeckCode,
-#if HEARTHPULSE_WPF
-                    f.PlayerClass,
-#endif
                     f.Versions.Count > 1 ? Loc.P("Deck.VersionCount", f.Versions.Count) : string.Empty))
                 .ToList();
             HomeDecks = HomeDeck.Latest(data.Families, ClassHero, _cards);
