@@ -134,6 +134,9 @@ internal sealed class MacOverlayPlatform : IOverlayPlatform
     // kCGEventSourceStateCombinedSessionState, kCGEventFlagMaskControl
     public bool ControlDown() => (CGEventSourceFlagsState(0) & 0x40000) != 0;
 
+    // kCGEventSourceStateCombinedSessionState; kVK_Escape (0x35).
+    public bool IsKeyDown(OverlayKey key) => key == OverlayKey.Escape && CGEventSourceKeyState(0, 0x35);
+
     public void SetClickThrough(bool clickThrough)
     {
         if (_window == IntPtr.Zero || clickThrough == _clickThrough)
@@ -225,6 +228,10 @@ internal sealed class MacOverlayPlatform : IOverlayPlatform
     [return: MarshalAs(UnmanagedType.I1)]
     private static extern bool CGEventSourceButtonState(int stateId, uint button);
     [DllImport(CoreGraphics)] private static extern ulong CGEventSourceFlagsState(int stateId);
+
+    [DllImport(CoreGraphics)]
+    [return: MarshalAs(UnmanagedType.I1)]
+    private static extern bool CGEventSourceKeyState(int stateId, ushort key);
     [DllImport(CoreGraphics)] private static extern int CGGetActiveDisplayList(uint max, [Out] uint[] displays, out uint count);
     [DllImport(CoreGraphics)] private static extern CGRect CGDisplayBounds(uint display);
     [DllImport(CoreFoundation)] private static extern nint CFArrayGetCount(IntPtr array);

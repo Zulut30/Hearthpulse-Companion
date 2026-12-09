@@ -175,6 +175,8 @@ internal sealed class OverlayWindow : Window
 
         _view.UpdateLeaderboardHover(local, _hoverReader.Hero);
         _view.UpdateCardPoolPointer(local);
+        // Esc closes the pool browser: the overlay never has the keyboard, so the key is read from the keyboard state.
+        _view.UpdateEscape(vm.CardPoolBrowserOpen && _platform.IsKeyDown(OverlayKey.Escape) && _platform.IsGameForeground());
         // Ctrl over a card in hand shows its pool in the "with Ctrl" mode; the tick is also the pool's linger clock.
         vm.UpdateCardPoolKeys(controlDown);
     }

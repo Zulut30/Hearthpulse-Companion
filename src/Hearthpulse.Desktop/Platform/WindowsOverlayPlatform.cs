@@ -3,6 +3,7 @@ using System.Runtime.Versioning;
 using Avalonia;
 using Avalonia.Controls;
 using Hearthpulse.Core.Hearthstone;
+using Hearthpulse.UI.Infrastructure;
 
 namespace Hearthpulse.Desktop.Platform;
 
@@ -80,6 +81,12 @@ internal sealed partial class WindowsOverlayPlatform : IOverlayPlatform
     public (bool Left, bool Right) MouseButtons() => ((GetAsyncKeyState(0x01) & 0x8000) != 0, (GetAsyncKeyState(0x02) & 0x8001) != 0);
 
     public bool ControlDown() => (GetAsyncKeyState(0x11 /* VK_CONTROL */) & 0x8000) != 0;
+
+    public bool IsKeyDown(OverlayKey key) => key switch
+    {
+        OverlayKey.Escape => (GetAsyncKeyState(0x1B /* VK_ESCAPE */) & 0x8000) != 0,
+        _ => false,
+    };
 
     public void SetClickThrough(bool clickThrough)
     {
@@ -164,65 +171,65 @@ internal sealed partial class WindowsOverlayPlatform : IOverlayPlatform
     private static partial bool IsWindow(IntPtr hWnd);
 }
 
-/// <summary>Global Ctrl+Shift+H (hide overlay) and Ctrl+Shift+L (layout mode) on Windows.</summary>
+/// <summary>The overlay's global shortcuts on Windows: Win32 hot keys on the overlay window, without auto-repeat.</summary>
 [SupportedOSPlatform("windows")]
-internal sealed partial class WindowsHotkeys : IDisposable
+internal sealed partial class WindowsHotkeys : IGlobalHotkeys
 {
     private const uint WM_HOTKEY = 0x0312;
     private const uint MOD_CONTROL = 0x2;
     private const uint MOD_SHIFT = 0x4;
     private const uint MOD_NOREPEAT = 0x4000;
-    private const int HideId = 0x484C;
-    private const int LayoutId = 0x484D;
+
+    /// <summary>The first hot key id; the shortcuts take the ids from here on, in list order.</summary>
+    private const int FirstId = 0x484C;
 
     private readonly IntPtr _hwnd;
+    private readonly List<int> _registered = [];
+    private readonly List<string> _taken = [];
 
-    public WindowsHotkeys(Window window, Action toggleOverlay, Action toggleLayout)
+    public WindowsHotkeys(Window window, IReadOnlyList<GlobalShortcut> shortcuts)
     {
         _hwnd = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         if (_hwnd == IntPtr.Zero)
         {
-            return;
+            throw new InvalidOperationException("The overlay window has no handle for hot keys.");
         }
 
         Win32Properties.AddWndProcHookCallback(window, (IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
         {
-            if (msg == WM_HOTKEY)
+            var index = wParam.ToInt32() - FirstId;
+            if (msg == WM_HOTKEY && index >= 0 && index < shortcuts.Count)
             {
-                switch (wParam.ToInt32())
-                {
-                    case HideId:
-                        toggleOverlay();
-                        handled = true;
-                        break;
-                    case LayoutId:
-                        toggleLayout();
-                        handled = true;
-                        break;
-                }
+                shortcuts[index].Pressed();
+                handled = true;
             }
 
             return IntPtr.Zero;
         });
 
-        if (!RegisterHotKey(_hwnd, HideId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0x48))
+        for (var i = 0; i < shortcuts.Count; i++)
         {
-            Core.Diag.Info("Ctrl+Shift+H is taken by another app; overlay hotkey disabled.");
-        }
-
-        if (!RegisterHotKey(_hwnd, LayoutId, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, 0x4C))
-        {
-            Core.Diag.Info("Ctrl+Shift+L is taken by another app; layout hotkey disabled.");
+            if (RegisterHotKey(_hwnd, FirstId + i, MOD_CONTROL | MOD_SHIFT | MOD_NOREPEAT, shortcuts[i].WindowsVirtualKey))
+            {
+                _registered.Add(FirstId + i);
+            }
+            else
+            {
+                _taken.Add(shortcuts[i].Id);
+            }
         }
     }
 
+    public IReadOnlyCollection<string> Taken => _taken;
+
     public void Dispose()
     {
-        if (_hwnd != IntPtr.Zero)
+        foreach (var id in _registered)
         {
-            UnregisterHotKey(_hwnd, HideId);
-            UnregisterHotKey(_hwnd, LayoutId);
+            UnregisterHotKey(_hwnd, id);
         }
+
+        _registered.Clear();
     }
 
     [LibraryImport("user32.dll")]

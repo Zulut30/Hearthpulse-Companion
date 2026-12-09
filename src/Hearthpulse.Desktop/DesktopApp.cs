@@ -52,6 +52,7 @@ internal sealed class DesktopApp : HearthpulseApp
     private TrayIcon? _tray;
     private StreamWindows? _stream;
     private readonly List<(NativeMenuItem Item, string Key)> _trayTexts = [];
+    private NativeMenuItem? _refreshItem;
     private IDisposable? _hotkeys;
     private CancellationTokenSource? _pipeCts;
 
@@ -157,13 +158,20 @@ internal sealed class DesktopApp : HearthpulseApp
             _host.Overlay.StrategyPinChanged += _host.OnSettingsChanged;
             _host.FollowBgHub();
             _overlay.Show();
-            _overlay.Opened += (_, _) =>
-            {
-                if (OperatingSystem.IsWindows())
+            // Ctrl+Shift+H, L and R on every desktop that has them (GlobalHotkeys); Settings lists what registered.
+            _overlay.Opened += (_, _) => _hotkeys ??= GlobalHotkeys.Register(_overlay,
+            [
+                new GlobalShortcut("hide", 'H', () =>
                 {
-                    _hotkeys ??= new WindowsHotkeys(_overlay, ToggleSuppressed, ToggleLayout);
-                }
-            };
+                    ToggleSuppressed();
+                    // As in the WPF app: a notification says the overlay was hidden on purpose.
+                    var hidden = _overlay.Suppressed;
+                    Deliver(Loc.T(hidden ? "Host.Notify.OverlayHiddenTitle" : "Host.Notify.OverlayShownTitle"),
+                        Loc.T(hidden ? "Host.Notify.OverlayHidden" : "Host.Notify.OverlayShown"));
+                }),
+                new GlobalShortcut("layout", 'L', ToggleLayout),
+                new GlobalShortcut("refresh", 'R', () => _host?.HardRefresh("Ctrl+Shift+R")),
+            ]);
         }
         else
         {
@@ -246,9 +254,8 @@ internal sealed class DesktopApp : HearthpulseApp
         open.Click += (_, _) => ShowMain();
         var arrange = new NativeMenuItem(Loc.T("Host.Tray.Arrange"));
         arrange.Click += (_, _) => ToggleLayout();
-        // The text names Ctrl+Shift+R only where the overlay's global shortcuts are registered.
-        var refreshKey = UI.Overlay.OverlayView.GlobalShortcuts ? "Host.Tray.HardRefresh" : "Host.Tray.HardRefreshNoKey";
-        var refresh = new NativeMenuItem(Loc.T(refreshKey));
+        _refreshItem = new NativeMenuItem(Loc.T(RefreshTrayKey()));
+        var refresh = _refreshItem;
         refresh.Click += (_, _) => _host.HardRefresh("tray menu");
         var quit = new NativeMenuItem(Loc.T("Host.Tray.Quit"));
         quit.Click += (_, _) => Quit();
@@ -264,8 +271,9 @@ internal sealed class DesktopApp : HearthpulseApp
         TrayIcon.SetIcons(this, [tray]);
 
         // A language switch retitles the menu (the event fires on the UI thread).
-        _trayTexts.AddRange([(open, "Host.Tray.Open"), (_overlayItem, "Host.Tray.Overlay"), (_streamerItem, "Stream.Tray.Mode"), (arrange, "Host.Tray.Arrange"), (refresh, refreshKey), (quit, "Host.Tray.Quit")]);
+        _trayTexts.AddRange([(open, "Host.Tray.Open"), (_overlayItem, "Host.Tray.Overlay"), (_streamerItem, "Stream.Tray.Mode"), (arrange, "Host.Tray.Arrange"), (quit, "Host.Tray.Quit")]);
         Loc.Instance.LanguageChanged += SetTrayTexts;
+        GlobalShortcuts.Changed += SetTrayTexts;
     }
 
     private void SyncOverlayTray()
@@ -334,6 +342,9 @@ internal sealed class DesktopApp : HearthpulseApp
         }
     }
 
+    /// <summary>The tray's hard refresh names Ctrl+Shift+R only once the desktop registered it (GlobalShortcuts).</summary>
+    private static string RefreshTrayKey() => GlobalShortcuts.Works("refresh") ? "Host.Tray.HardRefresh" : "Host.Tray.HardRefreshNoKey";
+
     private void SetTrayTexts()
     {
         foreach (var (item, key) in _trayTexts)
@@ -341,6 +352,7 @@ internal sealed class DesktopApp : HearthpulseApp
             item.Header = Loc.T(key);
         }
 
+        _refreshItem?.Header = Loc.T(RefreshTrayKey());
         SyncStreamerTray();
     }
 
@@ -542,6 +554,7 @@ internal sealed class DesktopApp : HearthpulseApp
     private void Shutdown()
     {
         Loc.Instance.LanguageChanged -= SetTrayTexts;
+        GlobalShortcuts.Changed -= SetTrayTexts;
         if (_host is not null)
         {
             _host.Main.StreamSettingsChanged -= OnStreamSettingsChanged;

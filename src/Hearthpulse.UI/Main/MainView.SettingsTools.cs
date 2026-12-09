@@ -48,10 +48,10 @@ public partial class MainView
         viewModel.SettingsReplaced -= OnSettingsReplaced;
     }
 
-    /// <summary>Ctrl+F on the Settings page puts the keyboard in the search box.</summary>
+    /// <summary>Ctrl+F (Cmd+F on macOS) on the Settings page puts the keyboard in the search box.</summary>
     private void OnSettingsKey(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control)
+        if (e.Key == Key.F && CommandKey.Matches(e.KeyModifiers))
         {
             SettingsSearchBar.FocusQuery();
             e.Handled = true;

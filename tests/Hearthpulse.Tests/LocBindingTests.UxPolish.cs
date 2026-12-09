@@ -8,6 +8,7 @@ using Hearthpulse.Core;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Tracking;
+using Hearthpulse.UI.Infrastructure;
 using Hearthpulse.UI.Main;
 
 namespace Hearthpulse.Tests;
@@ -207,21 +208,43 @@ public sealed partial class LocBindingTests
     }));
 
     [Fact]
-    public void Settings_list_the_shortcuts_this_platform_has_and_the_live_bar_names_them() => Headless.Run(() => WithMainView((view, _) =>
+    public void Settings_list_the_global_shortcuts_the_host_registered_and_the_live_bar_names_the_working_ones() => Headless.Run(() =>
     {
-        var global = OperatingSystem.IsWindows();
-        var card = Named<Border>(view, "ShortcutsCard")!;
-        Assert.Same(view.FindControl<UserControl>("SettingsGeneral")!.Content, card.Parent);
-        var rows = card.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("settingLabel")).ToList();
-        Assert.Equal(new[] { "Pages", "Back", "Hide", "Layout", "Refresh" }.Select(r => Loc.T("Settings.Shortcuts." + r)), rows.Select(r => r.Text));
-        // The overlay's global shortcuts (Ctrl+Shift+H, L and R: hard refresh, AppHost.HardRefresh) show where they exist.
-        Assert.Equal(global, Named<Grid>(view, "ShortcutHideRow")!.IsVisible);
-        Assert.Equal(global, Named<Grid>(view, "ShortcutLayoutRow")!.IsVisible);
-        Assert.Equal(global, Named<Grid>(view, "ShortcutRefreshRow")!.IsVisible);
+        try
+        {
+            // No desktop registration (a Wayland session, a missing library): only the app's own shortcuts are listed.
+            GlobalShortcuts.Report([]);
+            WithMainView((view, _) =>
+            {
+                var card = Named<Border>(view, "ShortcutsCard")!;
+                Assert.Same(view.FindControl<UserControl>("SettingsGeneral")!.Content, card.Parent);
+                var rows = card.GetLogicalDescendants().OfType<TextBlock>().Where(t => t.Classes.Contains("settingLabel")).ToList();
+                Assert.Equal(new[] { "Pages", "Back", "Hide", "Layout", "Refresh" }.Select(r => Loc.T("Settings.Shortcuts." + r)), rows.Select(r => r.Text));
+                Assert.All(new[] { "ShortcutHideRow", "ShortcutLayoutRow", "ShortcutRefreshRow" }, n => Assert.False(Named<Grid>(view, n)!.IsVisible));
+                Assert.Equal(Loc.T("Main.Live.ArrangeTipShort"), ToolTip.GetTip(view.FindControl<Button>("ArrangeButton")!));
+                Assert.Equal(Loc.T("Main.Live.OverlayTipShort"), ToolTip.GetTip(view.FindControl<CheckBox>("OverlaySwitch")!));
+            });
 
-        Assert.Equal(Loc.T(global ? "Main.Live.ArrangeTip" : "Main.Live.ArrangeTipShort"), ToolTip.GetTip(view.FindControl<Button>("ArrangeButton")!));
-        Assert.Equal(Loc.T(global ? "Main.Live.OverlayTip" : "Main.Live.OverlayTipShort"), ToolTip.GetTip(view.FindControl<CheckBox>("OverlaySwitch")!));
-    }));
+            // Ctrl+Shift+H registered, Ctrl+Shift+L held by another app; Ctrl+Shift+R not wired.
+            GlobalShortcuts.Report([("hide", false), ("layout", true)]);
+            WithMainView((view, _) =>
+            {
+                Assert.True(Named<Grid>(view, "ShortcutHideRow")!.IsVisible);
+                Assert.False(Named<TextBlock>(view, "ShortcutHideTaken")!.IsVisible);
+                Assert.True(Named<Grid>(view, "ShortcutLayoutRow")!.IsVisible);
+                var taken = Named<TextBlock>(view, "ShortcutLayoutTaken")!;
+                Assert.True(taken.IsVisible);
+                Assert.Equal(Loc.T("Settings.Shortcuts.Taken"), taken.Text);
+                Assert.False(Named<Grid>(view, "ShortcutRefreshRow")!.IsVisible);
+                Assert.Equal(Loc.T("Main.Live.ArrangeTipShort"), ToolTip.GetTip(view.FindControl<Button>("ArrangeButton")!));
+                Assert.Equal(Loc.T("Main.Live.OverlayTip"), ToolTip.GetTip(view.FindControl<CheckBox>("OverlaySwitch")!));
+            });
+        }
+        finally
+        {
+            GlobalShortcuts.Report([]);
+        }
+    });
 
     /// <summary>The overlay switch's tips no longer present Ctrl+Shift+H as its own shortcut; the tray names Ctrl+Shift+R.</summary>
     [Theory]
