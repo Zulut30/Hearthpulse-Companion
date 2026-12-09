@@ -64,14 +64,16 @@ public static partial class UpdateService
         UpdateTarget.MacPackage => $"Hearthpulse-{version}-macOS-x64.pkg",
         UpdateTarget.LinuxPackage when linuxFlavor == "deb" => $"hearthpulse_{version}_{(IsArm(architecture) ? "arm64" : "amd64")}.deb",
         UpdateTarget.LinuxPackage when linuxFlavor == "rpm" => $"hearthpulse-{version}-1.{(IsArm(architecture) ? "aarch64" : "x86_64")}.rpm",
+        UpdateTarget.LinuxAppImage => $"Hearthpulse-{version}-linux-{(IsArm(architecture) ? "arm64" : "x64")}.AppImage",
         _ => $"Hearthpulse-{version}-linux-{(IsArm(architecture) ? "arm64" : "x64")}.tar.gz",
     };
 
     /// <summary>How this copy is updated. An installed Windows copy runs the new setup; a zip copy unpacks over itself.</summary>
     public static UpdateTarget DetectTarget() =>
-        OperatingSystem.IsWindows()
-            ? (IsInstalledCopy() ? UpdateTarget.WindowsInstalled : UpdateTarget.WindowsPortable)
-            : (OperatingSystem.IsMacOS() ? UpdateTarget.MacPackage : UpdateTarget.LinuxPackage);
+        OperatingSystem.IsWindows() ? (IsInstalledCopy() ? UpdateTarget.WindowsInstalled : UpdateTarget.WindowsPortable)
+        : OperatingSystem.IsMacOS() ? UpdateTarget.MacPackage
+        : IsAppImage ? UpdateTarget.LinuxAppImage
+        : UpdateTarget.LinuxPackage;
 
     /// <summary>
     /// False for a copy the update for its target would not fit: the Windows zip is the cross-platform preview, so only a
@@ -108,13 +110,17 @@ public static partial class UpdateService
     }
 
     /// <summary>
-    /// This copy only says that a new version is out and installs nothing: the portable packages, and an AppImage
-    /// (a single file the player keeps wherever they like; no release package replaces it).
+    /// This copy only says that a new version is out and installs nothing: the portable packages, and an AppImage in a
+    /// folder the player cannot write (the new image could not be put in its place).
     /// </summary>
-    public static bool NotifyOnly => AppPaths.IsPortable || IsAppImage;
+    public static bool NotifyOnly => AppPaths.IsPortable || (IsAppImage && CurrentUnixRoute() != UnixInstall.AppImage);
 
     /// <summary>Running from an AppImage: its runtime sets APPIMAGE to the image file.</summary>
-    public static bool IsAppImage => OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 };
+    public static bool IsAppImage => AppImagePath() is not null;
+
+    /// <summary>The AppImage file this copy runs from (the runtime's APPIMAGE); null elsewhere.</summary>
+    private static string? AppImagePath() =>
+        OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("APPIMAGE") is { Length: > 0 } image ? image : null;
 
     /// <summary>"arm64" or "x64" for the running process.</summary>
     public static string RuntimeArchitecture() =>
