@@ -24,7 +24,7 @@ public static class BgHubScenes
         ("TB_BaconShop_HERO_11", "Аметистовый_Странник", new BgOpponentMmr(BgMmrStatus.Found, 9031) { Floor = 8000 }),
         ("TB_BaconShop_HERO_14", "Bramble", new BgOpponentMmr(BgMmrStatus.BelowThreshold, null) { Floor = 8000 }),
         ("TB_BaconShop_HERO_17", "Zarya", new BgOpponentMmr(BgMmrStatus.Ambiguous, null) { Floor = 8000 }),
-        ("TB_BaconShop_HERO_20", "Mossweaver", new BgOpponentMmr(BgMmrStatus.Loading, null)),
+        ("TB_BaconShop_HERO_90", "Mossweaver", new BgOpponentMmr(BgMmrStatus.Loading, null)),
         ("TB_BaconShop_HERO_22", "Ignis", new BgOpponentMmr(BgMmrStatus.Unknown, null)),
         ("TB_BaconShop_HERO_23", string.Empty, new BgOpponentMmr(BgMmrStatus.Unknown, null)),
     ];

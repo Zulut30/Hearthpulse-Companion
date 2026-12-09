@@ -240,8 +240,16 @@ public partial class App
         using (var dc = visual.RenderOpen())
         {
             dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x24, 0x19, 0x10)), null, new Rect(0, 0, width, height));
-            dc.DrawRectangle(new VisualBrush(element) { Stretch = Stretch.Fill }, null,
-                new Rect(pad * scale, pad * scale, element.ActualWidth * scale, element.ActualHeight * scale));
+            // The brush's own box is the bounds of everything the element draws, which reaches past its layout box when a
+            // child overhangs (the strip's tabs): stretched into the layout box, such an element came out squashed. A fixed
+            // view box of the element plus the margin keeps one unit one unit, and a shadow in the margin stays in the crop.
+            dc.DrawRectangle(new VisualBrush(element)
+                {
+                    Stretch = Stretch.Fill,
+                    ViewboxUnits = BrushMappingMode.Absolute,
+                    Viewbox = new Rect(-pad, -pad, element.ActualWidth + (2 * pad), element.ActualHeight + (2 * pad)),
+                }, null,
+                new Rect(0, 0, (element.ActualWidth + (2 * pad)) * scale, (element.ActualHeight + (2 * pad)) * scale));
         }
 
         var bitmap = new RenderTargetBitmap(Math.Max(1, width), Math.Max(1, height), 96, 96, PixelFormats.Pbgra32);

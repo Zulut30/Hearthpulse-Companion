@@ -40,6 +40,9 @@ public partial class App
         _overlayViewModel.LayoutEditing = true;
         await _overlay.RenderToFileAsync(Path.Combine(folder, "overlay-layout.png"), 1920, 1080, 0);
         await RenderOtherScreensAsync(folder, "overlay-layout");
+        // The groups after this one share the window (Avalonia opens a fresh overlay per group): left on, layout mode
+        // drew every later frame with the placeholders over it.
+        _overlayViewModel.LayoutEditing = false;
     }
 
     /// <summary>
