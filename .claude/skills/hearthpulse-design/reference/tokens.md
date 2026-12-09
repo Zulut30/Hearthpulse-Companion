@@ -70,8 +70,8 @@ A Battlegrounds minion is one `MinionToken` bound to a `MinionFace`, drawn as th
 to the frame's own slot (masks from the frames, the buildbgframe technique), the frame (gold for a golden minion), the
 effects as the game's pictures (`Assets/BgKeywords`, cut by `tools/bgtokens/cut_keyword_effects.py`, credited in
 `THIRD-PARTY-NOTICES.txt`), the Deathrattle mark or the poison vial at the bottom, the tier shield, and the numbers in the
-four `KeywordStat*` colours with `StatNumber` writing them ("999", "1,4k" / "1.4k", "12k", "1,2M"; Latin k/M/B in both
-languages). Any height of the 88:120 aspect; the overlay's popup draws it at 120. Layers, sizes, cache and checks:
+four `KeywordStat*` colours with `StatNumber` writing them ("999", "1,4к" / "1.4k", "12k", "1,2М"; Cyrillic к/М/Б in
+Russian, k/M/B in English). Any height of the 88:120 aspect; the overlay's popup draws it at 120. Layers, sizes, cache and checks:
 [docs/bg-minion-token.md](../../../../docs/bg-minion-token.md).
 
 "Gilded Tavern" gradients (both files): `GildedText` (Display headings), `StatText` (Stat numbers), `WindowFill`,

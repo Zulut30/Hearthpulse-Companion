@@ -31,9 +31,10 @@ the vial is drawn. Deathrattle is the card's printed mechanic (`MinionFaces.Buil
 
 ## Numbers
 
-- `StatNumber.Short`, one rule for the whole app (the replay library's board too): whole up to 999, then `k`, `M`, `B` in
-  Latin in both languages, one decimal while the whole part is one digit, rounded to the nearest with halves up in
-  decimal (1383 is "1,4k" in Russian and "1.4k" in English, 1950 "2k", 999 500 "1M"). The exact number stays in the
+- `StatNumber.Short`, one rule for the whole app (the replay library's board too): whole up to 999, then the language's suffix
+  (English `k`, `M`, `B`; Russian Cyrillic `к`, `М`, `Б`, keys `Overlay.Stat.*`; owner, 2026-12-09), one decimal while
+  the whole part is one digit, rounded to the nearest with halves up in decimal (1383 is "1,4к" in Russian and "1.4k" in
+  English, 1950 "2k", 999 500 "1M"). The exact number stays in the
   accessible name and the tooltip.
 - Colours by `StatTone`: `KeywordStatPlain` as printed (or a card missing from the data), `KeywordStatBuffed` above the
   card's base, `KeywordStatDamaged` for damaged health (stronger than buffed); outline `KeywordStatOutline`, never under
