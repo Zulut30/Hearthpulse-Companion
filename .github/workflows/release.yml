@@ -142,6 +142,34 @@ jobs:
           AZURE_CLIENT_ID: ${{ startsWith(matrix.id, 'windows') && secrets.AZURE_CLIENT_ID || '' }}
           AZURE_CLIENT_SECRET: ${{ startsWith(matrix.id, 'windows') && secrets.AZURE_CLIENT_SECRET || '' }}
         run: ${{ matrix.build }}
+      - name: Start the built Mac apps
+        # The Hearthpulse.app the zip ships (the dmg and pkg hold the same bundle), as a player starts it: the signature
+        # holds, it starts, loads the cards and registers its shortcuts. Intel runs under Rosetta where the runner has it.
+        if: matrix.id == 'macos'
+        env:
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          set -euo pipefail
+          for arch in arm64 x64; do
+            dir="$RUNNER_TEMP/smoke-$arch"
+            rm -rf "$dir" && mkdir -p "$dir"
+            ditto -x -k "dist/Hearthpulse-$V-macOS-$arch.zip" "$dir"
+            app="$(find "$dir" -maxdepth 3 -name Hearthpulse.app -type d | head -n 1)"
+            codesign --verify --deep "$app"
+            # macOS's bash is 3.2: no empty arrays under set -u, so the launcher is a plain word.
+            launch=/usr/bin/env
+            if [ "$arch" = x64 ]; then
+              if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+                echo "::warning::No Rosetta on this runner: the Intel app was built but not started"
+                continue
+              fi
+              launch="arch -x86_64"
+            fi
+            # shellcheck disable=SC2086
+            HEARTHPULSE_DATA="$dir/data" $launch "$app/Contents/MacOS/Hearthpulse" --smoke-test | tee "$dir/smoke.txt"
+            grep -q "start-up done" "$dir/smoke.txt"
+            grep -q "shortcuts hide=ok layout=ok refresh=ok, esc probe ok" "$dir/smoke.txt"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.id }}

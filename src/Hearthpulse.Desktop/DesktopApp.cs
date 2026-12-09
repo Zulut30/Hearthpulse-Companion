@@ -19,11 +19,14 @@ internal sealed partial class DesktopApp : HearthpulseApp
 
     /// <summary>
     /// <c>--smoke-test</c> (CI on Linux and macOS): starts as usual, with the windows, tray and overlay, and quits once
-    /// start-up is done. The exit code is 0 only when the card data loaded.
+    /// start-up is done. The exit code is 0 only when the card data loaded. A second line reports what CI cannot see
+    /// from outside: which global shortcuts the desktop registered, whether the key-state call works, and the exit code
+    /// of a desktop notification.
     /// </summary>
     private static readonly bool SmokeTest = Environment.GetCommandLineArgs().Contains("--smoke-test");
 
     private SingleInstance? _instance;
+    private bool _hotkeysAsked;
     private AppHost? _host;
     private Core.Diagnostics.CrashReporter? _crashReporter;
 
@@ -159,19 +162,23 @@ internal sealed partial class DesktopApp : HearthpulseApp
             _host.FollowBgHub();
             _overlay.Show();
             // Ctrl+Shift+H, L and R on every desktop that has them (GlobalHotkeys); Settings lists what registered.
-            _overlay.Opened += (_, _) => _hotkeys ??= GlobalHotkeys.Register(_overlay,
-            [
-                new GlobalShortcut("hide", 'H', () =>
-                {
-                    ToggleSuppressed();
-                    // As in the WPF app: a notification says the overlay was hidden on purpose.
-                    var hidden = _overlay.Suppressed;
-                    Deliver(Loc.T(hidden ? "Host.Notify.OverlayHiddenTitle" : "Host.Notify.OverlayShownTitle"),
-                        Loc.T(hidden ? "Host.Notify.OverlayHidden" : "Host.Notify.OverlayShown"));
-                }),
-                new GlobalShortcut("layout", 'L', ToggleLayout),
-                new GlobalShortcut("refresh", 'R', () => _host?.HardRefresh("Ctrl+Shift+R")),
-            ]);
+            _overlay.Opened += (_, _) =>
+            {
+                _hotkeys ??= GlobalHotkeys.Register(_overlay,
+                [
+                    new GlobalShortcut("hide", 'H', () =>
+                    {
+                        ToggleSuppressed();
+                        // As in the WPF app: a notification says the overlay was hidden on purpose.
+                        var hidden = _overlay.Suppressed;
+                        Deliver(Loc.T(hidden ? "Host.Notify.OverlayHiddenTitle" : "Host.Notify.OverlayShownTitle"),
+                            Loc.T(hidden ? "Host.Notify.OverlayHidden" : "Host.Notify.OverlayShown"));
+                    }),
+                    new GlobalShortcut("layout", 'L', ToggleLayout),
+                    new GlobalShortcut("refresh", 'R', () => _host?.HardRefresh("Ctrl+Shift+R")),
+                ]);
+                _hotkeysAsked = true;
+            };
         }
         else
         {
@@ -219,12 +226,37 @@ internal sealed partial class DesktopApp : HearthpulseApp
         var cards = _host!.Cards.Count;
         Console.WriteLine($"Smoke test: start-up {(finished ? "done" : "timed out")}, {cards} cards, "
                           + $"overlay {(_platform!.Supported ? _platform.GetType().Name : "unsupported")}, data {AppPaths.Root}");
+        Console.WriteLine($"Smoke test: {await SmokeProbesAsync()}");
         if (_main is not null)
         {
             _main.AllowClose = true;
         }
 
         desktop.Shutdown(finished && cards > 0 ? 0 : 1);
+    }
+
+    /// <summary>The platform calls the smoke test can reach without a player: shortcuts, the Esc key state, a notification.</summary>
+    private async Task<string> SmokeProbesAsync()
+    {
+        // The shortcuts are registered when the overlay window opens.
+        for (var i = 0; i < 50 && _platform!.Supported && !_hotkeysAsked; i++)
+        {
+            await Task.Delay(200);
+        }
+
+        var shortcuts = string.Join(' ', new[] { "hide", "layout", "refresh" }.Select(id =>
+            $"{id}={(GlobalShortcuts.Works(id) ? "ok" : GlobalShortcuts.IsTaken(id) ? "taken" : "none")}"));
+        string esc;
+        try
+        {
+            esc = $"esc probe ok ({_platform!.IsKeyDown(OverlayKey.Escape)})";
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or System.Runtime.InteropServices.MarshalDirectiveException)
+        {
+            esc = $"esc probe failed ({ex.GetType().Name})";
+        }
+
+        return $"shortcuts {shortcuts}, {esc}, notify {await OsNotifier.ProbeAsync()}";
     }
 
     /// <summary>

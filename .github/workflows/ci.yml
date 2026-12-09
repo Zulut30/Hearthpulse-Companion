@@ -434,6 +434,8 @@ jobs:
           export HEARTHPULSE_DATA="$RUNNER_TEMP/hearthpulse-data"
           xvfb-run -a ./publish/Hearthpulse --smoke-test | tee smoke.txt
           grep -q "start-up done" smoke.txt
+          # X11 key grabs and XQueryKeymap on the Xvfb display (no notify-send on the runner: not required).
+          grep -q "shortcuts hide=ok layout=ok refresh=ok, esc probe ok" smoke.txt
       - name: App log
         if: always() && steps.code.outputs.run == 'true' && matrix.part == 1
         shell: bash

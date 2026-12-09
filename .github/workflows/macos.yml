@@ -75,6 +75,9 @@ jobs:
           export HEARTHPULSE_DATA="$RUNNER_TEMP/hearthpulse-data"
           ./publish/Hearthpulse --smoke-test | tee smoke.txt
           grep -q "start-up done" smoke.txt
+          # Carbon hot keys, the key-state call and an osascript notification, on a real Mac session.
+          grep -q "shortcuts hide=ok layout=ok refresh=ok, esc probe ok" smoke.txt
+          grep -q "notify exit 0" smoke.txt
       - name: App log
         if: always() && steps.code.outputs.run == 'true'
         shell: bash
