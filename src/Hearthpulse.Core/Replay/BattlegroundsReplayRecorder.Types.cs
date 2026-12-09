@@ -20,6 +20,9 @@ public sealed partial class BattlegroundsReplayRecorder
         public string Card { get; set; } = string.Empty;
 
         public string Type { get; set; } = string.Empty;
+
+        /// <summary>A Deity's sigil (<see cref="IsSigil"/>): its line carries <see cref="SigilTags"/>, not the card tags.</summary>
+        public bool Sigil { get; set; }
     }
 
     /// <summary>Our choice offered and not picked yet: its option entities, read again at the pick.</summary>

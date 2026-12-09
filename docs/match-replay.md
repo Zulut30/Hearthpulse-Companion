@@ -68,8 +68,9 @@ rule:
 - **The combat opponent only during the combat with it**: its hero (a hero in the innkeeper's slot with a leaderboard
   slot, `PLAYER_ID`; Bob has none), hero powers, trinkets and board in play. They leave view at the combat's end; the
   page keeps no "last known board" between combats.
-- **No hand but ours, no other player's tavern**; no secret but our quest; nothing set aside except the options of our
-  own choices, as card ids on the `C` line.
+- **No hand but ours, no other player's tavern**; no secret but our quest and the Deity's sigil (ours, and the combat
+  opponent's during the fight with it: "The Deity's sigil" below); nothing set aside except the options of our own
+  choices, as card ids on the `C` line.
 - **Duos: our partner's minions only while they fight** (format 5). Model taken from HDT, **not checked on a live Duos
   log**: while the partner fights for the team, our player's `HERO_ENTITY` points at the partner's hero (a hero of our
   `BACON_DUO_TEAM_ID` that is not the one we had at the combat's start) and their minions come in under our
@@ -191,19 +192,19 @@ foreign file can start from it.
 | `c card` | Our pick, one of the options of the `C` before it (several lines for several picks) |
 | `H slot card left price lock` | Our hero choice's slot `slot` (`1`-`16`, the option's place in the `C HERO` line that follows) shows hero `card`; `left` - rerolls the slot still has, `price` - the number on the reroll tokens, `lock` - `1` for a hero offered locked, else `0` (tags in "Hero choice" below). Written for every slot when the choice is offered, then for each slot that changed when an option is rerolled and at the pick, all before the `C HERO`; only in a lobby with hero rerolls or a locked hero. Not a step: the match page and its frames skip it |
 | `R place` | The game is over for us: our hero's leaderboard place when it ended (`0` when the game gave none). Step |
-| `E n side zone pos card type [TAG=v ...]` | Card `n` is shown at `zone` slot `pos` (`0` for a hero, a hero power, a trinket, a card just put in hand). `side` + `zone` + `type`: `L PLAY` `HERO HERO_POWER MINION BATTLEGROUND_TRINKET BATTLEGROUND_QUEST_REWARD`; `L HAND` `MINION BATTLEGROUND_SPELL SPELL`; `L SECRET` `SPELL` (our quest); `B PLAY` (Bob's offer) `MINION BATTLEGROUND_SPELL SPELL`; `O PLAY` (the combat opponent) the types of `L PLAY`; `P PLAY` (our Duos partner's table in combat, format 5) `MINION` only. Nothing else. Tags from `ATK HEALTH DAMAGE ARMOR PREMIUM TAUNT DIVINE_SHIELD REBORN POISONOUS VENOMOUS WINDFURY MEGA_WINDFURY STEALTH FROZEN TECH_LEVEL`, written when not 0 |
+| `E n side zone pos card type [TAG=v ...]` | Card `n` is shown at `zone` slot `pos` (`0` for a hero, a hero power, a trinket, a card just put in hand). `side` + `zone` + `type`: `L PLAY` `HERO HERO_POWER MINION BATTLEGROUND_TRINKET BATTLEGROUND_QUEST_REWARD`; `L HAND` `MINION BATTLEGROUND_SPELL SPELL`; `L SECRET` `SPELL` (our quest); `B PLAY` (Bob's offer) `MINION BATTLEGROUND_SPELL SPELL`; `O PLAY` (the combat opponent) the types of `L PLAY`; `P PLAY` (our Duos partner's table in combat, format 5) `MINION` only; `L SECRET` / `O SECRET` `SPELL` with `BACON_DEITY_SIGIL=1` first: the Deity's sigil, ours or the combat opponent's. Nothing else. Tags from `ATK HEALTH DAMAGE ARMOR PREMIUM TAUNT DIVINE_SHIELD REBORN POISONOUS VENOMOUS WINDFURY MEGA_WINDFURY STEALTH FROZEN TECH_LEVEL`, a sigil's from `BACON_EVOLUTION_CARD_ID EXHAUSTED QUEST_PROGRESS QUEST_PROGRESS_TOTAL TAG_SCRIPT_DATA_NUM_2 TAG_SCRIPT_DATA_NUM_3`, written when not 0 |
 | `X n` | Card `n` left view (sold, refreshed away, removed after a fight) |
 | `Y n` | Card `n` died (from play to the graveyard): shown dying in this step, gone after it |
 | `Z n pos` | Card `n` moved to slot `pos` |
-| `V n TAG v` | A tag of card `n` (the list above), the value the block left |
+| `V n TAG v` | A tag of card `n` (the lists above: a sigil's for a sigil, the card tags for any other card), the value the block left |
 | `V L TAG v` | Our player: `RESOURCES`, `RESOURCES_USED`, `TEMP_RESOURCES` (gold), `PLAYER_TECH_LEVEL` |
 | `L slot side hero place health armor tier` | A leaderboard row changed: `slot` = the game's player slot, `side` `L` ours or `-`, the hero card shown, place (`0` before it is known), health left (`0` for a dead hero, never negative), armor, tavern tier. The rows before `f` and `R` are the ones of that moment |
 
 Rules a reader (and the import sanitizer) can check: `H` lines come before the `C HERO` they describe;
 `B` cards never appear between `F` and `f`; `O` cards only there
 (all of them leave view by the next `T`); `P` cards only there and only in a format 5 file (they leave view by the next
-`T` too); `HAND` and `SECRET` only on side `L`; a `V`/`Z`/`X`/`Y` line only for a card
-shown. Steps: a tavern action is one top-level block of ours (`TB_BaconShop_DragBuy(_Spell)` buy, `TB_BaconShop_DragSell`
+`T` too); `HAND` only on side `L`, `SECRET` on side `L` or, for the Deity's sigil only (`BACON_DEITY_SIGIL=1`), `O`;
+a `V`/`Z`/`X`/`Y` line only for a card shown. Steps: a tavern action is one top-level block of ours (`TB_BaconShop_DragBuy(_Spell)` buy, `TB_BaconShop_DragSell`
 sell, `TB_BaconShop_8p_Reroll_Button` refresh, `TB_BaconShopTechUp0N_Button` upgrade, `TB_BaconShopLockAll_Button`
 freeze, a PLAY from our hand, a hero power, a PLAY of our minion on the table (its activated power: `USE`),
 `MOVE_MINION` or a slot change of ours outside a block, a TRIGGER of a card
@@ -273,6 +274,94 @@ The format number stays: `H` is a new line kind and the Deity two new summary fi
 a reader of the header ignores fields it does not know. The import, Share and upload filter (`ReplayImport`) of this
 version accepts `H` lines (`BattlegroundsReplayGrammar`) and keeps the two fields; an older app's import refuses a file
 with `H` lines, as any line outside its grammar.
+
+### The Deity's sigil
+
+What the game draws as the Deity's medallion by a hero, ours all game and the combat opponent's in the fight (task of
+2026-12-09 for the web player). Checked on the kept logs of 2026-12-05..08 (copies): 15 Battlegrounds games, 10 of
+them with a sigil. Lines as the log prints them, the entity in brackets shortened to its id:
+
+```
+GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=357 CardID=BG_OldGod
+GameState.DebugPrintPower() -         tag=CONTROLLER value=3
+GameState.DebugPrintPower() -         tag=CARDTYPE value=SPELL
+GameState.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_2 value=1
+GameState.DebugPrintPower() -         tag=ZONE value=SECRET
+GameState.DebugPrintPower() -         tag=BACON_EVOLUTION_CARD_ID value=132532
+GameState.DebugPrintPower() -         tag=TAG_SCRIPT_DATA_NUM_3 value=1
+GameState.DebugPrintPower() -         tag=QUEST_HIDE_PROGRESS value=1
+GameState.DebugPrintPower() -         tag=BACON_DEITY_SIGIL value=1
+GameState.DebugPrintPower() -     BLOCK_START BlockType=TRIGGER Entity=357 ... EffectIndex=6 ...
+GameState.DebugPrintPower() -         TAG_CHANGE Entity=357 tag=TAG_SCRIPT_DATA_NUM_1 value=4
+GameState.DebugPrintPower() -         TAG_CHANGE Entity=357 tag=QUEST_PROGRESS_TOTAL value=4
+    (each combat: the opponent's copy, made under our controller and set aside, then theirs)
+GameState.DebugPrintPower() -     HIDE_ENTITY - Entity=[id=497] tag=ZONE value=SETASIDE
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=[id=497] tag=CONTROLLER value=11
+GameState.DebugPrintPower() -     SHOW_ENTITY - Updating Entity=[id=497] CardID=BG_OldGod
+GameState.DebugPrintPower() -         tag=ZONE value=SECRET
+GameState.DebugPrintPower() -         tag=QUEST_PROGRESS value=0
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=[id=497] tag=ZONE value=REMOVEDFROMGAME
+    (an Aberration of ours died: the sigil's own block at the top level)
+GameState.DebugPrintPower() - BLOCK_START BlockType=TRIGGER Entity=[id=393] ... TriggerKeyword=OBJECTIVE
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=[id=393] tag=QUEST_PROGRESS value=4
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=[id=393] tag=TAG_SCRIPT_DATA_NUM_1 value=0
+GameState.DebugPrintPower() -     FULL_ENTITY - Creating ID=4190 CardID=BGFYM_000
+GameState.DebugPrintPower() -     TAG_CHANGE Entity=[id=393] tag=EXHAUSTED value=1
+```
+
+(2026-12-06 00:09 session L2381-2411, L5537-6621; 2026-12-05 game 4 L659859-659934.)
+
+- **The entity** is `BG_OldGod` ("Secret Deity [DNT]"), a `SPELL` with `BACON_DEITY_SIGIL` 1, in a SECRET zone. Ours
+  is created on turn 1 and stays all game. The combat opponent's is a new entity every combat: created under our
+  controller in SETASIDE, made theirs (HIDE_ENTITY, CONTROLLER) and revealed in their SECRET zone (SHOW_ENTITY) when
+  the combat starts, put in REMOVEDFROMGAME when it ends, where the game resets its tags (another Deity's dbf id among
+  them). The recorder writes it only from the reveal to the removal, and never a secret of theirs beside it.
+- **Not every lobby with a Deity has one.** In 5 of the 15 games the game entity named a Deity
+  (`BACON_GLOBAL_OLD_GOD_DBID`, so the summary's `deityDbfId` is there) but the log has no sigil at all and hardly an
+  Aberration (0-10 `CARDRACE` lines naming one, against 73-431 in the games with a sigil). Draw the medallion from the
+  sigil's line, not from the summary.
+- **Its tags**, written on its `E` line (after `BACON_DEITY_SIGIL=1`, when not 0) and as `V` lines:
+  - `BACON_EVOLUTION_CARD_ID` - the Deity it shows (dbf id; always the lobby's here: 130610 `BGFYM_000`, 132532
+    `BGFYM_011`, 132510).
+  - `QUEST_PROGRESS` / `QUEST_PROGRESS_TOTAL` - our Aberrations dead in this combat / the count that awakens the Deity
+    (4, 3 with 132510). The progress rises in the sigil's own block after a deaths block and goes back to 0 in its
+    block at the next tavern's `MAIN_START_TRIGGERS`; the opponent's copy is revealed with its own (0 at all 101
+    reveals here).
+    `TAG_SCRIPT_DATA_NUM_1`, the "N more!" of its text, was the total minus the progress at the end of every block (289
+    changes) and is not written.
+  - `EXHAUSTED` 1 - dark: the Deity awoke in this combat (set in the block where the progress reaches the total, the
+    one that summons the Deity). Back to 0 with the reset. The game also sets it to 1 at every tavern's `MAIN_READY` and back to 0
+    at `MAIN_START_TRIGGERS` (97 times): the file then has `EXHAUSTED 0`, or 1 then 0 when a step of ours (a Discover
+    at the turn's start) comes in between.
+  - `TAG_SCRIPT_DATA_NUM_2` / `TAG_SCRIPT_DATA_NUM_3` - the Deity's Attack and Health as its text says ("awaken
+    Y'Shaarj 24/16"); they grow during the game. `BACON_EVOLUTION_CARD_OVERWRITE_ATK` / `_HEALTH` follow them a few
+    lines later with the same numbers and are not written; nor are `QUEST_HIDE_PROGRESS` (always 1),
+    `TAG_SCRIPT_DATA_NUM_4` / `_6` (the total, the Deity's dbf id again), `USE_ALTERNATE_CARD_TEXT` and `SCORE_VALUE_1`
+    (set with the awakening).
+- **Steps.** The sigil's own blocks are no step, as before: what they change, the Deity they summon included, shows
+  with the next step. The opponent's sigil leaves view (`X`) with their table. Neither is a trinket: the summary's
+  trinkets and the match page's trinket row leave it out (by its card id).
+
+The 2026-12-06 game (5th place) starts, and a later fight of 2026-12-05 shows an opponent's Deity awaking:
+
+```
+E 3 L SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1 BACON_EVOLUTION_CARD_ID=132532 TAG_SCRIPT_DATA_NUM_2=1 TAG_SCRIPT_DATA_NUM_3=1
+V 3 QUEST_PROGRESS_TOTAL 4
+F 1 75
+E 12 O SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1 BACON_EVOLUTION_CARD_ID=132532 QUEST_PROGRESS_TOTAL=4 TAG_SCRIPT_DATA_NUM_2=1 TAG_SCRIPT_DATA_NUM_3=1
+f LOSS 2 0
+X 12
+...
+V 71 QUEST_PROGRESS 3
+V 71 EXHAUSTED 1
+```
+
+The format number stays: the sigil adds tags to the `E` and `V` lines and `SECRET` to side `O`. The match page folds
+it as a card. The web player's parser (`packages/hpr`, `fold.ts`) takes an `E` line of any zone on sides
+`L B O P` and a `V` line of any tag: it neither skips nor refuses them; its frames carry the sigil as a card (side,
+`SECRET`, card id, type) without these tags (`BgCard` has no field for them), its changes (`show`, `tag`) carry them.
+The import, Share and upload filter of this version accepts them (`O SECRET` only with `BACON_DEITY_SIGIL=1`); an older
+app's import refuses such a file, as any line outside its grammar.
 
 ## Model (`Core/Replay`)
 

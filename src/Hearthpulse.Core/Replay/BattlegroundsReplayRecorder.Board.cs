@@ -67,6 +67,7 @@ public sealed partial class BattlegroundsReplayRecorder
         shown.Position = position;
         shown.Card = entity.CardId;
         shown.Type = entity.CardType;
+        shown.Sigil = IsSigil(entity);
         _shown[entity.Id] = shown;
         _ids[entity.Id] = shown.Id;
         if (side == 'O' && shown.Type == "HERO")
@@ -76,7 +77,12 @@ public sealed partial class BattlegroundsReplayRecorder
 
         var line = new StringBuilder(64);
         line.Append(CultureInfo.InvariantCulture, $"E {shown.Id} {side} {zone} {position} {entity.CardId} {Token(entity.CardType)}");
-        foreach (var tag in CardTagOrder)
+        if (shown.Sigil)
+        {
+            line.Append(' ').Append(DeitySigil).Append("=1");
+        }
+
+        foreach (var tag in shown.Sigil ? SigilTags : CardTagOrder)
         {
             if (entity.GetString(tag) is { Length: > 0 } value && value != "0")
             {
@@ -123,7 +129,7 @@ public sealed partial class BattlegroundsReplayRecorder
             {
                 "PLAY" when TableTypes.Contains(type) => 'L',
                 "HAND" when CardTypes.Contains(type) => 'L',
-                "SECRET" when type == "SPELL" && entity.Has("QUEST") => 'L',
+                "SECRET" when type == "SPELL" && (entity.Has("QUEST") || IsSigil(entity)) => 'L',
                 _ => '\0',
             };
         }
@@ -134,7 +140,18 @@ public sealed partial class BattlegroundsReplayRecorder
             return 'P';
         }
 
-        if (entity.Controller != game.OpponentPlayerId || zone != "PLAY")
+        if (entity.Controller != game.OpponentPlayerId)
+        {
+            return '\0';
+        }
+
+        if (zone == "SECRET")
+        {
+            // The combat opponent's Deity sigil, revealed for the fight; never a secret of theirs.
+            return _combat && IsSigil(entity) ? 'O' : '\0';
+        }
+
+        if (zone != "PLAY")
         {
             return '\0';
         }
@@ -271,7 +288,7 @@ public sealed partial class BattlegroundsReplayRecorder
     {
         var zone = zoneAndTypes[0];
         return _shown.Values
-            .Where(s => s.Side == 'L' && s.Zone == zone && (zoneAndTypes.Length == 1 || zoneAndTypes.Skip(1).Contains(s.Type)))
+            .Where(s => s.Side == 'L' && !s.Sigil && s.Zone == zone && (zoneAndTypes.Length == 1 || zoneAndTypes.Skip(1).Contains(s.Type)))
             .OrderBy(s => s.Position).ThenBy(s => s.Id)
             .Select(s => s.Card)
             .ToList();

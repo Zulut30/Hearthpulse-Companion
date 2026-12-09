@@ -5,8 +5,9 @@ namespace Hearthpulse.Core.Replay;
 /// <summary>
 /// The grammar of a format 4 Battlegrounds event line, as <c>docs/match-replay.md</c> ("File format 4") writes it: what
 /// <see cref="BattlegroundsReplayRecorder"/> writes and what an imported file may hold. Which card types a side and zone
-/// can show is part of it (ours in play and in hand, Bob's offer, the combat opponent in play); the order of the lines
-/// (Bob's offer only outside a combat...) is checked on top of it.
+/// can show is part of it (ours in play and in hand, Bob's offer, the combat opponent in play, the Deity's sigil in a
+/// SECRET zone, ours or the combat opponent's, with its own tags); the order of the lines (Bob's offer only outside a
+/// combat...) is checked on top of it.
 /// </summary>
 internal static partial class BattlegroundsReplayGrammar
 {
@@ -19,6 +20,7 @@ internal static partial class BattlegroundsReplayGrammar
     private const string Table = "(?:HERO|HERO_POWER|MINION|BATTLEGROUND_TRINKET|BATTLEGROUND_QUEST_REWARD)";
     private const string Offer = "(?:MINION|BATTLEGROUND_SPELL|SPELL)";
     private const string Tags = "(?: " + CardTag + "=" + Number + ")*";
+    private const string SigilTag = "(?:BACON_EVOLUTION_CARD_ID|EXHAUSTED|QUEST_PROGRESS|QUEST_PROGRESS_TOTAL|TAG_SCRIPT_DATA_NUM_2|TAG_SCRIPT_DATA_NUM_3)";
     private const string At = " " + Small + " " + Card + " ";
 
     /// <summary>True when <paramref name="line"/> is a Battlegrounds event line of format 4.</summary>
@@ -35,10 +37,11 @@ internal static partial class BattlegroundsReplayGrammar
         + "|c " + Card
         + "|H (?:[1-9]|1[0-6]) " + Card + " " + Small + " " + Small + " [01]"
         + "|R " + Small
-        + "|E " + Id + " (?:L PLAY" + At + Table + "|L HAND" + At + Offer + "|L SECRET" + At + "SPELL|B PLAY" + At + Offer + "|[OP] PLAY" + At + Table + ")" + Tags
+        + "|E " + Id + " (?:(?:L PLAY" + At + Table + "|L HAND" + At + Offer + "|L SECRET" + At + "SPELL|B PLAY" + At + Offer + "|[OP] PLAY" + At + Table + ")" + Tags
+        + "|[LO] SECRET" + At + "SPELL BACON_DEITY_SIGIL=1(?: " + SigilTag + "=" + Number + ")*)"
         + "|[XY] " + Id
         + "|Z " + Id + " " + Small
-        + "|V " + Id + " " + CardTag + " " + Number
+        + "|V " + Id + " (?:" + CardTag + "|" + SigilTag + ") " + Number
         + "|V L (?:RESOURCES|RESOURCES_USED|TEMP_RESOURCES|PLAYER_TECH_LEVEL) " + Number
         + "|L " + Small + " [L-] " + Card + " " + Small + " " + Number + " " + Number + " " + Small
         + ")$", RegexOptions.CultureInvariant)]

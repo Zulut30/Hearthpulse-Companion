@@ -71,7 +71,8 @@ public sealed partial class BattlegroundsReplayRecorder
         GameTag.PlayerLeaderboardPlace, GameTag.PlayerTechLevel, GameTag.PlayState, "RESOURCES", "RESOURCES_USED", "TEMP_RESOURCES",
         GameTag.Atk, GameTag.Health, GameTag.Damage, GameTag.Armor, GameTag.Premium, GameTag.Taunt, GameTag.DivineShield,
         GameTag.Reborn, GameTag.Poisonous, GameTag.Venomous, GameTag.Windfury, GameTag.MegaWindfury, GameTag.Stealth,
-        "FROZEN", GameTag.TechLevel,
+        "FROZEN", GameTag.TechLevel, DeitySigil, "BACON_EVOLUTION_CARD_ID", "EXHAUSTED", "QUEST_PROGRESS", "QUEST_PROGRESS_TOTAL",
+        GameTag.ScriptData2, GameTag.ScriptData3,
     };
 
     private readonly List<string> _events = new();
@@ -140,7 +141,7 @@ public sealed partial class BattlegroundsReplayRecorder
     /// <summary>Our hero powers now, as card ids.</summary>
     public IReadOnlyList<string> HeroPowers => Ours("PLAY", "HERO_POWER");
 
-    /// <summary>Our trinkets, quest and quest reward now, as card ids.</summary>
+    /// <summary>Our trinkets, quest and quest reward now, as card ids (not the Deity's sigil).</summary>
     public IReadOnlyList<string> Trinkets => Ours("PLAY", "BATTLEGROUND_TRINKET", "BATTLEGROUND_QUEST_REWARD").Concat(Ours("SECRET")).ToList();
 
     /// <summary>Our hand now, as card ids, left to right.</summary>
@@ -277,7 +278,7 @@ public sealed partial class BattlegroundsReplayRecorder
             attack.Target = entity.Id;
         }
 
-        if (tag is GameTag.Zone or GameTag.Controller or GameTag.ZonePosition or GameTag.CardType or GameTag.PlayerId)
+        if (tag is GameTag.Zone or GameTag.Controller or GameTag.ZonePosition or GameTag.CardType or GameTag.PlayerId or DeitySigil)
         {
             if (tag == GameTag.ZonePosition && game.OpenBlocks.Count <= _base)
             {
@@ -288,7 +289,7 @@ public sealed partial class BattlegroundsReplayRecorder
             return;
         }
 
-        if (CardTags.Contains(tag) && _shown.TryGetValue(entity.Id, out var shown))
+        if (_shown.TryGetValue(entity.Id, out var shown) && (shown.Sigil ? SigilTags.Contains(tag, StringComparer.Ordinal) : CardTags.Contains(tag)))
         {
             PendingTag(shown.Id, tag, $"V {shown.Id} {tag} {Token(value)}");
         }

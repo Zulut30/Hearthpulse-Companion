@@ -438,6 +438,103 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Our_deity_sigil_shows_its_deity_its_progress_and_its_dark_state_and_is_no_trinket()
+    {
+        var recorder = Run(SigilGame());
+        var events = recorder.Events;
+        AssertSeenOnly(events);
+        var ours = Assert.Single(events, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" L SECRET ", StringComparison.Ordinal));
+        var id = ours.Split(' ')[1];
+        Assert.Equal($"E {id} L SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1 BACON_EVOLUTION_CARD_ID=132532 TAG_SCRIPT_DATA_NUM_2=1 TAG_SCRIPT_DATA_NUM_3=1", ours);
+        Assert.Contains($"V {id} QUEST_PROGRESS_TOTAL 4", events.TakeWhile(e => !e.StartsWith("F ", StringComparison.Ordinal)));
+
+        // In the fight our fourth Aberration dies: the Deity awakens and the sigil goes dark, one line per tag.
+        var fight = Between(events, "F ", "f ").ToList();
+        Assert.Single(fight, e => e.StartsWith($"V {id} QUEST_PROGRESS ", StringComparison.Ordinal));
+        Assert.Contains($"V {id} QUEST_PROGRESS 4", fight);
+        Assert.Contains($"V {id} EXHAUSTED 1", fight);
+        // The next tavern starts the count again with the sigil lit.
+        var tavern = events.SkipWhile(e => e != "T 2 0").ToList();
+        Assert.Contains($"V {id} QUEST_PROGRESS 0", tavern);
+        Assert.Contains($"V {id} EXHAUSTED 0", tavern);
+
+        // Its "N more" (the count minus the deaths) and the client's display flags are not written.
+        Assert.DoesNotContain(events, e => e.Contains("TAG_SCRIPT_DATA_NUM_1", StringComparison.Ordinal) || e.Contains("QUEST_HIDE_PROGRESS", StringComparison.Ordinal));
+        Assert.DoesNotContain($"X {id}", events);
+        Assert.Empty(recorder.Battlegrounds.Trinkets);
+        Assert.Contains(Frames(events)[^1].Cards, c => c is { Side: 'L', Zone: "SECRET", CardId: "BG_OldGod" });
+    }
+
+    [Fact]
+    public void The_opponent_s_deity_sigil_shows_only_in_their_fight_and_their_secrets_stay_hidden()
+    {
+        var events = Run(SigilGame()).Events;
+        AssertSeenOnly(events);
+        var theirs = Assert.Single(events, e => e.StartsWith("E ", StringComparison.Ordinal) && e.Contains(" O SECRET ", StringComparison.Ordinal));
+        var id = theirs.Split(' ')[1];
+        // Shown when the game reveals it in their SECRET zone, not while it was a copy set aside under our controller.
+        Assert.Equal($"E {id} O SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1 BACON_EVOLUTION_CARD_ID=132532 QUEST_PROGRESS_TOTAL=4 TAG_SCRIPT_DATA_NUM_2=24 TAG_SCRIPT_DATA_NUM_3=16", theirs);
+        Assert.Contains(theirs, Between(events, "F ", "f "));
+        Assert.Contains($"V {id} QUEST_PROGRESS 1", Between(events, "F ", "f "));
+
+        // Out of view with the fight; the tags the game resets on the removed copy (another Deity) are not written.
+        Assert.Contains($"X {id}", Between(events, "f ", "T "));
+        Assert.DoesNotContain(events.SkipWhile(e => e != $"X {id}"), e => e.StartsWith($"V {id} ", StringComparison.Ordinal));
+        Assert.DoesNotContain(events, e => e.Contains("130610", StringComparison.Ordinal));
+        Assert.DoesNotContain(events, e => e.Contains("TB_Bacon_Secrets_01", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Turn 1 with our Deity's sigil, a combat whose opponent's sigil the game reveals (a secret of theirs beside it), where
+    /// our Deity awakens, and the next tavern. Line shapes and order from the log of 2026-12-06 (our sigil L2381-2411 and
+    /// L7068-7501, the opponent's L5537-6654).
+    /// </summary>
+    internal static string[] SigilGame() =>
+    [
+        .. Setup,
+        .. Entity(140, "BG_OldGod", Me, "SECRET", "SPELL", "TAG_SCRIPT_DATA_NUM_2=1", "BACON_EVOLUTION_CARD_ID=132532", "TAG_SCRIPT_DATA_NUM_3=1",
+                  "QUEST_HIDE_PROGRESS=1", "BACON_DEITY_SIGIL=1"),
+        Start("TRIGGER", 140), Tag(140, "TAG_SCRIPT_DATA_NUM_1", 4), Tag(140, "QUEST_PROGRESS_TOTAL", 4), End,
+        .. CombatSetup(),
+        // The opponent's: a copy made under our controller and set aside, then revealed in their SECRET zone.
+        .. Entity(141, "BG_OldGod", Me, "SETASIDE", "SPELL", "TAG_SCRIPT_DATA_NUM_1=4", "TAG_SCRIPT_DATA_NUM_2=24", "TAG_SCRIPT_DATA_NUM_3=16",
+                  "QUEST_PROGRESS_TOTAL=4", "BACON_EVOLUTION_CARD_ID=132532", "BACON_DEITY_SIGIL=1"),
+        "DebugPrintPower() - HIDE_ENTITY - Entity=141 tag=ZONE value=SETASIDE",
+        Tag(141, "CONTROLLER", Bob),
+        "DebugPrintPower() - SHOW_ENTITY - Updating Entity=141 CardID=BG_OldGod",
+        $"DebugPrintPower() -     tag=CONTROLLER value={Bob}",
+        "DebugPrintPower() -     tag=CARDTYPE value=SPELL",
+        "DebugPrintPower() -     tag=TAG_SCRIPT_DATA_NUM_1 value=4",
+        "DebugPrintPower() -     tag=TAG_SCRIPT_DATA_NUM_2 value=24",
+        "DebugPrintPower() -     tag=ZONE value=SECRET",
+        "DebugPrintPower() -     tag=QUEST_PROGRESS value=0",
+        "DebugPrintPower() -     tag=QUEST_PROGRESS_TOTAL value=4",
+        "DebugPrintPower() -     tag=BACON_EVOLUTION_CARD_ID value=132532",
+        "DebugPrintPower() -     tag=TAG_SCRIPT_DATA_NUM_3 value=16",
+        "DebugPrintPower() -     tag=QUEST_HIDE_PROGRESS value=1",
+        "DebugPrintPower() -     tag=BACON_DEITY_SIGIL value=1",
+        .. Entity(142, "TB_Bacon_Secrets_01", Bob, "SECRET", "SPELL", "SECRET=1"),
+        Start("ATTACK", 101), Game("PROPOSED_DEFENDER", 111), Tag(111, "DAMAGE", 4), Tag(101, "DAMAGE", 1), End,
+        Start("DEATHS", 1), Tag(111, "ZONE", "GRAVEYARD"), Tag(141, "QUEST_PROGRESS", 1), Tag(141, "TAG_SCRIPT_DATA_NUM_1", 3), End,
+        Start("ATTACK", 112), Game("PROPOSED_DEFENDER", 101), Tag(101, "DAMAGE", 6), Tag(112, "DAMAGE", 4), End,
+        Start("DEATHS", 1), Tag(101, "ZONE", "GRAVEYARD"), Tag(112, "ZONE", "GRAVEYARD"),
+        Tag(140, "QUEST_PROGRESS", 3), Tag(140, "TAG_SCRIPT_DATA_NUM_1", 1), Tag(140, "QUEST_PROGRESS", 4), Tag(140, "TAG_SCRIPT_DATA_NUM_1", 0),
+        Tag(140, "EXHAUSTED", 1),
+        End,
+        Tag(110, "ZONE", "REMOVEDFROMGAME"),
+        Tag(141, "ZONE", "REMOVEDFROMGAME"), Tag(141, "BACON_DEITY_SIGIL", 0), Tag(141, "BACON_EVOLUTION_CARD_ID", 130610), Tag(141, "BACON_DEITY_SIGIL", 1),
+        Game("BOARD_VISUAL_STATE", 1),
+        Tag(30, "ZONE", "PLAY"),
+        Game("TURN", 3),
+        Game("STEP", "MAIN_READY"),
+        Game("STEP", "MAIN_START_TRIGGERS"),
+        Start("TRIGGER", 140), Tag(140, "QUEST_PROGRESS", 0), Tag(140, "TAG_SCRIPT_DATA_NUM_1", 4), Tag(140, "EXHAUSTED", 0), End,
+        Game("BACON_IN_COMBAT_PHASE", 0),
+        Game("STEP", "MAIN_START"),
+        Start("PLAY", 42), End,
+    ];
+
+    [Fact]
     public void Every_line_written_follows_the_format_4_grammar_and_foreign_lines_do_not()
     {
         var events = Run(Game5th()).Events;
@@ -451,7 +548,9 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
             "E 4 L HAND 0 BG36_110 MINION ATK=2 HEALTH=3 TECH_LEVEL=1", "E 6 B PLAY 4 BG28_810 BATTLEGROUND_SPELL TECH_LEVEL=1",
             "E 9 O PLAY 0 BG26_HERO_104 HERO ARMOR=15 HEALTH=30", "E 12 L SECRET 0 BG24_Quest_112 SPELL", "X 3", "Y 11", "Z 4 7",
             "V 11 DAMAGE 2", "V L RESOURCES_USED 3", "L 1 L BG36_HERO_000 4 0 0 5", "H 2 TB_BaconShop_HERO_55_SKIN_E 0 1 0",
-            "H 16 BG31_HERO_802 1 0 1",
+            "H 16 BG31_HERO_802 1 0 1", "E 3 L SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1",
+            "E 7 O SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1 BACON_EVOLUTION_CARD_ID=132532 QUEST_PROGRESS_TOTAL=4 TAG_SCRIPT_DATA_NUM_2=24",
+            "V 7 QUEST_PROGRESS 2", "V 7 EXHAUSTED 1", "V 7 TAG_SCRIPT_DATA_NUM_3 105",
         ];
         Assert.All(valid, line => Assert.True(BattlegroundsReplayGrammar.IsLine(line), line));
 
@@ -464,6 +563,11 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
             "C DISCOVER - https://example.test/x", "c ../../x", "V O PLAYER_TECH_LEVEL 3", "V 4 PLAYER_ID 2", "R -1", "T 0 5",
             "E 5 L PLAY 1 Me#1234 MINION", "N 2 64", "", "H 0 BG31_HERO_802 1 0 1", "H 17 BG31_HERO_802 1 0 1", "H 2 BG31_HERO_802 -1 0 0",
             "H 2 BG31_HERO_802 1 0 2", "H 2 - 1 0 0", "H 2 BG31_HERO_802 1 0",
+            // An opponent's secret, or anything else in a SECRET zone but a Deity's sigil with its own tags.
+            "E 5 O SECRET 0 TB_Bacon_Secrets_01 SPELL", "E 5 O SECRET 0 BG_OldGod SPELL", "E 5 O SECRET 0 - SPELL BACON_DEITY_SIGIL=1",
+            "E 5 B SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1", "E 5 L HAND 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1",
+            "E 5 O SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1 TAG_SCRIPT_DATA_NUM_1=3", "E 5 O SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1 ATK=3",
+            "V 5 TAG_SCRIPT_DATA_NUM_1 3", "V 5 BACON_DEITY_SIGIL 0",
         ];
         Assert.All(invalid, line => Assert.False(BattlegroundsReplayGrammar.IsLine(line), line));
     }
@@ -696,7 +800,8 @@ public sealed class BattlegroundsReplayTests(ITestOutputHelper output)
                     var (side, zone, type) = (t[2][0], t[3], t[6]);
                     Assert.True(side is 'L' or 'B' or 'O', line);
                     Assert.True(zone is "PLAY" or "HAND" or "SECRET", line);
-                    Assert.True(side == 'L' || zone == "PLAY", $"another player's hand or secret: {line}");
+                    Assert.True(side == 'L' || zone == "PLAY" || (side == 'O' && zone == "SECRET" && line.Contains(" BACON_DEITY_SIGIL=1", StringComparison.Ordinal)),
+                        $"another player's hand or secret: {line}");
                     Assert.NotEqual("ENCHANTMENT", type);
                     Assert.False(side == 'B' && combat, $"Bob's offer in combat: {line}");
                     Assert.False(side == 'O' && !combat, $"the opponent's board outside combat: {line}");

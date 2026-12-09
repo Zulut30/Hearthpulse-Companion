@@ -217,7 +217,9 @@ public sealed partial class MatchPage
         new(hero.CardId, _cards.NameOf(hero.CardId), hero.Health, hero.Armor, tier)
         {
             HeroPowers = Of(f, hero.Side, "PLAY", "HERO_POWER").Select(c => CardView(f, c)).ToList(),
-            Trinkets = Of(f, hero.Side, "PLAY", "BATTLEGROUND_TRINKET", "BATTLEGROUND_QUEST_REWARD").Concat(Of(f, hero.Side, "SECRET"))
+            // The Deity's sigil (SECRET) is no trinket: the web player draws it, this page leaves it out.
+            Trinkets = Of(f, hero.Side, "PLAY", "BATTLEGROUND_TRINKET", "BATTLEGROUND_QUEST_REWARD")
+                .Concat(Of(f, hero.Side, "SECRET").Where(c => c.CardId != SimInputs.DeityObjective))
                 .Select(c => CardView(f, c)).ToList(),
         };
 

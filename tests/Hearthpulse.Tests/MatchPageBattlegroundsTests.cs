@@ -105,6 +105,16 @@ public sealed class MatchPageBattlegroundsTests : IDisposable
     }
 
     [Fact]
+    public void Neither_deity_sigil_is_a_trinket_of_its_hero()
+    {
+        var page = Page(SigilGame(), CardDb.Empty);
+        var steps = Enumerable.Range(0, page.FrameCount).Select(i => page.BattlegroundsStep(i)!).ToList();
+
+        Assert.Contains(steps, s => s.Opponent is not null);
+        Assert.All(steps, s => Assert.Empty((s.Hero?.Trinkets ?? []).Concat(s.Opponent?.Trinkets ?? [])));
+    }
+
+    [Fact]
     public void A_combat_step_shows_the_opponent_and_marks_attacker_defender_and_the_dead()
     {
         var page = Page();

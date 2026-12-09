@@ -195,6 +195,19 @@ public sealed class ReplayFileV4Tests : IDisposable
     }
 
     [Fact]
+    public void A_battlegrounds_file_keeps_both_deity_sigils_in_its_shared_copy_and_no_trinket_of_them()
+    {
+        var (game, recorder, tracker) = Play(SigilGame());
+        var text = _store.Load(ReplayCapture.Attach(Record(), game, recorder, tracker, _store).Replay)!;
+        var (header, body) = ReplayFile.Read(text)!.Value;
+        Assert.Equal(2, body.Count(l => l.Contains(" SECRET 0 BG_OldGod SPELL BACON_DEITY_SIGIL=1", StringComparison.Ordinal)));
+        Assert.Empty(header.Summary!.Trinkets);
+
+        var shared = ReplayFile.Read(ReplayImport.Sanitize(text, CardDb.Empty, out _, dateOnly: true)!)!.Value;
+        Assert.Equal(body.Take(header.Events), shared.Body.Take(shared.Header.Events));
+    }
+
+    [Fact]
     public void A_constructed_summary_keeps_the_deck_code_and_drops_names_and_the_deck_name()
     {
         var json = JsonSerializer.Serialize(ReplayCapture.Summary(Record("Ranked"), null, null), ReplayFile.Json);
