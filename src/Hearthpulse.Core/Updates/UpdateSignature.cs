@@ -28,6 +28,8 @@ internal static class UpdateSignature
     /// <summary>
     /// The Ed25519 keys in a key file: every "-----BEGIN PUBLIC KEY-----" block that holds an Ed25519 SPKI; "#" lines
     /// and anything else are ignored. A block that is not an Ed25519 key is skipped (and logged), never trusted.
+    /// A block starts only at the start of a line, as installer/sign-sums.sh reads it: the file's own comment quotes the
+    /// marker, and taken as a block start it swallowed the first real key.
     /// </summary>
     public static IReadOnlyList<byte[]> ParseKeys(string? text)
     {
@@ -42,6 +44,12 @@ internal static class UpdateSignature
         var at = 0;
         while ((at = text.IndexOf(begin, at, StringComparison.Ordinal)) >= 0)
         {
+            if (at > 0 && text[at - 1] != '\n')
+            {
+                at += begin.Length;
+                continue;
+            }
+
             var start = at + begin.Length;
             var stop = text.IndexOf(end, start, StringComparison.Ordinal);
             if (stop < 0)

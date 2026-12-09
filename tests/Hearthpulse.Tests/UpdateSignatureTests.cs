@@ -43,11 +43,21 @@ public sealed class UpdateSignatureTests
     }
 
     [Fact]
+    public void A_comment_that_quotes_the_marker_does_not_swallow_the_key_after_it()
+    {
+        var keys = UpdateSignature.ParseKeys(
+            "# Several \"-----BEGIN PUBLIC KEY-----\" blocks are allowed\r\n" + Signed.PublicKey);
+        Assert.Single(keys);
+    }
+
+    [Fact]
     public void The_shipped_key_file_parses()
     {
-        // Whatever the repository's file holds (comments only, one key, several for rotation) is what the build embeds.
+        // Every block of the repository's file (comments only, one key, several for rotation) is a key the build trusts.
         var path = Path.Combine(RepoFiles.Root, "src", "Hearthpulse.Core", "Updates", "update-signing-key.pub");
-        Assert.Equal(UpdateSignature.ParseKeys(File.ReadAllText(path)).Count, UpdateSignature.EmbeddedKeys.Count);
+        var blocks = File.ReadAllLines(path).Count(l => l.StartsWith("-----BEGIN PUBLIC KEY-----", StringComparison.Ordinal));
+        Assert.Equal(blocks, UpdateSignature.ParseKeys(File.ReadAllText(path)).Count);
+        Assert.Equal(blocks, UpdateSignature.EmbeddedKeys.Count);
     }
 
     [Fact]
