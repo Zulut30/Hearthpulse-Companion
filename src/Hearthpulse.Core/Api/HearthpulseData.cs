@@ -358,7 +358,7 @@ public sealed partial class HearthpulseData(HearthpulseApi api, string? cacheDir
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
             await File.WriteAllTextAsync(temp, text, cancellationToken).ConfigureAwait(false);
-            File.Move(temp, file, overwrite: true);
+            await MoveWithRetryAsync(temp, file, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -373,6 +373,26 @@ public sealed partial class HearthpulseData(HearthpulseApi api, string? cacheDir
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+            }
+        }
+    }
+
+    /// <summary>
+    /// On Windows a reader of the old copy, an antivirus scanner or the search indexer can hold the file for a moment
+    /// (seen in a log: UnauthorizedAccessException on the move); a short retry keeps the fresh answer.
+    /// </summary>
+    private static async Task MoveWithRetryAsync(string temp, string file, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(temp, file, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (attempt < 4 && ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(25 << attempt, cancellationToken).ConfigureAwait(false);
             }
         }
     }

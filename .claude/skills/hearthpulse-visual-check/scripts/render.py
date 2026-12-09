@@ -132,7 +132,7 @@ def main() -> int:
     # Each checkout its own build output and data copy: renders of several worktrees run at once (a render writes
     # settings, history and caches into its data copy).
     tag = hashlib.sha256(str(Path(__file__).resolve().parents[4]).lower().encode()).hexdigest()[:6]
-    data = Path(opts.get("--data", temp / f"hpd-{tag}"))
+    data = Path(opts.get("--data", temp / f"hpd-{tag}")).resolve()
     timeout = float(opts.get("--timeout", 10)) * 60
     with local_gate.held("render.py " + " ".join(sys.argv[1:]), 2 * (BUILD_MINUTES * 60 + timeout)) as holder:
         if "--base" in opts:

@@ -12,9 +12,11 @@ public static class AppPaths
     /// Data folder: %APPDATA%\Hearthpulse on Windows, ~/Library/Application Support/Hearthpulse on macOS,
     /// ~/.local/share/Hearthpulse on Linux, the app's private files on Android. HEARTHPULSE_DATA overrides it.
     /// The folder of the app's former name (Hearthlens) is copied here on first start, so history and settings carry over.
+    /// A relative HEARTHPULSE_DATA is made full: WPF art loads through a file URI, which a relative path breaks (every cached
+    /// picture was taken for unreadable and deleted).
     /// </summary>
     public static string Root { get; } = Ensure(Environment.GetEnvironmentVariable("HEARTHPULSE_DATA") is { Length: > 0 } custom
-        ? custom
+        ? Path.GetFullPath(custom)
         : IsPortable ? PortableRoot()
         : MigrateLegacy(Path.Combine(DefaultParent(), "Hearthlens"), Path.Combine(DefaultParent(), "Hearthpulse")));
 
