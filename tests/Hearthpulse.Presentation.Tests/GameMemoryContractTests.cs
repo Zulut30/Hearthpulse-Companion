@@ -75,6 +75,39 @@ public sealed class GameMemoryContractTests
         Assert.Equal("Client reading is off", (string)overlay.LobbyWaitText);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Both_apps_say_why_no_value_comes_on_a_system_without_the_read(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var model = Model(wpf, new AppSettings());
+        model.GameMemorySupported = false;
+
+        Assert.True((bool)model.GameMemoryUnsupported);
+        Assert.False((bool)model.GameMemorySwitchShown);
+        Assert.Equal(Loc.T("Stats.Bg.RatingUnsupported"), (string)model.BgRatingEmpty);
+        Assert.Equal(Loc.T("Stats.Ct.RankUnsupported"), (string)model.CtRankEmpty);
+        Assert.Equal(Loc.T("Collection.Status.Unsupported"), (string)model.CollectionStatus);
+        Assert.Equal(Loc.T("Achievements.Empty.Unsupported"), (string)model.AchievementsEmpty);
+
+        dynamic overlay = wpf ? new WpfOverlay() : new AvaOverlay();
+        overlay.GameMemorySupported = false;
+        var lobby = BgHubScenesOf(wpf, CardDb.Empty);
+        lobby = lobby with { Rating = null, Session = lobby.Session with { StartRating = null, CurrentRating = null } };
+        var settings = new AppSettings { ShowBgLobbyPanel = true, ShowBgOpponentMmr = true };
+        overlay.Update(lobby, CardDb.Empty, settings, null);
+        Assert.Equal(Loc.T("Overlay.Bar.LobbyUnsupported"), (string)overlay.LobbyWaitText);
+        var own = ((IEnumerable<dynamic>)overlay.LobbyRatings).Single(r => (bool)r.You);
+        Assert.Equal("—", (string)own.Value);
+        overlay.Update(lobby with { Battlegrounds = lobby.Battlegrounds! with { IsHeroSelection = true } }, CardDb.Empty, settings, null);
+        Assert.Equal(Loc.T("Overlay.Session.Unsupported"), (string)overlay.SessionOffReason);
+    }
+
+    private static LiveSnapshot BgHubScenesOf(bool wpf, CardDb cards) => wpf
+        ? Hearthpulse.App.Overlay.BgHubScenes.Lobby(cards, mmr: true)
+        : Hearthpulse.UI.Overlay.BgHubScenes.Lobby(cards, mmr: true);
+
     [Fact]
     public void The_wpf_data_tab_has_the_game_client_switch_first_and_bound_both_ways()
     {
@@ -104,8 +137,11 @@ public sealed class GameMemoryContractTests
                 var box = Assert.IsType<CheckBox>(LogicalTreeHelper.FindLogicalNode(tab, "GameMemorySwitch"));
                 Assert.Equal("Read data from the game client", box.Content);
                 Assert.True(box.IsChecked);
-                Assert.Contains(LogicalTreeHelper.GetChildren((StackPanel)((Border)card).Child).OfType<TextBlock>(),
+                var block = Assert.IsType<StackPanel>(LogicalTreeHelper.FindLogicalNode(tab, "GameMemorySwitchBlock"));
+                Assert.Contains(LogicalTreeHelper.GetChildren(block).OfType<TextBlock>(),
                     t => t.Text == Loc.T("Settings.Data.GameMemoryNote") && t.TextWrapping == TextWrapping.Wrap);
+                var unsupported = Assert.IsType<TextBlock>(LogicalTreeHelper.FindLogicalNode(tab, "GameMemoryUnsupportedNote"));
+                Assert.Equal(Visibility.Collapsed, unsupported.Visibility);
 
                 box.IsChecked = false;
                 Assert.False(settings.ReadGameMemory);
@@ -113,6 +149,13 @@ public sealed class GameMemoryContractTests
 
                 model.ReadGameMemory = true;
                 Assert.True(box.IsChecked);
+
+                // A system that cannot read the client: the card stays as a read-only list of what it does not get.
+                model.GameMemorySupported = false;
+                Assert.Equal(Visibility.Visible, card.Visibility);
+                Assert.Equal(Visibility.Visible, unsupported.Visibility);
+                Assert.Equal(Loc.T("Settings.Data.GameMemoryUnsupported"), unsupported.Text);
+                Assert.Equal(Visibility.Collapsed, block.Visibility);
             }
             catch (Exception ex)
             {

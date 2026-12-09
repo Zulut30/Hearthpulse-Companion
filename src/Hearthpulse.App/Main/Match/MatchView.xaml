@@ -73,6 +73,8 @@
             <DockPanel Margin="2,0,0,12" Visibility="{Binding HeaderStatus, Converter={StaticResource Vis}}">
                 <TextBlock DockPanel.Dock="Left" Text="{Binding HeaderStatusGlyph}" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" VerticalAlignment="Center"
                            Foreground="{Binding HeaderStatusKey, Converter={StaticResource KeyBrush}}" />
+                <TextBlock x:Name="HeaderStatusFolderLink" DockPanel.Dock="Right" Style="{StaticResource Caption}" Margin="8,0,0,0" VerticalAlignment="Center"
+                           Visibility="{Binding HasHeaderStatusFolder, Converter={StaticResource Vis}}"><Hyperlink Command="{Binding OpenHeaderStatusFolder}" Foreground="{StaticResource Accent}"><Run Text="{i:Loc Library.OpenFolder}" /></Hyperlink></TextBlock>
                 <TextBlock Text="{Binding HeaderStatus}" Style="{StaticResource Caption}" Margin="6,0,0,0" VerticalAlignment="Center" TextWrapping="Wrap" />
             </DockPanel>
             <Border Margin="0,0,0,12" CornerRadius="8" Padding="12,8" Background="{StaticResource NegativeSoft}" BorderBrush="{StaticResource Negative}" BorderThickness="1"

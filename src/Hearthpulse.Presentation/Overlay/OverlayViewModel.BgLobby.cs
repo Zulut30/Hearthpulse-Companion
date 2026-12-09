@@ -102,7 +102,8 @@ public sealed partial class OverlayViewModel
 
     /// <summary>
     /// The line in place of the lobby's tribes (the lobby panel and the Library's filter) while none is known: the lobby
-    /// is being read, or reading the client is off (then the tribes come only as the tavern shows them).
+    /// is being read, or the client is not read (another system, or reading off: then the tribes come only as the tavern
+    /// shows them).
     /// </summary>
     public string LobbyWaitText { get => _lobbyWaitText; private set => Set(ref _lobbyWaitText, value); }
 
@@ -186,7 +187,7 @@ public sealed partial class OverlayViewModel
         FoldLobbyByDefault();
         LobbyToggleTip = Loc.T(LobbyCollapsed ? "Overlay.BgLobby.Expand" : "Overlay.BgLobby.Collapse");
         ShowBgLobby = PastHeroPick(view) && settings.ShowBgLobbyPanel;
-        LobbyWaitText = Loc.T(settings.ReadGameMemory ? "Overlay.Bar.ReadingLobby" : "Overlay.Bar.LobbyReadingOff");
+        LobbyWaitText = Loc.T(!GameMemorySupported ? "Overlay.Bar.LobbyUnsupported" : settings.ReadGameMemory ? "Overlay.Bar.ReadingLobby" : "Overlay.Bar.LobbyReadingOff");
         if (view is null)
         {
             return;
@@ -210,7 +211,7 @@ public sealed partial class OverlayViewModel
     /// <summary>
     /// The ratings of Blizzard's public leaderboard for the lobby's players (docs/bg-opponent-mmr.md), only while its
     /// setting is on: with it off the session gives no names or ratings and the block hides. The player's own line
-    /// carries their own rating.
+    /// carries their own rating, read from the client: where it is not read, "—" and why, never a "…" that waits forever.
     /// </summary>
     private void UpdateLobbyRatings(BattlegroundsView view, LiveSnapshot snapshot, AppSettings settings)
     {
@@ -225,8 +226,11 @@ public sealed partial class OverlayViewModel
             }
 
             var own = snapshot.Rating is null ? 0 : view.IsDuos ? snapshot.Rating.Duos : snapshot.Rating.Solo;
-            rows.Add(new LobbyRating(view.Place, Loc.T("Overlay.BgHub.You"), true, own > 0 ? own.ToString("N0", CultureInfo.CurrentCulture) : Unrated,
-                string.Empty, view.Health <= 0, You: true));
+            var (ownValue, ownTip) = own > 0 ? (own.ToString("N0", CultureInfo.CurrentCulture), string.Empty)
+                : !GameMemorySupported ? ("—", Loc.T("Overlay.BgHub.Mmr.UnsupportedTip"))
+                : !settings.ReadGameMemory ? ("—", Loc.T("Overlay.Bar.LobbyReadingOff"))
+                : (Unrated, string.Empty);
+            rows.Add(new LobbyRating(view.Place, Loc.T("Overlay.BgHub.You"), true, ownValue, ownTip, view.Health <= 0, You: true));
         }
 
         var ordered = rows.OrderBy(r => Places.SortKey(r.Place)).Select((r, i) => r with { Shaded = i % 2 == 1 }).ToList();

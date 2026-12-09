@@ -1,10 +1,12 @@
 using Hearthpulse.Core;
+using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Localization;
 using Hearthpulse.Core.Progression;
 using Hearthpulse.Core.Tracking;
 using Hearthpulse.UI.Infrastructure;
 using Hearthpulse.UI.Main;
+using Hearthpulse.UI.Overlay;
 
 namespace Hearthpulse.Tests;
 
@@ -25,6 +27,7 @@ public sealed class GameMemoryPagesTests
         var vm = new MainViewModel(history ?? HistoryStore.InMemory(), settings ?? new AppSettings(), TestDataFolder.App)
         {
             Background = BackgroundWork.Inline,
+            GameMemorySupported = true,
             CollectionReadable = true,
             AchievementsReadable = true,
             SaveSettings = _ => { },
@@ -190,6 +193,99 @@ public sealed class GameMemoryPagesTests
         Assert.False(vm.BgRatingOffShown);
         Assert.False(vm.CtRankOffShown);
         Assert.Equal((string.Empty, string.Empty), (vm.RatingOffReason, vm.RankOffReason));
+    });
+
+    /// <summary>
+    /// A system that cannot read the client (Linux, macOS; task 2026-12-09 P3): the rating and rank blocks say so instead
+    /// of asking for rated games, the switch hides unless it is off, and the collection and achievements follow.
+    /// </summary>
+    [Fact]
+    public void A_system_without_the_read_says_why_no_rating_or_rank_comes() => LocBindingTests.Headless.Run(() =>
+    {
+        var vm = Model();
+        vm.GameMemorySupported = false;
+
+        Assert.True(vm.GameMemoryUnsupported);
+        Assert.False(vm.GameMemorySwitchShown);
+        Assert.False(vm.CollectionReadable);
+        Assert.False(vm.AchievementsReadable);
+        Assert.Equal(Loc.T("Stats.Bg.RatingUnsupported"), vm.BgRatingEmpty);
+        Assert.Equal(Loc.T("Stats.Bg.RatingUnsupported"), vm.RatingOffReason);
+        Assert.Equal(Loc.T("Stats.Ct.RankUnsupported"), vm.CtRankEmpty);
+        Assert.Equal(Loc.T("Stats.Ct.RankUnsupported"), vm.RankOffReason);
+        Assert.Contains("Windows", vm.BgRatingEmpty, StringComparison.Ordinal);
+        Assert.Equal(Loc.T("Main.Tile.Unsupported"), Assert.Single(vm.OverviewTiles, t => t.Label == Loc.T("Main.Tile.SoloRating")).Detail);
+        Assert.Equal(Loc.T("Main.Tile.Unsupported"), Assert.Single(vm.BgStatTiles, t => t.Label == Loc.T("Stats.Bg.HighestMmr")).Detail);
+        Assert.Equal(Loc.T("Main.Tile.Unsupported"), Assert.Single(vm.CtStatTiles, t => t.Label == Loc.T("Stats.Ct.Rank")).Detail);
+        Assert.True(vm.BgRatingShown);
+
+        // Reading off as well (settings brought from Windows): the system's reason comes first, and the switch shows so
+        // that it can be turned back on.
+        vm.ReadGameMemory = false;
+        Assert.Equal(Loc.T("Stats.Bg.RatingUnsupported"), vm.RatingOffReason);
+        Assert.True(vm.GameMemorySwitchShown);
+        vm.ReadGameMemory = true;
+
+        // A system with the read: the usual empty states, no reason line, no "—" rating tile.
+        vm.GameMemorySupported = true;
+        Assert.False(vm.GameMemoryUnsupported);
+        Assert.True(vm.CollectionReadable);
+        Assert.Equal(Loc.T("Stats.Bg.RatingEmpty"), vm.BgRatingEmpty);
+        Assert.Equal(Loc.T("Stats.Ct.RankEmpty"), vm.CtRankEmpty);
+        Assert.Equal((string.Empty, string.Empty), (vm.RatingOffReason, vm.RankOffReason));
+        Assert.DoesNotContain(vm.OverviewTiles, t => t.Label == Loc.T("Main.Tile.SoloRating"));
+        Assert.DoesNotContain(vm.BgStatTiles, t => t.Label == Loc.T("Stats.Bg.HighestMmr"));
+    });
+
+    /// <summary>Earlier games' ratings and ranks (a history brought from Windows) stay under the system's reason line.</summary>
+    [Fact]
+    public void A_system_without_the_read_keeps_earlier_ratings_under_its_reason_line() => LocBindingTests.Headless.Run(() =>
+    {
+        var history = HistoryStore.InMemory();
+        var start = DateTime.Now.AddDays(-2);
+        history.Add(Bg("bg1", start, 6000, 6050));
+        history.Add(Bg("bg2", start.AddHours(1), 6050, 6100));
+        history.Add(Ranked("ct1", start, 20));
+        history.Add(Ranked("ct2", start.AddHours(1), 21));
+        var vm = Model(history: history);
+        vm.GameMemorySupported = false;
+
+        Assert.True(vm.HomeRatingOffShown);
+        Assert.True(vm.BgRatingOffShown);
+        Assert.True(vm.CtRankOffShown);
+        Assert.Equal(Loc.T("Stats.Bg.RatingUnsupported"), vm.RatingOffReason);
+    });
+
+    /// <summary>
+    /// The overlay on a system that cannot read the client: the lobby's own row is "—" with why, not a "…" that waits
+    /// forever; the lobby's tribes line and the session panel at the hero pick say the rating is read on Windows only.
+    /// </summary>
+    [Fact]
+    public void A_system_without_the_read_shows_no_endless_mark_in_the_overlay() => LocBindingTests.Headless.Run(() =>
+    {
+        var model = new OverlayViewModel { GameMemorySupported = false };
+        var settings = new AppSettings { ShowBgLobbyPanel = true, ShowBgOpponentMmr = true };
+        var lobby = BgHubScenes.Lobby(CardDb.Empty, mmr: true);
+        lobby = lobby with { Rating = null, Session = lobby.Session with { StartRating = null, CurrentRating = null } };
+
+        model.Update(lobby, CardDb.Empty, settings, null);
+        var own = Assert.Single(model.LobbyRatings, r => r.You);
+        Assert.Equal("—", own.Value);
+        Assert.Equal(Loc.T("Overlay.BgHub.Mmr.UnsupportedTip"), own.Tip);
+        Assert.Equal(Loc.T("Overlay.Bar.LobbyUnsupported"), model.LobbyWaitText);
+
+        var pick = lobby with { Battlegrounds = lobby.Battlegrounds! with { IsHeroSelection = true } };
+        model.Update(pick, CardDb.Empty, settings, null);
+        Assert.True(model.ShowSession);
+        Assert.Equal(Loc.T("Overlay.Session.Unsupported"), model.SessionOffReason);
+
+        // A system with the read waits for the rating as before.
+        model.GameMemorySupported = true;
+        model.Update(lobby, CardDb.Empty, settings, null);
+        Assert.Equal("…", Assert.Single(model.LobbyRatings, r => r.You).Value);
+        Assert.Equal(Loc.T("Overlay.Bar.ReadingLobby"), model.LobbyWaitText);
+        model.Update(pick, CardDb.Empty, settings, null);
+        Assert.False(model.ShowSession);
     });
 
     private static GameRecord Bg(string key, DateTime start, int before, int after) => new()

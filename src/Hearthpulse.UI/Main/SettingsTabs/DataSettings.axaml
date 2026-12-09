@@ -61,16 +61,21 @@
             </StackPanel>
         </Border>
         <!-- Reading the game client (AppSettings.ReadGameMemory, docs/adr/0006-client-read-only.md): on by default; off, the
-             pages that need it say so and send the player here -->
-        <Border Name="GameClientCard" Classes="card" Margin="0,0,0,24" IsVisible="{Binding GameMemorySwitchShown}">
+             pages that need it say so and send the player here. A system that cannot read it (Windows only) gets the card as
+             a read-only list of what it does not get. -->
+        <Border Name="GameClientCard" Classes="card" Margin="0,0,0,24">
             <StackPanel>
                 <c:Ornament Text="{i:Loc Settings.Data.ClientTitle}" Icon="&#xF0208;" Size="13" Margin="0,0,0,14" />
+                <TextBlock Name="GameMemoryUnsupportedNote" Text="{i:Loc Settings.Data.GameMemoryUnsupported}" Classes="caption" TextWrapping="Wrap"
+                           IsVisible="{Binding GameMemoryUnsupported}" />
+                <StackPanel Name="GameMemorySwitchBlock" IsVisible="{Binding GameMemorySwitchShown}">
                 <CheckBox Name="GameMemorySwitch" Classes="switch" Content="{i:Loc Settings.Data.GameMemory}" IsChecked="{Binding ReadGameMemory}" Margin="0,0,0,4" />
                 <TextBlock Text="{i:Loc Settings.Data.GameMemoryHint}" Classes="caption" TextWrapping="Wrap" />
                 <ToggleButton Name="GameMemoryMoreToggle" Classes="advanced" Content="{i:Loc Settings.Data.GameMemoryMore}" Margin="0,4,0,0"
                               AutomationProperties.Name="{i:Loc Settings.Data.GameMemoryMore}" />
                 <TextBlock Text="{i:Loc Settings.Data.GameMemoryNote}" Classes="caption" TextWrapping="Wrap" Margin="0,4,0,0"
                            Tag="{Binding #GameMemoryMoreToggle}" IsVisible="{Binding #GameMemoryMoreToggle.IsChecked}" i:Motion.RevealOnShow="True" />
+                </StackPanel>
             </StackPanel>
         </Border>
         <!-- How current the numbers from the data API are, by part of the app (Core/Api/DataHealth.cs) -->

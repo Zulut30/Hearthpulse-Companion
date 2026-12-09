@@ -504,7 +504,7 @@ public sealed class MainCompactLayoutTests
         var theme = PageRowsPanelAvaloniaTests.Theme();
         Loc.Instance.SetLanguage(language == "ru" ? Loc.Russian : Loc.English);
         var cards = Cards();
-        var model = new MainViewModel(History(cards, rated), new AppSettings(), TestDataFolder.App) { Background = BackgroundWork.Inline };
+        var model = new MainViewModel(History(cards, rated), new AppSettings(), TestDataFolder.App) { Background = BackgroundWork.Inline, GameMemorySupported = true };
         model.SetCards(cards);
         var view = new MainView { DataContext = model };
         var window = new Window { Width = width, Height = 1600 };
