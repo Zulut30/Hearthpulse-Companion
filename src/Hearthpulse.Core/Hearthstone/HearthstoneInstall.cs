@@ -94,7 +94,9 @@ public static class HearthstoneInstall
             return ["/Applications/Hearthstone", Path.Combine(home, "Applications", "Hearthstone")];
         }
 
-        return WinePrefixes(home).SelectMany(InstallsInPrefix);
+        // The default folders of every prefix first (a file check each), then the folder the game's setup recorded in a
+        // prefix's registry, as Windows would answer it: a custom install folder is found without the game running.
+        return WinePrefixes(home).SelectMany(InstallsInPrefix).Concat(WinePrefixes(home).SelectMany(RegisteredInstalls));
     }
 
     /// <summary>
@@ -271,16 +273,19 @@ public static class HearthstoneInstall
         return MapWinePath(exe, prefix);
     }
 
+    /// <summary>The uninstall key of Hearthstone with its InstallLocation, under HKLM or HKCU.</summary>
+    private static readonly string[] UninstallKeys =
+    [
+        @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Hearthstone",
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Hearthstone",
+    ];
+
     [SupportedOSPlatform("windows")]
     private static string? FromRegistry()
     {
         foreach (var hive in new[] { Registry.LocalMachine, Registry.CurrentUser })
         {
-            foreach (var key in new[]
-                     {
-                         @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Hearthstone",
-                         @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Hearthstone",
-                     })
+            foreach (var key in UninstallKeys)
             {
                 using var reg = hive.OpenSubKey(key);
                 if (reg?.GetValue("InstallLocation") is string location && IsInstall(location))
@@ -338,6 +343,24 @@ public static class HearthstoneInstall
     {
         yield return Path.Combine(prefix, "drive_c", "Program Files (x86)", "Hearthstone");
         yield return Path.Combine(prefix, "drive_c", "Program Files", "Hearthstone");
+    }
+
+    /// <summary>
+    /// The InstallLocation of the Hearthstone uninstall key in a Wine prefix's system.reg (HKLM) and user.reg (HKCU),
+    /// mapped to host paths: the lookup <see cref="FromRegistry"/> does on Windows.
+    /// </summary>
+    internal static IEnumerable<string> RegisteredInstalls(string prefix)
+    {
+        foreach (var file in new[] { "system.reg", "user.reg" })
+        {
+            foreach (var location in WineRegistry.ReadStrings(Path.Combine(prefix, file), UninstallKeys, "InstallLocation"))
+            {
+                if (MapWinePath(location, prefix) is { } mapped)
+                {
+                    yield return mapped;
+                }
+            }
+        }
     }
 
     private static IEnumerable<string> SafeSubdirectories(string parent)
