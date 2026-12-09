@@ -422,6 +422,9 @@ public sealed class BgSiteStatsTests : IDisposable
 
         var load = client.LoadAsync();
         await site.Hanging.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        // Every part counts its 20 s on the one clock: moved while another answer is still being read, that one would
+        // time out as well (CI Linux under load). The clock moves once the others have been read.
+        await site.Read(TierLists, Heroes, Duos, Comps).WaitAsync(TimeSpan.FromSeconds(30));
         time.Advance(BgSiteClient.Timeout + TimeSpan.FromSeconds(1));
         var stats = (await load.WaitAsync(TimeSpan.FromSeconds(30)))!;
 
@@ -1470,6 +1473,7 @@ public sealed class BgSiteStatsTests : IDisposable
         private readonly Dictionary<string, (HttpStatusCode Status, string Body, bool DeclaresLength)> _answers = new(StringComparer.Ordinal);
         private readonly Dictionary<string, Uri> _answeredFrom = new(StringComparer.Ordinal);
         private readonly HashSet<string> _hanging = new(StringComparer.Ordinal);
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource> _read = new(StringComparer.Ordinal);
         private readonly List<SeenRequest> _requests = [];
         private HttpStatusCode? _down;
         private bool _offline;
@@ -1519,6 +1523,15 @@ public sealed class BgSiteStatsTests : IDisposable
         public void Fail(string path, HttpStatusCode status) => _answers[path] = (status, "{\"detail\": \"down\"}", true);
 
         public void Hang(string path) => _hanging.Add(path);
+
+        /// <summary>
+        /// Completes once the client has let go of the answers of <paramref name="paths"/>: the response is disposed when
+        /// the client returns from reading it, with its own timeout.
+        /// </summary>
+        public Task Read(params string[] paths) => Task.WhenAll(paths.Select(p => ReadSignal(p).Task));
+
+        private TaskCompletionSource ReadSignal(string path) =>
+            _read.GetOrAdd(path, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
 
         /// <summary>The answer of <paramref name="path"/> reports it was served by <paramref name="from"/> (after a redirect).</summary>
         public void AnswerFrom(string path, Uri from) => _answeredFrom[path] = from;
@@ -1570,7 +1583,10 @@ public sealed class BgSiteStatsTests : IDisposable
             }
 
             var bytes = Encoding.UTF8.GetBytes(answer.Body);
-            HttpContent content = answer.DeclaresLength ? new ByteArrayContent(bytes) : new StreamContent(new UnsizedStream(bytes));
+            var read = ReadSignal(route);
+            HttpContent content = answer.DeclaresLength
+                ? new SignallingContent(new MemoryStream(bytes), read)
+                : new SignallingContent(new UnsizedStream(bytes), read);
             var response = new HttpResponseMessage(answer.Status) { Content = content };
             if (_answeredFrom.TryGetValue(route, out var from))
             {
@@ -1578,6 +1594,16 @@ public sealed class BgSiteStatsTests : IDisposable
             }
 
             return response;
+        }
+    }
+
+    /// <summary>A body that says when the client has disposed it (<see cref="FakeSite.Read"/>).</summary>
+    private sealed class SignallingContent(Stream body, TaskCompletionSource disposed) : StreamContent(body)
+    {
+        protected override void Dispose(bool disposing)
+        {
+            base.Dispose(disposing);
+            disposed.TrySetResult();
         }
     }
 
