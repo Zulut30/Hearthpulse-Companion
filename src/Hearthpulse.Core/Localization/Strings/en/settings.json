@@ -41,6 +41,7 @@
   "Settings.Shortcuts.LayoutKeys": "Ctrl+Shift+L",
   "Settings.Shortcuts.Refresh": "Re-read the current game",
   "Settings.Shortcuts.RefreshKeys": "Ctrl+Shift+R",
+  "Settings.Shortcuts.Taken": "Another app holds these keys: close it or free them there",
 
   "Settings.Overlay.Title": "In-game overlay",
   "Settings.Overlay.Enabled": "Show overlay in game",
@@ -89,7 +90,6 @@
 
   "Settings.Layout.Title": "Panel layout",
   "Settings.Layout.Caption": "Drag every overlay panel where you want it in game. Scroll over a panel to resize it, right-click to reset it. Shortcut: Ctrl+Shift+L.",
-  "Settings.Layout.CaptionWindows": "Drag every overlay panel where you want it in game. Scroll over a panel to resize it, right-click to reset it. Shortcut on Windows: Ctrl+Shift+L.",
   "Settings.Layout.Arrange": "Arrange overlay panels",
   "Settings.Layout.Unlocked": "Move panels with the mouse in game",
   "Settings.Layout.UnlockedCaption": "Unlocked panels move with the mouse, no Ctrl. Rows over the game's cards move only with Ctrl.",

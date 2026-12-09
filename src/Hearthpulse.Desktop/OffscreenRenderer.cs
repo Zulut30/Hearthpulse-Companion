@@ -76,6 +76,8 @@ internal static partial class OffscreenRenderer
         }
 
         host.Main.Busy = string.Empty;
+        // Settings and the tips as in a running app, where the overlay's global shortcuts are registered.
+        GlobalShortcuts.Report([("hide", false), ("layout", false)]);
 
         var view = new MainView { DataContext = host.Main };
         var main = new Window { Width = 1260, Height = 840, Content = view, Background = ThemeBrushes.Get("Bg") };

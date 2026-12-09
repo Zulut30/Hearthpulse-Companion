@@ -147,7 +147,9 @@ public partial class MatchView : UserControl
             return;
         }
 
-        var command = (e.Key, e.KeyModifiers) switch
+        // Ctrl+arrows step by turn; on macOS, where the system keeps Ctrl+arrows for Spaces, Cmd+arrows do.
+        var modifiers = e.KeyModifiers != KeyModifiers.None && CommandKey.Matches(e.KeyModifiers) ? KeyModifiers.Control : e.KeyModifiers;
+        var command = (e.Key, modifiers) switch
         {
             (Key.Space, KeyModifiers.None) => model.TogglePlay,
             (Key.Left, KeyModifiers.None) => model.PreviousEvent,

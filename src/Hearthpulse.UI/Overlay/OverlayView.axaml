@@ -149,7 +149,7 @@
                 <!-- ============ Constructed: card pool browser (every card; the pool panel's "All cards" button) ============ -->
                 <!-- Left edge by default: on the right it would cover the End Turn button. -->
                 <o:MovablePanel Id="card-pool-browser" Title="{i:Loc Overlay.Panel.CardPoolBrowser}" Shown="{Binding CardPoolBrowserOpen}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="248,148,0,0">
-                    <o:CardPoolBrowser />
+                    <o:CardPoolBrowser x:Name="CardPoolBrowser" />
                 </o:MovablePanel>
 
                 <!-- ============ Constructed: the same card pool panel beside the options of the player's own Discover ============ -->
@@ -334,9 +334,9 @@
                             <TextBlock Text="{i:Loc Overlay.Layout.InGameHint}" FontSize="11.5" Foreground="{StaticResource Muted}" />
                         </StackPanel>
                         <Button Classes="ghost" Content="{i:Loc Overlay.Layout.ResetAll}" Margin="18,0,8,0" Command="{Binding ResetLayout}" Focusable="False" />
-                        <!-- The global shortcuts are registered on Windows only (WindowsOverlayPlatform) -->
-                        <Button Classes="ghost primary" Content="{i:Loc Overlay.Layout.Done}" Command="{Binding FinishLayout}" Focusable="False"
-                                ToolTip.Tip="{i:Loc Overlay.Layout.Shortcuts}" ToolTip.ServiceEnabled="{x:Static o:OverlayView.GlobalShortcuts}" />
+                        <!-- The tip names the global shortcuts once the host has registered them (OverlayView.axaml.cs) -->
+                        <Button Name="LayoutDone" Classes="ghost primary" Content="{i:Loc Overlay.Layout.Done}" Command="{Binding FinishLayout}" Focusable="False"
+                                ToolTip.Tip="{i:Loc Overlay.Layout.Shortcuts}" ToolTip.ServiceEnabled="False" />
                     </StackPanel>
                 </Border>
 

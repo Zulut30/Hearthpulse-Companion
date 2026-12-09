@@ -9,13 +9,12 @@ namespace Hearthpulse.UI.Overlay;
 
 /// <summary>
 /// The pool browser: every card of the pool in a grid, mechanic filters, a draggable right edge. The overlay does not
-/// take keyboard focus from the game, so on Windows Esc is read from the keyboard state while the browser is open and
-/// Hearthstone or this app is in front (elsewhere a key press reaches the view when it has focus). Mouse-wheel
-/// scrolling glides to its target when the Windows animation setting is on.
+/// take keyboard focus from the game, so the host reads Esc from the keyboard state on every desktop while the browser is
+/// open and the game is in front (<see cref="UpdateEscape"/>). Mouse-wheel scrolling glides to its target when the
+/// Windows animation setting is on.
 /// </summary>
 public partial class CardPoolBrowser : UserControl
 {
-    private readonly DispatcherTimer _escape = new() { Interval = TimeSpan.FromMilliseconds(80) };
     private readonly DispatcherTimer _glide = new() { Interval = TimeSpan.FromMilliseconds(16) };
     private bool _escapeDown;
     private OverlayViewModel? _watched;
@@ -24,7 +23,6 @@ public partial class CardPoolBrowser : UserControl
     public CardPoolBrowser()
     {
         InitializeComponent();
-        _escape.Tick += (_, _) => PollEscape();
         _glide.Tick += (_, _) => Glide();
         // A hidden scroller never reaches the glide's target: the 16 ms timer would run on and keep this browser alive.
         DetachedFromVisualTree += (_, _) => _glide.Stop();
@@ -36,23 +34,19 @@ public partial class CardPoolBrowser : UserControl
             }
         };
         Scroller.AddHandler(PointerWheelChangedEvent, OnWheel, RoutingStrategies.Tunnel);
-        if (OperatingSystem.IsWindows())
+        DataContextChanged += (_, _) =>
         {
-            // Esc is polled only while the browser is open.
-            DataContextChanged += (_, _) =>
+            if (_watched is not null)
             {
-                if (_watched is not null)
-                {
-                    _watched.PropertyChanged -= OnViewModelChanged;
-                }
+                _watched.PropertyChanged -= OnViewModelChanged;
+            }
 
-                _watched = DataContext as OverlayViewModel;
-                if (_watched is not null)
-                {
-                    _watched.PropertyChanged += OnViewModelChanged;
-                }
-            };
-        }
+            _watched = DataContext as OverlayViewModel;
+            if (_watched is not null)
+            {
+                _watched.PropertyChanged += OnViewModelChanged;
+            }
+        };
 
         KeyDown += (_, e) =>
         {
@@ -68,31 +62,16 @@ public partial class CardPoolBrowser : UserControl
 
     private void OnViewModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(OverlayViewModel.CardPoolBrowserOpen) || _watched is null)
-        {
-            return;
-        }
-
-        if (_watched.CardPoolBrowserOpen)
+        if (e.PropertyName == nameof(OverlayViewModel.CardPoolBrowserOpen) && _watched is { CardPoolBrowserOpen: true })
         {
             _escapeDown = true; // a key held while the browser opens does not count
-            _escape.Start();
-        }
-        else
-        {
-            _escape.Stop();
         }
     }
 
-    private void PollEscape()
+    /// <summary>Esc read by the host on its tick (down only while the game is in front): a fresh press closes the open browser.</summary>
+    internal void UpdateEscape(bool down)
     {
-        if (ViewModel is not { CardPoolBrowserOpen: true } vm)
-        {
-            return;
-        }
-
-        var down = PoolInput.IsDown(PoolInput.Escape);
-        if (down && !_escapeDown && PoolInput.GameOrAppInFront())
+        if (down && !_escapeDown && ViewModel is { CardPoolBrowserOpen: true } vm)
         {
             vm.CloseCardPoolBrowser.Execute(null);
         }

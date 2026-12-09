@@ -74,19 +74,28 @@ public partial class MainView : UserControl
     }
 
     /// <summary>
-    /// The overlay's global shortcuts (Ctrl+Shift+H, Ctrl+Shift+L) are registered on Windows only: there the live bar's
-    /// tips name them and Settings lists them; elsewhere the short tips stay and the rows are hidden.
+    /// The overlay's global shortcuts (Ctrl+Shift+H, L, R) as the host registered them (<see cref="GlobalShortcuts"/>,
+    /// usually after this view is built): Settings lists each registered one and says when another app holds it; the
+    /// live bar's tips name them only where they work.
     /// </summary>
     private void UseShortcutTips()
     {
-        var global = Hearthpulse.UI.Overlay.OverlayView.GlobalShortcuts;
-        SettingsGeneral.ShortcutHideRow.IsVisible = global;
-        SettingsGeneral.ShortcutLayoutRow.IsVisible = global;
-        if (global)
+        var general = SettingsGeneral;
+        foreach (var (id, row, taken) in new[]
+                 {
+                     ("hide", general.ShortcutHideRow, general.ShortcutHideTaken),
+                     ("layout", general.ShortcutLayoutRow, general.ShortcutLayoutTaken),
+                     ("refresh", general.ShortcutRefreshRow, general.ShortcutRefreshTaken),
+                 })
         {
-            ArrangeButton.Bind(ToolTip.TipProperty, new LocExtension("Main.Live.ArrangeTip").ProvideValue(null!));
-            OverlaySwitch.Bind(ToolTip.TipProperty, new LocExtension("Main.Live.OverlayTip").ProvideValue(null!));
+            row.IsVisible = GlobalShortcuts.IsRegistered(id);
+            taken.IsVisible = GlobalShortcuts.IsTaken(id);
         }
+
+        ArrangeButton.Bind(ToolTip.TipProperty,
+            new LocExtension(GlobalShortcuts.Works("layout") ? "Main.Live.ArrangeTip" : "Main.Live.ArrangeTipShort").ProvideValue(null!));
+        OverlaySwitch.Bind(ToolTip.TipProperty,
+            new LocExtension(GlobalShortcuts.Works("hide") ? "Main.Live.OverlayTip" : "Main.Live.OverlayTipShort").ProvideValue(null!));
     }
 
     /// <summary>Raised after any setting changes from the UI.</summary>
@@ -116,10 +125,13 @@ public partial class MainView : UserControl
         base.OnAttachedToVisualTree(e);
         _keyHost = TopLevel.GetTopLevel(this);
         _keyHost?.AddHandler(KeyDownEvent, OnWindowKeyDown);
+        GlobalShortcuts.Changed += UseShortcutTips;
+        UseShortcutTips();
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
+        GlobalShortcuts.Changed -= UseShortcutTips;
         _keyHost?.RemoveHandler(KeyDownEvent, OnWindowKeyDown);
         _keyHost = null;
         base.OnDetachedFromVisualTree(e);
@@ -127,7 +139,7 @@ public partial class MainView : UserControl
 
     /// <summary>
     /// Ctrl+1…8 open the sidebar pages; Esc and Alt+Left leave a deck or match page; Ctrl+V on History imports a replay
-    /// (not while typing), Ctrl+F goes to its search.
+    /// (not while typing), Ctrl+F goes to its search. On macOS Cmd does the same (<see cref="CommandKey"/>).
     /// </summary>
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
@@ -136,6 +148,7 @@ public partial class MainView : UserControl
             return;
         }
 
+        var command = CommandKey.Matches(e.KeyModifiers);
         // The setup wizard covers the page: Esc closes it like Skip, and the page shortcuts (Ctrl+1..8) wait until it is closed.
         if (_viewModel.SetupOpen)
         {
@@ -143,7 +156,7 @@ public partial class MainView : UserControl
             {
                 e.Handled = _viewModel.CloseSetupOnEscape();
             }
-            else if (e.KeyModifiers == KeyModifiers.Control)
+            else if (command)
             {
                 e.Handled = true;
             }
@@ -152,7 +165,7 @@ public partial class MainView : UserControl
         }
 
         var digit = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D0 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad0 : 0;
-        if (e.KeyModifiers == KeyModifiers.Control && MainViewModel.NavPageForDigit(digit) is { } page)
+        if (command && MainViewModel.NavPageForDigit(digit) is { } page)
         {
             ShowPage(page);
             // Focus follows the page: the control it was on may sit on the page just hidden.
@@ -164,13 +177,13 @@ public partial class MainView : UserControl
         {
             e.Handled = _viewModel.GoBack(CurrentPage);
         }
-        else if (e.Key == Key.V && e.KeyModifiers == KeyModifiers.Control && CurrentPage == "History" && !_viewModel.MatchOpen && e.Source is not TextBox)
+        else if (e.Key == Key.V && command && CurrentPage == "History" && !_viewModel.MatchOpen && e.Source is not TextBox)
         {
             // Ctrl+V on History imports the file (or the path) on the clipboard into the library.
             PageHistory.LibraryView.PasteFromClipboardAsync().Forget("Replay paste");
             e.Handled = true;
         }
-        else if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control && CurrentPage == "History" && !_viewModel.MatchOpen)
+        else if (e.Key == Key.F && command && CurrentPage == "History" && !_viewModel.MatchOpen)
         {
             // Ctrl+F on History: the library's search box.
             PageHistory.LibraryView.FocusSearch();

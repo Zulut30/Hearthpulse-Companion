@@ -7,7 +7,8 @@ namespace Hearthpulse.Desktop.Platform;
 
 /// <summary>
 /// Linux (X11 and XWayland): finds Hearthstone's Wine window through the window manager's client list and makes the
-/// overlay click-through with an empty XShape input region.
+/// overlay click-through with an empty XShape input region. Its display is tracked by <see cref="X11Errors"/>: a window
+/// that closed between the lookup and a query raises an X error, which must not end the process.
 /// </summary>
 [SupportedOSPlatform("linux")]
 internal sealed class X11OverlayPlatform : IOverlayPlatform
@@ -21,6 +22,8 @@ internal sealed class X11OverlayPlatform : IOverlayPlatform
     private readonly nuint _root;
     private readonly nuint _clientList;
     private readonly nuint _activeWindow;
+    private readonly byte[] _keymap = new byte[32];
+    private byte _escapeKey;
     private nuint _overlay;
     private nuint _game;
     private DateTime _nextLookup;
@@ -28,6 +31,7 @@ internal sealed class X11OverlayPlatform : IOverlayPlatform
 
     private X11OverlayPlatform(IntPtr display)
     {
+        X11Errors.Track(display);
         _display = display;
         _root = XDefaultRootWindow(display);
         _clientList = XInternAtom(display, "_NET_CLIENT_LIST", false);
@@ -96,6 +100,22 @@ internal sealed class X11OverlayPlatform : IOverlayPlatform
     public bool ControlDown() =>
         XQueryPointer(_display, _root, out _, out _, out _, out _, out _, out _, out var mask) != 0 && (mask & (1u << 2)) != 0;
 
+    public bool IsKeyDown(OverlayKey key)
+    {
+        if (key != OverlayKey.Escape)
+        {
+            return false;
+        }
+
+        if (_escapeKey == 0)
+        {
+            _escapeKey = XKeysymToKeycode(_display, 0xFF1B /* XK_Escape */);
+        }
+
+        // One bit per key code in a 256-bit vector.
+        return _escapeKey != 0 && XQueryKeymap(_display, _keymap) != 0 && (_keymap[_escapeKey >> 3] & (1 << (_escapeKey & 7))) != 0;
+    }
+
     public void SetClickThrough(bool clickThrough)
     {
         if (_overlay == 0 || clickThrough == _clickThrough)
@@ -118,7 +138,11 @@ internal sealed class X11OverlayPlatform : IOverlayPlatform
         XFlush(_display);
     }
 
-    public void Dispose() => XCloseDisplay(_display);
+    public void Dispose()
+    {
+        XCloseDisplay(_display);
+        X11Errors.Untrack(_display);
+    }
 
     private nuint FindHearthstoneWindow()
     {
@@ -207,6 +231,8 @@ internal sealed class X11OverlayPlatform : IOverlayPlatform
     [DllImport(X11)] private static extern int XFlush(IntPtr display);
     [DllImport(X11)] private static extern int XGetClassHint(IntPtr display, nuint window, ref XClassHint hint);
     [DllImport(X11)] private static extern int XGetWindowAttributes(IntPtr display, nuint window, out XWindowAttributes attributes);
+    [DllImport(X11)] private static extern byte XKeysymToKeycode(IntPtr display, nuint keysym);
+    [DllImport(X11)] private static extern int XQueryKeymap(IntPtr display, [Out] byte[] keys);
 
     [DllImport(X11)]
     private static extern int XTranslateCoordinates(IntPtr display, nuint source, nuint destination, int sourceX, int sourceY,

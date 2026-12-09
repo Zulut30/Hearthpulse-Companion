@@ -31,8 +31,20 @@ internal interface IOverlayPlatform : IDisposable
     /// <summary>Whether Ctrl is held, read globally (the game has the keyboard): over a panel it lets the panel be dragged.</summary>
     bool ControlDown();
 
+    /// <summary>
+    /// Whether <paramref name="key"/> is held, read globally: the overlay never takes the keyboard from the game, so a
+    /// key meant for a panel (Esc for the pool browser) is read from the keyboard state.
+    /// </summary>
+    bool IsKeyDown(OverlayKey key);
+
     /// <summary>True lets every click through to the game; false makes the overlay take the mouse.</summary>
     void SetClickThrough(bool clickThrough);
+}
+
+/// <summary>The keys the overlay reads with <see cref="IOverlayPlatform.IsKeyDown"/>.</summary>
+internal enum OverlayKey
+{
+    Escape,
 }
 
 internal static class OverlayPlatform
@@ -84,6 +96,8 @@ internal sealed class NoOverlayPlatform : IOverlayPlatform
     public (bool Left, bool Right) MouseButtons() => (false, false);
 
     public bool ControlDown() => false;
+
+    public bool IsKeyDown(OverlayKey key) => false;
 
     public void SetClickThrough(bool clickThrough)
     {

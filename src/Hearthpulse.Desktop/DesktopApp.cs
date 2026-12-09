@@ -155,13 +155,19 @@ internal sealed class DesktopApp : HearthpulseApp
             _host.Overlay.StrategyPinChanged += _host.OnSettingsChanged;
             _host.FollowBgHub();
             _overlay.Show();
-            _overlay.Opened += (_, _) =>
-            {
-                if (OperatingSystem.IsWindows())
+            // Ctrl+Shift+H and L on every desktop that has them (GlobalHotkeys); Settings lists what registered.
+            _overlay.Opened += (_, _) => _hotkeys ??= GlobalHotkeys.Register(_overlay,
+            [
+                new GlobalShortcut("hide", 'H', () =>
                 {
-                    _hotkeys ??= new WindowsHotkeys(_overlay, ToggleSuppressed, ToggleLayout);
-                }
-            };
+                    ToggleSuppressed();
+                    // As in the WPF app: a notification says the overlay was hidden on purpose.
+                    var hidden = _overlay.Suppressed;
+                    _main?.Notify(Loc.T(hidden ? "Host.Notify.OverlayHiddenTitle" : "Host.Notify.OverlayShownTitle"),
+                        Loc.T(hidden ? "Host.Notify.OverlayHidden" : "Host.Notify.OverlayShown"));
+                }),
+                new GlobalShortcut("layout", 'L', ToggleLayout),
+            ]);
         }
         else
         {

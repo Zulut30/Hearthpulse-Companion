@@ -223,7 +223,7 @@
                 <CheckBox Name="PanelLockSetting" Classes="switch" Content="{i:Loc Settings.Layout.Unlocked}" IsChecked="{Binding OverlayPanelsUnlocked}"
                           Margin="0,0,0,14" ToolTip.Tip="{i:Loc Settings.Layout.UnlockedCaption}" />
                 <Button Classes="ghost primary" Content="{i:Loc Settings.Layout.Arrange}" HorizontalAlignment="Left" Click="RaiseArrangeOverlayClicked"
-                        ToolTip.Tip="{i:Loc Settings.Layout.CaptionWindows}" />
+                        ToolTip.Tip="{i:Loc Settings.Layout.Caption}" />
                 <!-- Rare and expert: the leaderboard calibration -->
                 <ToggleButton Name="AdvancedToggle" Classes="advanced" Content="{i:Loc Settings.Advanced}" AutomationProperties.Name="{i:Loc Settings.Advanced}" />
                 <StackPanel Name="AdvancedPanel" Margin="0,16,0,0" Tag="{Binding #AdvancedToggle}" IsVisible="{Binding #AdvancedToggle.IsChecked}" i:Motion.RevealOnShow="True">

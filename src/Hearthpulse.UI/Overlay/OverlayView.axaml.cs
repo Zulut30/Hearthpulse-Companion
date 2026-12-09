@@ -20,9 +20,6 @@ public partial class OverlayView : UserControl
 {
     public const double ReferenceHeight = 1080;
 
-    /// <summary>Ctrl+Shift+L / Ctrl+Shift+H exist only where the host registers them (Windows), for the layout banner.</summary>
-    public static bool GlobalShortcuts => OperatingSystem.IsWindows();
-
     private readonly List<MovablePanel> _panels = new();
     private readonly DispatcherTimer _toastTimer;
     private OverlayViewModel? _viewModel;
@@ -311,6 +308,26 @@ public partial class OverlayView : UserControl
     /// </summary>
     public void UpdateCardPoolPointer(Point? pointer) =>
         (CardPoolPopup.IsEffectivelyVisible ? CardPoolPopup : CardPool).UpdatePointer(this, pointer);
+
+    /// <summary>Esc as the host reads it from the keyboard state (the overlay never has the keyboard): closes the pool browser.</summary>
+    public void UpdateEscape(bool down) => CardPoolBrowser.UpdateEscape(down);
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        GlobalShortcuts.Changed += ShowShortcutTip;
+        ShowShortcutTip();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        GlobalShortcuts.Changed -= ShowShortcutTip;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    /// <summary>The layout banner's tip names Ctrl+Shift+L and Ctrl+Shift+H only where pressing them works.</summary>
+    private void ShowShortcutTip() =>
+        ToolTip.SetServiceEnabled(LayoutDone, GlobalShortcuts.Works("layout") && GlobalShortcuts.Works("hide"));
 
     /// <summary>
     /// Updates the opponent-board popup from the pointer position (view coordinates, null when outside) and the hero the

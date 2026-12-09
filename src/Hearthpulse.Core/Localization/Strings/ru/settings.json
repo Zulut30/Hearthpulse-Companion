@@ -41,6 +41,7 @@
   "Settings.Shortcuts.LayoutKeys": "Ctrl+Shift+L",
   "Settings.Shortcuts.Refresh": "Перечитать текущую игру",
   "Settings.Shortcuts.RefreshKeys": "Ctrl+Shift+R",
+  "Settings.Shortcuts.Taken": "Эти клавиши заняты другим приложением: закройте его или освободите их в нём",
 
   "Settings.Overlay.Title": "Оверлей в игре",
   "Settings.Overlay.Enabled": "Показывать оверлей в игре",
@@ -89,7 +90,6 @@
 
   "Settings.Layout.Title": "Расположение панелей",
   "Settings.Layout.Caption": "Перетащите каждую панель оверлея куда удобно. Прокрутка над панелью меняет размер, правый клик — сброс. Сочетание клавиш: Ctrl+Shift+L.",
-  "Settings.Layout.CaptionWindows": "Перетащите каждую панель оверлея куда удобно. Прокрутка над панелью меняет размер, правый клик — сброс. Сочетание клавиш в Windows: Ctrl+Shift+L.",
   "Settings.Layout.Arrange": "Расставить панели оверлея",
   "Settings.Layout.Unlocked": "Двигать панели мышью в игре",
   "Settings.Layout.UnlockedCaption": "Разблокированные панели двигаются мышью без Ctrl. Строки поверх карт игры двигаются только с Ctrl.",
