@@ -14,7 +14,7 @@ public sealed class OverlayBgGameStartTests
 {
     private static BattlegroundsView View(string? hero, bool picking) =>
         new(0, 1, 6, hero, 30, 0, 0, false, false, picking,
-            picking ? [new BgHeroOption("TB_BaconShop_HERO_14", "Hero", 10, null)] : [], [], false, [], [], [], [], null, 0, [], []);
+            picking ? [new BgHeroOption("TB_BaconShop_HERO_14", "Hero", 10, null, new HeroMeta(4.0, 4.0, 0.2, 0, "B"))] : [], [], false, [], [], [], [], null, 0, [], []);
 
     private static OverlayViewModel Shown(BattlegroundsView view)
     {

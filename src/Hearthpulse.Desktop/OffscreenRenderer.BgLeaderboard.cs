@@ -117,7 +117,7 @@ internal static partial class OffscreenRenderer
                 Opponent(3, "TB_BaconShop_HERO_11", 8, 0, 4, 2, false, murlocs, 5, "Loss", 9),
                 Opponent(4, "TB_BaconShop_HERO_14", 22, 0, 4, 4, false, [], 0, null, 0),
                 Opponent(5, "TB_BaconShop_HERO_17", 18, 2, 3, 5, false, fifth switch { PopupBoard.Huge => huge, PopupBoard.Effects => effects[..7], PopupBoard.Effects2 => effects[7..], _ => mixed }, 7, "Tie", 0),
-                Opponent(6, "TB_BaconShop_HERO_20", 15, 0, 0, 6, false, [], 0, null, 0),
+                Opponent(6, "TB_BaconShop_HERO_90", 15, 0, 0, 6, false, [], 0, null, 0),
                 Opponent(7, "TB_BaconShop_HERO_22", 0, 0, 3, 7, true, [], 0, null, 0),
                 Opponent(8, "TB_BaconShop_HERO_23", 0, 0, 2, 8, true, [], 0, null, 0),
             ],

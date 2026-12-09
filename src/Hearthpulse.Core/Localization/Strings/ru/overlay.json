@@ -1,4 +1,7 @@
 {
+  "Overlay.Stat.Thousands": "к",
+  "Overlay.Stat.Millions": "М",
+  "Overlay.Stat.Billions": "Б",
   "Overlay.Panel.Deck": "Ваша колода",
   "Overlay.Panel.OpponentHand": "Рука соперника",
   "Overlay.Panel.Counters": "Счётчики",

@@ -58,6 +58,31 @@ public sealed class BgPickSourcesTests
         Assert.Contains(comps, (string)picks[2].TierTip, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// No hero or trinket of the offer has numbers (the meta not loaded, or not served): the rows have no badge to show
+    /// and stay hidden instead of an empty panel the Ctrl frame outlines over the game's cards; numbers arriving show them.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Rows_without_any_numbers_stay_hidden(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        dynamic model = wpf ? new WpfOverlay() : new AvaOverlay();
+        BgHeroOption[] bare = [new("HERO_A", "Hero A", 0, null), new("HERO_B", "Hero B", 0, null)];
+        model.Update(Live(View(bare, [])), CardDb.Empty, new AppSettings(), null);
+        Assert.Empty((IEnumerable<dynamic>)model.HeroPicks);
+        Assert.False((bool)model.ShowHeroPick);
+
+        model.Update(Live(View([bare[0] with { Meta = new HeroMeta(4.0, 3.9, 0.3, 0, "A") }, bare[1]], [])), CardDb.Empty, new AppSettings(), null);
+        Assert.True((bool)model.ShowHeroPick);
+
+        model.Update(Live(View([], [new BgTrinketOption("TRK_NONE", "None")])), CardDb.Empty, new AppSettings(), null);
+        Assert.False((bool)model.ShowTrinkets);
+        model.Update(Live(View([], [new BgTrinketOption("TRK_POOL", "Pool", new TrinketMeta(3.9, 0.5, 240, "A", Updated: Fetched))])), CardDb.Empty, new AppSettings(), null);
+        Assert.True((bool)model.ShowTrinkets);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

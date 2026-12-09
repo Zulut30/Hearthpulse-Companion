@@ -1,4 +1,7 @@
 {
+  "Overlay.Stat.Thousands": "k",
+  "Overlay.Stat.Millions": "M",
+  "Overlay.Stat.Billions": "B",
   "Overlay.Panel.Deck": "Your deck",
   "Overlay.Panel.OpponentHand": "Opponent's hand",
   "Overlay.Panel.Counters": "Counters",
