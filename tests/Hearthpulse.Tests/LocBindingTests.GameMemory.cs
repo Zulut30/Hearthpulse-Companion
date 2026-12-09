@@ -5,7 +5,6 @@ using Avalonia.VisualTree;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Data;
 using Hearthpulse.Core.Localization;
-using Hearthpulse.Core.Memory;
 using Hearthpulse.UI.Main;
 
 namespace Hearthpulse.Tests;
@@ -25,7 +24,11 @@ public sealed partial class LocBindingTests
         Loc.Instance.SetLanguage(language);
         var theme = Theme();
         var app = Application.Current!;
-        var model = new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, $"hp-game-memory-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App);
+        // The switch as on Windows, where the client can be read; another system: GameMemoryPagesTests.
+        var model = new MainViewModel(TestHistory.At(Path.Combine(AppPaths.Root, $"hp-game-memory-{Guid.NewGuid():N}.db")), new AppSettings(), TestDataFolder.App)
+        {
+            GameMemorySupported = true,
+        };
         var changes = 0;
         model.GameMemoryChanged += () => changes++;
         var view = new Hearthpulse.UI.Main.SettingsTabs.DataSettings { DataContext = model };
@@ -38,7 +41,7 @@ public sealed partial class LocBindingTests
 
             var card = Named<Border>(view, "GameClientCard");
             var box = Named<CheckBox>(view, "GameMemorySwitch");
-            Assert.Equal(HearthstoneMemory.IsSupported, card.IsVisible);
+            Assert.True(card.IsVisible);
             Assert.Equal(Loc.T("Settings.Data.GameMemory"), box.Content);
             Assert.True(box.IsChecked);
 

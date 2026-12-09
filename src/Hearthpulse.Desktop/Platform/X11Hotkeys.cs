@@ -183,7 +183,10 @@ internal static class X11Errors
     private static readonly ConcurrentDictionary<IntPtr, byte> LastError = new();
     private static readonly XErrorHandler Handler = OnError;
     private static readonly Lock Gate = new();
-    private static XErrorHandler? _previous;
+    // The handler before ours (Avalonia's) as the native pointer XSetErrorHandler gave: it can be the thunk of a managed
+    // delegate of another type, which GetDelegateForFunctionPointer hands back as that delegate (an InvalidCastException
+    // at start-up), so it is called through the pointer.
+    private static IntPtr _previous;
     private static bool _installed;
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
@@ -196,8 +199,7 @@ internal static class X11Errors
             if (!_installed)
             {
                 _installed = true;
-                var previous = XSetErrorHandler(Handler);
-                _previous = previous == IntPtr.Zero ? null : Marshal.GetDelegateForFunctionPointer<XErrorHandler>(previous);
+                _previous = XSetErrorHandler(Handler);
             }
         }
 
@@ -217,8 +219,11 @@ internal static class X11Errors
             return 0;
         }
 
-        return _previous?.Invoke(display, error) ?? 0;
+        return CallPrevious(_previous, display, error);
     }
+
+    private static unsafe int CallPrevious(IntPtr previous, IntPtr display, IntPtr error) =>
+        previous == IntPtr.Zero ? 0 : ((delegate* unmanaged[Cdecl]<IntPtr, IntPtr, int>)previous)(display, error);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct XErrorEvent
