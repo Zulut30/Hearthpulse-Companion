@@ -169,8 +169,14 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <!-- Narrow windows: hero, games and net MMR, average placement -->
+                <!-- Narrow windows: hero, games and net MMR, average placement. The difference drops its " vs average"
+                     words (its tip says them): at 420 they left the name and the MMR line a few letters. -->
                 <ItemsControl Classes="narrow" ItemsSource="{Binding BgHeroPerf}">
+                    <ItemsControl.Styles>
+                        <Style Selector="TextBlock.vsSuffix">
+                            <Setter Property="IsVisible" Value="False" />
+                        </Style>
+                    </ItemsControl.Styles>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="m:BgHeroPerfRow">
                             <Border Classes="row" Padding="8,8" Margin="-8,0,-8,2">

@@ -150,7 +150,7 @@
     <!-- A row of KPI cards: the cards' right/bottom gaps are taken back here -->
     <Style x:Key="StatsTiles" TargetType="ItemsControl">
         <Setter Property="ItemTemplate" Value="{StaticResource StatsTile}" />
-        <Setter Property="Margin" Value="0,0,-12,4" />
+        <Setter Property="Margin" Value="0,0,-12,12" />
         <Setter Property="Focusable" Value="False" />
     </Style>
 
