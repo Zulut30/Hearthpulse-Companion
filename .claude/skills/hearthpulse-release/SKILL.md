@@ -139,10 +139,16 @@ Two independent signatures; both scripts run in trial runs too, so a trial run s
   (`Core.Update.InstallFailedManual`) until a newer version appears. The hosts show one "update did not install"
   notification and the same text in Settings -> About. `<app>.setup-backup` is distinct from the delta's
   `.update-old`, so it never triggers `DeltaUpdate.IsBroken`. User data (`%APPDATA%`) is never touched.
-- Schedule: `WatchAsync(http, notifyOnly, automatic, UpdateCallbacks, UpdateTrigger)`. `AppSettings.AutoUpdate`
-  (default on) -> first check 20 s after start, then every 6 h, **for the whole run**: a newer version than the staged
-  one is downloaded and verified, and the old staged file is deleted only after the new one is in place; callbacks
-  once per version. `Checked` reports every finished check before `Available`/`Staged`/`Failed`. Settings -> About
+- Schedule: `WatchAsync(http, notifyOnly, autoInstall, UpdateCallbacks, UpdateTrigger)`. First check 20 s after
+  start, then every 6 h, **for the whole run**; a failed round (no answer, a failed download or signature fetch) is
+  tried again after 5, 15 and 60 min (`RetryWaits`), never before GitHub's limit. `AppSettings.AutoUpdate` (default
+  on) is read before each round (`autoInstall`, no restart): on, a newer version than the staged one is downloaded
+  and verified, and the old staged file is deleted only after the new one is in place; off, the version is only told
+  (`Available`, once). A newer version this copy will not download after all (no checksum, no valid signature, a
+  failed download, blocked after 2 failed installs) goes to `Manual`, and About shows "Download X.Y.Z" (the release
+  page). A signature file that could not be fetched is "could not check, retry" (`Core.Update.SignatureUnreachable`), not "unsigned". The ready text follows the install route (`UpdateService.ReadyText`): at exit only
+  where `ApplyStaged` installs. WPF skips the exit install at a Windows session end. Callbacks once per version.
+  `Checked` reports every finished check before `Available`/`Staged`/`Failed`/`Manual`. Settings -> About
   "Check now" calls `UpdateTrigger.Request()` (works with AutoUpdate off; refused while a check runs, within 60 s of
   the last one, or before `RetryAfter`, with the reason in `RefusalMessage`); "What's new" shows the release body as
   plain text (at most 1500 chars, so the notes' first 1500 characters must carry the important part) and links the
