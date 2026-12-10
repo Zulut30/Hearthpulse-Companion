@@ -55,6 +55,10 @@ class SignSumsTests(unittest.TestCase):
         # Rotation: the file may hold several blocks; comments around them are ignored.
         (self.dir / "both.pub").write_text("# old key\n" + (self.dir / "other.pub").read_text() + "# new key\n"
                                            + (self.dir / "signing.pub").read_text(), encoding="utf-8")
+        # As the shipped file: the second block is marked as the one that signs releases.
+        (self.dir / "marked.pub").write_text("# primary, kept offline\n" + (self.dir / "other.pub").read_text()
+                                             + "# backup, signs releases: secret UPDATE_SIGNING_KEY\n"
+                                             + (self.dir / "signing.pub").read_text(), encoding="utf-8")
 
     def tearDown(self):
         self._tmp.cleanup()
@@ -88,6 +92,21 @@ class SignSumsTests(unittest.TestCase):
         self.assertTrue(self.verify("signing.pub"))
         self.assertFalse(self.verify("other.pub"))
         self.assertIn("signature verified", result.stdout)
+
+    def test_only_the_key_marked_as_signing_may_sign_a_release(self):
+        result = self.run_script("marked.pub", secret="signing.pem", publishing=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(self.verify("signing.pub"))
+        self.sig.unlink()
+
+        # The other embedded key verifies too, but clients that trust only the marked key would refuse it.
+        refused = self.run_script("marked.pub", secret="other.pem", publishing=True)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("signs releases", refused.stdout + refused.stderr)
+        self.assertFalse(self.sig.exists())
+        trial = self.run_script("marked.pub", secret="other.pem", publishing=False)
+        self.assertEqual(trial.returncode, 0, trial.stdout + trial.stderr)
+        self.assertIn("a release would fail", trial.stdout)
 
     def test_a_secret_that_is_not_the_embedded_key_stops_the_release(self):
         result = self.run_script("other.pub", secret="signing.pem", publishing=True)

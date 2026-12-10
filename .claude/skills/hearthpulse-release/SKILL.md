@@ -73,6 +73,11 @@ Two independent signatures; both scripts run in trial runs too, so a trial run s
   `update-signing-key.pub` (P1 of TASK-2026-11-09-update-delivery), the workflow sets `KEY_FILE_REQUIRED=true`: a
   publishing run without the file fails (a rename must not switch the rule off). Tests:
   `tools/skill_checks/test_sign_sums.py`.
+- **Which key signs** (owner, 2026-12-10): the backup key of 2026-11-15. 0.15.0 misparsed the key file and trusts only
+  that key, so `UPDATE_SIGNING_KEY` holds the backup private key from 0.16.0 on and the primary stays offline as the
+  spare. The `.pub` marks the signing key with a comment saying "signs releases" right before its block;
+  `sign-sums.sh` fails a publishing run whose signature verifies only with another embedded key. Moving that comment
+  is how the signing key changes; do it only once 0.15.0 clients no longer matter.
 - **Transition.** 0.14.0 and older know no signature and take 0.15.0 by digest; that cannot be fixed. Signature
   checks start with the first build whose `.pub` has a key; from then on every release must be signed. Losing the
   private key means those clients update only by hand: keep two offline copies.

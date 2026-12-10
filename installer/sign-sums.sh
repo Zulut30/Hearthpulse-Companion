@@ -13,6 +13,8 @@
 #
 # Rules (docs: .claude/skills/hearthpulse-release/SKILL.md, "Release signature"):
 #   secret present      -> SHA256SUMS.txt.sig; at least one key from the .pub file must verify it, otherwise error;
+#                          the key whose comment line says "signs releases" must be the one that verifies it
+#                          (publishing: error; trial: warning), so a release is signed by the key every client knows
 #                          a .pub without keys -> checked with the secret's own public key, warning (transition)
 #   no secret, keys in the .pub, publishing -> error: clients with the key would stop updating
 #   no secret otherwise -> warning, no .sig
@@ -41,7 +43,8 @@ TMP="$(mktemp -d)"
 chmod 700 "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
-# Every PEM public-key block of the key file into its own file; # lines and anything outside the blocks are ignored.
+# Every PEM public-key block of the key file into its own file; # lines and anything outside the blocks are ignored,
+# except that a comment saying "signs releases" just before a block names it the signing key (signing-*.pem).
 KEYS=()
 if [ ! -f "$KEYFILE" ] && [ "${KEY_FILE_REQUIRED:-}" = "true" ]; then
   # The app embeds the key file (the workflow sees it in Hearthpulse.Core.csproj): its absence is a broken checkout or
@@ -51,11 +54,12 @@ if [ ! -f "$KEYFILE" ] && [ "${KEY_FILE_REQUIRED:-}" = "true" ]; then
 fi
 if [ -f "$KEYFILE" ]; then
   awk -v dir="$TMP" '
-    /^-----BEGIN PUBLIC KEY-----/ { n++; f = sprintf("%s/embedded-%d.pem", dir, n); inblock = 1 }
+    /^#/ { signs = index($0, "signs releases") > 0 }
+    /^-----BEGIN PUBLIC KEY-----/ { n++; f = sprintf("%s/%s-%d.pem", dir, signs ? "signing" : "embedded", n); inblock = 1; signs = 0 }
     inblock { sub(/\r$/, ""); print > f }
     /^-----END PUBLIC KEY-----/ { inblock = 0; close(f) }
   ' "$KEYFILE"
-  for k in "$TMP"/embedded-*.pem; do [ -e "$k" ] && KEYS+=("$k"); done
+  for k in "$TMP"/signing-*.pem "$TMP"/embedded-*.pem; do [ -e "$k" ] && KEYS+=("$k"); done
 fi
 echo "update keys in $(basename "$KEYFILE"): ${#KEYS[@]}"
 
@@ -88,6 +92,20 @@ if [ -n "${UPDATE_SIGNING_KEY:-}" ]; then
     done
     [ -n "$ok" ] || { rm -f "$SIG"; error "SHA256SUMS.txt.sig verifies with none of the ${#KEYS[@]} keys in $(basename "$KEYFILE"): UPDATE_SIGNING_KEY is not the embedded key"; }
     echo "SHA256SUMS.txt signature verified ($ok)"
+    # 0.15.0 parsed the key file wrongly and trusts only the key marked "signs releases" (the backup key of
+    # 2026-11-15): a release signed by another embedded key would reach those clients as "download manually".
+    case "$ok" in
+      signing-*|"") ;;
+      *)
+        if ls "$TMP"/signing-*.pem >/dev/null 2>&1; then
+          if [ "${PUBLISHING:-}" = "true" ]; then
+            rm -f "$SIG"
+            error "UPDATE_SIGNING_KEY is not the key marked \"signs releases\" in $(basename "$KEYFILE"): clients that trust only that key could not update"
+          fi
+          warn "UPDATE_SIGNING_KEY is not the key marked \"signs releases\" in $(basename "$KEYFILE"): a release would fail"
+        fi
+        ;;
+    esac
   fi
   made=1
 elif [ "${#KEYS[@]}" -gt 0 ] && [ "${PUBLISHING:-}" = "true" ]; then
