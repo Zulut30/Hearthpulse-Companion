@@ -43,10 +43,12 @@ install -m 644 "$ASSETS/icons/hearthpulse-256.png" "$SYS/usr/share/pixmaps/heart
 cat > "$WORK/after-install.sh" <<'SH'
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database -q /usr/share/applications || true
 command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q -t /usr/share/icons/hicolor || true
-# Desktop shortcut for the person installing (sudo or a graphical installer via pkexec).
+# Desktop shortcut for the person installing (sudo or a graphical installer via pkexec), made once: while the record
+# exists, an upgrade leaves the shortcuts as the user left them, a deleted one included. (0.15.0's .deb deleted the
+# record on upgrade, so an upgrade from it makes the shortcut again.)
 user="${SUDO_USER:-}"
 [ -z "$user" ] && [ -n "${PKEXEC_UID:-}" ] && user="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
-if [ -n "$user" ] && [ "$user" != root ]; then
+if [ ! -f /var/lib/hearthpulse/desktop-shortcuts ] && [ -n "$user" ] && [ "$user" != root ]; then
   home="$(getent passwd "$user" | cut -d: -f6)"
   desk="$(su "$user" -s /bin/sh -c 'xdg-user-dir DESKTOP' 2>/dev/null || true)"
   { [ -n "$desk" ] && [ "$desk" != "$home" ]; } || desk="$home/Desktop"
@@ -100,7 +102,8 @@ Description: $SUMMARY
  $DESCRIPTION
 CONTROL
   { echo '#!/bin/sh'; echo 'set -e'; cat "$WORK/after-install.sh"; } > "$DEB/DEBIAN/postinst"
-  { echo '#!/bin/sh'; cat "$WORK/before-remove.sh"; } > "$DEB/DEBIAN/prerm"
+  # dpkg runs prerm on an upgrade too: only a removal closes the app and deletes the shortcuts (like the rpm %preun).
+  { echo '#!/bin/sh'; echo '[ "$1" = remove ] || exit 0'; cat "$WORK/before-remove.sh"; } > "$DEB/DEBIAN/prerm"
   { echo '#!/bin/sh'; cat "$WORK/after-remove.sh"; } > "$DEB/DEBIAN/postrm"
   chmod 755 "$DEB/DEBIAN/postinst" "$DEB/DEBIAN/prerm" "$DEB/DEBIAN/postrm"
   dpkg-deb --root-owner-group -Zxz --build "$DEB" "$DIST/hearthpulse_${VERSION}_${DEB_ARCH}.deb" >/dev/null

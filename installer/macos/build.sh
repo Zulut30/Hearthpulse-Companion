@@ -113,8 +113,15 @@ codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 user="$(stat -f%Su /dev/console)"
 if [ -n "$user" ] && [ "$user" != "root" ]; then
   home="$(dscl . -read "/Users/$user" NFSHomeDirectory | awk '{print $2}')"
-  sudo -u "$user" rm -rf "$home/Desktop/Hearthpulse"
-  sudo -u "$user" ln -s "$APP" "$home/Desktop/Hearthpulse"
+  # Every install copies the uninstaller below and uninstalling deletes it: when it is there, this is an update, which
+  # leaves the Desktop as the user left it (a removed shortcut stays removed).
+  if [ ! -e "$home/Library/Application Support/Hearthpulse/Uninstall Hearthpulse.command" ]; then
+    link="$home/Desktop/Hearthpulse"
+    if [ -L "$link" ] || [ ! -e "$link" ]; then
+      sudo -u "$user" rm -f "$link"
+      sudo -u "$user" ln -s "$APP" "$link"
+    fi
+  fi
   sudo -u "$user" mkdir -p "$home/Library/Application Support/Hearthpulse"
   cp "/Applications/Hearthpulse.app/Contents/Resources/Uninstall Hearthpulse.command" \
      "$home/Library/Application Support/Hearthpulse/Uninstall Hearthpulse.command" 2>/dev/null || true
@@ -159,8 +166,20 @@ HTML
     <pkg-ref id="app.hearthpulse.desktop" version="$VERSION" onConclusion="none">component.pkg</pkg-ref>
 </installer-gui-script>
 XML
-  pkgbuild --root "$PKGROOT" --identifier app.hearthpulse.desktop --version "$VERSION" --install-location / \
-    --scripts "$WORK/scripts" "$WORK/component.pkg" >/dev/null
+  # Not relocatable: by default Installer looks for a Hearthpulse.app with this bundle id anywhere on the disk (a copy
+  # in ~/Applications or Downloads) and updates that one, while the postinstall works on /Applications/Hearthpulse.app.
+  COMPONENTS="$WORK/components.plist"
+  pkgbuild --analyze --root "$PKGROOT" "$COMPONENTS" >/dev/null
+  i=0
+  while /usr/libexec/PlistBuddy -c "Print :$i:RootRelativeBundlePath" "$COMPONENTS" >/dev/null 2>&1; do
+    /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$COMPONENTS"
+    [ "$(/usr/libexec/PlistBuddy -c "Print :$i:BundleIsRelocatable" "$COMPONENTS")" = false ] \
+      || { echo "the .pkg component $i is still relocatable" >&2; exit 1; }
+    i=$((i + 1))
+  done
+  [ "$i" -gt 0 ] || { echo "pkgbuild --analyze found no bundle" >&2; exit 1; }
+  pkgbuild --root "$PKGROOT" --component-plist "$COMPONENTS" --identifier app.hearthpulse.desktop --version "$VERSION" \
+    --install-location / --scripts "$WORK/scripts" "$WORK/component.pkg" >/dev/null
   OUT_PKG="$DIST/Hearthpulse-$VERSION-macOS-$ARCH.pkg"
   productbuild --distribution "$WORK/distribution.xml" --resources "$WORK/resources" --package-path "$WORK" "$OUT_PKG" >/dev/null
   echo "wrote $OUT_PKG"
