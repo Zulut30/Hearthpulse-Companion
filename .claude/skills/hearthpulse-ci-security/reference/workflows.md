@@ -31,7 +31,6 @@ GitHub-hosted.
 | `actions/upload-artifact@v4`, `actions/download-artifact@v4` | 10, 3 | carry the installers from `build` to `release` |
 | `actions/setup-node@v4`, `actions/setup-python@v5` | 1, 1 | `ci.yml` scripts job |
 | `github/codeql-action/init@v4`, `analyze@v4` | 1, 1 | the job with `security-events: write` |
-| `softprops/action-gh-release@v2` | 1 | **the only third-party action**, in the only job with `contents: write`; it receives the release files |
 
 There is no `.github/dependabot.yml`.
 
@@ -60,10 +59,12 @@ PR title, body, branch name or commit message is interpolated anywhere.
 
 ## Open hardening, by risk
 
-1. Pin `softprops/action-gh-release` to a commit SHA (third-party code with the write token and the release files).
-2. Pin the first-party actions in `release.yml`, then in `codeql.yml`.
-3. Add a Dependabot configuration for `github-actions` together with the first pins.
-4. Then the first-party actions in `ci.yml` and `mutation.yml`.
+1. Pin the first-party actions in `release.yml`, then in `codeql.yml`.
+2. Add a Dependabot configuration for `github-actions` together with the first pins.
+3. Then the first-party actions in `ci.yml` and `mutation.yml`.
+
+No third-party action is left: since 2026-12-10 the `release` job publishes with the runner's own `gh` (draft, check
+of the uploaded files, publish), so the write token and the release files reach only GitHub's CLI.
 
 Not verified from the checkout: the repository's default token permissions, tag protection for `v*`, who may run
 `workflow_dispatch`, and whether the signing secrets are set.
