@@ -2,9 +2,10 @@
 
 ### What's new
 - **Licence.** From this release Hearthpulse comes with an end-user licence agreement: https://github.com/Zulut30/Hearthpulse-Companion/blob/main/LICENSE (also LICENSE.txt next to the app and Settings → About → Licence agreement). It applies to 0.16.0 and later, also when the app updates itself. If you do not agree, turn off automatic updates and keep 0.15.0, or uninstall Hearthpulse.
-- **Collection, Achievements and Recap.** New pages: sets and dust, hero skins, card backs and coins, your achievements and a recap of your month or year. On Windows they are read from the running game and stay on your PC.
+- **Collection, Achievements and Recap.** New pages: sets and dust, hero skins, card backs and coins, your achievements and a recap of your month or year. On Windows and Linux they are read from the running game and stay on your computer.
 - **More of Battlegrounds in the combat odds.** Spells, hero powers, trinkets, quests, buddies, Secrets, Timewarped minions and anomalies now act in simulated fights; Duos fights include your partner's board.
 - **Your data.** Game statistics stay on by default, now without an in-app notice. Settings → Data has a switch for each kind of sending and says what each one sends; turning game records off asks the server to delete what was sent (Settings → Data shows when it is done). Battlegrounds fights are sent too, only to measure the simulator. New: "Read data from the game client" (Settings → Data) stops every read of the game's memory. Privacy policy: hearthpulse.net/privacy (in Russian)
+- **Linux reads the game too.** Rating and MMR, ranks, the Battlegrounds lobby, collection, card backs, coins, achievements and the Arena cards on offer now come from Hearthstone running under Wine, read-only, as on Windows. "Read data from the game client" (Settings → Data) turns it off. If the system refuses the reads (kernel.yama.ptrace_scope), the app says how to allow them and what that costs.
 - **Overlay.** Turn timers, the end-of-game toast and the Battlegrounds lobby list are now off, also after the update; turn them back on in Settings → Overlay.
 
 ### More
@@ -33,7 +34,7 @@
 - Only an update from 0.15.0 downloads just the changed files; an update from 0.14.0 or older uses the full setup.
 - macOS packages are not notarized: open the app with right-click → Open the first time.
 - Linux packages do not update themselves: download the new package and install it as before.
-- On macOS and Linux the app reads nothing from the game's memory: rating, collection, card backs, coins and achievements stay empty.
+- On macOS the app reads nothing from the game's memory: rating, collection, card backs, coins and achievements stay empty.
 - When a board has a card whose effect the simulator does not model yet, the odds are approximate and say how many effects were not simulated; odds marked "≈" rest on estimates.
 - The Arena draft helper is still a beta and off by default.
 

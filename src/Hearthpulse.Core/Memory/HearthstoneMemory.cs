@@ -64,10 +64,10 @@ public sealed partial class HearthstoneMemory : IDisposable
 
     /// <summary>
     /// The system refused to let this app read the running game (Linux's ptrace rules), once per game process: the host
-    /// tells the player why and how to allow it. Raised under the reader's lock on the thread that tried to attach: a
+    /// tells the player why and how to allow it. True when the refusal is locked until a reboot (ptrace_scope 3). Raised under the reader's lock on the thread that tried to attach: a
     /// handler only posts.
     /// </summary>
-    public event Action? AccessDenied;
+    public event Action<bool>? AccessDenied;
 
     private int _deniedProcess;
 
@@ -149,7 +149,7 @@ public sealed partial class HearthstoneMemory : IDisposable
             if (newlyDenied)
             {
                 Diag.Info("Memory: the system refused to let this app read Hearthstone (ptrace_scope)");
-                AccessDenied?.Invoke();
+                AccessDenied?.Invoke(LinuxProcessSource.PtraceScope() == 3);
             }
 
             if (result.Runtime is null)

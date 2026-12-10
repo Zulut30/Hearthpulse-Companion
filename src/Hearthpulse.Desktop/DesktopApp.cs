@@ -52,6 +52,7 @@ internal sealed partial class DesktopApp : HearthpulseApp
     /// <summary>The dashboard has not yet shown the "overlay unavailable" notice this run.</summary>
     private bool _overlayNoticeDue;
     private bool _memoryNoticeDue;
+    private bool _memoryLocked;
     private NativeMenuItem? _streamerItem;
     private TrayIcon? _tray;
     private StreamWindows? _stream;
@@ -149,7 +150,7 @@ internal sealed partial class DesktopApp : HearthpulseApp
         // The update check raises it on a pool thread, where showing a notification threw (and the update loop took it
         // for a failed check, so a portable copy never told about a new version): it is shown on the UI thread.
         _host.Notification += (title, text) => Dispatcher.UIThread.Post(() => Deliver(title, text));
-        _host.Memory.AccessDenied += () => Dispatcher.UIThread.Post(OnMemoryDenied);
+        _host.Memory.AccessDenied += locked => Dispatcher.UIThread.Post(() => OnMemoryDenied(locked));
         _host.ExitRequested += Quit;
         _host.HardRefreshed += OnHardRefreshed;
         _host.SettingsApplied += SyncOverlayTray;

@@ -26,8 +26,8 @@ internal sealed class LinuxProcessSource : IMemorySource
     private LinuxProcessSource(int processId, string startTime) => (_processId, _startTime) = (processId, startTime);
 
     /// <summary>
-    /// The game's memory, or null with <paramref name="denied"/> set when the kernel refuses the read (ptrace rules)
-    /// rather than the process being gone.
+    /// The game's memory, or null with <paramref name="denied"/> set when Yama refuses the read (ptrace_scope 1-3)
+    /// rather than the process being gone or another user's: only then does lowering ptrace_scope help.
     /// </summary>
     public static LinuxProcessSource? Open(int processId, out bool denied)
     {
@@ -46,13 +46,29 @@ internal sealed class LinuxProcessSource : IMemorySource
 
         // The maps file is open to the same user under every ptrace_scope; reading the memory is what Yama refuses.
         Span<byte> one = stackalloc byte[1];
-        if (!source.Read(probe, one, out var error) && error == NoPermission)
+        if (!source.Read(probe, one, out var error) && error == NoPermission && PtraceScope() is >= 1 and <= 3)
         {
             denied = true;
             return null;
         }
 
         return source;
+    }
+
+    /// <summary>
+    /// Yama's ptrace_scope: 0 classic rules, 1 only a process's ancestors, 2 only with CAP_SYS_PTRACE, 3 no reads at all
+    /// until a reboot with another setting; null without Yama.
+    /// </summary>
+    public static int? PtraceScope()
+    {
+        try
+        {
+            return int.TryParse(File.ReadAllText("/proc/sys/kernel/yama/ptrace_scope").Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var scope) ? scope : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The same process (its start time, so a reused id does not count) and not a zombie.</summary>

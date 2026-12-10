@@ -3,7 +3,8 @@ HEARTHPULSE FOR LINUX
 Hearthpulse is a Hearthstone companion: deck tracker, Battlegrounds advisor, combat
 odds, in-game overlay and match history. On Linux, Hearthstone runs through Wine,
 Lutris, Bottles or Steam (Proton); Hearthpulse finds it in those prefixes and reads
-the game's own log files. It never changes the game.
+the game's own log files and, read-only, some values from the game's memory. It
+never changes the game.
 
 LICENCE
 Hearthpulse is proprietary software. Installing or using it means you accept the
@@ -27,11 +28,16 @@ somewhere unusual, set "HearthstonePath" in ~/.local/share/Hearthpulse/settings.
 
 OVERLAY
 The in-game overlay works on X11 and on Wayland desktops through XWayland (the
-default for Wine games). Hearthpulse reads values from the game's memory on
-Windows only; on Linux it reads nothing from memory. Your rating, the lobby
-tribes, your card collection and Arcane Dust balance, card backs, coins and
-achievements therefore stay empty, and the Arena draft helper does not see
-the cards you are offered.
+default for Wine games).
+
+GAME MEMORY
+Hearthpulse reads your rating and ranks, the Battlegrounds lobby, your card
+collection and Arcane Dust, card backs, coins and achievements, and the Arena
+cards you are offered from the memory of Hearthstone running under Wine. It only
+reads: nothing is written into the game. "Read data from the game client" in
+Settings -> Data turns these reads off; tracking from the logs keeps working.
+The system may refuse such reads (kernel.yama.ptrace_scope); Hearthpulse then
+says how to allow them and what that costs.
 
 Community stats: Hearthpulse data (api.kolodahearthstone.com; the Battlegrounds tier tabs read the site's open
 statistics service, bg.hs-manacost.ru: that server sees your IP address and the time of the request, and gets no

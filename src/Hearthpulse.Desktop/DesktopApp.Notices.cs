@@ -44,7 +44,7 @@ internal sealed partial class DesktopApp
         if (_memoryNoticeDue)
         {
             _memoryNoticeDue = false;
-            main.NotifyUntilClosed(Loc.T("Host.Memory.DeniedTitle"), Loc.T("Host.Memory.Denied"));
+            main.NotifyUntilClosed(Loc.T("Host.Memory.DeniedTitle"), Loc.T(_memoryLocked ? "Host.Memory.DeniedLocked" : "Host.Memory.Denied"));
         }
 
         foreach (var notice in _missed.TakeAll())
@@ -57,11 +57,13 @@ internal sealed partial class DesktopApp
 
     /// <summary>
     /// Linux refused to let the app read the game (ptrace rules): the way to allow it is a command, so the notice stays in
-    /// the dashboard until closed; with the dashboard away a desktop notification says the rest waits there.
+    /// the dashboard until closed; with the dashboard away a desktop notification says the rest waits there. Locked
+    /// (ptrace_scope 3) there is no command to give, only the reason.
     /// </summary>
-    private void OnMemoryDenied()
+    private void OnMemoryDenied(bool locked)
     {
         _memoryNoticeDue = true;
+        _memoryLocked = locked;
         if (DashboardOnScreen() is null && !OsNotifier.Show(Loc.T("Host.Memory.DeniedTitle"), Loc.T("Host.Memory.DeniedShort")))
         {
             Diag.Info("Notification while the dashboard is away: reading the game is not allowed by the system");

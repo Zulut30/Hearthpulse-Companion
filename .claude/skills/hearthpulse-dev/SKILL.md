@@ -49,8 +49,8 @@ Core folders:
   `GameRecords` (finished game -> history row, `ModeOf(gameType)`), `Views.cs` (records the UI binds:
   `BattlegroundsView`, `ConstructedView`, `LiveSnapshot`...).
 - `Memory/` - read-only access to the Hearthstone process: `ProcessMemory`, `MonoRuntime`, `MonoOffsets`,
-  `HearthstoneMemory` (BG rating solo/duos, ranks, lobby tribes, BG button costs). Windows only
-  (`HearthstoneMemory.IsSupported`). Never write to game memory.
+  `HearthstoneMemory` (BG rating solo/duos, ranks, lobby tribes, BG button costs). Windows, and Linux
+  under Wine (`LinuxProcessSource`, process_vm_readv); not macOS (`HearthstoneMemory.IsSupported`). Never write to game memory.
 - `Collection/` - the player's collection (`docs/collection.md`): `CardCollection` (copies by card id, dust, read
   time, `Confirmed` = read from the client running now), `CollectionStore` (`collection.json`), `DeckCost.For` (one
   `DeckBuild` state, missing cards, dust; printings joined only by HearthstoneJSON `countAsCopyOfDbfId`,

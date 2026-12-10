@@ -62,7 +62,7 @@ Besides settings, history, replays, the log and the cache, the data folder holds
   ([source-capture.md](source-capture.md), "Battlegrounds fights"); the file is still not read. Limits: 500 games and 32 MB, the oldest games go
   first. The most recently saved game is kept even when it alone exceeds the byte limit; a temporary file left after a failed cleanup is not counted. A file is written whole under a temporary name and renamed, on a pool thread after the game is recorded.
   Deleting the folder loses nothing the app shows.
-- `collection.json` - the player's card collection as last read from the game client on Windows (`CollectionStore`,
+- `collection.json` - the player's card collection as last read from the game client on Windows or Linux (`CollectionStore`,
   [collection.md](collection.md)): copies by card id (plain, golden, other finishes), the arcane dust balance and the
   time of the read. Local, it does not leave the machine: no code sends it (no upload, share, profile sync, game
   record, source capture or crash report reads it), and there is no switch for it. That rests on reading the sources,
@@ -78,12 +78,12 @@ Besides settings, history, replays, the log and the cache, the data folder holds
   or region in it, so a loaded file is shown as unconfirmed until the running client was read
   ([collection.md](collection.md)). Deleting the file loses nothing: the next start of the game client writes it again.
 - `cosmetics.json` - the client's card backs and coins and the ones the player owns and marked as favourite, as last
-  read on Windows (`CosmeticsStore`, [collection-cosmetics.md](collection-cosmetics.md)): ids, the names and
+  read on Windows or Linux (`CosmeticsStore`, [collection-cosmetics.md](collection-cosmetics.md)): ids, the names and
   descriptions in the client's language, the read time. Local in the same way as `collection.json` and checked the
   same way (the static check names its types and file; `CollectionPrivacyTests` holds a card back with a marker name
   in the session); the log names a read by its counts only. No name, BattleTag, account id or region.
 - `achievements.json` - the client's achievements (categories, sections, names, descriptions, quotas, points) with
-  the player's progress and completion dates and each chain's last gain, as last read on Windows (`AchievementsStore`,
+  the player's progress and completion dates and each chain's last gain, as last read on Windows or Linux (`AchievementsStore`,
   [collection-cosmetics.md](collection-cosmetics.md)). The catalog exists nowhere but in the client, so without this
   file the achievements page is empty while the game is closed. Local and checked as `cosmetics.json` (an achievement
   with a marker name); deleting it loses the saved gains and the book they count from: the next read shows the

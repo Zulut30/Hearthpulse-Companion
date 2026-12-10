@@ -26,7 +26,7 @@ a hypothesis; say so in the report.
 | Snapshot publishing | `Tracking/GameSession` (builds the immutable `LiveSnapshot`, raised through `SnapshotChanged`) | log thread, then posted to the UI thread | throttled, so the cost is bytes and time per snapshot |
 | Combat odds | `Battlegrounds/CombatSimulator` and `Simulation/`, called from `Tracking/BattlegroundsTracker.Combat.cs` | first pass on log thread, refinement in background | `Runs`, `MinRuns`, `TimeBudget` and generation/cancellation; read both passes at the call site |
 | Overlay update | `OverlayViewModel.Update` and `Observable.Set` (shared presentation), then each UI's layout | UI thread | a `PropertyChanged` for equal content rebuilds visuals; equality of bound records decides it |
-| Game memory reads | `Tracking/MemoryPoller`, `Memory/HearthstoneMemory` | own thread, Windows only | how often and under which conditions a read runs |
+| Game memory reads | `Tracking/MemoryPoller`, `Memory/HearthstoneMemory` | own thread, Windows and Linux | how often and under which conditions a read runs |
 | Pages, start-up, history | main-window pages, `Cards/CardDb`, `Data/HistoryStore`, `Stats/` | UI thread for views; loaders are tasks | first-open time, working set, query time on a large history |
 
 History of what was measured, changed and deliberately left alone, with numbers: `docs/perf-architecture-audit.md`
