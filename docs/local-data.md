@@ -29,8 +29,16 @@ do yet.
   `GameOutcome.Recovered`: the profile event, the game record (built from the history row, without the live parts)
   and the shared game go out as for a game played live. It is not counted in the session's results and shows no toast;
   a game saved before (a restart, a resync) is not raised again. A Battlegrounds game we were out of before the start
-  is such a game too, also when the wait for its final place saves it later. Earlier games of that log session reach
-  History only through the log import.
+  is such a game too, also when the wait for its final place saves it later.
+- **Played while the app was closed: imported and sent at start.** The watcher reads only the newest log session, so
+  when it first finds the logs (`ILogConsumer.OnLogsFound`, once per app run) `GameSession` imports, off the log
+  thread, the games of every session folder written to after the newest game in History, and of those only the games
+  that started after it (`LogBackfill.ImportMissed`; a game deleted from History long ago does not come back, and
+  nothing is read without a History row: the first import reads every session then). Each game saved now is raised as
+  `GameOutcome.Recovered`, as above, so it goes through the same uploads, each behind its own switch; a game the
+  catch-up saved first is not raised twice. The ids are keyed hashes of the history key and the pool stores each once
+  (`INSERT OR IGNORE`). Such a game carries what the log gives: no rating, rank or lobby tribes (game memory), no hero
+  offer or live details; the profile event needs the account restored by then (else the Settings backfill sends it).
 
 ## Known limits
 

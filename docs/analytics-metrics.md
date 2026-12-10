@@ -555,7 +555,10 @@ games or runs, and the withdrawal does not tell which. Order: `wins`. Display: U
 stays unavailable). The `record.*` rows are the compact game record's fields (`mulligan.pair_winrate` and the record
 views); `build`, `band` and `bg.comp` come from the app version with TASK-2026-11-26-pro-collection A1, the
 `run.*` fields of an `arena_run` record from E1, the created flag of the `oplays` rows from A7 and their opponent's
-quest and named card backs from A10, so older records lack them. The `derived.*` rows are what the pool
+quest and named card backs from A10, so older records lack them. `rank`, `band`, `bg.mmr` and `bg.tribes` are read
+from the game client's memory only: macOS, Linux without ptrace, memory reading off and games imported from the logs
+send records without them, and the share of such records is what measures it (no flag of its own is sent). Every
+field the client sends has a row, with what it is for. The `derived.*` rows are what the pool
 derives from a record: the balance patch, the rank, MMR and coin slices, and the deck list, its key and the two
 archetypes (the `deck` and `archetypes` derivers). Source v2 added `start.format`, `start.arena` and `choice.choiceType`; the remaining `add` fields
 (game and run keys, class, deck key, coin, lobby tribes, mulligan phases, combat boundary and results) are the next

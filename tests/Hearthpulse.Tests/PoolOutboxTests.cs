@@ -131,6 +131,26 @@ public sealed class PoolOutboxTests : IDisposable
         Assert.Single(_pool.Requests);
     }
 
+    [Fact]
+    public async Task A_batch_too_large_together_goes_again_one_game_at_a_time()
+    {
+        var outbox = Outbox(Settings());
+        var ticket = outbox.Ticket()!.Value;
+        Assert.True(outbox.Add(ticket, Game(1)));
+        Assert.True(outbox.Add(ticket, Game(2)));
+        _pool.StatusFor = body =>
+        {
+            using var json = JsonDocument.Parse(body);
+            return json.RootElement.GetProperty("games").GetArrayLength() > 1 ? HttpStatusCode.RequestEntityTooLarge : HttpStatusCode.OK;
+        };
+
+        Assert.True(await outbox.PassAsync(CancellationToken.None));
+
+        Assert.Equal(0, outbox.Pending);
+        Assert.Equal(3, _pool.Requests.Count);
+        Assert.NotEqual(OnlyGame(_pool.Requests[1]).GetProperty("id").GetString(), OnlyGame(_pool.Requests[2]).GetProperty("id").GetString());
+    }
+
     /// <summary>
     /// The row is written when the game ends: sent after a restart on a later day, it still names the day the game was
     /// played (a row built at sending time would name the day of sending).
@@ -391,6 +411,9 @@ public sealed class PoolOutboxTests : IDisposable
 
         public int? RetryAfter { get; set; }
 
+        /// <summary>The status for a request's body, in place of <see cref="Status"/>.</summary>
+        public Func<string, HttpStatusCode>? StatusFor { get; set; }
+
         /// <summary>"offline" or "timeout"; anything else answers.</summary>
         public string? Failure { get; set; }
 
@@ -422,7 +445,7 @@ public sealed class PoolOutboxTests : IDisposable
                     break;
             }
 
-            var response = new HttpResponseMessage(Status) { Content = new StringContent("{}") };
+            var response = new HttpResponseMessage(StatusFor?.Invoke(body) ?? Status) { Content = new StringContent("{}") };
             if (RetryAfter is { } seconds)
             {
                 response.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(seconds));

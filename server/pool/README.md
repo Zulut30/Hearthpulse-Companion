@@ -150,7 +150,9 @@ npx wrangler d1 execute hearthpulse-pool --remote --file=migrations/0004_meta.sq
     or more a row.
   - `heroTribes`: `[{hero, tribe, games, avgPlacement}]` (10 games or more): how a hero places with each tribe in the
     lobby. The app uses a row from 100 games and shrinks it toward zero (`delta · n / (n + 150)`): the hero pick adds up
-    five lobby tribes, and noise must not reorder the heroes.
+    five lobby tribes, and noise must not reorder the heroes. The app sends `tribes` only as read from the game
+    client's memory (empty otherwise: macOS, Linux without ptrace, memory reading off); an older app sent the tribes
+    seen in the shop for a live game without a memory read, a partial list that still sits in rows of the 60 days.
   - Quests: `choices` rows of kind `quest` (the quests offered and taken) and `reward` (quest rewards).
 - `GET /v1/heroes?mode=solo` returns only the hero totals (used by Hearthpulse 0.8).
 - `POST /v1/constructed` with `{"v":1,"games":[...]}`, 1 to 20 games. Each game:

@@ -47,6 +47,7 @@ public sealed class GameStatsUploader : IDisposable
     private readonly string? _legacyDestination;
     private string? _savedSecret;
     private GameStatsState _state = new(0, 0, 0);
+    private DateTime _notBefore;
 
     public GameStatsUploader(AppSettings settings, HttpClient http, HistoryStore history, Func<ReplayStore?> replays, Func<CardDb?> cards, string? version, GameStatsQueues queues)
     {
@@ -86,6 +87,9 @@ public sealed class GameStatsUploader : IDisposable
     /// only hand the state on: they run under the sender's state lock.
     /// </summary>
     public event Action<GameStatsState>? StateChanged;
+
+    /// <summary>Current UTC time, for the pool's Retry-After; tests move it.</summary>
+    internal Func<DateTime> UtcNow { get; init; } = () => DateTime.UtcNow;
 
     /// <summary>Pause before a batch; tests make it zero.</summary>
     internal TimeSpan Delay { get; init; } = BatchDelay;
@@ -155,7 +159,13 @@ public sealed class GameStatsUploader : IDisposable
     /// </summary>
     internal void Enqueue(GameOutcome outcome, string destination, int generation)
     {
-        if (Prepare() && Build(outcome) is { } record && _queues.Add(destination, record, generation))
+        if (!Prepare())
+        {
+            Diag.Info($"Game stats: the queue folder is not ready, a {outcome.Mode} game was not queued");
+            return;
+        }
+
+        if (Build(outcome) is { } record && _queues.Add(destination, record, generation))
         {
             QueueRunSummary(outcome, destination, generation);
             Kick();
@@ -184,7 +194,19 @@ public sealed class GameStatsUploader : IDisposable
     /// <summary>The record of a finished game from its history row and replay file.</summary>
     internal System.Text.Json.Nodes.JsonObject? Build(GameOutcome outcome)
     {
-        if (outcome.Key is not { } key || _history.Game(key) is not { } game || game.FromOtherTracker)
+        if (outcome.Key is not { } key)
+        {
+            return null;
+        }
+
+        if (_history.Game(key) is not { } game)
+        {
+            // The row should be there (the session saves it before announcing the game): its save failed.
+            Diag.Info($"Game stats: a {outcome.Mode} game has no history row, no record");
+            return null;
+        }
+
+        if (game.FromOtherTracker)
         {
             return null;
         }
@@ -270,6 +292,12 @@ public sealed class GameStatsUploader : IDisposable
             }
         }
 
+        if (UtcNow() < _notBefore)
+        {
+            // The pool asked to wait (Retry-After, as its daily quota does): a kick meanwhile sends nothing.
+            return false;
+        }
+
         while (GameStatsClient.Sharing(_settings) && Addressed(queue) && queue.Take(GameStatsClient.MaxBatch) is { Count: > 0 } batch)
         {
             if (!SaveIdentity())
@@ -279,18 +307,34 @@ public sealed class GameStatsUploader : IDisposable
 
             // Marked before the request: an answer that never arrives may still have stored the batch.
             queue.MarkUsed();
-            switch (await GameStatsClient.SubmitAsync(_http, destination, GameStatsClient.InstallId(_settings), batch, cancellationToken).ConfigureAwait(false))
+            var reply = await GameStatsClient.SendAsync(_http, destination, GameStatsClient.InstallId(_settings), batch, cancellationToken).ConfigureAwait(false);
+            if (reply.Answer == GameStatsAnswer.Refused && reply.Status == 413 && batch.Count > 1)
             {
-                case GameStatsAnswer.Later:
+                // Too large together: one record at a time, so only a record too large on its own is dropped.
+                if (!await SendOneByOneAsync(queue, destination, batch, cancellationToken).ConfigureAwait(false))
+                {
                     Report(PoolDestination.Of(_settings));
                     return false;
-                case GameStatsAnswer.Refused:
+                }
+            }
+            else
+            {
+                if (reply.Answer == GameStatsAnswer.Later)
+                {
+                    Wait(reply);
+                    Report(PoolDestination.Of(_settings));
+                    return false;
+                }
+
+                if (reply.Answer == GameStatsAnswer.Refused)
+                {
                     Diag.Info($"Game stats: dropped {batch.Count} record(s) the pool refused");
-                    break;
+                }
+
+                // The answer came from this queue's pool: only this queue's files go, whatever the settings name by now.
+                queue.Remove(batch);
             }
 
-            // The answer came from this queue's pool: only this queue's files go, whatever the settings name by now.
-            queue.Remove(batch);
             if (queue.Count > 0)
             {
                 await Task.Delay(Delay, cancellationToken).ConfigureAwait(false);
@@ -305,6 +349,49 @@ public sealed class GameStatsUploader : IDisposable
 
         Report(PoolDestination.Of(_settings));
         return true;
+    }
+
+    /// <summary>
+    /// A batch the pool found too large, again one record per request with the usual pause; false when one has to wait
+    /// (what is not sent yet stays queued).
+    /// </summary>
+    private async Task<bool> SendOneByOneAsync(GameStatsQueue queue, string destination, IReadOnlyList<System.Text.Json.Nodes.JsonObject> batch, CancellationToken cancellationToken)
+    {
+        foreach (var record in batch)
+        {
+            var generation = _queues.Generation;
+            await Task.Delay(Delay, cancellationToken).ConfigureAwait(false);
+            // Read again after the pause: sharing turned off (even if back on) or another pool keeps the rest from going.
+            if (!GameStatsClient.Sharing(_settings) || !Addressed(queue) || _queues.Generation != generation)
+            {
+                return true;
+            }
+
+            var reply = await GameStatsClient.SendAsync(_http, destination, GameStatsClient.InstallId(_settings), [record], cancellationToken).ConfigureAwait(false);
+            if (reply.Answer == GameStatsAnswer.Later)
+            {
+                Wait(reply);
+                return false;
+            }
+
+            if (reply.Answer == GameStatsAnswer.Refused)
+            {
+                Diag.Info($"Game stats: dropped 1 record the pool refused ({reply.Status})");
+            }
+
+            queue.Remove([record]);
+        }
+
+        return true;
+    }
+
+    /// <summary>Keeps the pool's Retry-After (up to <see cref="PoolOutbox.MaxRetryAfter"/>) for the next pass.</summary>
+    private void Wait(GameStatsReply reply)
+    {
+        if (reply.RetryAfter is { } asked && asked > TimeSpan.Zero)
+        {
+            _notBefore = UtcNow() + (asked < PoolOutbox.MaxRetryAfter ? asked : PoolOutbox.MaxRetryAfter);
+        }
     }
 
     /// <summary>The settings still name the pool this queue was filled for.</summary>
@@ -399,6 +486,8 @@ public sealed class GameStatsUploader : IDisposable
                     _failures++;
                     var ticks = FirstRetry.Ticks * (1L << Math.Min(_failures - 1, 6));
                     wait = TimeSpan.FromTicks(Math.Min(ticks, MaxRetry.Ticks));
+                    var asked = _notBefore - UtcNow();
+                    wait = asked > wait ? asked : wait;
                 }
 
                 await _wake.WaitAsync(wait, cancellationToken).ConfigureAwait(false);

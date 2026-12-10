@@ -1,5 +1,6 @@
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
+using Hearthpulse.Core.GameStats;
 using Hearthpulse.Core.Pool;
 using Hearthpulse.Core.Tracking;
 
@@ -42,6 +43,12 @@ public sealed class PoolSharingHost : IDisposable
 
     /// <summary>The pause between two batches of earlier games (<see cref="PoolClient.HistoryBatchDelay"/>).</summary>
     internal Func<TimeSpan, Task> Delay { get; set; } = Task.Delay;
+
+    /// <summary>The pause between two looks for the card data before the earlier games are shared.</summary>
+    internal static readonly TimeSpan CardsRetry = TimeSpan.FromMinutes(1);
+
+    /// <summary>How many times the earlier games wait <see cref="CardsRetry"/> for the card data.</summary>
+    internal const int CardsTries = 30;
 
     /// <summary>Local time, for the 30 days of earlier games.</summary>
     internal Func<DateTime> Now { get; set; } = () => DateTime.Now;
@@ -110,19 +117,30 @@ public sealed class PoolSharingHost : IDisposable
     /// <summary>
     /// Once sharing is allowed, the player's Battlegrounds games from the last 30 days are shared once, 20 per
     /// request. Ids are stable, so a game already sent live is not stored twice. Sharing turned off between two
-    /// batches stops the rest: the games are not marked as shared and go again from the start once it is back on.
+    /// batches stops the rest: the games are not marked as shared and go again from the start once it is back on. A
+    /// batch the pool refuses for good (400, 413, 422) is passed over, so it does not hold the rest back at every start;
+    /// a "not now" stops here and the next start tries again. Waits for the card data (hero skins to base heroes).
     /// </summary>
     public async Task ShareHistoryAsync()
     {
-        var cards = _cards();
-        if (!Allowed || _settings.PoolHistoryShared || cards.Count == 0
-            || Interlocked.Exchange(ref _sharingHistory, 1) == 1)
+        if (!Allowed || _settings.PoolHistoryShared || Interlocked.Exchange(ref _sharingHistory, 1) == 1)
         {
             return;
         }
 
         try
         {
+            if (await LoadedCardsAsync().ConfigureAwait(false) is not { } cards)
+            {
+                Diag.Info("Earlier games not shared yet: no card data");
+                return;
+            }
+
+            if (!Allowed || _settings.PoolHistoryShared)
+            {
+                return;
+            }
+
             var secret = PoolClient.Secret(_settings);
             var since = Now().AddDays(-PoolClient.HistoryDays);
             var games = await Task.Run(() => _history.Since(since)
@@ -130,6 +148,7 @@ public sealed class PoolSharingHost : IDisposable
                 .Select(g => PoolGame.FromHistory(g, secret, cards.BaseHeroId, id => cards.Get(id)?.Races ?? []))
                 .OfType<PoolGame>()
                 .ToList()).ConfigureAwait(false);
+            var refused = 0;
             foreach (var chunk in games.Chunk(PoolClient.MaxBatch))
             {
                 // The pause below is long enough for the player to turn sharing off: asked again before every batch.
@@ -138,9 +157,13 @@ public sealed class PoolSharingHost : IDisposable
                     return;
                 }
 
-                if (!await PoolClient.SubmitAsync(_http, PoolClient.Endpoint(_settings), chunk).ConfigureAwait(false))
+                switch (await PoolClient.SendAsync(_http, PoolClient.Endpoint(_settings), chunk).ConfigureAwait(false))
                 {
-                    return;
+                    case GameStatsAnswer.Later:
+                        return;
+                    case GameStatsAnswer.Refused:
+                        refused += chunk.Length;
+                        break;
                 }
 
                 await Delay(PoolClient.HistoryBatchDelay).ConfigureAwait(false);
@@ -152,7 +175,9 @@ public sealed class PoolSharingHost : IDisposable
             }
 
             _settings.PoolHistoryShared = true;
-            Diag.Info($"Shared {games.Count} earlier game(s) with the stats pool");
+            Diag.Info(refused > 0
+                ? $"Shared {games.Count - refused} earlier game(s) with the stats pool; it refused {refused}"
+                : $"Shared {games.Count} earlier game(s) with the stats pool");
         }
         catch (Exception ex)
         {
@@ -162,6 +187,28 @@ public sealed class PoolSharingHost : IDisposable
         {
             Volatile.Write(ref _sharingHistory, 0);
             SettingsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// The card data once the host has it: at start-up it may still be loading (or wait for the network), so this asks
+    /// again every <see cref="CardsRetry"/>, at most <see cref="CardsTries"/> times. Null when it never came.
+    /// </summary>
+    private async Task<CardDb?> LoadedCardsAsync()
+    {
+        for (var tries = 0; ; tries++)
+        {
+            if (_cards() is { Count: > 0 } cards)
+            {
+                return cards;
+            }
+
+            if (tries >= CardsTries || !Allowed)
+            {
+                return null;
+            }
+
+            await Delay(CardsRetry).ConfigureAwait(false);
         }
     }
 

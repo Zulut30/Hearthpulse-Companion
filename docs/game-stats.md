@@ -35,7 +35,9 @@ Built from the game's history row and its saved replay, after the game, off the 
 | `choices` | `[turn, kind, source, [offered], [picked]]`, kind from the source's mechanics: `discover` `adapt` `chooseone` `dredge` `excavate` `choice` | replay |
 | `draws` | `[turn, card, created]`: every card that came into your hand after the mulligan | replay |
 | `exc` | `[turn, treasure]`: Excavate treasures that came into your hand | replay + `Excavate.Treasures` |
-| `bg` | Battlegrounds: `placement`, `mmr` (rounded down to 500, at most 10,000), `offered`/`picked` heroes, `anomaly`, `tribes`, `tier`, `triples`, `tierups`, `trinkets` `{o, p}`, `quests`, `board`, `combats`, `choices`, `plays`, `buys`, `sells`, `hp` | the pool view of the game (`PoolGame`) + the BG replay's buy/sell steps |
+| `bg` | Battlegrounds: `placement`, `mmr` (rounded down to 500, at most 10,000), `offered`/`picked` heroes, `anomaly`, `tribes`, `tier`, `triples`, `tierups`, `trinkets` `{o, p}`, `quests`, `board`, `combats` (damage clamped to 0-100: a fight deals at most 56), `choices`, `plays`, `buys`, `sells`, `hp` | the pool view of the game (`PoolGame`) + the BG replay's buy/sell steps |
+| `bg.tribes` | the lobby's tribes, only as read from the game client's memory (the history row's `races`); left out when they were not read (macOS, Linux without ptrace, memory reading off, an imported game): the tribes seen in the shop are a partial guess and never sent | history row |
+| `rank`, `band`, `bg.mmr` (memory) | read from the game client's memory only (`GameSession.Memory`): absent on macOS, on Linux when the system refuses ptrace, with memory reading off, and in games imported from the logs; the share of records without them measures this, so no flag of its own is sent | history row |
 | `bg.comp` | the main tribe of the final board: a tribe at least 4 minions have (amalgams count for every tribe), else `MIXED`; left out when the final board is empty; only for a game watched live, not one recovered when the app started | `PoolDetails.MainTribe` of the pool view |
 | `bg.choices[i][5]` | the main tribe of your own board when the pick opened, `[tribe, n, size]`: the tribe most of its minions have (amalgams count for every tribe; `MIXED` with n = 0 for a board without tribes), how many of its minions have it and how many it has; left out for an empty board; no card of the board, nothing of other players; in this record only, not in the shared game | `BgChoice.Table` (`BgTableTribe.Of`) |
 | `bg.hp` | `[turn, card]`: the turns you used your hero power (a Battlegrounds round, as in `tierups`) and which one, at most 200; a use is the PLAY block of a hero power you control, in the tavern, so a passive one or one that goes off by itself (start of turn, start of combat) has none; `[]` without one; only for a game the app saw from the hero pick, not one picked up after a reconnect or recovered when the app started; in this record only, not in the shared game | `BattlegroundsTracker` (`BgHeroPower`) |
@@ -166,9 +168,16 @@ address (`PoolClient.Available`) and the absence of its refusal:
 
 - `game-stats/<address>/` in the data folder (one folder per pool address, see "Queue destination"), one JSON file
   per record; at most 300 records, 4 MB and 14 days (oldest dropped).
-- Batches of up to 20, 12 s apart (the pool takes 6 requests a minute from one address). `2xx` removes the batch;
-  `400`/`413`/`422` drop it for good; anything else (offline, `429`, `503` daily budget, `404` before the deploy) waits
-  and retries after 30 s, doubling up to 30 min. Never on the UI or log thread; nothing waits for it.
+- Batches of up to 20, 12 s apart (the pool takes 6 requests a minute from one address). `2xx` removes the batch (the
+  log line names the pool's `stored` count when it differs: the pool drops a record that fails its checks and keeps the
+  rest); `400`/`422` drop it for good; `413` (the batch too large together) sends it again one record per request, so
+  only a record too large on its own is dropped; anything else (offline, `429`, `503` daily budget, `404` before the
+  deploy) waits and retries after 30 s, doubling up to 30 min, and at least the pool's `Retry-After` (at most 6 h; the
+  daily budget's `503` asks 3600 s): a game ending meanwhile sends nothing before it. Never on the UI or log thread;
+  nothing waits for it.
+- A game whose record cannot be queued is logged, not retried: the queue folder not ready (a filesystem failure), or
+  no history row (its save failed). A game whose row was saved but whose queue file was not (the app closed in
+  between) is not recovered.
 - The install id is a keyed hash of the pool secret (`GameStatsClient.InstallId`), never shown and never linked to an
   account. The secret is made by the first record queued while sharing is on and saved before the first batch.
 

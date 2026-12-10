@@ -197,12 +197,18 @@ public sealed class LogWatcher : IDisposable
                     tail.Reset(latest, midSession && tail.FileName == "Power.log" ? TailStart.LastGame : TailStart.Beginning);
                 }
 
+                var first = _firstSession;
                 _firstSession = false;
                 _session = latest;
                 if (_stopped)
                 {
                     // Replaced while looking for the session (a slow folder): the new watcher starts it.
                     return;
+                }
+
+                if (first)
+                {
+                    _consumer.OnLogsFound(install!);
                 }
 
                 _consumer.OnSessionStarted(latest, HearthstoneInstall.SessionStart(latest) ?? DateTime.Now, midSession);

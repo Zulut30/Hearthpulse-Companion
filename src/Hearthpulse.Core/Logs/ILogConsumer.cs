@@ -15,6 +15,13 @@ public interface ILogConsumer
     void OnTick();
 
     /// <summary>
+    /// Called once per watcher, when it first finds the game's log folder in <paramref name="installDir"/>: the watcher
+    /// reads only the newest session, so games of earlier sessions (played while the app was closed) are the
+    /// consumer's to import.
+    /// </summary>
+    void OnLogsFound(string installDir) { }
+
+    /// <summary>
     /// The watcher is about to replay the current game from its start (hard refresh). The tracked state is rebuilt
     /// from the replayed lines, so it must be dropped here without recording the game as finished.
     /// </summary>

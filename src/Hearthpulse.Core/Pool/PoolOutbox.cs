@@ -221,13 +221,39 @@ internal sealed class PoolOutbox : IDisposable
             }
 
             var answer = await SubmitAsync(route, destination, batch, cancellationToken).ConfigureAwait(false);
+            if (answer is { Kind: GameStatsAnswer.Refused, Code: "413" } && batch.Count > 1)
+            {
+                // Too large together: one game per request, so only a game too large on its own is dropped.
+                Diag.Info($"Pool outbox: {route.Path} found {batch.Count} game(s) too large together, sending one at a time");
+                foreach (var row in batch)
+                {
+                    var generation = route.Queues.Generation;
+                    await Pause(Delay, cancellationToken).ConfigureAwait(false);
+                    if (!PoolClient.Sharing(_settings) || PoolDestination.Of(_settings) != destination || route.Queues.Generation != generation)
+                    {
+                        break;
+                    }
+
+                    var single = await SubmitAsync(route, destination, [row], cancellationToken).ConfigureAwait(false);
+                    if (single.Kind == GameStatsAnswer.Later)
+                    {
+                        return Later(route, destination, single, 1);
+                    }
+
+                    if (single.Kind == GameStatsAnswer.Refused)
+                    {
+                        Diag.Info($"Pool outbox: {route.Path} refused 1 game ({single.Code}), dropped");
+                    }
+
+                    queue.Remove([row]);
+                }
+
+                continue;
+            }
+
             if (answer.Kind == GameStatsAnswer.Later)
             {
-                var wait = Backoff(++route.Failures, answer.RetryAfter);
-                route.WaitFor = destination;
-                route.NotBefore = UtcNow() + wait;
-                Diag.Info($"Pool outbox: {route.Path} not now ({answer.Code}), {batch.Count} game(s) kept, next try in {(int)wait.TotalSeconds} s");
-                return false;
+                return Later(route, destination, answer, batch.Count);
             }
 
             Diag.Info(answer.Kind == GameStatsAnswer.Stored
@@ -240,6 +266,16 @@ internal sealed class PoolOutbox : IDisposable
         route.Failures = 0;
         route.WaitFor = null;
         return true;
+    }
+
+    /// <summary>A "not now": the route waits for the pool's Retry-After or the backoff, the rows stay queued.</summary>
+    private bool Later(Route route, string destination, Answer answer, int kept)
+    {
+        var wait = Backoff(++route.Failures, answer.RetryAfter);
+        route.WaitFor = destination;
+        route.NotBefore = UtcNow() + wait;
+        Diag.Info($"Pool outbox: {route.Path} not now ({answer.Code}), {kept} game(s) kept, next try in {(int)wait.TotalSeconds} s");
+        return false;
     }
 
     /// <summary>One batch to one route; the body is the one a direct send of the same games has (<see cref="PoolClient.Body"/>).</summary>
