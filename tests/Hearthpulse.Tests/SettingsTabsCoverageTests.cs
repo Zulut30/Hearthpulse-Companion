@@ -77,7 +77,7 @@ public sealed class SettingsTabsCoverageTests
         },
         {
             "About", ["AboutSettings"],
-            ["Command:CheckUpdatesNow", "Command:OpenLicence", "Command:OpenNotices", "Command:OpenReleasePage", "Command:ToggleReleaseNotes"]
+            ["Command:CheckUpdatesNow", "Command:DownloadUpdate", "Command:OpenLicence", "Command:OpenNotices", "Command:OpenReleasePage", "Command:ToggleReleaseNotes"]
         },
     };
 

@@ -14,6 +14,8 @@ public sealed class UpdateAboutContractTests
 {
     private static readonly Uri Page = new("https://github.com/Zulut30/Hearthpulse_App/releases/tag/v0.15.0");
 
+    private static Func<string> AtExit(string version) => () => Loc.F("Core.Update.ReadyAtExit", version);
+
     private static dynamic Model(bool wpf)
     {
         var history = TestHistory.At(Path.Combine(AppPaths.Root, Guid.NewGuid().ToString("N") + ".db"));
@@ -201,8 +203,8 @@ public sealed class UpdateAboutContractTests
         var installs = 0;
         model.UpdateRequested += new Action(() => installs++);
 
-        model.SetUpdateReady("0.15.0");
-        var downloaded = Loc.F("Main.Update.Downloaded", "0.15.0");
+        model.SetUpdateReady("0.15.0", AtExit("0.15.0"));
+        var downloaded = Loc.F("Core.Update.ReadyAtExit", "0.15.0");
         Assert.Equal(downloaded, (string)model.UpdateStatus);
 
         model.SetUpdateStatus(new Func<string>(() => "Could not reach GitHub."));
@@ -210,9 +212,9 @@ public sealed class UpdateAboutContractTests
         model.UpdateCheckFinished(new Func<string>(() => "Hearthpulse 0.15.0 is the latest version."));
         Assert.Equal(downloaded, (string)model.UpdateStatus);
 
-        model.SetUpdateReady("0.15.1");
+        model.SetUpdateReady("0.15.1", AtExit("0.15.1"));
         Assert.True((bool)model.UpdateReady);
-        Assert.Equal(Loc.F("Main.Update.Downloaded", "0.15.1"), (string)model.UpdateStatus);
+        Assert.Equal(Loc.F("Core.Update.ReadyAtExit", "0.15.1"), (string)model.UpdateStatus);
         Assert.Equal((string)model.UpdateStatus, (string)model.UpdateText);
 
         model.InstallUpdate.Execute(null);
@@ -235,10 +237,61 @@ public sealed class UpdateAboutContractTests
         Assert.Equal(failed, (string)model.UpdateStatus);
 
         // The same version downloaded again for the retry: the failure is still the news.
-        model.SetUpdateReady("0.15.0");
+        model.SetUpdateReady("0.15.0", AtExit("0.15.0"));
         Assert.Equal(failed, (string)model.UpdateStatus);
 
-        model.SetUpdateReady("0.15.1");
-        Assert.Equal(Loc.F("Main.Update.Downloaded", "0.15.1"), (string)model.UpdateStatus);
+        model.SetUpdateReady("0.15.1", AtExit("0.15.1"));
+        Assert.Equal(Loc.F("Core.Update.ReadyAtExit", "0.15.1"), (string)model.UpdateStatus);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_downloaded_update_says_how_it_installs_on_this_copy_in_the_chip_and_in_About(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.English);
+        var model = Model(wpf);
+
+        model.SetUpdateReady("0.16.0", new Func<string>(() => Loc.F("Core.Update.ReadyMacPackage", "0.16.0")));
+
+        var text = Loc.F("Core.Update.ReadyMacPackage", "0.16.0");
+        Assert.Equal(text, (string)model.UpdateText);
+        Assert.Equal(text, (string)model.UpdateStatus);
+        Assert.DoesNotContain("when you close", (string)model.UpdateText, StringComparison.Ordinal);
+        Loc.Instance.SetLanguage(Loc.Russian);
+        Assert.Equal(Loc.F("Core.Update.ReadyMacPackage", "0.16.0"), (string)model.UpdateText);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_version_that_will_not_install_itself_offers_its_release_page_until_a_download_takes_over(bool wpf)
+    {
+        Loc.Instance.SetLanguage(Loc.Russian);
+        var model = Model(wpf);
+        var opened = new List<Uri>();
+        model.OpenBrowser = new Func<Uri, bool>(u =>
+        {
+            opened.Add(u);
+            return true;
+        });
+        Assert.False((bool)model.DownloadUpdateShown);
+
+        model.SetUpdateDownload("0.15.0", Page);
+        Assert.True((bool)model.DownloadUpdateShown);
+        Assert.Equal("Скачать 0.15.0", (string)model.DownloadUpdateText);
+        model.DownloadUpdate.Execute(null);
+        Assert.Equal([Page], opened);
+
+        // A reply without this project's page: the newest release's page instead.
+        model.SetUpdateDownload("0.15.1", null);
+        model.DownloadUpdate.Execute(null);
+        Assert.Equal(Hearthpulse.Core.Updates.UpdateService.ReleasesPage, opened[^1]);
+
+        // An older download does not hide a newer version to fetch by hand; the same or a newer one does.
+        model.SetUpdateReady("0.15.0", AtExit("0.15.0"));
+        Assert.True((bool)model.DownloadUpdateShown);
+        model.SetUpdateReady("0.15.1", AtExit("0.15.1"));
+        Assert.False((bool)model.DownloadUpdateShown);
     }
 }

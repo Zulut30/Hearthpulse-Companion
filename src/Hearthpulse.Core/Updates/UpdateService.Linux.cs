@@ -29,6 +29,19 @@ internal enum UnixInstall
     ArchiveByHand,
 }
 
+/// <summary>What happens to a downloaded update on this copy.</summary>
+public enum UpdateDelivery
+{
+    /// <summary>It installs by itself when the app closes (Windows, a writable AppImage or tar.gz install).</summary>
+    AtExit,
+
+    /// <summary>"Update ready" opens it in the system installer or for a manual install (.pkg, .deb, .rpm, a root-owned tar.gz).</summary>
+    SystemInstaller,
+
+    /// <summary>Nothing is downloaded: the copy only tells that a new version is out (portable, read-only AppImage, a moved copy).</summary>
+    NotifyOnly,
+}
+
 public static partial class UpdateService
 {
     /// <summary>The longest the Linux helper waits for the app to close before it swaps the folder anyway.</summary>
@@ -38,8 +51,35 @@ public static partial class UpdateService
     /// What the player reads when an update is downloaded: "installs when you close Hearthpulse" where it does, and what
     /// to do where a system installer or a manual step has to take it.
     /// </summary>
-    public static string ReadyText(UpdateInfo info) =>
-        ReadyText(info, OperatingSystem.IsWindows() ? UnixInstall.None : CurrentUnixRoute(), AppContext.BaseDirectory);
+    public static string ReadyText(UpdateInfo info) => ReadyText(info, RunningRoute.Value, AppContext.BaseDirectory);
+
+    /// <summary>How a downloaded update reaches this copy, read once: text built on every read must not probe folders each time.</summary>
+    private static readonly Lazy<UnixInstall> RunningRoute = new(() => OperatingSystem.IsWindows() ? UnixInstall.None : CurrentUnixRoute());
+
+    private static readonly Lazy<UpdateDelivery> RunningDelivery = new(() => DeliveryFor(
+        DetectTarget(), RunningRoute.Value, AppPaths.IsPortable || NotifyOnly, InstallsItself(DetectTarget(), AppContext.BaseDirectory, File.Exists)));
+
+    /// <summary>What this copy does with a newer version when automatic updates are on (read once per run).</summary>
+    public static UpdateDelivery Delivery => RunningDelivery.Value;
+
+    internal static UpdateDelivery DeliveryFor(UpdateTarget target, UnixInstall route, bool notifyOnly, bool installsItself)
+    {
+        if (notifyOnly || !installsItself)
+        {
+            return UpdateDelivery.NotifyOnly;
+        }
+
+        return target switch
+        {
+            UpdateTarget.WindowsInstalled or UpdateTarget.WindowsPortable => UpdateDelivery.AtExit,
+            _ => route switch
+            {
+                UnixInstall.AppImage or UnixInstall.Folder => UpdateDelivery.AtExit,
+                UnixInstall.LinuxInstaller or UnixInstall.MacInstaller or UnixInstall.ArchiveByHand => UpdateDelivery.SystemInstaller,
+                _ => UpdateDelivery.NotifyOnly,
+            },
+        };
+    }
 
     internal static string ReadyText(UpdateInfo info, UnixInstall route, string appDirectory) => route switch
     {

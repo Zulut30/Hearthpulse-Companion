@@ -1,6 +1,7 @@
 {
-  "Core.Update.ReadyAtExit": "{0} is downloaded — it installs when you close Hearthpulse.",
-  "Core.Update.ReadyLinuxPackage": "{0} is downloaded. Press \"Update ready\" to open it in your software installer and confirm with your password.",
-  "Core.Update.ReadyMacPackage": "{0} is downloaded. Press \"Update ready\" to open the installer, then follow its steps; macOS asks for your password.",
-  "Core.Update.ReadyArchive": "{0} is downloaded, but Hearthpulse cannot replace its folder {1} itself. Press \"Update ready\" to open the archive, unpack it and run \"sudo ./install.sh\" in the unpacked folder."
+  "Core.Update.ReadyAtExit": "Version {0} is downloaded — it installs when you close Hearthpulse.",
+  "Core.Update.ReadyLinuxPackage": "Version {0} is downloaded. Press \"Update ready\" to open it in your software installer and confirm with your password.",
+  "Core.Update.ReadyMacPackage": "Version {0} is downloaded. Press \"Update ready\" to open the installer, then follow its steps; macOS asks for your password.",
+  "Core.Update.ReadyArchive": "Version {0} is downloaded, but Hearthpulse cannot replace its folder {1} itself. Press \"Update ready\" to open the archive, unpack it and run \"sudo ./install.sh\" in the unpacked folder.",
+  "Core.Update.SignatureUnreachable": "Version {0} is out, but its signature could not be downloaded to check it. Hearthpulse tries again later."
 }

@@ -33,6 +33,9 @@ public static partial class UpdateService
     /// <summary>Where the newest published release is described. Drafts and pre-releases are never returned.</summary>
     public static string LatestApi => $"https://api.github.com/repos/{RepoOwner}/{RepoName}/releases/latest";
 
+    /// <summary>The newest release's page, for a "Download" link when the release reply named no page of its own.</summary>
+    public static Uri ReleasesPage { get; } = new($"https://github.com/{RepoOwner}/{RepoName}/releases/latest");
+
     /// <summary>The running version (the Version property of every project), e.g. "0.4.0".</summary>
     public static string CurrentVersion { get; } = ReadCurrentVersion();
 

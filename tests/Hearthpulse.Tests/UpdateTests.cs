@@ -420,7 +420,7 @@ public sealed class UpdateTests
             ("X-RateLimit-Remaining", "0"), ("X-RateLimit-Reset", reset.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture))));
         var trigger = new UpdateTrigger(() => now);
         var events = new Events();
-        await using var loop = Loop(server, events, trigger, Options(Context(() => now)), automatic: true);
+        await using var loop = Loop(server, events, trigger, Options(Context(() => now)), autoInstall: true);
 
         await events.WaitAsync(e => e.Any(x => x.StartsWith("failed", StringComparison.Ordinal)));
         Assert.Equal(["checked Failed", "failed " + events.Texts[^1]], events.Log);
@@ -457,7 +457,7 @@ public sealed class UpdateTests
         var events = new Events();
         using var http = new HttpClient(server);
         using var stop = new CancellationTokenSource();
-        var loop = Task.Run(() => UpdateService.WatchAsync(http, false, true, events.Callbacks, new UpdateTrigger(), Options(Context()), stop.Token));
+        var loop = Task.Run(() => UpdateService.WatchAsync(http, false, () => true, events.Callbacks, new UpdateTrigger(), Options(Context()), stop.Token));
 
         await WaitUntil(() => server.Count(Setup("99.8.0")) == 1);
         await stop.CancelAsync();
@@ -482,7 +482,7 @@ public sealed class UpdateTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         server.Hold(Setup("99.1.1"), release.Task);
         var events = new Events();
-        await using var loop = Loop(server, events, new UpdateTrigger(), Options(Context()), automatic: true);
+        await using var loop = Loop(server, events, new UpdateTrigger(), Options(Context()), autoInstall: true);
 
         await events.WaitAsync(e => e.Contains("staged 99.1.0"));
         var first = events.Infos.Single(i => i.Version == "99.1.0");
@@ -510,7 +510,7 @@ public sealed class UpdateTests
             .Latest(UpdateServer.Release("99.3.0", [(Setup("99.3.0"), "a"u8.ToArray())], "**Bigger** fixes", Page("99.3.0")))
             .Latest(UpdateServer.Release("99.3.1", [(Setup("99.3.1"), "b"u8.ToArray()), ("SHA256SUMS.txt", null), ("SHA256SUMS.txt.sig", null)]));
         var events = new Events();
-        await using var loop = Loop(server, events, new UpdateTrigger(), Options(Context()), automatic: true, notifyOnly: true);
+        await using var loop = Loop(server, events, new UpdateTrigger(), Options(Context()), autoInstall: true, notifyOnly: true);
 
         await events.WaitAsync(e => e.Count(x => x.StartsWith("checked", StringComparison.Ordinal)) >= 5);
         Assert.Equal(["available 99.3.0", "available 99.3.1"], events.Log.Where(x => !x.StartsWith("checked", StringComparison.Ordinal)));
@@ -523,21 +523,33 @@ public sealed class UpdateTests
     }
 
     [Fact]
-    public async Task With_automatic_checks_off_only_the_button_starts_one_full_round()
+    public async Task With_automatic_updates_off_a_new_version_is_told_once_and_the_button_downloads_it()
     {
         var now = new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero);
         var payload = "manual 99.4.0"u8.ToArray();
         var server = new UpdateServer().Latest(UpdateServer.Release("99.4.0", [(Setup("99.4.0"), payload)])).File(Setup("99.4.0"), payload);
         var trigger = new UpdateTrigger(() => now);
         var events = new Events();
-        await using var loop = Loop(server, events, trigger, Options(Context(() => now)), automatic: false);
+        await using var loop = Loop(server, events, trigger, Options(Context(() => now)), autoInstall: false);
 
-        await Task.Delay(300);
-        Assert.Empty(server.Requests);
+        await events.WaitAsync(e => e.Count(x => x.StartsWith("checked", StringComparison.Ordinal)) >= 3);
+        Assert.Equal(["checked Available 99.4.0", "available 99.4.0"], events.Log.Take(2));
+        Assert.Equal(["available 99.4.0"], events.Log.Where(x => !x.StartsWith("checked", StringComparison.Ordinal)));
+        Assert.Equal(0, server.Count(Setup("99.4.0")));
 
-        Assert.True(trigger.Request());
+        // Asked for: one full round, download included.
+        await WaitUntil(trigger.Request);
         await events.WaitAsync(e => e.Contains("staged 99.4.0"));
-        Assert.Equal(["checked Available 99.4.0", "staged 99.4.0"], events.Log);
+        Assert.Equal(1, server.Count(Setup("99.4.0")));
+    }
+
+    [Fact]
+    public void The_button_waits_a_minute_between_two_requests()
+    {
+        var now = new DateTimeOffset(2026, 11, 9, 12, 0, 0, TimeSpan.Zero);
+        var trigger = new UpdateTrigger(() => now);
+        Assert.True(trigger.Request());
+        trigger.EndCheck(null);
 
         now = now.AddSeconds(30);
         Assert.False(trigger.Request());
@@ -545,9 +557,63 @@ public sealed class UpdateTests
 
         now = now.AddSeconds(31);
         Assert.True(trigger.Request());
-        await events.WaitAsync(e => e.Count(x => x.StartsWith("checked", StringComparison.Ordinal)) == 2);
-        Assert.Equal(2, server.LatestCount);
-        Assert.Equal(1, server.Count(Setup("99.4.0")));
+    }
+
+    [Fact]
+    public async Task Switching_automatic_updates_on_takes_effect_at_the_next_check_without_a_restart()
+    {
+        var payload = "switch 99.6.0"u8.ToArray();
+        var server = new UpdateServer().Latest(UpdateServer.Release("99.6.0", [(Setup("99.6.0"), payload)])).File(Setup("99.6.0"), payload);
+        var events = new Events();
+        var auto = false;
+        await using var loop = Loop(server, events, new UpdateTrigger(), Options(Context()), () => Volatile.Read(ref auto));
+
+        await events.WaitAsync(e => e.Contains("available 99.6.0"));
+        Assert.Equal(0, server.Count(Setup("99.6.0")));
+
+        Volatile.Write(ref auto, true);
+        await events.WaitAsync(e => e.Contains("staged 99.6.0"));
+
+        // Off again: the downloaded version still installs at exit, so it is not told as one to download.
+        Volatile.Write(ref auto, false);
+        var checks = events.Log.Count(x => x.StartsWith("checked", StringComparison.Ordinal));
+        await events.WaitAsync(e => e.Count(x => x.StartsWith("checked", StringComparison.Ordinal)) >= checks + 3);
+        Assert.Equal(["available 99.6.0", "staged 99.6.0"], events.Log.Where(x => !x.StartsWith("checked", StringComparison.Ordinal)));
+        Assert.Equal(1, server.Count(Setup("99.6.0")));
+    }
+
+    [Fact]
+    public async Task A_failed_round_is_tried_again_soon_and_a_good_one_returns_to_the_interval()
+    {
+        var payload = "retry 99.7.0"u8.ToArray();
+        var server = new UpdateServer()
+            .Latest(() => UpdateServer.Status(HttpStatusCode.ServiceUnavailable))
+            .Latest(() => UpdateServer.Status(HttpStatusCode.BadGateway))
+            .Latest(UpdateServer.Release("99.7.0", [(Setup("99.7.0"), payload)]))
+            .File(Setup("99.7.0"), payload);
+        var events = new Events();
+        // An hour between ordinary checks: only the retry waits can bring the next ones within the test.
+        var options = Options(Context()) with { Interval = TimeSpan.FromHours(1), Retries = [TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(40)] };
+        await using var loop = Loop(server, events, new UpdateTrigger(), options, autoInstall: true);
+
+        await events.WaitAsync(e => e.Contains("staged 99.7.0"));
+        Assert.Equal(["checked Failed", "checked Failed", "checked Available 99.7.0"], events.Log.Where(x => x.StartsWith("checked", StringComparison.Ordinal)));
+
+        // After a good round the hour holds: no fourth check.
+        await Task.Delay(300);
+        Assert.Equal(3, server.LatestCount);
+    }
+
+    [Fact]
+    public async Task Retries_follow_five_fifteen_sixty_minutes_and_never_outrun_the_interval()
+    {
+        Assert.Equal([TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)], UpdateService.RetryWaits);
+
+        // Failing every time with retries longer than the interval: the interval rules, the loop keeps checking.
+        var events = new Events();
+        var options = Options(Context()) with { Retries = [TimeSpan.FromHours(1)] };
+        await using var loop = Loop(new UpdateServer().Latest(() => UpdateServer.Status(HttpStatusCode.InternalServerError)), events, new UpdateTrigger(), options, autoInstall: true);
+        await events.WaitAsync(e => e.Count(x => x == "checked Failed") >= 3);
     }
 
     [Fact]
@@ -560,7 +626,7 @@ public sealed class UpdateTests
         server.Hold(Setup("99.5.0"), release.Task);
         var trigger = new UpdateTrigger(() => now);
         var events = new Events();
-        await using var loop = Loop(server, events, trigger, Options(Context(() => now)), automatic: false);
+        await using var loop = Loop(server, events, trigger, Options(Context(() => now)) with { FirstWait = Timeout.InfiniteTimeSpan }, autoInstall: false);
 
         Assert.True(trigger.Request());
         await WaitUntil(() => server.Count(Setup("99.5.0")) == 1);
@@ -574,10 +640,32 @@ public sealed class UpdateTests
     }
 
     [Fact]
+    public async Task A_version_left_to_a_manual_download_reaches_the_host_with_its_page()
+    {
+        var server = new UpdateServer().Latest(UpdateServer.Release("99.9.1", [(Setup("99.9.1"), null)], "Notes", Page("99.9.1")));
+        var manual = new TaskCompletionSource<(UpdateInfo Info, string Text)>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failed = 0;
+        var callbacks = new UpdateCallbacks(_ => { }, _ => { }, _ => Interlocked.Increment(ref failed), _ => { },
+            (info, text) => manual.TrySetResult((info, text())));
+        using var http = new HttpClient(server);
+        using var stop = new CancellationTokenSource();
+        var loop = Task.Run(() => UpdateService.WatchAsync(http, false, () => true, callbacks, new UpdateTrigger(), Options(Context()), stop.Token));
+
+        var (info, text) = await manual.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await stop.CancelAsync();
+        await loop.WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.Equal("99.9.1", info.Version);
+        Assert.Equal(new Uri(Page("99.9.1")), info.PageUrl);
+        Assert.Equal(UpdateService.UnverifiedMessage(info), text);
+        Assert.Equal(0, failed);
+    }
+
+    [Fact]
     public async Task An_up_to_date_answer_is_checked_and_nothing_else()
     {
         var events = new Events();
-        await using var loop = Loop(new UpdateServer().Latest(UpdateServer.Release("0.0.1", [])), events, new UpdateTrigger(), Options(Context()), automatic: true);
+        await using var loop = Loop(new UpdateServer().Latest(UpdateServer.Release("0.0.1", [])), events, new UpdateTrigger(), Options(Context()), autoInstall: true);
 
         await events.WaitAsync(e => e.Count >= 2);
         Assert.All(events.Log, x => Assert.Equal("checked UpToDate", x));
@@ -635,11 +723,15 @@ public sealed class UpdateTests
         new(TimeSpan.Zero, TimeSpan.FromMilliseconds(50), target, Path.Combine(TestDataFolder.Path, "app-" + Guid.NewGuid().ToString("N")), _ => true, context);
 
     /// <summary>Starts the loop; disposing stops it and waits for it to end.</summary>
-    internal static RunningLoop Loop(UpdateServer server, Events events, UpdateTrigger trigger, UpdateService.WatchOptions options, bool automatic, bool notifyOnly = false)
+    internal static RunningLoop Loop(UpdateServer server, Events events, UpdateTrigger trigger, UpdateService.WatchOptions options, bool autoInstall, bool notifyOnly = false) =>
+        Loop(server, events, trigger, options, () => autoInstall, notifyOnly);
+
+    /// <summary>Starts the loop with AutoUpdate read through <paramref name="autoInstall"/>; disposing stops it.</summary>
+    internal static RunningLoop Loop(UpdateServer server, Events events, UpdateTrigger trigger, UpdateService.WatchOptions options, Func<bool> autoInstall, bool notifyOnly = false)
     {
         var http = new HttpClient(server);
         var stop = new CancellationTokenSource();
-        var task = Task.Run(() => UpdateService.WatchAsync(http, notifyOnly, automatic, events.Callbacks, trigger, options, stop.Token));
+        var task = Task.Run(() => UpdateService.WatchAsync(http, notifyOnly, autoInstall, events.Callbacks, trigger, options, stop.Token));
         return new RunningLoop(http, stop, task);
     }
 
@@ -815,6 +907,17 @@ internal sealed class UpdateServer : HttpMessageHandler
     }
 
     public UpdateServer File(string name, string content) => File(name, System.Text.Encoding.UTF8.GetBytes(content));
+
+    /// <summary>The file <paramref name="name"/> answers <paramref name="status"/>.</summary>
+    public UpdateServer Fail(string name, HttpStatusCode status)
+    {
+        lock (_gate)
+        {
+            _files[Url(name)] = () => Status(status);
+        }
+
+        return this;
+    }
 
     /// <summary>The download of <paramref name="name"/> waits for <paramref name="release"/>.</summary>
     public void Hold(string name, Task release)

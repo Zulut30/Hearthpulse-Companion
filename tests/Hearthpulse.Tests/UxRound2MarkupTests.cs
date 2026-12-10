@@ -54,10 +54,10 @@ public sealed class UxRound2MarkupTests
         }
 
         // An update is "downloaded" in both places that announce it, and the version stays in the text.
-        Assert.Contains("{0}", table["Main.Update.Downloaded"], StringComparison.Ordinal);
+        Assert.Contains("{0}", table["Core.Update.ReadyAtExit"], StringComparison.Ordinal);
         if (language == Loc.Russian)
         {
-            Assert.Contains("скачана", table["Main.Update.Downloaded"], StringComparison.Ordinal);
+            Assert.Contains("скачана", table["Core.Update.ReadyAtExit"], StringComparison.Ordinal);
             Assert.Contains("скачана", table["Host.Update.Ready"], StringComparison.Ordinal);
         }
 

@@ -51,7 +51,7 @@
                 <TextBlock Text="{Binding LanguageRestartHint}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,12"
                            IsVisible="{Binding LanguageRestartHint, Converter={StaticResource Truthy}}" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.App.AutoUpdate}" IsChecked="{Binding Settings.AutoUpdate}" Margin="0,0,0,12"
-                          ToolTip.Tip="{i:Loc Settings.App.AutoUpdateTip}" />
+                          ToolTip.Tip="{Binding AutoUpdateTip}" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.App.StartWithSignIn}" IsChecked="{Binding Settings.StartWithWindows}" Margin="0,0,0,12" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.App.StartMinimized}" IsChecked="{Binding Settings.StartMinimized}" Margin="0,0,0,12" />
                 <CheckBox Classes="switch" Content="{i:Loc Settings.App.Tray}" IsChecked="{Binding Settings.MinimizeToTray}" />

@@ -77,7 +77,7 @@ public sealed class UpdateSignatureTests
         var server = Signed.Server();
         var events = new UpdateTests.Events();
         var options = UpdateTests.Options(UpdateTests.Context(keys: Signed.Keys));
-        await using (UpdateTests.Loop(server, events, new UpdateTrigger(), options, automatic: true))
+        await using (UpdateTests.Loop(server, events, new UpdateTrigger(), options, autoInstall: true))
         {
             await events.WaitAsync(e => e.Contains("staged " + Version));
         }
@@ -94,7 +94,7 @@ public sealed class UpdateSignatureTests
         var server = Signed.Server(signature: null);
         var events = new UpdateTests.Events();
         var options = UpdateTests.Options(UpdateTests.Context(keys: Signed.Keys));
-        await using (UpdateTests.Loop(server, events, new UpdateTrigger(), options, automatic: true))
+        await using (UpdateTests.Loop(server, events, new UpdateTrigger(), options, autoInstall: true))
         {
             await events.WaitAsync(e => e.Any(x => x.StartsWith("failed", StringComparison.Ordinal)));
         }
@@ -190,7 +190,7 @@ public sealed class UpdateSignatureTests
         Directory.CreateDirectory(options.AppDirectory + ".update-old");
         try
         {
-            await using (UpdateTests.Loop(server, events, new UpdateTrigger(), options, automatic: true))
+            await using (UpdateTests.Loop(server, events, new UpdateTrigger(), options, autoInstall: true))
             {
                 await events.WaitAsync(e => e.Any(x => x.StartsWith("failed", StringComparison.Ordinal)));
             }
@@ -205,13 +205,44 @@ public sealed class UpdateSignatureTests
     }
 
     [Fact]
+    public async Task A_signature_that_cannot_be_fetched_is_tried_again_not_called_unsigned()
+    {
+        var server = Signed.Server().Fail(UpdateSignature.SignatureName, System.Net.HttpStatusCode.ServiceUnavailable);
+        using (var http = new HttpClient(server))
+        {
+            var (update, unreachable) = await UpdateSignature.CheckAsync(http, Signed.Info(), Signed.Keys);
+            Assert.Null(update);
+            Assert.True(unreachable);
+        }
+
+        var events = new UpdateTests.Events();
+        var options = UpdateTests.Options(UpdateTests.Context(keys: Signed.Keys));
+        await using (UpdateTests.Loop(server, events, new UpdateTrigger(), options, autoInstall: true))
+        {
+            await events.WaitAsync(e => e.Any(x => x.StartsWith("failed", StringComparison.Ordinal)));
+        }
+
+        Assert.Equal(Loc.F("Core.Update.SignatureUnreachable", Version), events.Texts[0]);
+        Assert.Equal(0, server.Count("/dl/" + SetupName));
+    }
+
+    [Fact]
+    public async Task A_signature_file_the_release_lists_but_does_not_serve_is_a_refusal()
+    {
+        using var http = new HttpClient(Signed.Server().Fail(UpdateSignature.SignatureName, System.Net.HttpStatusCode.NotFound));
+        var (update, unreachable) = await UpdateSignature.CheckAsync(http, Signed.Info(), Signed.Keys);
+        Assert.Null(update);
+        Assert.False(unreachable);
+    }
+
+    [Fact]
     public async Task A_sums_file_past_the_cap_is_refused_even_without_a_length()
     {
         // A chunked reply has no Content-Length; the cap must hold while reading.
         var info = Signed.Info();
         using var http = new HttpClient(new Unsized(300 * 1024));
         Assert.Null(await UpdateSignature.VerifyAsync(http, info, Signed.Keys));
-        Assert.Contains($"Update {Version} not installed: SHA256SUMS.txt could not be downloaded.", TestDataFolder.ReadLog());
+        Assert.Contains($"Update {Version} not installed: SHA256SUMS.txt is missing or too large.", TestDataFolder.ReadLog());
     }
 
     /// <summary>Answers every request with <paramref name="size"/> bytes and no length, as a chunked reply does.</summary>

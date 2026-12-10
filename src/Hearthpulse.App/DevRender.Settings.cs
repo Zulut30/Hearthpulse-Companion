@@ -114,8 +114,8 @@ public partial class App
     }
 
     /// <summary>
-    /// Settings → About, updates (TASK-2026-11-09-update-delivery): checking, up to date, a downloaded update with
-    /// "What's new" folded and unfolded, a failed install (<c>main-settings-about-*.png</c>).
+    /// Settings → About, updates (TASK-2026-11-09-update-delivery): checking, up to date, a version to download by
+    /// hand, a downloaded update with "What's new" folded and unfolded, a failed install (<c>main-settings-about-*.png</c>).
     /// </summary>
     private async Task RenderAboutUpdatesAsync(string folder)
     {
@@ -131,7 +131,10 @@ public partial class App
         await SaveAboutAsync(folder, "checking");
         model.UpdateCheckFinished(() => Core.Localization.Loc.F("Core.Update.UpToDate", UpdateService.CurrentVersion));
         await SaveAboutAsync(folder, "latest");
-        model.SetUpdateReady("0.15.0");
+        model.SetUpdateStatus(() => Core.Localization.Loc.F("Core.Update.Unsigned", "0.15.0"));
+        model.SetUpdateDownload("0.15.0", new Uri("https://github.com/Zulut30/Hearthpulse-Companion/releases/tag/v0.15.0"));
+        await SaveAboutAsync(folder, "download");
+        model.SetUpdateReady("0.15.0", () => Core.Localization.Loc.F("Core.Update.ReadyAtExit", "0.15.0"));
         model.SetReleaseNotes("0.15.0", SampleReleaseNotes, new Uri("https://github.com/Zulut30/Hearthpulse-Companion/releases/tag/v0.15.0"));
         await SaveAboutAsync(folder, "notes");
         model.ToggleReleaseNotes.Execute(null);

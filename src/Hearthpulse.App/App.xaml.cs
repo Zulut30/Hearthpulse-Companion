@@ -295,10 +295,7 @@ public partial class App : Application
         _memory?.Dispose();
         StopUpdateLoop();
         _updateLoop.Dispose();
-        if (_stagedUpdate is { } staged && UpdateService.ApplyStaged(staged, relaunch: false))
-        {
-            _stagedUpdate = null;
-        }
+        ApplyStagedAtExit();
 
         _settings.Save();
         _mutex?.Dispose();

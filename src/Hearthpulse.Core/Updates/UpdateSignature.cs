@@ -130,7 +130,16 @@ internal static class UpdateSignature
     /// download (the delta dropped when its own line does not match), or null with the exact reason in the log. Without
     /// keys (a build that carries none) the update comes back unchanged and the log says once that it was not checked.
     /// </summary>
-    public static async Task<UpdateInfo?> VerifyAsync(HttpClient http, UpdateInfo info, IReadOnlyList<byte[]> keys, CancellationToken cancellationToken = default)
+    public static async Task<UpdateInfo?> VerifyAsync(HttpClient http, UpdateInfo info, IReadOnlyList<byte[]> keys, CancellationToken cancellationToken = default) =>
+        (await CheckAsync(http, info, keys, cancellationToken).ConfigureAwait(false)).Update;
+
+    /// <summary>
+    /// <see cref="VerifyAsync"/> that also tells a refusal from a fetch that failed: <c>Unreachable</c> when the sums
+    /// or the signature could not be downloaded (no network, a server error), which is worth another try later; a
+    /// missing file (404), a wrong signature or a wrong line is a refusal.
+    /// </summary>
+    internal static async Task<(UpdateInfo? Update, bool Unreachable)> CheckAsync(HttpClient http, UpdateInfo info, IReadOnlyList<byte[]> keys,
+        CancellationToken cancellationToken = default)
     {
         if (keys.Count == 0)
         {
@@ -139,12 +148,12 @@ internal static class UpdateSignature
                 Diag.Info("Update: release signature not checked: this build carries no update key.");
             }
 
-            return info;
+            return (info, false);
         }
 
         if (info.ChecksumsUrl is null || info.SignatureUrl is null)
         {
-            return Refuse(info, $"the release has no {(info.ChecksumsUrl is null ? ChecksumsName : SignatureName)}");
+            return (Refuse(info, $"the release has no {(info.ChecksumsUrl is null ? ChecksumsName : SignatureName)}"), false);
         }
 
         byte[]? sums;
@@ -156,28 +165,29 @@ internal static class UpdateSignature
         }
         catch (Exception ex) when (ex is HttpRequestException or IOException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return Refuse(info, $"{ChecksumsName} or its signature could not be downloaded ({ex.Message})");
+            Diag.Info($"Update {info.Version}: {ChecksumsName} or its signature could not be downloaded ({ex.Message}); tried again later.");
+            return (null, true);
         }
 
         if (sums is null || signature is null)
         {
-            return Refuse(info, $"{(sums is null ? ChecksumsName : SignatureName)} could not be downloaded");
+            return (Refuse(info, $"{(sums is null ? ChecksumsName : SignatureName)} is missing or too large"), false);
         }
 
         if (!VerifySums(sums, Encoding.ASCII.GetString(signature), keys))
         {
-            return Refuse(info, $"{SignatureName} does not match {ChecksumsName} for any key this build trusts");
+            return (Refuse(info, $"{SignatureName} does not match {ChecksumsName} for any key this build trusts"), false);
         }
 
         var lines = ParseSums(Encoding.UTF8.GetString(sums));
         if (!lines.TryGetValue(info.AssetName, out var hash))
         {
-            return Refuse(info, $"{info.AssetName} is not listed in the signed {ChecksumsName}");
+            return (Refuse(info, $"{info.AssetName} is not listed in the signed {ChecksumsName}"), false);
         }
 
         if (!string.Equals(hash, info.Sha256, StringComparison.Ordinal))
         {
-            return Refuse(info, $"the signed SHA-256 of {info.AssetName} is not GitHub's digest");
+            return (Refuse(info, $"the signed SHA-256 of {info.AssetName} is not GitHub's digest"), false);
         }
 
         var verified = info;
@@ -188,7 +198,7 @@ internal static class UpdateSignature
         }
 
         Diag.Info($"Update {info.Version}: release signature verified.");
-        return verified;
+        return (verified, false);
     }
 
     private static UpdateInfo? Refuse(UpdateInfo info, string reason)
@@ -197,16 +207,19 @@ internal static class UpdateSignature
         return null;
     }
 
-    /// <summary>A small release file (the sums, the signature); null for an answer other than 200 or a file too large to be one.</summary>
+    /// <summary>A small release file (the sums, the signature); null for a 404 or a file too large to be one. Any other
+    /// failed answer throws <see cref="HttpRequestException"/>: the file may be there, the server did not give it.</summary>
     private static async Task<byte[]?> FetchAsync(HttpClient http, string url, CancellationToken cancellationToken)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(30));
         using var response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cts.Token).ConfigureAwait(false);
-        if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > MaxFileBytes)
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound || response.Content.Headers.ContentLength > MaxFileBytes)
         {
             return null;
         }
+
+        response.EnsureSuccessStatusCode();
 
         // Read with a cap: a reply without a length (chunked) is never taken in whole.
         var stream = await response.Content.ReadAsStreamAsync(cts.Token).ConfigureAwait(false);
