@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using Hearthpulse.Core.Battlegrounds;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Data;
+using Hearthpulse.Core.GameStats;
 using Hearthpulse.Core.Tracking;
 
 namespace Hearthpulse.Core.Pool;
@@ -128,11 +129,15 @@ public static partial class PoolClient
         return row;
     }
 
-    public static async Task<bool> SubmitAsync(HttpClient http, string endpoint, IReadOnlyList<PoolGame> games, CancellationToken cancellationToken = default)
+    public static async Task<bool> SubmitAsync(HttpClient http, string endpoint, IReadOnlyList<PoolGame> games, CancellationToken cancellationToken = default) =>
+        await SendAsync(http, endpoint, games, cancellationToken).ConfigureAwait(false) == GameStatsAnswer.Stored;
+
+    /// <summary>Sends one batch of games: stored, refused for good (400, 413, 422) or "not now".</summary>
+    internal static async Task<GameStatsAnswer> SendAsync(HttpClient http, string endpoint, IReadOnlyList<PoolGame> games, CancellationToken cancellationToken = default)
     {
         if (games.Count is 0 or > MaxBatch)
         {
-            return games.Count == 0;
+            return games.Count == 0 ? GameStatsAnswer.Stored : GameStatsAnswer.Refused;
         }
 
         try
@@ -147,12 +152,12 @@ public static partial class PoolClient
                 Diag.Info($"Pool refused the games: {(int)response.StatusCode}");
             }
 
-            return response.IsSuccessStatusCode;
+            return GameStatsClient.AnswerOf(response.StatusCode);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             Diag.Error("Sharing games failed", ex);
-            return false;
+            return GameStatsAnswer.Later;
         }
     }
 

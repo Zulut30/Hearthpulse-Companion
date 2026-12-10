@@ -418,7 +418,12 @@ public static class GameStatsRecord
             if (pool.Details is { } d)
             {
                 bg["choices"] = Choices(d.Choices);
-                bg["tribes"] = Cards(d.Tribes);
+                // Only the lobby's tribes read from the client; none read leaves the field out (unknown, not "no tribes").
+                if (d.Tribes.Count > 0)
+                {
+                    bg["tribes"] = Cards(d.Tribes);
+                }
+
                 bg["quests"] = Cards(d.Choices.Where(c => c.Kind == "quest").SelectMany(c => c.Picked).Distinct(StringComparer.Ordinal).Take(8));
                 // hp: the hero power presses of a game seen from the hero pick ([] without one); none for any other.
                 if (d.HeroPowers is { } presses)

@@ -386,11 +386,58 @@ public sealed class PoolSharingHostTests : IDisposable
     {
         Assert.True(_history.Add(Earlier(0)));
         var settings = Noticed();
+        var waits = new List<TimeSpan>();
+        var host = Host(settings);
+        host.Delay = wait =>
+        {
+            waits.Add(wait);
+            return Task.CompletedTask;
+        };
 
-        await Host(settings).ShareHistoryAsync();
+        await host.ShareHistoryAsync();
 
         Assert.Empty(_pool.Requests);
         Assert.False(settings.PoolHistoryShared);
+        Assert.Equal(Enumerable.Repeat(PoolSharingHost.CardsRetry, PoolSharingHost.CardsTries), waits);
+    }
+
+    /// <summary>The cards still loading at start (the network is slow): the earlier games go once they are in.</summary>
+    [Fact]
+    public async Task Earlier_games_go_once_the_cards_come_in()
+    {
+        Assert.True(_history.Add(Earlier(0)));
+        var settings = Noticed();
+        var cards = Cards();
+        var looks = 0;
+        var host = new PoolSharingHost(settings, _http, _history, () => ++looks < 3 ? CardDb.Empty : cards, Path.Combine(_dir, "pool-outbox"))
+        {
+            Delay = _ => Task.CompletedTask,
+        };
+        _hosts.Add(host);
+        host.Start();
+
+        await host.ShareHistoryAsync();
+
+        Assert.Equal(Endpoint + "/v1/games", Assert.Single(_pool.Requests).Url);
+        Assert.True(settings.PoolHistoryShared);
+    }
+
+    /// <summary>A batch refused for good is passed over: it would be refused at every start and hold the rest back.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.UnprocessableEntity)]
+    public async Task Earlier_games_the_pool_refuses_for_good_are_not_sent_again(HttpStatusCode refusal)
+    {
+        Assert.True(_history.Add(Earlier(0)));
+        var settings = Noticed();
+        var host = Host(settings, Cards());
+        _pool.Status = refusal;
+
+        await host.ShareHistoryAsync();
+        await host.ShareHistoryAsync();
+
+        Assert.Single(_pool.Requests);
+        Assert.True(settings.PoolHistoryShared);
     }
 
     [Fact]

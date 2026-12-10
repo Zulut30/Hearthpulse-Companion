@@ -59,26 +59,60 @@ public static class GameStatsClient
     };
 
     /// <summary>Sends one batch of records.</summary>
-    public static async Task<GameStatsAnswer> SubmitAsync(HttpClient http, string endpoint, string installId, IReadOnlyList<JsonObject> records, CancellationToken cancellationToken = default)
+    public static async Task<GameStatsAnswer> SubmitAsync(HttpClient http, string endpoint, string installId, IReadOnlyList<JsonObject> records, CancellationToken cancellationToken = default) =>
+        (await SendAsync(http, endpoint, installId, records, cancellationToken).ConfigureAwait(false)).Answer;
+
+    /// <summary>Sends one batch of records; the reply also carries the status and the pool's <c>Retry-After</c>.</summary>
+    internal static async Task<GameStatsReply> SendAsync(HttpClient http, string endpoint, string installId, IReadOnlyList<JsonObject> records, CancellationToken cancellationToken = default)
     {
         if (records.Count is 0 or > MaxBatch)
         {
-            return records.Count == 0 ? GameStatsAnswer.Stored : GameStatsAnswer.Refused;
+            return new(records.Count == 0 ? GameStatsAnswer.Stored : GameStatsAnswer.Refused, 0, null);
         }
 
         try
         {
             using var response = await http.PostAsJsonAsync(endpoint + "/v1/events", Body(installId, records), cancellationToken).ConfigureAwait(false);
             var answer = AnswerOf(response.StatusCode);
-            Diag.Info(answer == GameStatsAnswer.Stored
-                ? $"Game stats: sent {records.Count} game(s)"
-                : $"Game stats: the pool answered {(int)response.StatusCode} to {records.Count} game(s)");
-            return answer;
+            if (answer == GameStatsAnswer.Stored)
+            {
+                // The pool drops a record that fails its checks and stores the rest: its count is the one that matters.
+                var stored = await StoredAsync(response, cancellationToken).ConfigureAwait(false);
+                Diag.Info(stored is { } n && n != records.Count
+                    ? $"Game stats: sent {records.Count} game(s), the pool kept {n}"
+                    : $"Game stats: sent {records.Count} game(s)");
+            }
+            else
+            {
+                Diag.Info($"Game stats: the pool answered {(int)response.StatusCode} to {records.Count} game(s)");
+            }
+
+            var retryAfter = response.Headers.RetryAfter switch
+            {
+                { Delta: { } delta } => delta,
+                { Date: { } date } => date.UtcDateTime - DateTime.UtcNow,
+                _ => (TimeSpan?)null,
+            };
+            return new(answer, (int)response.StatusCode, retryAfter);
         }
         catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
             Diag.Info($"Game stats: not sent now ({ex.GetType().Name})");
-            return GameStatsAnswer.Later;
+            return new(GameStatsAnswer.Later, 0, null);
+        }
+    }
+
+    /// <summary>The pool's <c>{"ok":true,"stored":N}</c>; null when the answer has no such count.</summary>
+    private static async Task<int?> StoredAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var json = await response.Content.ReadFromJsonAsync<JsonObject>(cancellationToken).ConfigureAwait(false);
+            return json?["stored"] is JsonValue value && value.TryGetValue<int>(out var stored) ? stored : null;
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or NotSupportedException or HttpRequestException)
+        {
+            return null;
         }
     }
 
@@ -105,3 +139,6 @@ public static class GameStatsClient
         }
     }
 }
+
+/// <summary>What the pool answered to one batch: the outcome, the HTTP status (0 without an answer) and how long it asked to wait.</summary>
+internal readonly record struct GameStatsReply(GameStatsAnswer Answer, int Status, TimeSpan? RetryAfter);

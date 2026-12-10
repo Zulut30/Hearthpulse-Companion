@@ -173,6 +173,45 @@ public sealed partial class GameSession
     }
 
     /// <summary>
+    /// The log watcher found the game's logs: the games of earlier client sessions the app did not watch are imported
+    /// (<see cref="LogBackfill.ImportMissed"/>) off the log thread and announced as recovered games, so the uploads send
+    /// them as they send a game the catch-up finds. Once per app run.
+    /// </summary>
+    public void OnLogsFound(string installDir)
+    {
+        if (Interlocked.Exchange(ref _missedGamesLooked, 1) == 0)
+        {
+            ImportOffload(() => ImportMissedGames(installDir));
+        }
+    }
+
+    /// <summary>Runs the import of missed games off the log thread; tests run it themselves.</summary>
+    internal Action<Action> ImportOffload { get; init; } = work => Task.Run(work).Forget("Games played while the app was closed");
+
+    private int _missedGamesLooked;
+
+    /// <summary>Imports the missed games and announces each one saved now; what it found, for tests.</summary>
+    internal IReadOnlyList<GameRecord> ImportMissedGames(string installDir)
+    {
+        try
+        {
+            var added = LogBackfill.ImportMissed(installDir, _history, _cards);
+            foreach (var record in added)
+            {
+                Diag.Info($"Recovered game (played while the app was closed): {record.Mode}, passed on for the uploads");
+                GameFinished?.Invoke(OutcomeOf(record, recovered: true));
+            }
+
+            return added;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            Diag.Error("Importing games played while the app was closed failed", ex);
+            return [];
+        }
+    }
+
+    /// <summary>
     /// What <see cref="GameFinished"/> carries for a saved game. The hero offer and the Battlegrounds details come from the
     /// views published while the game was played: a recovered game (<see cref="GameOutcome.Recovered"/>) has neither.
     /// </summary>
@@ -185,7 +224,9 @@ public sealed partial class GameSession
                 record.TavernTier > 0 ? record.TavernTier : seen.Last.TechLevel,
                 seen.Last.Triples,
                 seen.Last.AnomalyCardId,
-                seen.Last.Races,
+                // The history row's tribes, read from the client: the view's shop guess (no memory read, as on macOS)
+                // is a partial list that would pass for the lobby's.
+                record.Races is { Length: > 0 } races ? races.Split(',', StringSplitOptions.RemoveEmptyEntries) : [],
                 seen.Board,
                 seen.TrinketOffers,
                 seen.Last.Trinkets,

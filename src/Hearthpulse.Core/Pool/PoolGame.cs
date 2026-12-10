@@ -38,6 +38,9 @@ public sealed record PoolDetails(
     /// <summary>The most hero power presses one game records and sends in its game record.</summary>
     public const int MaxHeroPowers = 200;
 
+    /// <summary>The most damage one fight records (server/pool/src/events.js takes 0-100 in a game record).</summary>
+    public const int MaxDamage = 100;
+
     /// <summary>Every pick offered (Discover, triple rewards, trinkets...) and what was taken.</summary>
     public IReadOnlyList<BgChoice> Choices { get; init; } = [];
 
@@ -63,13 +66,15 @@ public sealed record PoolDetails(
             .Select(g => g.First())
             .OrderBy(t => t.Tier)
             .ToList();
+        // Damage is the winner's tier plus its survivors' tiers (at most 56 with seven tier-7 minions): game records take
+        // 0-100 and drop a fight above it, so both payloads clamp there.
         var combats = d.Combats
             .TakeLast(60)
             .Select(c => new PoolCombat(
                 c.Turn,
                 c.Result switch { "Win" => "W", "Loss" => "L", _ => "T" },
-                Math.Clamp(c.DamageTaken, 0, 200),
-                Math.Clamp(c.DamageDealt, 0, 200),
+                Math.Clamp(c.DamageTaken, 0, MaxDamage),
+                Math.Clamp(c.DamageDealt, 0, MaxDamage),
                 c.Odds?.Win))
             .ToList();
         var picked = d.Trinkets.Distinct(StringComparer.Ordinal).Take(4).ToList();

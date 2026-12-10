@@ -56,6 +56,54 @@ public static class LogBackfill
     }
 
     /// <summary>
+    /// Saves the games played while the app was closed: those that started after the newest game in the history (a game
+    /// deleted from it long ago stays deleted), from the session folders written to since. Returns the games added now,
+    /// oldest first; nothing without a history row, since the first import (<see cref="Run"/>) reads every session.
+    /// </summary>
+    public static IReadOnlyList<GameRecord> ImportMissed(string installDir, HistoryStore history, CardDb cards, CancellationToken cancellationToken = default)
+    {
+        // Games brought over from another tracker say nothing about what this app saw.
+        if (history.Recent(50).FirstOrDefault(g => !g.FromOtherTracker) is not { } newest)
+        {
+            return [];
+        }
+
+        var added = new List<GameRecord>();
+        foreach (var session in HearthstoneInstall.AllLogSessions(installDir))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (HearthstoneInstall.SessionStart(session) is not { } start)
+            {
+                continue;
+            }
+
+            foreach (var file in new[] { "Power_old.log", "Power.log" })
+            {
+                var path = Path.Combine(session, file);
+                if (!File.Exists(path) || File.GetLastWriteTime(path) <= newest.EndedAt)
+                {
+                    continue;
+                }
+
+                foreach (var record in Parse(path, start, cards, cancellationToken, history.Replays, after: newest.StartedAt))
+                {
+                    if (history.Add(record))
+                    {
+                        added.Add(record);
+                    }
+                }
+            }
+        }
+
+        if (added.Count > 0)
+        {
+            Diag.Info($"Imported {added.Count} game(s) played while the app was closed");
+        }
+
+        return added;
+    }
+
+    /// <summary>
     /// Fills the deck of Constructed games saved without a code (imported games, and live games from before the
     /// Decks.log fix) from the "Finding Game With Deck" block the same log session wrote just before each game.
     /// Cheap: reads only the small Decks.log files and the history. Returns how many games changed.
@@ -90,11 +138,11 @@ public static class LogBackfill
     }
 
     /// <summary>
-    /// The finished games of one Power log. With <paramref name="replays"/>, each game's match replay is saved there
-    /// (a replay already saved for the game is kept).
+    /// The finished games of one Power log, with <paramref name="after"/> only those that started after it. With
+    /// <paramref name="replays"/>, each game's match replay is saved there (a replay already saved for the game is kept).
     /// </summary>
     public static IReadOnlyList<GameRecord> Parse(string powerLogPath, DateTime sessionStart, CardDb cards, CancellationToken cancellationToken = default,
-        Replay.ReplayStore? replays = null)
+        Replay.ReplayStore? replays = null, DateTime? after = null)
     {
         var records = new List<GameRecord>();
         var parser = new PowerParser(sessionStart);
@@ -102,7 +150,7 @@ public static class LogBackfill
         var battlegrounds = new BattlegroundsTracker { Cards = cards };
         var facts = new GameFactsTracker();
         var recorder = new Replay.ReplayRecorder();
-        var collector = new Collector(records, battlegrounds, cards, facts, recorder, replays);
+        var collector = new Collector(records, battlegrounds, cards, facts, recorder, replays, after);
         parser.AddListener(constructed);
         parser.AddListener(battlegrounds);
         parser.AddListener(facts);
@@ -132,7 +180,8 @@ public static class LogBackfill
         CardDb cards,
         GameFactsTracker facts,
         Replay.ReplayRecorder recorder,
-        Replay.ReplayStore? replays) : IPowerListener
+        Replay.ReplayStore? replays,
+        DateTime? after) : IPowerListener
     {
         public void OnGameEnded(GameState game)
         {
@@ -142,7 +191,7 @@ public static class LogBackfill
                 return;
             }
 
-            if (GameRecords.Build(game, battlegrounds, cards, null, "backfill", facts: facts) is { } record)
+            if (GameRecords.Build(game, battlegrounds, cards, null, "backfill", facts: facts) is { } record && (after is null || record.StartedAt > after))
             {
                 records.Add(replays is null ? record : Replay.ReplayCapture.Attach(record, game, recorder, battlegrounds, replays));
             }

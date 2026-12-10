@@ -121,12 +121,15 @@ public sealed class ResilienceTests
         Assert.True(consumer.WaitForLines(2, TimeSpan.FromSeconds(30)), "the first pass should deliver the last game");
         Assert.Equal(1, consumer.Sessions);
         Assert.DoesNotContain("GAME_ONE", consumer.Snapshot());
+        // The earlier sessions are the consumer's to import: it hears of the logs once.
+        Assert.Equal([install], consumer.LogsFound);
 
         consumer.Clear();
         watcher.RequestResync(replayCurrentGame: true);
 
         Assert.True(consumer.WaitForLines(2, TimeSpan.FromSeconds(30)), "the resync should replay the last game");
         Assert.Equal(1, consumer.Resyncs);
+        Assert.Equal([install], consumer.LogsFound);
         Assert.Equal(CreateGame, consumer.Snapshot()[0]);
         Assert.DoesNotContain("GAME_ONE", consumer.Snapshot());
     }
@@ -153,6 +156,15 @@ public sealed class ResilienceTests
 
         public int Sessions;
         public int Resyncs;
+        public readonly List<string> LogsFound = [];
+
+        public void OnLogsFound(string installDir)
+        {
+            lock (_gate)
+            {
+                LogsFound.Add(installDir);
+            }
+        }
 
         public void OnSessionStarted(string sessionDir, DateTime sessionStart, bool attachedMidSession)
         {
