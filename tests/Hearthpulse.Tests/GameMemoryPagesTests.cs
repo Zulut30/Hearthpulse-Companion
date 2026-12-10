@@ -213,7 +213,7 @@ public sealed class GameMemoryPagesTests
         Assert.Equal(Loc.T("Stats.Bg.RatingUnsupported"), vm.RatingOffReason);
         Assert.Equal(Loc.T("Stats.Ct.RankUnsupported"), vm.CtRankEmpty);
         Assert.Equal(Loc.T("Stats.Ct.RankUnsupported"), vm.RankOffReason);
-        Assert.Contains("Windows", vm.BgRatingEmpty, StringComparison.Ordinal);
+        Assert.Contains("Linux", vm.BgRatingEmpty, StringComparison.Ordinal);
         Assert.Equal(Loc.T("Main.Tile.Unsupported"), Assert.Single(vm.OverviewTiles, t => t.Label == Loc.T("Main.Tile.SoloRating")).Detail);
         Assert.Equal(Loc.T("Main.Tile.Unsupported"), Assert.Single(vm.BgStatTiles, t => t.Label == Loc.T("Stats.Bg.HighestMmr")).Detail);
         Assert.Equal(Loc.T("Main.Tile.Unsupported"), Assert.Single(vm.CtStatTiles, t => t.Label == Loc.T("Stats.Ct.Rank")).Detail);
@@ -258,7 +258,7 @@ public sealed class GameMemoryPagesTests
 
     /// <summary>
     /// The overlay on a system that cannot read the client: the lobby's own row is "—" with why, not a "…" that waits
-    /// forever; the lobby's tribes line and the session panel at the hero pick say the rating is read on Windows only.
+    /// forever; the lobby's tribes line and the session panel at the hero pick say the rating is not read on this system.
     /// </summary>
     [Fact]
     public void A_system_without_the_read_shows_no_endless_mark_in_the_overlay() => LocBindingTests.Headless.Run(() =>

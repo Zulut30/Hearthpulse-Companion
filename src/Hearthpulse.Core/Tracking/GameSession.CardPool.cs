@@ -45,7 +45,7 @@ public sealed partial class GameSession
     /// </summary>
     internal bool HoverReadsWanted => _gameMemoryEnabled && _cardPoolHoverPossible && HoverReadAllowed;
 
-    /// <summary>Whether this machine can read the card under the mouse (Windows); tests that drive a fake reader say yes.</summary>
+    /// <summary>Whether this machine can read the card under the mouse (Windows and Linux); tests that drive a fake reader say yes.</summary>
     internal bool HoverSupported { get; set; } = HearthstoneMemory.IsSupported;
 
     /// <summary>Reads the card under the mouse; null reads it from game memory. Tests put a fake here.</summary>

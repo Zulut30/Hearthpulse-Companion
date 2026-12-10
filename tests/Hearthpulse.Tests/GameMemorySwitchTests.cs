@@ -378,8 +378,8 @@ public sealed class GameMemorySwitchTests
 
         // The reader let go between its scans (MemoryPoller.Release); on again, a read under the mouse never attaches by
         // itself: only the reader does. Checked where no game runs, so a regression cannot open a live one. With no game
-        // an attach fails anyway; trying at all leaves its reason in Status ("Hearthstone not running", off Windows "only
-        // available on Windows"), so Status shows whether one was tried.
+        // an attach fails anyway; trying at all leaves its reason in Status ("Hearthstone not running", on macOS "not
+        // available on this system"), so Status shows whether one was tried.
         memory.Detach();
         session.SetGameMemoryEnabled(true);
         Assert.False(memory.Blocked);

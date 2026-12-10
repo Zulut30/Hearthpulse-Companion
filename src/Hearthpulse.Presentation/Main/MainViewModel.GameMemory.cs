@@ -45,7 +45,7 @@ public sealed partial class MainViewModel
     }
 
     /// <summary>
-    /// Whether this system can read the game client at all (Windows, <see cref="HearthstoneMemory.IsSupported"/>). The host
+    /// Whether this system can read the game client at all (Windows and Linux, <see cref="HearthstoneMemory.IsSupported"/>). The host
     /// leaves the default; a test or a render scene sets it to see another system. It sets
     /// <see cref="CollectionReadable"/> and <see cref="AchievementsReadable"/> with it.
     /// </summary>
@@ -79,7 +79,7 @@ public sealed partial class MainViewModel
     private string ClientNotReadNote => !_gameMemorySupported ? Loc.T("Main.Tile.Unsupported") : GameMemoryOff ? Loc.T("Main.Tile.ReadingOff") : string.Empty;
 
     /// <summary>
-    /// The switch is offered where the client can be read at all (Windows), and anywhere it is off, so that it can be
+    /// The switch is offered where the client can be read at all (Windows and Linux), and anywhere it is off, so that it can be
     /// turned back on where the pages send the player.
     /// </summary>
     public bool GameMemorySwitchShown => _gameMemorySupported || GameMemoryOff;
@@ -88,7 +88,7 @@ public sealed partial class MainViewModel
     public event Action? GameMemoryChanged;
 
     /// <summary>
-    /// Why a Battlegrounds rating block has no new rating: a system that cannot read the client (Windows only), or reading
+    /// Why a Battlegrounds rating block has no new rating: a system that cannot read the client (macOS), or reading
     /// turned off with the way back; empty while the client is read.
     /// </summary>
     public string RatingOffReason => !_gameMemorySupported ? Loc.T("Stats.Bg.RatingUnsupported") : GameMemoryOff ? Loc.T("Stats.Bg.RatingOff") : string.Empty;

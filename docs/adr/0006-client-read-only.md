@@ -6,7 +6,9 @@ arcane dust balance, and since 2026-11-19 its card backs, coins and achievements
 for only outside games and kept on the machine only: [collection.md](../collection.md),
 [collection-cosmetics.md](../collection-cosmetics.md)) are read from
 the client's memory through a handle opened
-for `PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION` only (`src/Hearthpulse.Core/Memory/ProcessMemory.cs`). The
+for `PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION` only (`src/Hearthpulse.Core/Memory/ProcessMemory.cs`); on
+Linux (since 2026-12-10), where the game is the same Windows client under Wine, through `process_vm_readv` and
+`/proc/<pid>/maps` (`LinuxProcessSource.cs`), with no ptrace attach that would stop the game. The
 app never writes to the client's memory, injects code, hooks the client or sends input to it: any of those would put
 the app among the tools that risk players' accounts.
 

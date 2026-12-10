@@ -17,7 +17,7 @@ dispatched to the UI thread, `MainViewModel.SetAchievements`).
 ## What it shows
 
 - **Status line** (`LibraryStatus`, `Main/Pages/LibraryLook`): read from the game today at 14:05, or saved data of a
-  date with the next step (start Hearthstone; not read yet - after a game or leaving the collection; Windows only;
+  date with the next step (start Hearthstone; not read yet - after a game or leaving the collection; not on macOS;
   reading the client turned off - Settings → Data).
   When the running client gave nothing to five reads in a row (`GameSession.AchievementsReadFailing`, about two
   minutes) the line and the empty state say that it cannot be read now, that the app keeps trying, and to look for a

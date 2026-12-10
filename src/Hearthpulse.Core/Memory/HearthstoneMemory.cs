@@ -49,12 +49,27 @@ public sealed partial class HearthstoneMemory : IDisposable
     }
 
     /// <summary>
-    /// Reading the client's memory (rating, ranks, lobby tribes) uses Windows APIs. On other platforms everything
-    /// else keeps working from the logs; these values are simply unavailable.
+    /// Reading the client's memory (rating, ranks, lobby tribes): on Windows, and on Linux where the game is the same
+    /// Windows client under Wine (<see cref="LinuxProcessSource"/>). The macOS client is a native app the system does
+    /// not let another app read; there everything else keeps working from the logs and these values are unavailable.
     /// </summary>
-    public static bool IsSupported => OperatingSystem.IsWindows();
+    public static bool IsSupported => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
 
-    public string Status { get; private set; } = IsSupported ? "Waiting for Hearthstone" : "Memory reading is only available on Windows";
+    private const string UnsupportedStatus = "Memory reading is not available on this system";
+
+    /// <summary>The game's process names: Windows drops ".exe", Wine processes keep it.</summary>
+    private static readonly string[] GameNames = OperatingSystem.IsWindows() ? ["Hearthstone"] : ["Hearthstone", "Hearthstone.exe"];
+
+    public string Status { get; private set; } = IsSupported ? "Waiting for Hearthstone" : UnsupportedStatus;
+
+    /// <summary>
+    /// The system refused to let this app read the running game (Linux's ptrace rules), once per game process: the host
+    /// tells the player why and how to allow it. Raised under the reader's lock on the thread that tried to attach: a
+    /// handler only posts.
+    /// </summary>
+    public event Action? AccessDenied;
+
+    private int _deniedProcess;
 
     private volatile bool _blocked;
 
@@ -87,7 +102,7 @@ public sealed partial class HearthstoneMemory : IDisposable
             DetachLocked();
             if (!IsSupported)
             {
-                Status = "Memory reading is only available on Windows";
+                Status = UnsupportedStatus;
                 return false;
             }
 
@@ -102,9 +117,10 @@ public sealed partial class HearthstoneMemory : IDisposable
         // Attaching reads the game's whole class table. It runs outside the lock, so IsAttached (asked on the log
         // thread for every snapshot) never waits for it.
         (ProcessMemory? Memory, MonoRuntime? Runtime, string Status, bool Found) result;
+        var deniedProcess = 0;
         try
         {
-            result = Attach();
+            result = Attach(out deniedProcess);
         }
         catch (Exception ex)
         {
@@ -128,6 +144,14 @@ public sealed partial class HearthstoneMemory : IDisposable
             }
 
             Status = result.Status;
+            var newlyDenied = deniedProcess != 0 && deniedProcess != _deniedProcess;
+            _deniedProcess = deniedProcess;
+            if (newlyDenied)
+            {
+                Diag.Info("Memory: the system refused to let this app read Hearthstone (ptrace_scope)");
+                AccessDenied?.Invoke();
+            }
+
             if (result.Runtime is null)
             {
                 result.Memory?.Dispose();
@@ -170,9 +194,10 @@ public sealed partial class HearthstoneMemory : IDisposable
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "Disposed on every failed path (including exceptions); on success it is returned to the caller, which owns it.")]
-    private static (ProcessMemory? Memory, MonoRuntime? Runtime, string Status, bool Found) Attach()
+    private static (ProcessMemory? Memory, MonoRuntime? Runtime, string Status, bool Found) Attach(out int deniedProcess)
     {
-        var processes = Process.GetProcessesByName("Hearthstone");
+        deniedProcess = 0;
+        var processes = GameNames.SelectMany(Process.GetProcessesByName).ToArray();
         try
         {
             if (processes.Length == 0)
@@ -180,9 +205,15 @@ public sealed partial class HearthstoneMemory : IDisposable
                 return (null, null, "Hearthstone not running", false);
             }
 
-            var memory = ProcessMemory.Open(processes[0].Id);
+            var memory = ProcessMemory.Open(processes[0].Id, out var denied);
             if (memory is null)
             {
+                if (denied)
+                {
+                    deniedProcess = processes[0].Id;
+                    return (null, null, "The system does not allow reading Hearthstone (ptrace_scope)", true);
+                }
+
                 return (null, null, "Cannot open Hearthstone process (run as the same user)", true);
             }
 

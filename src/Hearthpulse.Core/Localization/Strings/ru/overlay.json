@@ -80,7 +80,7 @@
 
   "Overlay.Bar.ReadingLobby": "Лобби считывается…",
   "Overlay.Bar.LobbyReadingOff": "Чтение клиента выключено",
-  "Overlay.Bar.LobbyUnsupported": "Типы существ лобби читаются только на Windows",
+  "Overlay.Bar.LobbyUnsupported": "На macOS типы существ лобби не читаются",
   "Overlay.Phase.HeroSelection": "Выбор героя",
   "Overlay.Phase.Combat": "Бой",
   "Overlay.Phase.Recruit": "Набор",
@@ -184,7 +184,7 @@
   "Overlay.Session.Mmr": "MMR",
   "Overlay.Session.Places": "Места",
   "Overlay.Session.ReadingOff": "Чтение клиента выключено",
-  "Overlay.Session.Unsupported": "Рейтинг читается только на Windows",
+  "Overlay.Session.Unsupported": "На macOS рейтинг не читается",
   "Overlay.Lobby.Title": "Список лобби",
   "Overlay.Lobby.ColPlace": "Место",
   "Overlay.Lobby.ColHero": "Герой",

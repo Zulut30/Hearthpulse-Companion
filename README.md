@@ -120,8 +120,9 @@ release downloads only the changed files.
 
 - Game history and settings stay on your computer. The collection, dust, card backs, coins and achievements never
   leave it.
-- On Windows Hearthpulse reads the game's memory to get your rank and rating, collection, card backs, coins,
-  achievements and lobby data. It only reads: nothing is written into the game. The "Read data from the game client"
+- On Windows, and on Linux where the game runs under Wine, Hearthpulse reads the game's memory to get your rank and
+  rating, collection, card backs, coins, achievements and lobby data. It only reads: nothing is written into the game.
+  On Linux the system may refuse such reads (`kernel.yama.ptrace_scope`); Hearthpulse then says how to allow them. The "Read data from the game client"
   switch in **Settings → Data** turns these reads off; tracking from the logs keeps working.
 - Game records go to Hearthpulse statistics by default, without your name, BattleTag or account, and so do shared
   games for the public stats pool. Each has its own switch in **Settings → Data** that lists every field it sends;

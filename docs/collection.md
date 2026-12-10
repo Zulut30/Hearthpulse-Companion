@@ -83,8 +83,8 @@ change was made; the built-image tests cover the three roots (`ServiceRoot`).
 
 ## Reading (`Core/Memory/HearthstoneMemory.Collection.cs`)
 
-`HearthstoneMemory.GetCollection(cancelled)` returns a `CardCollection` or null. Windows only, like every memory
-read; on macOS and Linux it is always null (`HearthstoneMemory.IsSupported`).
+`HearthstoneMemory.GetCollection(cancelled)` returns a `CardCollection` or null. Windows and Linux (the client under
+Wine, `LinuxProcessSource`), like every memory read; on macOS it is always null (`HearthstoneMemory.IsSupported`).
 
 Null, never a part of a collection, when: either cache object is missing (the client is still signing in), the list is
 empty, a stack is null or of another class than the first, a card definition is null or of another class, a count

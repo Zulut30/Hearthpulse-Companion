@@ -22,7 +22,7 @@ public sealed partial class OverlayViewModel
     private string _sessionOffReason = string.Empty;
 
     /// <summary>
-    /// Whether this system can read the game client at all (Windows, <see cref="HearthstoneMemory.IsSupported"/>): without
+    /// Whether this system can read the game client at all (Windows and Linux, <see cref="HearthstoneMemory.IsSupported"/>): without
     /// it no rating comes, and the session panel and the lobby's own row say so. The host leaves the default; a test or a
     /// render scene sets it to see another system, applied on the next update.
     /// </summary>

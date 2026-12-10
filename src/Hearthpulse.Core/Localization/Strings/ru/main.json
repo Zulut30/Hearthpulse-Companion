@@ -132,7 +132,7 @@
   "Main.Tile.AllTime": "За всё время",
   "Main.Tile.GamesTracked": "игр записано",
   "Main.Tile.ReadingOff": "не читается",
-  "Main.Tile.Unsupported": "только на Windows",
+  "Main.Tile.Unsupported": "не на macOS",
   "Main.Bg.ModeTip": "Соло или дуэты: ваши результаты и список героев",
   "Main.Bg.Solo": "Соло",
   "Main.Bg.CommunityUnavailable": "Данные сообщества сейчас недоступны. Hearthpulse попробует позже.",

@@ -51,6 +51,7 @@ internal sealed partial class DesktopApp : HearthpulseApp
 
     /// <summary>The dashboard has not yet shown the "overlay unavailable" notice this run.</summary>
     private bool _overlayNoticeDue;
+    private bool _memoryNoticeDue;
     private NativeMenuItem? _streamerItem;
     private TrayIcon? _tray;
     private StreamWindows? _stream;
@@ -148,6 +149,7 @@ internal sealed partial class DesktopApp : HearthpulseApp
         // The update check raises it on a pool thread, where showing a notification threw (and the update loop took it
         // for a failed check, so a portable copy never told about a new version): it is shown on the UI thread.
         _host.Notification += (title, text) => Dispatcher.UIThread.Post(() => Deliver(title, text));
+        _host.Memory.AccessDenied += () => Dispatcher.UIThread.Post(OnMemoryDenied);
         _host.ExitRequested += Quit;
         _host.HardRefreshed += OnHardRefreshed;
         _host.SettingsApplied += SyncOverlayTray;
@@ -284,47 +286,6 @@ internal sealed partial class DesktopApp : HearthpulseApp
 
         return $"shortcuts {shortcuts}, {esc}, notify {await OsNotifier.ProbeAsync()}";
     }
-
-    /// <summary>
-    /// Shown in the dashboard when it is on screen; otherwise kept for it (the newest few) and, where the system can,
-    /// shown as a desktop notification: nothing is lost while the dashboard is hidden.
-    /// </summary>
-    private void Deliver(string title, string text)
-    {
-        if (DashboardOnScreen() is { } main)
-        {
-            main.Notify(title, text);
-            return;
-        }
-
-        _missed.Add(title, text);
-        if (!OsNotifier.Show(title, text))
-        {
-            Diag.Info($"Notification while the dashboard is away: {title}. {text}");
-        }
-    }
-
-    /// <summary>The dashboard is on screen now: what waited for it is shown.</summary>
-    private void ShowWaitingNotices()
-    {
-        if (DashboardOnScreen() is not { } main)
-        {
-            return;
-        }
-
-        if (_overlayNoticeDue)
-        {
-            _overlayNoticeDue = false;
-            main.NotifyUntilClosed(Loc.T("Host.Overlay.UnavailableTitle"), Loc.T("Host.Overlay.Unavailable"));
-        }
-
-        foreach (var notice in _missed.TakeAll())
-        {
-            main.Notify(notice.Title, notice.Text);
-        }
-    }
-
-    private MainWindow? DashboardOnScreen() => _main is { IsVisible: true, WindowState: not WindowState.Minimized } main ? main : null;
 
     /// <summary>A hard refresh also brings a vanished overlay back: un-hidden, and on top again.</summary>
     private void OnHardRefreshed()

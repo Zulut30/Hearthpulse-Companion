@@ -80,7 +80,7 @@
 
   "Overlay.Bar.ReadingLobby": "Reading the lobby…",
   "Overlay.Bar.LobbyReadingOff": "Client reading is off",
-  "Overlay.Bar.LobbyUnsupported": "Lobby tribes are read on Windows only",
+  "Overlay.Bar.LobbyUnsupported": "Lobby tribes aren't read on macOS",
   "Overlay.Phase.HeroSelection": "Hero selection",
   "Overlay.Phase.Combat": "Combat",
   "Overlay.Phase.Recruit": "Recruit",
@@ -184,7 +184,7 @@
   "Overlay.Session.Mmr": "MMR",
   "Overlay.Session.Places": "Places",
   "Overlay.Session.ReadingOff": "Client reading is off",
-  "Overlay.Session.Unsupported": "Rating is read on Windows only",
+  "Overlay.Session.Unsupported": "Rating isn't read on macOS",
   "Overlay.Lobby.Title": "Lobby list",
   "Overlay.Lobby.ColPlace": "Place",
   "Overlay.Lobby.ColHero": "Hero",

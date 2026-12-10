@@ -73,8 +73,22 @@ public sealed class ProcessMemory : IDisposable
 
     public bool HasExited => _source.HasExited;
 
+    public static ProcessMemory? Open(int processId) => Open(processId, out _);
+
+    /// <summary>
+    /// The running game: through a read-only handle on Windows, through process_vm_readv under Wine on Linux
+    /// (<see cref="LinuxProcessSource"/>). <paramref name="denied"/> says the system refused the reads (Linux's ptrace
+    /// rules), not that the game is gone.
+    /// </summary>
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope", Justification = "The process handle goes to the returned ProcessMemory, which disposes it.")]
-    public static ProcessMemory? Open(int processId) => GameProcessSource.Open(processId) is { } source ? new ProcessMemory(source, processId) : null;
+    public static ProcessMemory? Open(int processId, out bool denied)
+    {
+        denied = false;
+        IMemorySource? source = OperatingSystem.IsWindows() ? GameProcessSource.Open(processId)
+            : OperatingSystem.IsLinux() ? LinuxProcessSource.Open(processId, out denied)
+            : null;
+        return source is null ? null : new ProcessMemory(source, processId);
+    }
 
     /// <summary>Where the bytes come from: a recorder wraps the game's (Bench's <c>RecordingMemorySource</c>).</summary>
     public IMemorySource Source => _source;
