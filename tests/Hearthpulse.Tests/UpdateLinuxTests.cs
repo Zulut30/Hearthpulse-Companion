@@ -92,6 +92,21 @@ public sealed class UpdateLinuxTests : IDisposable
         Assert.Contains("99.0.0", text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(UpdateTarget.WindowsInstalled, nameof(UnixInstall.None), false, true, UpdateDelivery.AtExit)]
+    [InlineData(UpdateTarget.WindowsPortable, nameof(UnixInstall.None), false, true, UpdateDelivery.AtExit)]
+    [InlineData(UpdateTarget.WindowsPortable, nameof(UnixInstall.None), false, false, UpdateDelivery.NotifyOnly)]
+    [InlineData(UpdateTarget.WindowsInstalled, nameof(UnixInstall.None), true, true, UpdateDelivery.NotifyOnly)]
+    [InlineData(UpdateTarget.MacPackage, nameof(UnixInstall.MacInstaller), false, true, UpdateDelivery.SystemInstaller)]
+    [InlineData(UpdateTarget.LinuxPackage, nameof(UnixInstall.LinuxInstaller), false, true, UpdateDelivery.SystemInstaller)]
+    [InlineData(UpdateTarget.LinuxPackage, nameof(UnixInstall.ArchiveByHand), false, true, UpdateDelivery.SystemInstaller)]
+    [InlineData(UpdateTarget.LinuxPackage, nameof(UnixInstall.Folder), false, true, UpdateDelivery.AtExit)]
+    [InlineData(UpdateTarget.LinuxAppImage, nameof(UnixInstall.AppImage), false, true, UpdateDelivery.AtExit)]
+    [InlineData(UpdateTarget.LinuxAppImage, nameof(UnixInstall.None), false, true, UpdateDelivery.NotifyOnly)]
+    public void Each_copy_knows_whether_an_update_installs_at_exit_through_the_system_or_not_at_all(UpdateTarget target, string route, bool notifyOnly,
+        bool installsItself, UpdateDelivery expected) =>
+        Assert.Equal(expected, UpdateService.DeliveryFor(target, Enum.Parse<UnixInstall>(route), notifyOnly, installsItself));
+
     [Fact]
     public void The_appimage_is_replaced_only_by_the_published_file()
     {

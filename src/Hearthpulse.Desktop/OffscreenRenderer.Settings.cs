@@ -121,8 +121,8 @@ internal static partial class OffscreenRenderer
     }
 
     /// <summary>
-    /// Settings → About, updates (TASK-2026-11-09-update-delivery): checking, up to date, a downloaded update with
-    /// "What's new" folded and unfolded, a failed install (<c>main-settings-about-*.png</c>).
+    /// Settings → About, updates (TASK-2026-11-09-update-delivery): checking, up to date, a version to download by
+    /// hand, a downloaded update with "What's new" folded and unfolded, a failed install (<c>main-settings-about-*.png</c>).
     /// </summary>
     private static async Task RenderAboutUpdatesAsync(Window main, MainView view, MainViewModel model, string folder)
     {
@@ -137,7 +137,10 @@ internal static partial class OffscreenRenderer
         await SaveAboutAsync(main, folder, "checking");
         model.UpdateCheckFinished(() => Core.Localization.Loc.F("Core.Update.UpToDate", UpdateService.CurrentVersion));
         await SaveAboutAsync(main, folder, "latest");
-        model.SetUpdateReady("0.15.0");
+        model.SetUpdateStatus(() => Core.Localization.Loc.F("Core.Update.Unsigned", "0.15.0"));
+        model.SetUpdateDownload("0.15.0", new Uri("https://github.com/Zulut30/Hearthpulse-Companion/releases/tag/v0.15.0"));
+        await SaveAboutAsync(main, folder, "download");
+        model.SetUpdateReady("0.15.0", () => Core.Localization.Loc.F("Core.Update.ReadyAtExit", "0.15.0"));
         model.SetReleaseNotes("0.15.0", SampleReleaseNotes, new Uri("https://github.com/Zulut30/Hearthpulse-Companion/releases/tag/v0.15.0"));
         await SaveAboutAsync(main, folder, "notes");
         model.ToggleReleaseNotes.Execute(null);

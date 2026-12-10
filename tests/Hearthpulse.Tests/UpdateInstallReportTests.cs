@@ -130,7 +130,7 @@ public sealed class UpdateInstallReportTests : IDisposable
             .File(UpdateTests.Setup("99.6.0"), blocked)
             .File(UpdateTests.Setup("99.6.1"), next);
         var events = new UpdateTests.Events();
-        await using (UpdateTests.Loop(server, events, new UpdateTrigger(), UpdateTests.Options(context), automatic: true))
+        await using (UpdateTests.Loop(server, events, new UpdateTrigger(), UpdateTests.Options(context), autoInstall: true))
         {
             await events.WaitAsync(e => e.Contains("staged 99.6.1"));
         }

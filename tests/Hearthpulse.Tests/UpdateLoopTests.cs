@@ -88,8 +88,8 @@ public sealed class UpdateLoopTests
         var events = new UpdateTests.Events();
         using var http = new HttpClient(new Throwing());
         using var stop = new CancellationTokenSource();
-        var task = Task.Run(() => UpdateService.WatchAsync(http, notifyOnly: false, automatic: false, events.Callbacks, trigger,
-            UpdateTests.Options(UpdateTests.Context()), stop.Token));
+        var task = Task.Run(() => UpdateService.WatchAsync(http, notifyOnly: false, autoInstall: () => false, events.Callbacks, trigger,
+            UpdateTests.Options(UpdateTests.Context()) with { FirstWait = Timeout.InfiniteTimeSpan }, stop.Token));
         try
         {
             Assert.True(trigger.Request());

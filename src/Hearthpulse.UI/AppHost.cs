@@ -302,9 +302,11 @@ public sealed partial class AppHost : IDisposable
     }
 
     /// <summary>
-    /// Looks for a newer release shortly after startup and every six hours after that (with automatic updates off, only
-    /// on "Check now"). A downloaded Windows update installs by itself when the app closes. Called once at start: it also
-    /// reads how the install the previous run started went, and a failure is told once, in a notification and in About.
+    /// Looks for a newer release shortly after startup and every six hours after that. With automatic updates on, a
+    /// new version is downloaded (<see cref="UpdateService.ReadyText(UpdateInfo)"/> says how it installs here); with
+    /// them off, it is only told (and "Check now" still downloads it). The switch is read before each check. Called
+    /// once at start: it also reads how the install the previous run started went, and a failure is told once, in a
+    /// notification and in About.
     /// Off-screen renders and phones run no checks.
     /// </summary>
     private void StartUpdateChecks()
@@ -334,11 +336,17 @@ public sealed partial class AppHost : IDisposable
         // The loop reports a version once (again only for a newer one), so each notification below is once a version;
         // results of a check, "Check now" included, go only to the status line.
         var callbacks = new UpdateCallbacks(
-            // The portable version and an AppImage never install anything: they only say a new version is out.
+            // The portable version and an AppImage never install anything: they only say a new version is out. So
+            // does any copy with automatic updates off.
             Available: info =>
             {
-                Dispatcher.UIThread.Post(() => Main.SetReleaseNotes(info.Version, info.Notes, info.PageUrl));
-                var text = UpdateService.IsAppImage ? "Host.Update.AvailableAppImage" : "Host.Update.AvailablePortable";
+                Dispatcher.UIThread.Post(() =>
+                {
+                    Main.SetReleaseNotes(info.Version, info.Notes, info.PageUrl);
+                    Main.SetUpdateDownload(info.Version, info.PageUrl);
+                });
+                var text = UpdateService.Delivery != UpdateDelivery.NotifyOnly ? "Host.Update.AvailableOff"
+                    : UpdateService.IsAppImage ? "Host.Update.AvailableAppImage" : "Host.Update.AvailablePortable";
                 Notification?.Invoke(Loc.T("Host.Update.AvailableTitle"), Loc.F(text, info.Version));
             },
             Staged: info =>
@@ -346,15 +354,22 @@ public sealed partial class AppHost : IDisposable
                 _stagedUpdate = info;
                 Dispatcher.UIThread.Post(() =>
                 {
-                    Main.SetUpdateReady(info.Version);
+                    Main.SetUpdateReady(info.Version, () => UpdateService.ReadyText(info));
                     Main.SetReleaseNotes(info.Version, info.Notes, info.PageUrl);
                 });
                 // What follows differs per install: at exit, or a system installer that asks for the password.
                 Notification?.Invoke(Loc.T("Host.Update.ReadyTitle"), UpdateService.ReadyText(info));
             },
-            // Failed check, unverifiable file, failed download or a version left to a manual install: About only.
+            // A failed check: About only.
             Failed: status => Dispatcher.UIThread.Post(() => Main.SetUpdateStatus(status)),
-            Checked: check => Dispatcher.UIThread.Post(() => Main.UpdateCheckFinished(() => check.Message)));
+            Checked: check => Dispatcher.UIThread.Post(() => Main.UpdateCheckFinished(() => check.Message)),
+            // Unverifiable file, failed download or a version left to a manual install: About, with its release page.
+            Manual: (info, status) => Dispatcher.UIThread.Post(() =>
+            {
+                Main.SetUpdateStatus(status);
+                Main.SetUpdateDownload(info.Version, info.PageUrl);
+                Main.SetReleaseNotes(info.Version, info.Notes, info.PageUrl);
+            }));
         Main.UpdateCheckRequested += () =>
         {
             if (!_updateTrigger.Request())
@@ -362,7 +377,7 @@ public sealed partial class AppHost : IDisposable
                 Main.UpdateCheckRefused(_updateTrigger.RefusalMessage);
             }
         };
-        _updateLoop.Start(stop => UpdateService.WatchAsync(Http, UpdateService.NotifyOnly, Settings.AutoUpdate, callbacks, _updateTrigger, stop));
+        _updateLoop.Start(stop => UpdateService.WatchAsync(Http, UpdateService.NotifyOnly, () => Settings.AutoUpdate, callbacks, _updateTrigger, stop));
     }
 
     /// <summary>The "Update ready" chip: install the downloaded update now. Windows, a Linux AppImage and a writable

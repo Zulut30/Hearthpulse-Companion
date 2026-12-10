@@ -57,7 +57,7 @@ public sealed class MainViewModelHostTests : IDisposable
         vm.ShowBusy(() => Loc.T("Host.Busy.Importing"));
         vm.ShowBusy(null);
         vm.SetUpdateStatus(() => Loc.T("Host.Update.Off"));
-        vm.SetUpdateReady("9.9.9");
+        vm.SetUpdateReady("9.9.9", () => Loc.F("Core.Update.ReadyAtExit", "9.9.9"));
 
         Language(Loc.Russian);
 

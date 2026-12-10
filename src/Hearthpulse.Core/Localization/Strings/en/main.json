@@ -29,7 +29,6 @@
   "Main.Nav.Settings": "Settings",
   "Main.Nav.SettingsTip": "Overlay panels, layout and app options (Ctrl+8)",
   "Main.Update.Ready": "Update ready — restart",
-  "Main.Update.Downloaded": "Version {0} is downloaded — it installs when you close Hearthpulse.",
   "Main.Update.NotChecked": "Updates have not been checked yet.",
   "Main.Status.Tip": "Gold: Hearthstone is running. Green: connected. Hearthpulse only reads your rating and the lobby tribes.",
   "Main.Mode.Battlegrounds": "Battlegrounds",

@@ -395,7 +395,7 @@ public sealed class DeltaUpdateTests : IDisposable
         var options = new UpdateService.WatchOptions(TimeSpan.Zero, TimeSpan.FromMinutes(5), UpdateTarget.WindowsInstalled, app, _ => true,
             UpdateTests.Context());
 
-        await UpdateService.WatchAsync(http, notifyOnly: false, automatic: true, events.Callbacks, new UpdateTrigger(), options, stop.Token)
+        await UpdateService.WatchAsync(http, notifyOnly: false, autoInstall: () => true, events.Callbacks, new UpdateTrigger(), options, stop.Token)
             .WaitAsync(TimeSpan.FromSeconds(30));
 
         Assert.Equal(0, server.SetupRequests);

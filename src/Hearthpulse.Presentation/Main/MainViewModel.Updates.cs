@@ -33,6 +33,10 @@ public sealed partial class MainViewModel
 
     private bool _updateReady;
     private string? _updateVersion;
+    private Func<string>? _updateReadyText;
+    private string? _downloadVersion;
+    private Uri? _downloadPage;
+    private RelayCommand? _downloadUpdate;
     private Func<string>? _updateStatus;
     private bool _updateChecking;
     private string? _installFailedVersion;
@@ -53,20 +57,65 @@ public sealed partial class MainViewModel
         private set => Set(ref _updateReady, value);
     }
 
-    /// <summary>The downloaded update in a sentence; built on read so it follows a language change.</summary>
-    public string UpdateText => _updateVersion is null ? string.Empty : Loc.F("Main.Update.Downloaded", _updateVersion);
+    /// <summary>The downloaded update in a sentence that says how it installs on this copy; built on read so it
+    /// follows a language change.</summary>
+    public string UpdateText => _updateReadyText?.Invoke() ?? string.Empty;
 
     public RelayCommand InstallUpdate { get; }
 
-    /// <summary>Tells the dashboard that a downloaded update is waiting for the next restart; a newer one replaces it.</summary>
-    public void SetUpdateReady(string version)
+    /// <summary>Tells the dashboard that a downloaded update is waiting; <paramref name="text"/> says what installs it
+    /// here (<see cref="UpdateService.ReadyText(UpdateInfo)"/>). A newer one replaces it.</summary>
+    public void SetUpdateReady(string version, Func<string> text)
     {
         _updateVersion = version;
+        _updateReadyText = text;
         _updateStatus = null;
         Raise(nameof(UpdateText));
         UpdateReady = true;
+        if (_downloadVersion is not null && UpdateService.CompareVersions(version, _downloadVersion) >= 0)
+        {
+            SetUpdateDownload(null, null);
+        }
+
         Raise(nameof(UpdateStatus));
     }
+
+    /// <summary>The AutoUpdate switch's tooltip: what an update does on this copy (installs at exit, opens the system
+    /// installer, or only tells).</summary>
+    public string AutoUpdateTip => UpdateService.Delivery switch
+    {
+        UpdateDelivery.SystemInstaller => Loc.T("Settings.App.AutoUpdateTipInstaller"),
+        UpdateDelivery.NotifyOnly => Loc.T("Settings.App.AutoUpdateTipNotify"),
+        _ => Loc.T("Settings.App.AutoUpdateTip"),
+    };
+
+    // ---- "Download" ------------------------------------------------------------------------------
+
+    /// <summary>A newer version is out that will not install by itself (a portable copy, automatic updates off, no
+    /// valid signature, a failed download, failed installs): Settings → About offers its release page.
+    /// <paramref name="version"/> null hides the button; <paramref name="page"/> null opens the newest release.</summary>
+    public void SetUpdateDownload(string? version, Uri? page)
+    {
+        _downloadVersion = version;
+        _downloadPage = version is null ? null : page ?? UpdateService.ReleasesPage;
+        Raise(nameof(DownloadUpdateShown));
+        Raise(nameof(DownloadUpdateText));
+    }
+
+    /// <summary>The "Download" button shows.</summary>
+    public bool DownloadUpdateShown => _downloadVersion is not null;
+
+    /// <summary>"Download 0.16.0"; built on read so it follows a language change.</summary>
+    public string DownloadUpdateText => _downloadVersion is null ? string.Empty : Loc.F("Settings.About.Download", _downloadVersion);
+
+    /// <summary>Opens the release page of the version to download.</summary>
+    public RelayCommand DownloadUpdate => _downloadUpdate ??= new RelayCommand(() =>
+    {
+        if (_downloadPage is { } page)
+        {
+            OpenBrowser(page);
+        }
+    });
 
     /// <summary>The update line for Settings → About (checking, failed install, downloaded, last result).</summary>
     public string UpdateStatus
