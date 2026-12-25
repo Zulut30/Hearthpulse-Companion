@@ -46,22 +46,27 @@
                 </DockPanel>
             </Border>
             <!-- Hand and deck: the numbers first, right under the header. A height of their own: without it a number that grew
-                 while the panel was fitted to the screen kept its old width in Avalonia -->
+                 while the panel was fitted to the screen kept its old width in Avalonia. In a list narrowed for a 4:3 screen the line
+                 is set smaller, whole -->
             <Border DockPanel.Dock="Top" Height="46" Padding="14,8,14,4" IsVisible="{Binding DeckAsList}">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="{Binding OpponentHand}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeStat}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
-                    <TextBlock Text="{i:Loc Overlay.Opponent.Hand}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="6,0,18,5" />
-                    <TextBlock Text="{Binding OpponentDeck}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeStat}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
-                    <TextBlock Text="{i:Loc Overlay.Opponent.Deck}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="6,0,0,5" />
-                </StackPanel>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{Binding OpponentHand}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeStat}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                        <TextBlock Text="{i:Loc Overlay.Opponent.Hand}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="6,0,18,5" />
+                        <TextBlock Text="{Binding OpponentDeck}" FontFamily="{StaticResource DisplayFont}" FontSize="{StaticResource FontSizeStat}" FontWeight="SemiBold" Foreground="{StaticResource Text}" />
+                        <TextBlock Text="{i:Loc Overlay.Opponent.Deck}" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource Muted}" VerticalAlignment="Bottom" Margin="6,0,0,5" />
+                    </StackPanel>
+                </Viewbox>
             </Border>
             <Border DockPanel.Dock="Top" Height="42" Padding="12,0,14,8" IsVisible="{Binding DeckAsTiles}">
-                <StackPanel Orientation="Horizontal">
-                    <o:OutlinedText Text="{Binding OpponentHand}" Display="True" Size="{StaticResource FontSizeStat}" Ink="{StaticResource Text}" />
-                    <o:OutlinedText Text="{i:Loc Overlay.Opponent.Hand}" Size="{StaticResource FontSizeBody}" Ink="{StaticResource Text}" VerticalAlignment="Bottom" Margin="4,0,16,5" />
-                    <o:OutlinedText Text="{Binding OpponentDeck}" Display="True" Size="{StaticResource FontSizeStat}" Ink="{StaticResource Text}" />
-                    <o:OutlinedText Text="{i:Loc Overlay.Opponent.Deck}" Size="{StaticResource FontSizeBody}" Ink="{StaticResource Text}" VerticalAlignment="Bottom" Margin="4,0,0,5" />
-                </StackPanel>
+                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <StackPanel Orientation="Horizontal">
+                        <o:OutlinedText Text="{Binding OpponentHand}" Display="True" Size="{StaticResource FontSizeStat}" Ink="{StaticResource Text}" />
+                        <o:OutlinedText Text="{i:Loc Overlay.Opponent.Hand}" Size="{StaticResource FontSizeBody}" Ink="{StaticResource Text}" VerticalAlignment="Bottom" Margin="4,0,16,5" />
+                        <o:OutlinedText Text="{Binding OpponentDeck}" Display="True" Size="{StaticResource FontSizeStat}" Ink="{StaticResource Text}" />
+                        <o:OutlinedText Text="{i:Loc Overlay.Opponent.Deck}" Size="{StaticResource FontSizeBody}" Ink="{StaticResource Text}" VerticalAlignment="Bottom" Margin="4,0,0,5" />
+                    </StackPanel>
+                </Viewbox>
             </Border>
 
             <!-- Played: its own 10 below, so a panel without it ends on the strip's line -->
