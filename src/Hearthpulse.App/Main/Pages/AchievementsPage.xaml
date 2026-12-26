@@ -236,7 +236,7 @@
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="{Binding GraphicsOpacity}" />
                                                 <WrapPanel Grid.Column="2" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0" />
-                                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Line}" Style="{StaticResource Caption}" TextWrapping="Wrap" VerticalAlignment="Center" />
                                                 </WrapPanel>
                                                 <TextBlock Grid.Column="4" Text="{Binding Fraction}" Style="{StaticResource Label}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                                 <ProgressBar Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Style="{StaticResource FlatBar}" Height="4" Margin="0,4,0,0"

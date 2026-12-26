@@ -144,11 +144,11 @@ public sealed class BgPickSourcesTests
         var hero = Medal(panels, "HeroPickTemplate", new Hearthpulse.App.Overlay.HeroPickCard("HERO_A", "Hero A", "A", "3.90", true) { TierTip = "tip" });
         Assert.Equal(("A", "3.90", true, "tip"), (hero.Letter, hero.Value, hero.Take, hero.ToolTip));
         Assert.Equal("Hero A, Grade A: 3.90, recommended", System.Windows.Automation.AutomationProperties.GetName(hero));
-        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(hero));
+        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetHover(hero));
 
         var trinket = Medal(panels, "TrinketBadgeTemplate", new Hearthpulse.App.Overlay.TrinketBadge("TRK", "Trinket", "S", "3.47", false) { TierTip = "tip" });
         Assert.Equal(("S", "3.47", false, "tip"), (trinket.Letter, trinket.Value, trinket.Take, trinket.ToolTip));
-        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(trinket));
+        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetHover(trinket));
 
         var choice = Medal(panels, "DiscoverBadgeTemplate", new Hearthpulse.App.Overlay.DiscoverBadge("B", "4.12", true));
         Assert.Equal(("B", "4.12", true), (choice.Letter, choice.Value, choice.Take));

@@ -32,7 +32,7 @@ public sealed class CardRow : FrameworkElement
     {
         _art = new(this, cardId => Row?.CardId == cardId, ArtKind.Tile);
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
-        OverlayHit.SetInteractive(this, true);
+        OverlayHit.SetHover(this, true);
     }
 
     public ICardRow? Row { get => (ICardRow?)GetValue(RowProperty); set => SetValue(RowProperty, value); }

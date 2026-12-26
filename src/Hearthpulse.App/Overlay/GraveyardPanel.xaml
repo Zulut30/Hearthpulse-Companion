@@ -17,7 +17,7 @@
 
             <!-- A dead minion: cost gem, name over the art with its rarity strip, "×2" for repeats -->
             <DataTemplate x:Key="DeadRow" DataType="{x:Type o:PoolListRow}">
-                <Grid x:Name="RowRoot" Height="26" Margin="0,0,0,1" Background="Transparent" o:OverlayHit.Interactive="True" c:CardPreview.CardId="{Binding CardId}">
+                <Grid x:Name="RowRoot" Height="26" Margin="0,0,0,1" Background="Transparent" c:CardPreview.CardId="{Binding CardId}">
                     <Border Style="{StaticResource OverlayCapsule}">
                         <!-- [gem][name running over the art][art at its own shape] [chip]: the art ends before the chip -->
                         <Grid>
@@ -64,7 +64,7 @@
         </ResourceDictionary>
     </UserControl.Resources>
 
-    <StackPanel>
+    <DockPanel>
         <Button x:Name="GraveyardToken" Tag="&#xF068C;" Command="{Binding ToggleDetails}" CommandParameter="graveyard" o:OverlayHit.Interactive="True" HorizontalAlignment="Right"
                 AutomationProperties.HelpText="{Binding GraveyardTip}" AutomationProperties.Name="{i:Loc Related.Graveyard.Title}">
             <Button.Style>
@@ -76,6 +76,7 @@
                     </Style.Triggers>
                 </Style>
             </Button.Style>
+            <DockPanel.Dock>Top</DockPanel.Dock>
             <Button.LayoutTransform>
                 <ScaleTransform ScaleX="{Binding MedalZoom}" ScaleY="{Binding MedalZoom}" />
             </Button.LayoutTransform>
@@ -95,7 +96,7 @@
             </StackPanel>
         </Button>
 
-        <Border x:Name="Details" Style="{StaticResource OverlaySheet}" Background="{StaticResource Surface}" Width="236" Margin="0,8,0,0" HorizontalAlignment="Right" Visibility="{Binding GraveyardOpen, Converter={StaticResource Vis}}">
+        <Border x:Name="Details" Style="{StaticResource OverlaySheet}" Background="{StaticResource Surface}" Width="236" MaxWidth="{Binding (o:CardList.Across), RelativeSource={RelativeSource Self}}" Margin="{Binding (o:CardList.Aside), RelativeSource={RelativeSource Self}}" HorizontalAlignment="Right" VerticalAlignment="Top" o:OverlayHit.Interactive="True" Visibility="{Binding GraveyardOpen, Converter={StaticResource Vis}}">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <StackPanel Margin="12,2,12,12">
                     <ContentControl Style="{StaticResource OverlaySection}" Content="{Binding GraveyardOpponentTitle}" Margin="0,10,0,6" />
@@ -108,5 +109,5 @@
                 </StackPanel>
             </ScrollViewer>
         </Border>
-    </StackPanel>
+    </DockPanel>
 </UserControl>

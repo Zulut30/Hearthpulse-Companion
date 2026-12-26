@@ -12,7 +12,7 @@
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid Background="Transparent" o:OverlayHit.Interactive="True" AutomationProperties.Name="{Binding SessionTip}">
+    <Grid Background="Transparent" o:OverlayHit.Hover="True" AutomationProperties.Name="{Binding SessionTip}">
         <Grid.LayoutTransform>
             <ScaleTransform ScaleX="{Binding MedalZoom}" ScaleY="{Binding MedalZoom}" />
         </Grid.LayoutTransform>

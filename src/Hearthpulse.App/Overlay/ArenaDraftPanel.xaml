@@ -174,7 +174,7 @@
         <!-- Cards picked so far, by cost, in the look the player chose for the card lists -->
         <Border Style="{StaticResource CardListPlate}" Width="{Binding (o:CardList.Across), RelativeSource={RelativeSource Self}}" Margin="0,8,0,0" HorizontalAlignment="Left"
                 VerticalAlignment="Top" Visibility="{Binding ArenaDeck, Converter={StaticResource Vis}}">
-            <o:RowScroll Margin="0,6" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" o:OverlayHit.Interactive="True">
+            <o:RowScroll Margin="0,6" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <ItemsControl Style="{StaticResource ListRows}" ItemsSource="{Binding ArenaDeck}" ItemTemplate="{StaticResource CardRowTemplate}" ItemsPanel="{StaticResource CardRows}" Focusable="False" />
             </o:RowScroll>
         </Border>

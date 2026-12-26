@@ -19,6 +19,8 @@ internal static class Program
                         and reload every game. --out must be a new private directory. No account or network.
                         --partial 1 also exercises anonymized logs with the result stripped, never claiming a win.
           replay    replay kept Power logs through GameSession: parse and publish timings, allocations
+          catchup   a start that joins the newest kept log at its last game, with the history of HEARTHPULSE_DATA: time
+                    and allocations of the log thread, what the session keeps alive after it
           capture   source capture on the kept logs: every Power.log through GameSession with the journal on, each capture
                     decoded by the worker's parser; per capture the gaps by reason, the decoder's gaps, unsupported count
                     and status, the choices left open, whether the pool refuses it as sealed; totals and the block types
@@ -137,6 +139,9 @@ internal static class Program
                 return ReplayCheckBench.Run(options, data);
             case "replay":
                 CoreBench.Replay(options);
+                break;
+            case "catchup":
+                CoreBench.CatchUp(options);
                 break;
             case "parser":
                 ParserBench.Run(options);

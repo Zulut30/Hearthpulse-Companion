@@ -18,7 +18,7 @@ internal static partial class OffscreenRenderer
     private static async Task RenderBgLayoutAsync(string folder, AppHost host, AppSettings settings)
     {
         var kept = (settings.OverlayScale, settings.BgHubTab, settings.BgLobbyCollapsed, settings.ShowBgHub, settings.ShowBgLobbyPanel, settings.ShowLeaderboardGuides);
-        var moment = BgHubScenes.Lobby(host.Cards, mmr: false);
+        var moment = BgHubScenes.Crowded(host.Cards);
         try
         {
             (settings.ShowBgHub, settings.ShowBgLobbyPanel, settings.BgLobbyCollapsed, settings.ShowLeaderboardGuides) = (true, true, null, true);

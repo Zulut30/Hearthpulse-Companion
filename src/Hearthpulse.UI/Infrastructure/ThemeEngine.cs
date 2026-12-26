@@ -99,14 +99,15 @@ public static class ThemeEngine
             motifAlt = g4;
         }
 
-        foreach (var key in resources.Keys.ToList())
+        // Every value is built before the first colour changes: a brush is built when it is first read, and one that names a
+        // colour already rewritten would take it for its original and be mapped twice.
+        foreach (var (key, value) in resources.Keys.ToList().ConvertAll(k => (k, resources[k])))
         {
             if (key is string name && FixedKeys.Any(prefix => name.StartsWith(prefix, StringComparison.Ordinal)))
             {
                 continue;
             }
 
-            var value = resources[key];
             if (value is Color color)
             {
                 if (!colors.TryGetValue(key, out var original))

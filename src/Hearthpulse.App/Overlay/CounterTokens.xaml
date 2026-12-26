@@ -118,7 +118,7 @@
              the art does not tell it apart (ShowsTitle). Clicks on release, as in Avalonia: armed, a press that moves first
              drags the panel (MovablePanel.DragsFromContent). The hover cross sits on the capsule's corner. -->
         <DataTemplate x:Key="CounterTokenTemplate" DataType="{x:Type o:CounterChip}">
-            <Border x:Name="Chip" o:OverlayHit.Interactive="True" Cursor="Hand" ToolTipService.InitialShowDelay="250" ToolTipService.Placement="Top">
+            <Border x:Name="Chip" o:OverlayHit.Hover="True" Cursor="Hand" ToolTipService.InitialShowDelay="250" ToolTipService.Placement="Top">
                 <Border.ToolTip>
                     <ToolTip Style="{StaticResource CounterTip}" Content="{Binding}" ContentTemplate="{StaticResource CounterTipTemplate}" />
                 </Border.ToolTip>
@@ -158,6 +158,10 @@
                 <DataTrigger Binding="{Binding Expanded}" Value="True">
                     <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Accent}" />
                 </DataTrigger>
+                <Trigger SourceName="Chip" Property="o:OverlayHit.Hovered" Value="True">
+                    <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Text}" />
+                </Trigger>
+                <!-- The overlay has the mouse: Ctrl is held, or the panels are unlocked -->
                 <Trigger SourceName="Chip" Property="IsMouseOver" Value="True">
                     <Setter TargetName="Ring" Property="Stroke" Value="{StaticResource Text}" />
                     <Setter TargetName="HideButton" Property="Visibility" Value="Visible" />
@@ -185,17 +189,21 @@
             </ItemsControl.Style>
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
-                    <o:CounterWrap Rival="{Binding Rival, RelativeSource={RelativeSource AncestorType=o:CounterTokens}}" />
+                    <o:CounterWrap Rival="{Binding Rival, RelativeSource={RelativeSource AncestorType=o:CounterTokens}}"
+                                   Clear="{Binding Clear, RelativeSource={RelativeSource AncestorType=o:CounterTokens}}"
+                                   Indent="{Binding Indent, RelativeSource={RelativeSource AncestorType=o:CounterTokens}}" />
                 </ItemsPanelTemplate>
             </ItemsControl.ItemsPanel>
         </ItemsControl>
-        <Border Width="232" Margin="0,8" HorizontalAlignment="Left" o:OverlayHit.Interactive="True" Visibility="{Binding Open, ElementName=Self, Converter={StaticResource Vis}}">
+        <Border Width="232" Margin="0,8" o:OverlayHit.Hover="True" Visibility="{Binding Open, ElementName=Self, Converter={StaticResource Vis}}">
             <Border.Style>
                 <Style TargetType="Border" BasedOn="{StaticResource OverlayCard}">
                     <Setter Property="VerticalAlignment" Value="Bottom" />
+                    <Setter Property="HorizontalAlignment" Value="Left" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding Rival, ElementName=Self}" Value="True">
                             <Setter Property="VerticalAlignment" Value="Top" />
+                            <Setter Property="HorizontalAlignment" Value="Right" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>

@@ -12,7 +12,7 @@
         <i:ZoomTransform x:Key="ZoomTransform" />
     </UserControl.Resources>
 
-    <Panel HorizontalAlignment="Center" ToolTip.Tip="{Binding MulliganDetails}" o:OverlayHit.Interactive="True">
+    <Panel HorizontalAlignment="Center" ToolTip.Tip="{Binding MulliganDetails}" o:OverlayHit.Hover="True">
         <LayoutTransformControl LayoutTransform="{Binding MedalZoom, Converter={StaticResource ZoomTransform}}" IsVisible="{Binding MulliganImpact, Converter={StaticResource Truthy}}">
             <o:ValueToken Name="Impact" Text="{Binding MulliganImpact}" Good="{Binding MulliganImpactGood}" Bad="{Binding MulliganImpactBad}" AutomationProperties.Name="{Binding MulliganSummary}" />
         </LayoutTransformControl>

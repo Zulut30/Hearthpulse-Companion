@@ -40,7 +40,7 @@ public sealed class CardRow : Control
     {
         _art = new(this, cardId => Row?.CardId == cardId, ArtKind.Tile);
         RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
-        OverlayHit.SetInteractive(this, true);
+        OverlayHit.SetHover(this, true);
         ClipToBounds = true;
     }
 

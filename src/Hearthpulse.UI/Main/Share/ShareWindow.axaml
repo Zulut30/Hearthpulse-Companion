@@ -5,7 +5,7 @@
         xmlns:i="using:Hearthpulse.UI.Infrastructure"
         xmlns:s="using:Hearthpulse.UI.Main.Share"
         Title="{Binding Title}" Width="1040" Height="780" MinWidth="560" MinHeight="420"
-        Background="{StaticResource Bg}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+        Background="{StaticResource Bg}" FontFamily="{DynamicResource UiFont}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <!-- The share window (TASK-2026-11-07-growth-app), as WPF's Main/Share/ShareWindow.xaml: the picture as it will be saved,
          scaled down to fit, the layout and BattleTag switches, "Copy image", "Save", "Close". -->
     <Window.Resources>

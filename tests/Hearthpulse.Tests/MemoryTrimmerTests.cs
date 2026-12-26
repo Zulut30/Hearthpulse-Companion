@@ -49,18 +49,27 @@ public sealed class MemoryTrimmerTests : IDisposable
     }
 
     [Fact]
-    public void Nothing_is_collected_without_activity_and_one_request_collects_once_after_the_settle_time()
+    public void Nothing_is_collected_without_activity_and_one_request_collects_after_the_settle_time_and_once_more_for_the_pools()
     {
-        var count = 0;
-        var trimmer = new MemoryTrimmer(() => count++);
+        var finalizers = new List<bool>();
+        var trimmer = new MemoryTrimmer(finalizers.Add);
 
         Assert.False(trimmer.Tick(T0 + TimeSpan.FromHours(1), busy: false));
 
         trimmer.NoteActivity(T0);
         Assert.False(trimmer.Tick(T0 + MemoryTrimmer.Settle - TimeSpan.FromSeconds(1), busy: false));
         Assert.True(trimmer.Tick(T0 + MemoryTrimmer.Settle, busy: false));
+
+        // The array pool's buffers: a minimum interval later, not in a game and not under a window in use.
+        var second = T0 + MemoryTrimmer.Settle + MemoryTrimmer.MinInterval;
+        Assert.False(trimmer.Tick(second - TimeSpan.FromSeconds(1), busy: false));
+        Assert.False(trimmer.Tick(second, busy: true));
+        trimmer.WindowInUse = true;
+        Assert.False(trimmer.Tick(second, busy: false));
+        trimmer.WindowInUse = false;
+        Assert.True(trimmer.Tick(second, busy: false));
         Assert.False(trimmer.Tick(T0 + TimeSpan.FromHours(2), busy: false));
-        Assert.Equal(1, count);
+        Assert.Equal([false, true], finalizers);
     }
 
     [Fact]
@@ -104,7 +113,6 @@ public sealed class MemoryTrimmerTests : IDisposable
         trimmer.NoteActivityWhenWindowAway(later);
         trimmer.NoteActivity(later + TimeSpan.FromSeconds(5));
         Assert.True(trimmer.Tick(later + TimeSpan.FromSeconds(5) + MemoryTrimmer.Settle, busy: false));
-        trimmer.WindowInUse = false;
         Assert.False(trimmer.Tick(later + TimeSpan.FromMinutes(30), busy: false));
         Assert.Equal(2, count);
     }
@@ -130,8 +138,8 @@ public sealed class MemoryTrimmerTests : IDisposable
     }
 
     /// <summary>
-    /// Only a collection after a window was let go or closed runs the finalizers too (the window is garbage only after
-    /// them); start-up, game and meta collections stay single, as their pause was 31–62 ms against 87–102 with it.
+    /// Of the collections asked for only one after a window was let go or closed runs the finalizers too (the window is
+    /// garbage only after them); start-up, game and meta collections stay single, as their pause was 31–62 ms against 87–102 with it.
     /// </summary>
     [Fact]
     public void Only_a_collection_after_a_window_was_let_go_runs_the_finalizers()
@@ -189,8 +197,9 @@ public sealed class MemoryTrimmerTests : IDisposable
         var first = at[0];
         trimmer.NoteActivity(T0 + first + TimeSpan.FromSeconds(30));
         TickEverySecond(TimeSpan.FromSeconds(61), first + MemoryTrimmer.MinInterval + TimeSpan.FromMinutes(5));
-        Assert.Equal([first, first + MemoryTrimmer.MinInterval], at);
-        Assert.Equal(2, count);
+        // The third is the pools' one, after the last request's.
+        Assert.Equal([first, first + MemoryTrimmer.MinInterval, first + (2 * MemoryTrimmer.MinInterval)], at);
+        Assert.Equal(3, count);
     }
 
     [Fact]

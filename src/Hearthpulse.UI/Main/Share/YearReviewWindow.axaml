@@ -5,7 +5,7 @@
         xmlns:i="using:Hearthpulse.UI.Infrastructure"
         xmlns:s="using:Hearthpulse.UI.Main.Share"
         Title="{Binding Title}" Width="800" Height="900" MinWidth="560" MinHeight="480"
-        Background="{StaticResource Bg}" WindowStartupLocation="CenterOwner">
+        Background="{StaticResource Bg}" FontFamily="{DynamicResource UiFont}" WindowStartupLocation="CenterOwner">
     <!-- The year in review page (proposal A3), as the WPF Main/Share/YearReviewWindow.xaml: the year's picture at full size
          and "Share as a picture". Built from the history on this PC only. No heading repeats the title bar and the picture:
          the bar above the picture holds the privacy line and the actions, on the picture's own edges. -->

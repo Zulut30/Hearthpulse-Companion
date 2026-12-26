@@ -23,7 +23,7 @@
                 <Setter Property="Padding" Value="12,0" />
                 <Setter Property="Margin" Value="8,0,0,0" />
                 <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="o:OverlayHit.Interactive" Value="True" />
+                <Setter Property="o:OverlayHit.Hover" Value="True" />
                 <Setter Property="ToolTip" Value="{Binding LikelyDeckTip}" />
             </Style>
             <Style x:Key="SideNote" TargetType="TextBlock">
@@ -65,7 +65,7 @@
                 <o:OutlinedText Text="{Binding LikelyDeckOffMore}" Size="{StaticResource FontSizeLabel}" Ink="{StaticResource Text}" Margin="6,3,0,0" Visibility="{Binding LikelyDeckOffMore, Converter={StaticResource Vis}}" />
                 <Border Height="10" />
             </StackPanel>
-            <o:RowScroll VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" o:OverlayHit.Interactive="True">
+            <o:RowScroll VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <ItemsControl Style="{StaticResource ListRows}" ItemsSource="{Binding LikelyDeckRows}" ItemTemplate="{StaticResource CardRowTemplate}" ItemsPanel="{StaticResource CardRows}" Focusable="False" />
             </o:RowScroll>
         </DockPanel>

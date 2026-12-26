@@ -12,7 +12,7 @@ public sealed record TokenPanelsFrame(string Name, Func<DateTime, LiveSnapshot> 
 /// <summary>
 /// <c>HEARTHPULSE_RENDER_ONLY=tokens</c>: a made-up game with every Constructed panel at once (both decks, the likely archetype
 /// and deck, the graveyard, the turn timers), the ladder session in the menus and the Arena draft, with the details closed and
-/// open, on 16:9 and 4:3 and on a large overlay. No logs needed.
+/// open, on 16:9 and 4:3 and on a large overlay; <c>tokens-crowded</c> adds the counters of <see cref="CrowdedScene"/>. No logs needed.
 /// </summary>
 public static class TokenPanelsScene
 {
@@ -31,6 +31,7 @@ public static class TokenPanelsScene
                 OpponentDeck = LikelyDeckView.Sample(cards),
             },
         };
+        Func<DateTime, LiveSnapshot> Crowded(bool rope) => now => Game(rope)(now) is { Constructed: { } view } game ? game with { Constructed = CrowdedScene.With(view, cards) } : LiveSnapshot.Empty;
         Func<DateTime, LiveSnapshot> Pick(ArenaDraftView view) => _ => LiveSnapshot.Empty with { Scene = "DRAFT", HearthstoneRunning = true, ArenaDraft = view };
         var card = Pick(ArenaDraftScene.CardPick(arena, cards));
         return
@@ -42,6 +43,12 @@ public static class TokenPanelsScene
             new("tokens-game-4x3", Game(rope: true), [], Width: 1440),
             new("tokens-game-4x3-open", Game(rope: false), InGame, Width: 1440),
             new("tokens-game-s16", Game(rope: true), InGame, 1.6),
+            new("tokens-crowded", Crowded(rope: true), []),
+            new("tokens-crowded-open", Crowded(rope: false), InGame),
+            new("tokens-crowded-4x3", Crowded(rope: true), [], Width: 1440),
+            new("tokens-crowded-s16", Crowded(rope: true), [], 1.6),
+            new("tokens-crowded-4x3-s16", Crowded(rope: true), [], 1.6, 1440),
+            new("tokens-crowded-4x3-s16-open", Crowded(rope: false), InGame, 1.6, 1440),
             new("tokens-ladder", now => LiveSnapshot.Empty with { Scene = "HUB", HearthstoneRunning = true, Ladder = WidgetScene.Ladder(now) }, []),
             new("tokens-arena", card, []),
             new("tokens-arena-open", card, Draft),

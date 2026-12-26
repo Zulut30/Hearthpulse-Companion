@@ -12,17 +12,6 @@ using Hearthpulse.Core;
 
 namespace Hearthpulse.App.Overlay;
 
-/// <summary>Marks overlay elements that should receive the mouse; everything else clicks through to the game.</summary>
-public static class OverlayHit
-{
-    public static readonly DependencyProperty InteractiveProperty = DependencyProperty.RegisterAttached(
-        "Interactive", typeof(bool), typeof(OverlayHit), new PropertyMetadata(false));
-
-    public static bool GetInteractive(DependencyObject d) => (bool)d.GetValue(InteractiveProperty);
-
-    public static void SetInteractive(DependencyObject d, bool value) => d.SetValue(InteractiveProperty, value);
-}
-
 /// <summary>
 /// Transparent, click-through, topmost window glued to Hearthstone's client area. Content is laid
 /// out on a 1080-unit-high reference surface and scaled with the game window.
@@ -148,6 +137,7 @@ public partial class OverlayWindow : Window
     {
         _timer.Stop();
         _toastTimer.Stop();
+        HoverAt(null);
         // A theme change replaces this window; the view model lives on.
         ViewModel.ResetLayoutRequested -= ResetLayout;
         ViewModel.PropertyChanged -= OnViewModelChanged;
@@ -195,6 +185,7 @@ public partial class OverlayWindow : Window
                 Root.Visibility = Visibility.Hidden;
                 _shown = false;
                 // Hidden frames skip the hit test, even if the pointer was on a button.
+                HoverAt(null);
                 PassClicksThrough();
                 ViewModel.HoverLeaderboard(0);
             }
@@ -311,43 +302,6 @@ public partial class OverlayWindow : Window
         }
     }
 
-    private void UpdateClickThrough(Native.POINT cursor, Native.RECT r, bool controlDown)
-    {
-        var inside = cursor.X >= r.Left && cursor.X < r.Right && cursor.Y >= r.Top && cursor.Y < r.Bottom;
-        var point = new Point((cursor.X - r.Left) / _dpi, (cursor.Y - r.Top) / _dpi);
-        var interactive = UpdateDragArm(inside ? point : null, controlDown) || Mouse.Captured is not null;
-        if (!interactive && inside)
-        {
-            var hit = Root.InputHitTest(point) as DependencyObject;
-            for (var node = hit; node is not null; node = node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : LogicalTreeHelper.GetParent(node))
-            {
-                if (OverlayHit.GetInteractive(node))
-                {
-                    interactive = node is UIElement { IsVisible: true };
-                    break;
-                }
-            }
-        }
-
-        if (interactive && _clickThrough)
-        {
-            _clickThrough = false;
-            Native.SetExStyle(_hwnd, 0, Native.WS_EX_TRANSPARENT);
-        }
-        else if (!interactive && !_clickThrough)
-        {
-            PassClicksThrough();
-        }
-    }
-
-    private void PassClicksThrough()
-    {
-        _clickThrough = true;
-        Native.SetExStyle(_hwnd, Native.WS_EX_TRANSPARENT, 0);
-        // A click-through window gets no mouse-leave, so the hover preview would stay up.
-        PreviewHost.Hide();
-    }
-
     private readonly PanelArming _arming = new();
 
     /// <summary>
@@ -430,6 +384,7 @@ public partial class OverlayWindow : Window
     {
         foreach (var panel in _panels)
         {
+            panel.KeepClear(_panels);
             panel.FitHeight(_panels);
         }
     }

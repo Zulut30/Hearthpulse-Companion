@@ -21,6 +21,10 @@ public partial class CounterTokens : UserControl
 
     public static readonly StyledProperty<bool> RivalProperty = AvaloniaProperty.Register<CounterTokens, bool>(nameof(Rival));
 
+    public static readonly StyledProperty<double> ClearProperty = AvaloniaProperty.Register<CounterTokens, double>(nameof(Clear), double.PositiveInfinity);
+
+    public static readonly StyledProperty<double> IndentProperty = AvaloniaProperty.Register<CounterTokens, double>(nameof(Indent));
+
     public CounterTokens() => InitializeComponent();
 
     public IReadOnlyList<CounterChip>? Chips { get => GetValue(ChipsProperty); set => SetValue(ChipsProperty, value); }
@@ -34,6 +38,12 @@ public partial class CounterTokens : UserControl
 
     /// <summary>The opponent's: a red ring, one under another, the opened card under them.</summary>
     public bool Rival { get => GetValue(RivalProperty); set => SetValue(RivalProperty, value); }
+
+    /// <summary>How high the player's rows may reach at the left edge, and where the ones over it start (<see cref="CounterFlow.Place"/>).</summary>
+    public double Clear { get => GetValue(ClearProperty); set => SetValue(ClearProperty, value); }
+
+    /// <inheritdoc cref="Clear"/>
+    public double Indent { get => GetValue(IndentProperty); set => SetValue(IndentProperty, value); }
 }
 
 /// <summary>Lays the tokens out by <see cref="CounterFlow"/>.</summary>
@@ -41,9 +51,19 @@ public sealed class CounterWrap : Panel
 {
     public static readonly StyledProperty<bool> RivalProperty = AvaloniaProperty.Register<CounterWrap, bool>(nameof(Rival));
 
-    static CounterWrap() => AffectsMeasure<CounterWrap>(RivalProperty);
+    public static readonly StyledProperty<double> ClearProperty = AvaloniaProperty.Register<CounterWrap, double>(nameof(Clear), double.PositiveInfinity);
+
+    public static readonly StyledProperty<double> IndentProperty = AvaloniaProperty.Register<CounterWrap, double>(nameof(Indent));
+
+    static CounterWrap() => AffectsMeasure<CounterWrap>(RivalProperty, ClearProperty, IndentProperty);
 
     public bool Rival { get => GetValue(RivalProperty); set => SetValue(RivalProperty, value); }
+
+    /// <inheritdoc cref="CounterTokens.Clear"/>
+    public double Clear { get => GetValue(ClearProperty); set => SetValue(ClearProperty, value); }
+
+    /// <inheritdoc cref="Clear"/>
+    public double Indent { get => GetValue(IndentProperty); set => SetValue(IndentProperty, value); }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -68,5 +88,5 @@ public sealed class CounterWrap : Panel
     }
 
     private (IReadOnlyList<(double X, double Y)> Spots, double Width, double Height) Flow() =>
-        CounterFlow.Place(Children.Select(c => (c.DesiredSize.Width, c.DesiredSize.Height)).ToList(), Rival);
+        CounterFlow.Place(Children.Select(c => (c.DesiredSize.Width, c.DesiredSize.Height)).ToList(), Rival, Clear, Indent);
 }

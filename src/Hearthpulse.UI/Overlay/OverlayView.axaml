@@ -36,12 +36,12 @@
                 </o:MovablePanel>
 
                 <!-- ============ Constructed: opponent (left) ============ -->
-                <o:MovablePanel Id="opponent" Title="{i:Loc Overlay.Common.Opponent}" CanCompact="True" FitsHeight="True" EndsAbove="counters" Shown="{Binding ShowOpponent}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,76,0,0">
+                <o:MovablePanel Id="opponent" OpponentList="True" Title="{i:Loc Overlay.Common.Opponent}" CanCompact="True" FitsHeight="True" EndsAbove="counters" Shown="{Binding ShowOpponent}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,76,0,0">
                     <o:OpponentPanel />
                 </o:MovablePanel>
 
                 <!-- ============ Constructed: opponent's likely archetype (a token at the top left, beside the opponent tracker; its details open under it) ============ -->
-                <o:MovablePanel Id="opponent-archetype" Title="{i:Loc Widgets.Archetype.Panel}" Shown="{Binding ShowArchetype}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="272,14,0,0" PlaceholderMargin="-12,246,0,0">
+                <o:MovablePanel Id="opponent-archetype" BesideOpponent="True" Title="{i:Loc Widgets.Archetype.Panel}" Shown="{Binding ShowArchetype}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="272,14,0,0" PlaceholderMargin="-12,246,0,0">
                     <o:OpponentArchetypePanel />
                 </o:MovablePanel>
 
@@ -53,10 +53,10 @@
                 <!-- ============ Constructed: turn timers, over and under the End Turn button: the opponent's and yours. Spots on
                  the game's screen (GameSpot): at a larger overlay scale they stay by the button instead of drifting
                  towards the centre-left panels (bug-hunt #13) ============ -->
-                <o:MovablePanel Id="turn-timer-opponent" Title="{i:Loc Widgets.Turn.OpponentPanel}" GameSpot="True" Shown="{Binding ShowTurnTimer}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="1194,414,0,0">
+                <o:MovablePanel Id="turn-timer-opponent" Title="{i:Loc Widgets.Turn.OpponentPanel}" GameSpot="True" Shown="{Binding ShowTurnTimer}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="960,0,0,588">
                     <o:TurnTimerPanel DataContext="{Binding OpponentTimer}" />
                 </o:MovablePanel>
-                <o:MovablePanel Id="turn-timer" Title="{i:Loc Widgets.Turn.Panel}" GameSpot="True" Shown="{Binding ShowTurnTimer}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="1194,540,0,0">
+                <o:MovablePanel Id="turn-timer" Title="{i:Loc Widgets.Turn.Panel}" GameSpot="True" Shown="{Binding ShowTurnTimer}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="960,500,0,0">
                     <o:TurnTimerPanel DataContext="{Binding MyTimer}" />
                 </o:MovablePanel>
 
@@ -68,29 +68,35 @@
 
                 <!-- With the capsules the lists have no header: the numbers stand on the stacks and by the opponent's hand (GameSpot) -->
                 <o:MovablePanel Id="deck-count" BesideList="True" Title="{i:Loc Overlay.Panel.DeckCount}" GameSpot="True" Shown="{Binding ShowDeckCount}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="1332,619,0,0">
-                    <o:ValueToken Text="{Binding DeckLeft}" o:OverlayHit.Interactive="True" c:CardPreview.Caption="{Binding DeckTip}" />
+                    <LayoutTransformControl LayoutTransform="{Binding MedalZoom, Converter={StaticResource ZoomTransform}}">
+                        <o:ValueToken Text="{Binding DeckLeft}" o:OverlayHit.Hover="True" c:CardPreview.Caption="{Binding DeckTip}" />
+                    </LayoutTransformControl>
                 </o:MovablePanel>
                 <o:MovablePanel Id="opponent-deck-count" BesideList="True" Title="{i:Loc Overlay.Panel.OpponentDeckCount}" GameSpot="True" Shown="{Binding ShowOpponentCounts}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="1328,321,0,0">
-                    <o:ValueToken Text="{Binding OpponentDeck}" />
+                    <LayoutTransformControl LayoutTransform="{Binding MedalZoom, Converter={StaticResource ZoomTransform}}">
+                        <o:ValueToken Text="{Binding OpponentDeck}" />
+                    </LayoutTransformControl>
                 </o:MovablePanel>
                 <o:MovablePanel Id="opponent-hand-count" Title="{i:Loc Overlay.Panel.OpponentHandCount}" GameSpot="True" Shown="{Binding ShowOpponentCounts}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="418,15,0,0">
-                    <o:ValueToken Text="{Binding OpponentHand}" />
+                    <LayoutTransformControl LayoutTransform="{Binding MedalZoom, Converter={StaticResource ZoomTransform}}">
+                        <o:ValueToken Text="{Binding OpponentHand}" />
+                    </LayoutTransformControl>
                 </o:MovablePanel>
 
                 <!-- ============ Constructed and Arena: the opponent's Secrets (x 1180-1390 right of their Hero Power, above the board, folded to 4 rows; rows take clicks) ============ -->
-                <o:MovablePanel Id="secrets" Title="{i:Loc Overlay.Panel.Secrets}" GameAnchored="True" Shown="{Binding ShowSecrets}"
+                <o:MovablePanel Id="secrets" LeftOfList="True" Title="{i:Loc Overlay.Panel.Secrets}" GameAnchored="True" Shown="{Binding ShowSecrets}"
                                 HorizontalAlignment="Center" VerticalAlignment="Top" Margin="650,140,0,0">
                     <o:SecretsPanel />
                 </o:MovablePanel>
 
                 <!-- ============ Constructed: the opponent's likely deck, top right beside your deck list (docs/opponent-deck.md) ============ -->
-                <o:MovablePanel Id="opponent-deck" Title="{i:Loc OpponentDeck.Title}" CanCompact="True" Shown="{Binding ShowLikelyDeck}"
+                <o:MovablePanel Id="opponent-deck" ClearsCount="True" YieldsToSecrets="True" Title="{i:Loc OpponentDeck.Title}" CanCompact="True" Shown="{Binding ShowLikelyDeck}"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,76,276,0">
                     <o:LikelyDeckPanel />
                 </o:MovablePanel>
 
-                <!-- ============ Constructed: graveyard, a token left of the deck list (docs/graveyard.md); after the likely deck, its details open over it ============ -->
-                <o:MovablePanel Id="graveyard" Title="{i:Loc Related.Graveyard.Title}" CanCompact="True" FitsHeight="True" Shown="{Binding ShowGraveyard}"
+                <!-- ============ Constructed: graveyard, a token left of the deck list (docs/graveyard.md); its opened list takes the likely deck's column ============ -->
+                <o:MovablePanel Id="graveyard" ClearsCount="True" EndsAboveTurn="True" Title="{i:Loc Related.Graveyard.Title}" CanCompact="True" FitsHeight="True" Shown="{Binding ShowGraveyard}"
                                 HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,276,0" PlaceholderMargin="0,104,0,0">
                     <o:GraveyardPanel />
                 </o:MovablePanel>
@@ -101,14 +107,14 @@
                 <o:MovablePanel Id="counters" Title="{i:Loc Overlay.Panel.Counters}" FitsHeight="True" GameSpot="True" TableCorner="True" Shown="{Binding ShowCounters}" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="312,0,0,52">
                     <o:CounterTokens x:Name="CountersCard" Chips="{Binding MyCounters}" Open="{Binding CounterOpen}" Toggle="{Binding ToggleCounter}" Hide="{Binding HideCounter}" />
                 </o:MovablePanel>
-                <o:MovablePanel Id="counters-opponent" Title="{i:Loc Overlay.Panel.OpponentCounters}" GameSpot="True" Shown="{Binding ShowOpponentCounters}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,170,440,0" PlaceholderMargin="0,150,0,0">
-                    <o:CounterTokens x:Name="OpponentCountersCard" Width="232" Rival="True" Chips="{Binding OpponentCounters}" Open="{Binding OpponentCounterOpen}" Toggle="{Binding ToggleCounter}" Hide="{Binding HideCounter}" />
+                <o:MovablePanel Id="counters-opponent" YieldsTo="opponent-archetype" Title="{i:Loc Overlay.Panel.OpponentCounters}" GameSpot="True" OnTable="True" Shown="{Binding ShowOpponentCounters}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,170,1064,0" PlaceholderMargin="0,150,0,0">
+                    <o:CounterTokens x:Name="OpponentCountersCard" Rival="True" Chips="{Binding OpponentCounters}" Open="{Binding OpponentCounterOpen}" Toggle="{Binding ToggleCounter}" Hide="{Binding HideCounter}" />
                 </o:MovablePanel>
 
                 <!-- The grip beside the Battlegrounds tokens moves the panel without Ctrl; armed, a token clicks unless the press moves first -->
                 <o:MovablePanel Id="bg-counters" Title="{i:Loc Overlay.Panel.BgCounters}" FitsHeight="True" GameSpot="True" TableCorner="True" Shown="{Binding ShowBgCounters}" DragsFromContent="True" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="312,0,0,52" PlaceholderMargin="0,0,0,72">
-                    <Grid ColumnDefinitions="Auto,28">
-                        <o:CounterTokens x:Name="BgCountersCard" Chips="{Binding BgCounters}" Open="{Binding BgCounterOpen}" Toggle="{Binding ToggleBgCounter}" Hide="{Binding HideBgCounter}" />
+                    <Grid ColumnDefinitions="Auto,28" Opacity="{Binding HoverFade}">
+                        <o:CounterTokens x:Name="BgCountersCard" Clear="{Binding BgCountersClear}" Indent="{Binding BgCountersIndent}" Chips="{Binding BgCounters}" Open="{Binding BgCounterOpen}" Toggle="{Binding ToggleBgCounter}" Hide="{Binding HideBgCounter}" />
                         <Border Name="BgCountersGrip" Grid.Column="1" Classes="moveGrip" Height="52" VerticalAlignment="Bottom" Cursor="SizeAll" o:MovablePanel.MoveHandle="True" o:OverlayHit.Interactive="True"
                                 ToolTip.Tip="{i:Loc Overlay.Move.GripTip}" ToolTip.ShowDelay="250" AutomationProperties.Name="{i:Loc Overlay.Move.GripName}">
                             <Border Width="20" Height="28" CornerRadius="{StaticResource RadiusMedium}">
@@ -149,12 +155,12 @@
                      lobby's tribes on the table's top left corner, and the lobby's details under them at the screen's edge, opened from the
                      turn. Declared before "lobby-popup", which draws over them ============ -->
                 <o:MovablePanel Id="bg-hub" Title="{i:Loc Overlay.BgHub.Title}" FitsHeight="True" EndsAbove="lobby" Shown="{Binding ShowBgHub}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,12,0">
-                    <o:BgHubPanel />
+                    <o:BgHubPanel Opacity="{Binding HoverFade}" />
                 </o:MovablePanel>
                 <o:MovablePanel Id="bg-turn" Title="{i:Loc Overlay.Panel.BgTurn}" GameSpot="True" OnTable="True" Shown="{Binding ShowBgTurn}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="316,36,0,0" PlaceholderMargin="0,-6,0,0">
                     <o:BgTurnPanel />
                 </o:MovablePanel>
-                <o:MovablePanel Id="bg-lobby" Title="{i:Loc Overlay.BgLobby.Title}" FitsHeight="True" GameSpot="True" Shown="{Binding ShowBgLobby}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,96,0,0" PlaceholderMargin="0,110,0,0">
+                <o:MovablePanel Id="bg-lobby" Title="{i:Loc Overlay.BgLobby.Title}" FitsHeight="True" GameSpot="True" Shown="{Binding ShowBgLobby}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8,104,0,0" PlaceholderMargin="0,102,0,0">
                     <o:BgLobbyPanel />
                 </o:MovablePanel>
 
@@ -257,7 +263,7 @@
 
                 <!-- ============ Battlegrounds: simulated combat odds (top centre, during combat) ============ -->
                 <o:MovablePanel Id="odds" Title="{i:Loc Overlay.Panel.Odds}" Shown="{Binding ShowOdds}" CanCompact="True" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,6,0,0">
-                    <o:OddsPanel />
+                    <o:OddsPanel Opacity="{Binding HoverFade}" />
                 </o:MovablePanel>
 
                 <!-- ============ Battlegrounds: Discover pick hints (Dark Gift, triple reward…) ============ -->

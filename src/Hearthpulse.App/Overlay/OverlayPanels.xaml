@@ -86,13 +86,13 @@
          PickRowLayout), the letter and the number only; the rest is its tooltip. Filled for the advisor's pick of "Mark the best". -->
     <DataTemplate x:Key="HeroPickTemplate" DataType="{x:Type o:HeroPickCard}">
         <o:GradeMedal x:Name="Card" Letter="{Binding Tier}" Value="{Binding Place}" Take="{Binding Recommended}" AutomationProperties.Name="{Binding AccessibleName}"
-                      HorizontalAlignment="Center" ToolTip="{Binding TierTip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Interactive="True" />
+                      HorizontalAlignment="Center" ToolTip="{Binding TierTip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Hover="True" />
     </DataTemplate>
 
     <!-- Trinket pick: the same medal above each offered trinket (its slot: one trinket step of the game) -->
     <DataTemplate x:Key="TrinketBadgeTemplate" DataType="{x:Type o:TrinketBadge}">
         <o:GradeMedal x:Name="Card" Letter="{Binding Tier}" Value="{Binding Place}" Take="{Binding Recommended}" AutomationProperties.Name="{Binding AccessibleName}"
-                      HorizontalAlignment="Center" ToolTip="{Binding TierTip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Interactive="True" />
+                      HorizontalAlignment="Center" ToolTip="{Binding TierTip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Hover="True" />
     </DataTemplate>
 
     <!-- Tavern (design section 6): a capsule of marks over one minion, centred in its slot (one step of the row): the
@@ -107,7 +107,7 @@
                     HorizontalAlignment="Center" VerticalAlignment="Bottom"
                     Background="{DynamicResource OverlayPanelSolid}" BorderBrush="{StaticResource OverlayBorder}"
                     ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="250" AutomationProperties.Name="{Binding Label}"
-                    o:OverlayHit.Interactive="True">
+                    o:OverlayHit.Hover="True">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock x:Name="Star" Text="&#xF0AE2;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource OnAccent}"
                                Margin="4,0" VerticalAlignment="Center" Visibility="{Binding Best, Converter={StaticResource Vis}}" />
@@ -186,7 +186,7 @@
               RenderTransform="{Binding DataContext.TavernMarkZoom, RelativeSource={RelativeSource AncestorType=ItemsControl}, Converter={StaticResource ZoomTransform}}">
             <Grid HorizontalAlignment="Center">
                 <o:TierMark x:Name="Mark" Size="Medium" Letter="{Binding Letter}" Value="{Binding Value}" Best="{Binding Best}" Dimmed="{Binding Rough}"
-                            ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Interactive="True" />
+                            ToolTip="{Binding Tip}" ToolTipService.InitialShowDelay="250" o:OverlayHit.Hover="True" />
                 <Border x:Name="AllTribes" Width="20" Height="20" CornerRadius="10" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-6,-6,0,0"
                         Background="{DynamicResource OverlayBadgeShade}" IsHitTestVisible="False" Visibility="{Binding AllTribes, Converter={StaticResource Vis}}">
                     <o:BgIcon Tribe="ALL" Size="14" HorizontalAlignment="Center" VerticalAlignment="Center" />

@@ -169,7 +169,7 @@ public sealed class OddsEstimateTests : IDisposable
         Assert.Equal(Visibility.Visible, mark.Visibility);
         Assert.Equal(model.OddsEstimatedTip, mark.ToolTip);
         Assert.Equal("Шансы приблизительные", AutomationProperties.GetName(mark));
-        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(mark));
+        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetHover(mark));
         Assert.True(mark.ActualWidth > 0);
         Assert.Equal(plain, marked);
     });
@@ -249,7 +249,7 @@ public sealed class OddsEstimateTests : IDisposable
         Assert.InRange(widest.Width, 320, 420);
         var marks = new[] { "EstimateMark", "DealtCap", "TakenCap", "KillChip", "LethalChip" }.Select(n => (FrameworkElement)panel.FindName(n)).ToList();
         Assert.All(marks, m => Assert.Equal(Visibility.Visible, m.Visibility));
-        Assert.All(marks, m => Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(m)));
+        Assert.All(marks, m => Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetHover(m)));
         Assert.Equal(("Вы добиваете", "Вы погибнете"), (AutomationProperties.GetName(marks[3]), AutomationProperties.GetName(marks[4])));
         Assert.Equal(model.OddsNote, ((FrameworkElement)panel.FindName("TakenCap")).ToolTip);
         // The bottom row on one line: its own width with the card's padding (12 a side) and edge (1 a side).
@@ -270,7 +270,7 @@ public sealed class OddsEstimateTests : IDisposable
         Assert.Equal(Visibility.Visible, ((FrameworkElement)panel.FindName("Strip")).Visibility);
         Assert.Equal(Visibility.Visible, ((FrameworkElement)panel.FindName("StripLine")).Visibility);
         Assert.All(strip, m => Assert.Equal(Visibility.Visible, m.Visibility));
-        Assert.All(strip, m => Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(m)));
+        Assert.All(strip, m => Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetHover(m)));
         Assert.Equal(("Нанесёте 10–15", "Вы добиваете", "Вы погибнете", "Получите 12–15"),
             (AutomationProperties.GetName(strip[0]), AutomationProperties.GetName(strip[1]), AutomationProperties.GetName(strip[2]), AutomationProperties.GetName(strip[3])));
         Assert.Equal(model.OddsDamageLossTip, strip[3].ToolTip);

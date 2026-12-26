@@ -153,13 +153,18 @@ or the ring stays empty. `PlaceholderMargin` is added to `Margin`: it moves only
 
 ## Click-through
 
-The window passes every click to the game except over elements marked interactive:
+Two kinds of elements answer the mouse, as in Hearthstone Deck Tracker (`docs/ui-behaviors.md`, "Оверлей в игре"); the
+window passes every other click to the game:
 
-- Mark the clickable element (not the whole panel unless all of it is clickable):
-  `o:OverlayHit.Interactive="True"` on the card Border (`counters`, `bg-counters`), the buttons (`MulliganPanel`
-  plates), or the items (`OpponentHandPanel` marks). Hover previews (`c:CardPreview.*`) need it too.
-- WPF: `OverlayWindow.xaml.cs` `UpdateClickThrough` hit-tests every 33 ms and toggles `WS_EX_TRANSPARENT`.
-  Avalonia: `src/Hearthpulse.Desktop/OverlayWindow.cs` `Tick()` asks `OverlayView.IsInteractiveAt` and calls
+- `o:OverlayHit.Interactive="True"`: something to press or scroll. The overlay takes the mouse there, the game does not
+  get the click. Mark the button or the open sheet, never a panel that is only read. `RowScroll` marks itself while
+  its rows do not fit.
+- `o:OverlayHit.Hover="True"`: something to read (a card row, a counter, a grade, a turn timer with a tip). The window stays
+  click-through; `OverlayHover` (one per UI) shows the `c:CardPreview.*` card or the tool tip from the overlay tick, lights the row
+  (`OverlayHit.Hovered`) and opens a counter's cards after 600 ms. `IsMouseOver` / `:pointerover` never fires there: style on
+  `OverlayHit.Hovered` as well. An `Interactive` ancestor wins over `Hover`.
+- WPF: `OverlayWindow.Mouse.cs` `UpdateClickThrough` hit-tests every 33 ms (`ZoneAt`) and toggles `WS_EX_TRANSPARENT`.
+  Avalonia: `src/Hearthpulse.Desktop/OverlayWindow.cs` `Tick()` asks `OverlayView.TakeMouse` and calls
   `IOverlayPlatform.SetClickThrough` (Windows `WS_EX_TRANSPARENT`, macOS `setIgnoresMouseEvents:`, X11 input shape).
 - A panel that must react to the pointer **without** blocking the game (the card pool): keep it non-interactive and
   read the pointer from the platform layer - WPF `PoolInput.Cursor()` polled in `CardPoolPanel.xaml.cs`, Avalonia
@@ -168,6 +173,8 @@ The window passes every click to the game except over elements marked interactiv
   (`OverlayViewModel.UpdateCardPoolKeys`). Only a button the player presses is `OverlayHit.Interactive` (the pool's
   "All cards"), never by right-click: the game gets that click too. Copy that pattern; check it on every desktop or say
   which ones you only compiled.
+- `OverlayPlayTests` / `OverlayPlayAvaloniaTests` lay out the fullest game (`CrowdedScene`) on 16:9 and 4:3 at scales 1 and
+  1.6: no panel on another, none on End Turn or the leaderboard. A new in-game panel joins that scene.
 - Interactive areas over Discover cards, the hand or End Turn steal the player's clicks - a review major.
 
 ## Render scene
@@ -191,7 +198,7 @@ on one owner ([hearthpulse-parallel-work](../hearthpulse-parallel-work/SKILL.md)
 
 - [ ] `Show*` setting + toggle in both main windows; panel hidden when there is nothing to show.
 - [ ] Same Id/Title/default spot in both UIs, direct child of `Surface`, not over game controls.
-- [ ] Only the clickable parts carry `OverlayHit.Interactive`.
+- [ ] Only what is pressed or scrolled carries `OverlayHit.Interactive`; what is read carries `OverlayHit.Hover`.
 - [ ] Tokens only, no hex; Avalonia compiled bindings build without warnings.
 - [ ] No hidden information on the panel ([hearthpulse-tracking](../hearthpulse-tracking/SKILL.md)).
 - [ ] Render scene in both UIs, PNGs inspected, `overlay-layout.png` checked.

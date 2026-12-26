@@ -104,7 +104,7 @@ public sealed partial class LocBindingTests
                             Assert.True(medals[i].Width <= (138 * unit) + 0.5 && medals[i].Bottom <= (314 * unit) + 0.5, $"{tested}: medal {i} at {medals[i]}");
                         }
 
-                        Assert.True(overlay.IsInteractiveAt(medals[0].Center));
+                        Assert.Equal(MouseZone.Hover, overlay.ZoneAt(medals[0].Center));
                     }
                     finally
                     {
@@ -145,7 +145,7 @@ public sealed partial class LocBindingTests
                     Assert.True(Math.Abs(capsules[0].Box.Center.X - Slot(0, count)) <= 1.5, $"{count} minions: the first capsule is centred at {capsules[0].Box.Center.X:0.#}");
                     Assert.True(Math.Abs(capsules[1].Box.Center.X - Slot(count - 1, count)) <= 1.5, $"{count} minions: the last capsule is centred at {capsules[1].Box.Center.X:0.#}");
                     Assert.All(capsules, c => Assert.True(c.Box.Height == 24 && c.Box.Width <= 126 && c.Box.Bottom <= 314.5, $"{count} minions: a capsule at {c.Box}"));
-                    Assert.True(overlay.IsInteractiveAt(capsules[0].Box.Center));
+                    Assert.Equal(MouseZone.Hover, overlay.ZoneAt(capsules[0].Box.Center));
 
                     var ring = Assert.Single(overlay.FindControl<ItemsControl>("ShopGlows")!.GetVisualDescendants().OfType<Avalonia.Controls.Panel>(),
                         e => e.Name == "TripleFrame" && e.IsEffectivelyVisible && e.Bounds.Width == OverlayViewModel.TripleGlowWidth);

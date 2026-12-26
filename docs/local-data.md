@@ -79,6 +79,8 @@ game the 30-second flushes below add up to some 40-60 more.
   and the shared game go out as for a game played live. It is not counted in the session's results and shows no toast;
   a game saved before (a restart, a resync) is not raised again. A Battlegrounds game we were out of before the start
   is such a game too, also when the wait for its final place saves it later.
+  A last game that is over and already in History with its replay is not built again: its lines are passed over up to
+  its end (`GameSession.SavedGame.cs`); a game still being played, left or not saved is read from its start.
 - **Played while the app was closed: imported and sent at start.** The watcher reads only the newest log session, so
   when it first finds the logs (`ILogConsumer.OnLogsFound`, once per app run) `GameSession` imports, off the log
   thread, the games of every session folder written to after the newest game in History, and of those only the games

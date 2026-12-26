@@ -181,9 +181,11 @@
     </Style>
     <Style Selector="DockPanel.counterTokens > Border">
         <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
     </Style>
     <Style Selector="DockPanel.counterTokens.rival > Border">
         <Setter Property="VerticalAlignment" Value="Top" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
     </Style>
     <Style Selector="Border.counterToken Ellipse.ring">
         <Setter Property="Stroke" Value="{StaticResource Muted}" />
@@ -194,7 +196,7 @@
     <Style Selector="Border.counterToken.open Ellipse.ring">
         <Setter Property="Stroke" Value="{StaticResource Accent}" />
     </Style>
-    <Style Selector="Border.counterToken:pointerover Ellipse.ring">
+    <Style Selector="Border.counterToken:pointerover Ellipse.ring, Border.counterToken[(o|OverlayHit.Hovered)=True] Ellipse.ring">
         <Setter Property="Stroke" Value="{StaticResource Text}" />
     </Style>
     <Style Selector="ToolTip.counterTip">

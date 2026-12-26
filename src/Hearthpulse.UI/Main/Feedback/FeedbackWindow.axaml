@@ -6,7 +6,7 @@
         xmlns:f="using:Hearthpulse.UI.Main.Feedback"
         xmlns:d="using:Hearthpulse.Core.Diagnostics"
         Title="{i:Loc Feedback.Title}" Width="560" SizeToContent="Height" MinWidth="480" MinHeight="200"
-        Background="{StaticResource Bg}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+        Background="{StaticResource Bg}" FontFamily="{DynamicResource UiFont}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <!-- Feedback (docs/report-a-problem.md, "Feedback"); WPF twin: Main/Feedback/FeedbackWindow.xaml. On a short screen only
          the message box gives way (the code-behind caps the window at the work area). -->
     <Window.Styles>

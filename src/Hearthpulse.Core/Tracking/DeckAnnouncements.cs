@@ -67,6 +67,15 @@ internal sealed class DeckAnnouncements
         return (Last, named);
     }
 
+    /// <summary>A game that started then was played already: a deck named for it is not named for the next one.</summary>
+    public void Played(DateTime gameStart)
+    {
+        if (_namedAt is { } at && Since(at, gameStart.TimeOfDay) <= DeckRecords.MaxQueue)
+        {
+            _namedAt = null;
+        }
+    }
+
     /// <summary>
     /// A guessed deck goes with the game: its class is the player's, and the cards that left the player's starting deck
     /// are its cards.

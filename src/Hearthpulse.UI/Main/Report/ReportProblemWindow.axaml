@@ -5,7 +5,7 @@
         xmlns:i="using:Hearthpulse.UI.Infrastructure"
         xmlns:r="using:Hearthpulse.UI.Main.Report"
         Title="{i:Loc Report.Title}" Width="640" SizeToContent="Height" MinWidth="520" MinHeight="320"
-        Background="{StaticResource Bg}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+        Background="{StaticResource Bg}" FontFamily="{DynamicResource UiFont}" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
     <!-- "Report a problem" (docs/report-a-problem.md); WPF twin: Main/Report/ReportProblemWindow.xaml. On a short screen only
          the list's row gives way (the code-behind caps the window at the work area). -->
     <Window.Styles>

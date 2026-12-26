@@ -10,7 +10,7 @@
         <i:VisibleWhen x:Key="Vis" />
     </UserControl.Resources>
 
-    <Grid HorizontalAlignment="Center" ToolTip="{Binding MulliganDetails}" o:OverlayHit.Interactive="True" ToolTipService.InitialShowDelay="200">
+    <Grid HorizontalAlignment="Center" ToolTip="{Binding MulliganDetails}" o:OverlayHit.Hover="True" ToolTipService.InitialShowDelay="200">
         <o:ValueToken x:Name="Impact" Text="{Binding MulliganImpact}" Good="{Binding MulliganImpactGood}" Bad="{Binding MulliganImpactBad}" AutomationProperties.Name="{Binding MulliganSummary}"
                       Visibility="{Binding MulliganImpact, Converter={StaticResource Vis}}">
             <o:ValueToken.LayoutTransform>

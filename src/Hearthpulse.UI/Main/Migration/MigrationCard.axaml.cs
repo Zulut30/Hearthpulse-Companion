@@ -18,11 +18,21 @@ public partial class MigrationCard : UserControl
 
     public static readonly StyledProperty<bool> EmbeddedProperty = AvaloniaProperty.Register<MigrationCard, bool>(nameof(Embedded));
 
+    /// <summary>A home strip narrower than this puts its buttons under the offer: beside them it had a letter or two a line.</summary>
+    private const double NarrowStrip = 480;
+
     private MigrationViewModel? _model;
 
     public MigrationCard()
     {
         InitializeComponent();
+        HomeStrip.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width < NarrowStrip;
+            Grid.SetRow(HomeButtons, narrow ? 1 : 0);
+            Grid.SetColumn(HomeButtons, narrow ? 1 : 2);
+            HomeButtons.Margin = narrow ? new Thickness(0, 12, 0, 0) : new Thickness(12, 0, 0, 0);
+        };
         DataContextChanged += (_, _) => Attach(DataContext as MigrationViewModel, this.IsAttachedToVisualTree());
         AttachedToVisualTree += (_, _) =>
         {

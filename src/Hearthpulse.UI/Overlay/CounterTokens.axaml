@@ -84,7 +84,7 @@
              the art does not tell it apart (ShowsTitle). The hover cross sits on the capsule's corner. -->
         <DataTemplate x:Key="CounterTokenTemplate" x:DataType="o:CounterChip">
             <Border Classes="counterToken" Classes.open="{Binding Expanded}" Classes.rival="{Binding $parent[o:CounterTokens].Rival}" Cursor="Hand"
-                    o:OverlayHit.Interactive="True" ToolTip.ShowDelay="250" ToolTip.Placement="Top" ToolTip.VerticalOffset="-8">
+                    o:OverlayHit.Hover="True" ToolTip.ShowDelay="250" ToolTip.Placement="Top" ToolTip.VerticalOffset="-8">
                 <ToolTip.Tip>
                     <ToolTip Classes="counterTip" Content="{Binding}" ContentTemplate="{StaticResource CounterTipTemplate}" />
                 </ToolTip.Tip>
@@ -124,11 +124,12 @@
             <ItemsControl ItemsSource="{Binding #Self.Chips}" ItemTemplate="{StaticResource CounterTokenTemplate}">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
-                        <o:CounterWrap Rival="{Binding $parent[o:CounterTokens].Rival}" />
+                        <o:CounterWrap Rival="{Binding $parent[o:CounterTokens].Rival}" Clear="{Binding $parent[o:CounterTokens].Clear}"
+                                       Indent="{Binding $parent[o:CounterTokens].Indent}" />
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-            <Border Classes="overlayCard" Width="232" Margin="0,8" HorizontalAlignment="Left" o:OverlayHit.Interactive="True"
+            <Border Classes="overlayCard" Width="232" Margin="0,8" o:OverlayHit.Hover="True"
                     IsVisible="{Binding #Self.Open, Converter={StaticResource Truthy}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ContentControl Content="{Binding #Self.Open}" ContentTemplate="{StaticResource CounterCardsTemplate}" Margin="12,8" />

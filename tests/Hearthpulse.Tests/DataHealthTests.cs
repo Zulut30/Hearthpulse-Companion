@@ -51,6 +51,18 @@ public sealed class DataHealthTests : IDisposable
     }
 
     [Fact]
+    public void The_log_names_the_late_sources_the_app_shows_and_only_those()
+    {
+        var seen = new DateTime(2026, 12, 16, 23, 50, 0, DateTimeKind.Utc);
+        DataSourceHealth Row(string id, DataFreshness state) => new(id, state, 100, 16, seen, null);
+
+        Assert.Equal("shown in the app: hsguru_brawl failed since 2026-12-16, hsreplay_card_choices stale since 2026-12-16",
+            DataHealth.ShownLate([Row("hsreplay_card_choices", DataFreshness.Stale), Row("hsguru_brawl", DataFreshness.Failed),
+                Row("hsguru_streamers", DataFreshness.Failed), Row("hsguru_matchups", DataFreshness.Fresh)]));
+        Assert.Equal("none of them shown in the app", DataHealth.ShownLate([Row("hsguru_streamers", DataFreshness.Failed)]));
+    }
+
+    [Fact]
     public async Task A_stale_source_marks_its_own_section_and_no_other()
     {
         var server = new Server();

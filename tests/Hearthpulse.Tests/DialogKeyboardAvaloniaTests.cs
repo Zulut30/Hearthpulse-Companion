@@ -66,6 +66,27 @@ public sealed class DialogKeyboardAvaloniaTests
         }
     });
 
+    /// <summary>A dialog is a window of its own, so it does not inherit the main view's font: it asked for none and showed Inter.</summary>
+    [Theory]
+    [InlineData("feedback")]
+    [InlineData("report")]
+    [InlineData("deck")]
+    [InlineData("year")]
+    public void A_dialog_is_set_in_the_app_font(string dialog) => LocBindingTests.Headless.Run(() =>
+    {
+        var theme = PageRowsPanelAvaloniaTests.Theme();
+        try
+        {
+            var window = Dialog(dialog);
+            window.Resources["UiFont"] = new FontFamily("App font");
+            Assert.Equal("App font", window.FontFamily.Name);
+        }
+        finally
+        {
+            Application.Current!.Styles.Remove(theme);
+        }
+    });
+
     private static Window Open(string dialog, Window owner)
     {
         var window = Dialog(dialog);

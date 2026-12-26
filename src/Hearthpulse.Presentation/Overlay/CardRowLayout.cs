@@ -96,11 +96,14 @@ public static class CardRowLayout
     /// <inheritdoc cref="Width"/>
     public const double MinWidth = 184;
 
-    /// <summary>The least height of a row; a list that needs less scrolls.</summary>
-    public const double MinHeight = 20;
+    /// <summary>The height of a row in a compact list.</summary>
+    public const double CompactHeight = 20;
 
-    /// <summary>The least height round End Turn: forty different cards still stand without a scroll, which would carry them under the button.</summary>
-    public const double MinHeightAround = 18;
+    /// <summary>
+    /// The least height of a row: a long list shrinks to its room like the trackers' lists do, since a list that scrolls
+    /// takes the mouse from the game. One that needs even less scrolls.
+    /// </summary>
+    public const double MinHeight = 14;
 
     /// <summary>The plate under the row's own number, wider than the number by this at each end; in the list the number stands beside the art, without a plate.</summary>
     public const double NotePad = 5;
@@ -117,7 +120,7 @@ public static class CardRowLayout
         (DeckStyle.Capsules, false) => 40,
         (DeckStyle.Capsules, true) => 24,
         (_, false) => 34,
-        _ => MinHeight,
+        _ => CompactHeight,
     };
 
     /// <summary>The line between two rows; the capsules carry their own edge.</summary>
@@ -136,8 +139,8 @@ public static class CardRowLayout
     /// <summary>End Turn on the game's screen: from the screen's centre, and down, in units of a 1080-high screen.</summary>
     private const double ButtonLeft = 545, ButtonRight = 665, ButtonTop = 448, ButtonBottom = 545;
 
-    /// <summary>End Turn with the turn timers over and under it ("turn-timer-opponent", "turn-timer" at their default spots).</summary>
-    private const double TimersTop = 408, TimersBottom = 582;
+    /// <summary>The turn timers left of End Turn ("turn-timer-opponent", "turn-timer" at their default spots): their centre, half their width at overlay scale 1, and the line between them.</summary>
+    private const double TimersCentre = 480, TimersHalf = 38, TimersMiddle = 496;
 
     /// <summary>A list's width at the screen's edge: the room right of End Turn, from <see cref="MinWidth"/> to <see cref="Width"/>.</summary>
     public static double WidthAt(double surfaceWidth, double overlayScale) =>
@@ -149,17 +152,23 @@ public static class CardRowLayout
     /// <summary>The strip End Turn takes from a panel at <paramref name="x"/>, <paramref name="width"/> wide; none beside the button.</summary>
     /// <param name="rowsTop">Where the rows begin on the surface.</param>
     /// <param name="panelScale">The panel's own scale: the strip is in the rows' units.</param>
-    /// <param name="timers">The turn timers stand by the button: the strip takes them too.</param>
+    /// <param name="timers">The turn timers stand left of the button: a list that reaches them goes round them too.</param>
     public static RowHole HoleAt(double surfaceWidth, double overlayScale, double x, double width, double rowsTop, double panelScale, double tail, bool timers = false)
     {
         var centre = surfaceWidth / 2;
-        if (x >= centre + (ButtonRight / overlayScale) || x + width <= centre + (ButtonLeft / overlayScale))
+        var half = TimersHalf * overlayScale;
+        var clock = timers && Meets(TimersCentre - half, TimersCentre + half);
+        if (!clock && !Meets(ButtonLeft, ButtonRight))
         {
             return default;
         }
 
-        var (top, bottom) = ((((timers ? TimersTop : ButtonTop) / overlayScale) - rowsTop) / panelScale, (((timers ? TimersBottom : ButtonBottom) / overlayScale) - rowsTop) / panelScale);
+        var tall = clock ? (PanelLayout.TimerHeight + 4) * overlayScale : 0;
+        var (top, bottom) = (((Math.Min(ButtonTop, TimersMiddle - tall) / overlayScale) - rowsTop) / panelScale,
+            ((Math.Max(ButtonBottom, TimersMiddle + tall) / overlayScale) - rowsTop) / panelScale);
         return top <= 0 ? default : new RowHole(Math.Round(top), Math.Round(bottom), Math.Round(tail));
+
+        bool Meets(double left, double right) => x < centre + (right / overlayScale) && x + width > centre + (left / overlayScale);
     }
 
     /// <summary>
@@ -174,7 +183,7 @@ public static class CardRowLayout
             return new RowSpread(row, row + gap, count, count, count, 0, count * (row + gap));
         }
 
-        var least = Math.Min(MinHeightAround, row);
+        var least = Math.Min(MinHeight, row);
         while (row > least && Above(row) + Below(row) < count)
         {
             row = Math.Max(least, row - 0.5);

@@ -109,7 +109,7 @@
 
         <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,24,0,0">
             <Button x:Name="SendButton" Style="{StaticResource PrimaryButton}" Content="{i:Loc Feedback.Send}" Command="{Binding Send}" IsEnabled="{Binding CanSend}"
-                    ToolTip="{Binding SendTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding SendTip}"
+                    ToolTip="{Binding SendTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding SendTip, TargetNullValue=''}"
                     Visibility="{Binding IsSent, Converter={StaticResource Vis}, ConverterParameter=!}" />
             <Button x:Name="AnotherButton" Style="{StaticResource PrimaryButton}" Content="{i:Loc Feedback.Another}" Command="{Binding WriteAnother}"
                     Visibility="{Binding IsSent, Converter={StaticResource Vis}}" />

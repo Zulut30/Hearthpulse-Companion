@@ -65,6 +65,7 @@ public sealed partial class GameSession
     private void ForgetMemoryValues()
     {
         _rating = null;
+        _ratingMoved = null;
         _sessionStartRating = null;
         _awaitingRatingKey = null;
         _battlegrounds.LiveButtonCosts = null;
@@ -166,7 +167,7 @@ public sealed partial class GameSession
             ApplyPostGameRating(reading.PostGameRating, reading.Rating);
         }
 
-        if (request.ReadRating && reading.Rating is { } rating && rating != _rating)
+        if (request.ReadRating && reading.Rating is { } read && PastTheLastGame(read) is var rating && rating != _rating)
         {
             _rating = rating;
             _sessionStartRating ??= rating.Solo > 0 ? rating.Solo : null;
@@ -234,6 +235,26 @@ public sealed partial class GameSession
         Diag.Info("Battlegrounds rating read during the game: kept as the rating it started with");
     }
 
+    /// <summary>
+    /// The client's own rating stays the one from before a game for a while after the end screen gave the new one: until
+    /// it moves, the end screen's stands, or the next game would start with the old rating and count this game's change too.
+    /// </summary>
+    private BattlegroundsRating PastTheLastGame(BattlegroundsRating read)
+    {
+        if (_ratingMoved is not { } moved)
+        {
+            return read;
+        }
+
+        if ((moved.Duos ? read.Duos : read.Solo) != moved.Before)
+        {
+            _ratingMoved = null;
+            return read;
+        }
+
+        return moved.Duos ? read with { Duos = moved.After } : read with { Solo = moved.After };
+    }
+
     private void ApplyPostGameRating(int? postGameRating, BattlegroundsRating? current)
     {
         var before = _ratingAtGameStart is { } r ? (_awaitingDuos ? r.Duos : r.Solo) : 0;
@@ -267,6 +288,7 @@ public sealed partial class GameSession
             _rating = _awaitingDuos
                 ? (_rating ?? new BattlegroundsRating(0, 0)) with { Duos = after.Value }
                 : (_rating ?? new BattlegroundsRating(0, 0)) with { Solo = after.Value };
+            _ratingMoved = before > 0 ? (_awaitingDuos, before, after.Value) : null;
             _awaitingRatingKey = null;
             _dirty = true;
         }

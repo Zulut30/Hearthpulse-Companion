@@ -211,15 +211,15 @@ public sealed class RecoveredGameTests(ITestOutputHelper output) : IDisposable
             }
 
             // The app starts after the log's last game, and once more after that.
-            using var rig = new SessionRig("hp-recovered-real", Path.GetFileName(dir), start);
+            using var rig = new SessionRig("hp-recovered-real", dir, start);
             rig.CatchUpFromLastGame(dir);
             rig.Tick(TimeSpan.FromSeconds(3));
+            var last = rig.Session.Game?.StartedAt;
             rig.Start();
             rig.CatchUpFromLastGame(dir);
             rig.Tick(TimeSpan.FromSeconds(3));
 
             // The same game imported from the whole log: a finished one is raised once as recovered, a left one never.
-            var last = rig.Session.Game?.StartedAt;
             var imported = LogBackfill.Parse(log, start, CardDb.Empty).SingleOrDefault(r => r.StartedAt == last);
             if (imported is { IsAbandoned: false })
             {

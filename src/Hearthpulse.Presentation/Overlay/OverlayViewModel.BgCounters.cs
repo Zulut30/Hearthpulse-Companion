@@ -29,7 +29,7 @@ public sealed partial class OverlayViewModel
 
     public IReadOnlyList<CounterChip> BgCounters { get => _bgCounters; private set => Set(ref _bgCounters, value); }
 
-    /// <summary>The counter opened by a click, for the card over the tokens; null when none is open.</summary>
+    /// <summary>The counter under the mouse or opened by a click, for the card over the tokens; null when none is open.</summary>
     public CounterChip? BgCounterOpen { get => _bgCounterOpen; private set => Set(ref _bgCounterOpen, value); }
 
     /// <summary>Click a counter: show or hide what it counted on the card over the tokens.</summary>
@@ -72,7 +72,7 @@ public sealed partial class OverlayViewModel
             _ => false,
         }).ToList();
 
-        BgCounters = CounterChip.WithTitles(shown.Select(c => CounterChip.From(c, c.Id == _expandedBgCounter)).ToList());
+        BgCounters = CounterChip.WithTitles(shown.Select(c => CounterChip.From(c, IsOpen(c.Id, _expandedBgCounter))).ToList());
         BgCounterOpen = BgCounters.FirstOrDefault(c => c.Expanded);
         ShowBgCounters = BgCounters.Count > 0;
     }

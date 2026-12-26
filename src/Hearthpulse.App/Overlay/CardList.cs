@@ -23,6 +23,10 @@ public static class CardList
     public static readonly DependencyProperty AcrossProperty = DependencyProperty.RegisterAttached("Across", typeof(double), typeof(CardList),
         new FrameworkPropertyMetadata(CardRowLayout.Width, FrameworkPropertyMetadataOptions.Inherits));
 
+    /// <summary>The margin of a sheet under its token: aside of what stands under it, while the token stays (the Graveyard).</summary>
+    public static readonly DependencyProperty AsideProperty = DependencyProperty.RegisterAttached("Aside", typeof(Thickness), typeof(CardList),
+        new FrameworkPropertyMetadata(new Thickness(0, 8, 0, 0), FrameworkPropertyMetadataOptions.Inherits));
+
     /// <summary>The list is too narrow for a portrait beside its name (<see cref="CardRowLayout.IsNarrow"/>).</summary>
     public static readonly DependencyProperty NarrowProperty = DependencyProperty.RegisterAttached("Narrow", typeof(bool), typeof(CardList),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
@@ -43,6 +47,10 @@ public static class CardList
         d.SetValue(NarrowProperty, CardRowLayout.IsNarrow(value));
     }
 
+    public static Thickness GetAside(DependencyObject d) => (Thickness)d.GetValue(AsideProperty);
+
+    public static void SetAside(DependencyObject d, Thickness value) => d.SetValue(AsideProperty, value);
+
     public static bool GetNarrow(DependencyObject d) => (bool)d.GetValue(NarrowProperty);
 
     public static void SetNarrow(DependencyObject d, bool value) => d.SetValue(NarrowProperty, value);
@@ -58,7 +66,7 @@ public static class CardList
 
 /// <summary>
 /// The scroll box of a card list: tells the rows how much height they have before they ask for more, and how far the
-/// player scrolled. Same as the Avalonia RowScroll.
+/// player scrolled. It takes the mouse only while it has something to scroll. Same as the Avalonia RowScroll.
 /// </summary>
 public sealed class RowScroll : ScrollViewer
 {
@@ -72,6 +80,7 @@ public sealed class RowScroll : ScrollViewer
     {
         base.OnScrollChanged(e);
         SetValue(CardList.OffsetProperty, VerticalOffset);
+        OverlayHit.SetInteractive(this, ScrollableHeight > 0.5);
     }
 }
 

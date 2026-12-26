@@ -69,14 +69,14 @@ public sealed partial class LocBindingTests
         Assert.Empty(model.LikelyDeckOffTitle);
         Assert.Empty(model.LikelyDeckOffList);
 
-        // m6: at a larger overlay scale the panel is shorter, so it still ends above the turn timer over End Turn (414 in 1080 screen units).
+        // m6: at a larger overlay scale the panel is shorter, so it still ends above End Turn (448 in 1080 screen units) and the turn timer left of it.
         Assert.Equal(OverlayViewModel.LikelyDeckHeight, model.LikelyDeckMaxHeight);
         foreach (var scale in new[] { 1.25, 1.6 })
         {
             settings.OverlayScale = scale;
             model.Update(LiveSnapshot.Empty with { Constructed = View(deck), InGame = true, HearthstoneRunning = true }, CardDb.Empty, settings, null);
             Assert.True(model.LikelyDeckMaxHeight < OverlayViewModel.LikelyDeckHeight);
-            Assert.True((76 + model.LikelyDeckMaxHeight) * scale <= 414, $"scale {scale}: {model.LikelyDeckMaxHeight}");
+            Assert.True((76 + model.LikelyDeckMaxHeight) * scale <= Math.Min(448, 492 - (PanelLayout.TimerHeight * scale)), $"scale {scale}: {model.LikelyDeckMaxHeight}");
         }
 
         model.Update(LiveSnapshot.Empty with { Constructed = View(null), InGame = true, HearthstoneRunning = true }, CardDb.Empty, settings, null);

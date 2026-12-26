@@ -14,7 +14,7 @@
             <i:VisibleWhen x:Key="Vis" />
         </ResourceDictionary>
     </UserControl.Resources>
-    <Border x:Name="TimerPlate" Height="36" MinWidth="70" Padding="14,0" CornerRadius="18" Background="{StaticResource TierPlate}" BorderThickness="2" o:OverlayHit.Interactive="True"
+    <Border x:Name="TimerPlate" Height="36" MinWidth="70" Padding="14,0" CornerRadius="18" Background="{StaticResource TierPlate}" BorderThickness="2" o:OverlayHit.Hover="True"
             Visibility="{Binding Known, Converter={StaticResource Vis}}" AutomationProperties.Name="{Binding Label}">
         <Border.Style>
             <Style TargetType="Border">

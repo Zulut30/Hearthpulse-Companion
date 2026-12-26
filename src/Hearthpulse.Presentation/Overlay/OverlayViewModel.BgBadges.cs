@@ -61,6 +61,7 @@ public sealed partial class OverlayViewModel
         }
 
         _leaderboardSettings = settings;
+        ArrangeBgSpots(settings);
         RebuildBgBadges();
     }
 

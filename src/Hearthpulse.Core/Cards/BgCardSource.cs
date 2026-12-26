@@ -41,6 +41,10 @@ public sealed record BgCard(
     public bool IsSpell => string.Equals(CardType, "spell", StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>How the supplement stands: the date of the copy in use, and whether the site could be used when last asked.</summary>
+/// <param name="CopyDate">When the copy was last read from the site (UTC); null without a copy.</param>
+public sealed record BgCardSourceState(DateTime? CopyDate, bool Unavailable);
+
 /// <summary>
 /// Battlegrounds card metadata from hsbg.cards (community project, anonymous API, 120 requests/minute).
 /// Supplements HearthstoneJSON: fills missing tavern tiers, text, races, keywords and golden ids, and adds
@@ -59,9 +63,10 @@ public sealed class BgCardDb
     private readonly Dictionary<string, BgCard> _byExternalId;
     private readonly Dictionary<int, BgCard> _byId;
 
-    private BgCardDb(IReadOnlyList<BgCard> cards)
+    private BgCardDb(IReadOnlyList<BgCard> cards, BgCardSourceState? source = null)
     {
         Cards = cards;
+        Source = source;
         _byExternalId = new Dictionary<string, BgCard>(StringComparer.OrdinalIgnoreCase);
         _byId = new Dictionary<int, BgCard>();
         foreach (var card in cards)
@@ -79,6 +84,9 @@ public sealed class BgCardDb
     public IReadOnlyList<BgCard> Cards { get; }
 
     public int Count => Cards.Count;
+
+    /// <summary>How the site answered and how old the copy is; null for cards that were not loaded from it.</summary>
+    public BgCardSourceState? Source { get; }
 
     public BgCard? Get(string? cardId) =>
         cardId is { Length: > 0 } && _byExternalId.TryGetValue(cardId, out var card) ? card : null;
@@ -99,51 +107,79 @@ public sealed class BgCardDb
 
     /// <summary>
     /// Loads from cache, refreshing from hsbg.cards when stale. Never throws, except <see cref="OperationCanceledException"/>
-    /// once <paramref name="cancellationToken"/> is cancelled (a timeout is a failed download like any other).
+    /// once <paramref name="cancellationToken"/> is cancelled (a timeout is a failed download like any other). A site that
+    /// cannot be used (<see cref="BgCardRetry"/>) is asked again later and later; until then the kept copy serves.
     /// </summary>
-    public static async Task<BgCardDb> LoadAsync(HttpClient http, CancellationToken cancellationToken = default)
+    public static Task<BgCardDb> LoadAsync(HttpClient http, CancellationToken cancellationToken = default) =>
+        LoadAsync(http, TimeProvider.System, cancellationToken);
+
+    internal static async Task<BgCardDb> LoadAsync(HttpClient http, TimeProvider time, CancellationToken cancellationToken = default)
     {
         var name = Path.Combine(AppPaths.Cache, "bgcards.hsbg.json");
-        var path = PackedCache.Named(name);
-        var file = new FileInfo(path);
-        if (!file.Exists || DateTime.UtcNow - file.LastWriteTimeUtc > MaxAge)
+        var now = time.GetUtcNow().UtcDateTime;
+        var pause = BgCardRetry.Read(now);
+        string? problem = null;
+        // An isolated run has no network: nothing is asked and nothing is said about the site.
+        if (!Isolation.On && IsStale(name, now) && pause.Until <= now)
         {
-            await RefreshAsync(http, name, cancellationToken).ConfigureAwait(false);
-            path = PackedCache.Named(name);
+            problem = await RefreshAsync(http, name, cancellationToken).ConfigureAwait(false);
+            pause = problem is null ? BgCardRetry.Clear() : await BgCardRetry.PostponeAsync(pause, now, cancellationToken).ConfigureAwait(false);
         }
 
-        if (!File.Exists(path))
+        var file = new FileInfo(PackedCache.Named(name));
+        var source = new BgCardSourceState(file.Exists ? file.LastWriteTimeUtc : null, Unavailable: pause.Failures > 0);
+        var cards = file.Exists ? await ReadAsync(file.FullName, cancellationToken).ConfigureAwait(false) : [];
+        if (problem is not null)
         {
-            return Empty;
+            // One line and no stack: the site is somebody else's, and the kept copy goes on.
+            var copy = cards.Count > 0
+                ? string.Create(CultureInfo.InvariantCulture, $"using the copy of {source.CopyDate:yyyy-MM-dd} ({cards.Count} cards)")
+                : "no copy kept, HearthstoneJSON alone is used";
+            Diag.Info($"BG card supplement: hsbg.cards not used ({problem}); {copy}, next try after {pause.Until.ToLocalTime():yyyy-MM-dd HH:mm}");
         }
 
+        return new BgCardDb(cards, Isolation.On ? null : source);
+    }
+
+    private static bool IsStale(string name, DateTime now)
+    {
+        var file = new FileInfo(PackedCache.Named(name));
+        return !file.Exists || now - file.LastWriteTimeUtc > MaxAge;
+    }
+
+    private static async Task<IReadOnlyList<BgCard>> ReadAsync(string path, CancellationToken cancellationToken)
+    {
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var stream = PackedCache.Open(path);
             await using var streamScope = stream.ConfigureAwait(false);
-            return Parse(stream);
+            return ParseList(stream);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {
             Diag.Error("BG card supplement unreadable", ex);
-            return Empty;
+            return [];
         }
     }
 
-    private static async Task RefreshAsync(HttpClient http, string name, CancellationToken cancellationToken)
+    /// <summary>Downloads the list into the cache; what went wrong in a few words, or null.</summary>
+    private static async Task<string?> RefreshAsync(HttpClient http, string name, CancellationToken cancellationToken)
     {
         var items = new List<string>();
         var offset = 0;
         var total = int.MaxValue;
-        var complete = false;
+        string? problem = "more pages than expected";
         for (var page = 0; page < MaxPages; page++)
         {
             var url = string.Format(CultureInfo.InvariantCulture, ListUrl, PageSize, offset);
-            using var doc = await GetJsonAsync(http, url, cancellationToken).ConfigureAwait(false);
+            var (doc, failure) = await GetJsonAsync(http, url, cancellationToken).ConfigureAwait(false);
+            using var answer = doc;
             // A third-party answer of another shape ends the download; it must not escape from a "never throws" load.
             if (doc is null || doc.RootElement.ValueKind != JsonValueKind.Object
                 || !doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array)
             {
+                problem = failure ?? "an answer of another shape";
                 break;
             }
 
@@ -178,15 +214,15 @@ public sealed class BgCardDb
 
             if (count < PageSize || offset >= total)
             {
-                complete = true;
+                problem = items.Count == 0 ? "an empty list" : null;
                 break;
             }
         }
 
         // A partial page set would poison the cache for half a day: keep the previous copy instead.
-        if (items.Count == 0 || (!complete && File.Exists(PackedCache.Named(name))))
+        if (items.Count == 0 || (problem is not null && File.Exists(PackedCache.Named(name))))
         {
-            return;
+            return problem;
         }
 
         try
@@ -197,37 +233,57 @@ public sealed class BgCardDb
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
+            // Our disk, not the site: nothing to wait for.
             Diag.Error("BG card supplement not saved", ex);
         }
+
+        return problem;
     }
 
-    private static async Task<JsonDocument?> GetJsonAsync(HttpClient http, string url, CancellationToken cancellationToken)
+    private static async Task<(JsonDocument? Answer, string? Failure)> GetJsonAsync(HttpClient http, string url, CancellationToken cancellationToken)
     {
         try
         {
             using var response = await http.GetAsync(url, cancellationToken).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK)
             {
-                Diag.Error($"BG card supplement download failed ({url}): {(int)response.StatusCode}");
-                return null;
+                return (null, string.Create(CultureInfo.InvariantCulture, $"HTTP {(int)response.StatusCode}"));
             }
 
             var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             await using var streamScope = stream.ConfigureAwait(false);
-            return await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return (await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false), null);
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            Diag.Error($"BG card supplement download failed ({url})", ex);
-            return null;
+            return (null, Reason(ex));
         }
+    }
+
+    /// <summary>The innermost message on one line: for a refused certificate it names what is wrong with it.</summary>
+    private static string Reason(Exception ex)
+    {
+        if (ex is TaskCanceledException)
+        {
+            return "timeout";
+        }
+
+        var inner = ex;
+        while (inner.InnerException is { } next)
+        {
+            inner = next;
+        }
+
+        return inner.Message.ReplaceLineEndings(" ");
     }
 
     /// <summary>
     /// Parses the cached bulk array, a paged <c>{"data":[...]}</c> response, or a single <c>{"data":{...}}</c>
     /// card response. Malformed entries are skipped.
     /// </summary>
-    public static BgCardDb Parse(Stream json)
+    public static BgCardDb Parse(Stream json) => ParseList(json) is { Count: > 0 } cards ? new BgCardDb(cards) : Empty;
+
+    private static List<BgCard> ParseList(Stream json)
     {
         // A file is read into an array of its exact size: JsonDocument.Parse(Stream) rents a power-of-two buffer from
         // the shared pool (2 MB for the 1 MB cache file) on the large object heap, which then stays pooled.
@@ -252,7 +308,7 @@ public sealed class BgCardDb
                 break;
         }
 
-        return result.Count == 0 ? Empty : new BgCardDb(result);
+        return result;
     }
 
     private static ReadOnlyMemory<byte> ReadToEnd(Stream json)

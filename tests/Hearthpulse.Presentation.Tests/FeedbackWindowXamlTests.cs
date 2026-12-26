@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -39,6 +40,11 @@ public sealed class FeedbackWindowXamlTests
         })
         { Background = BackgroundWork.Inline, Page = "Overview" };
         var archives = 0;
+        using var errors = new StringWriter();
+        using var listener = new TextWriterTraceListener(errors);
+        PresentationTraceSources.Refresh();
+        PresentationTraceSources.DataBindingSource.Listeners.Add(listener);
+        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Warning;
         var window = new WpfFeedbackWindow(model, () => archives++);
         try
         {
@@ -142,9 +148,14 @@ public sealed class FeedbackWindowXamlTests
 
             ((Button)window.FindName("ArchiveButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             Assert.Equal(1, archives);
+
+            // No binding failed on the way (a null tip is no text for a screen reader, not an error).
+            listener.Flush();
+            Assert.DoesNotContain("FeedbackViewModel", errors.ToString());
         }
         finally
         {
+            PresentationTraceSources.DataBindingSource.Listeners.Remove(listener);
             window.Close();
             model.Detach();
             // The tests after this one expect the language the run starts in.
