@@ -89,6 +89,19 @@ public sealed class CardRowLayoutTests
 
     [Theory]
     [InlineData(DeckStyle.List, 34)]
+    [Fact]
+    public void A_lists_art_shows_only_past_the_name()
+    {
+        var plan = CardRowLayout.Plan(DeckStyle.List, false, 244, 34, 10, 0, gem: false);
+        Assert.Equal(plan, plan.ArtAfter(plan.NameX + 40));
+        var right = plan.ArtX + plan.ArtWidth;
+        var beside = plan.ArtAfter(right - 40);
+        Assert.Equal(right, beside.ArtX + beside.ArtWidth, 6);
+        Assert.InRange(beside.ArtX + (beside.ArtWidth * 0.35), right - 40.01, right);
+        Assert.Equal(0, plan.ArtAfter(right - 5).ArtWidth);
+        Assert.Equal(0, plan.ArtAfter(right + 5).ArtWidth);
+    }
+
     [InlineData(DeckStyle.Tiles, 34)]
     [InlineData(DeckStyle.Capsules, 40)]
     [InlineData(DeckStyle.Tiles, 20)]

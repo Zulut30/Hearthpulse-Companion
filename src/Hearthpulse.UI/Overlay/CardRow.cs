@@ -132,6 +132,12 @@ public sealed class CardRow : Control
         var countText = CardRowLayout.CountText(row, look);
         var ink = MedalPainter.Brush(this, CardRowLayout.InkKey(row, look));
         var plan = CardRowLayout.Plan(look, left, Bounds.Width, Bounds.Height, TextWidth(countText, 15), TextWidth(row.Note, 12), CardRowLayout.HasGem(row, look));
+        var nameEnd = SetName(row, plan, ink);
+        if (look == DeckStyle.List)
+        {
+            plan = plan.ArtAfter(nameEnd);
+        }
+
         var bounds = new Rect(0, 0, Bounds.Width, Bounds.Height);
 
         var capsule = look == DeckStyle.Capsules;
@@ -273,11 +279,21 @@ public sealed class CardRow : Control
         dc.DrawRectangle(MedalPainter.Brush(this, CardRowLayout.RarityKey(row)), null, new Rect(plan.GemX - (side / 2), (Bounds.Height - side) / 2, side, side));
     }
 
+    private static double NameStart(ICardRow row, in CardRowPlan plan) => plan.NameX + (row.Created ? CreatedMark : 0);
+
+    /// <summary>Sets the name in its lines and size; returns where its longest line ends.</summary>
+    private double SetName(ICardRow row, in CardRowPlan plan, IBrush ink)
+    {
+        var (start, size) = (NameStart(row, plan), plan.NameSize);
+        DrawnName = CardRowLayout.SetName(row.Name, plan.NameX + plan.NameWidth - start, Bounds.Height, size, Measure);
+        return start + (Math.Max(Measure(DrawnName.First), Measure(DrawnName.Second)) * DrawnName.Size / size);
+
+        double Measure(string text) => text.Length == 0 ? 0 : NameText(text, size, ink).WidthIncludingTrailingWhitespace;
+    }
+
     private void DrawName(DrawingContext dc, ICardRow row, in CardRowPlan plan, IBrush ink, bool bare)
     {
-        var size = plan.NameSize;
-        var start = plan.NameX + (row.Created ? CreatedMark : 0);
-        DrawnName = CardRowLayout.SetName(row.Name, plan.NameX + plan.NameWidth - start, Bounds.Height, size, text => NameText(text, size, ink).WidthIncludingTrailingWhitespace);
+        var start = NameStart(row, plan);
         var (first, second, set) = DrawnName;
         var middle = Bounds.Height / 2;
         var half = second.Length > 0 ? set * CardRowLayout.LineHeight / 2 : 0;

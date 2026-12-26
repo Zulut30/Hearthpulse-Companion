@@ -104,6 +104,12 @@ public sealed class CardRow : FrameworkElement
         var countText = CardRowLayout.CountText(row, look);
         var ink = MedalPainter.Brush(this, CardRowLayout.InkKey(row, look));
         var plan = CardRowLayout.Plan(look, left, ActualWidth, ActualHeight, TextWidth(countText, 15), TextWidth(row.Note, 12), CardRowLayout.HasGem(row, look));
+        var nameEnd = SetName(row, plan, ink);
+        if (look == DeckStyle.List)
+        {
+            plan = plan.ArtAfter(nameEnd);
+        }
+
         var bounds = new Rect(0, 0, ActualWidth, ActualHeight);
 
         dc.PushClip(new RectangleGeometry(bounds));
@@ -253,11 +259,21 @@ public sealed class CardRow : FrameworkElement
         dc.Pop();
     }
 
+    private static double NameStart(ICardRow row, in CardRowPlan plan) => plan.NameX + (row.Created ? CreatedMark : 0);
+
+    /// <summary>Sets the name in its lines and size; returns where its longest line ends.</summary>
+    private double SetName(ICardRow row, in CardRowPlan plan, Brush ink)
+    {
+        var (start, size) = (NameStart(row, plan), plan.NameSize);
+        DrawnName = CardRowLayout.SetName(row.Name, plan.NameX + plan.NameWidth - start, ActualHeight, size, Measure);
+        return start + (Math.Max(Measure(DrawnName.First), Measure(DrawnName.Second)) * DrawnName.Size / size);
+
+        double Measure(string text) => text.Length == 0 ? 0 : NameText(text, size, ink).WidthIncludingTrailingWhitespace;
+    }
+
     private void DrawName(DrawingContext dc, ICardRow row, in CardRowPlan plan, Brush ink, bool bare)
     {
-        var size = plan.NameSize;
-        var start = plan.NameX + (row.Created ? CreatedMark : 0);
-        DrawnName = CardRowLayout.SetName(row.Name, plan.NameX + plan.NameWidth - start, ActualHeight, size, text => NameText(text, size, ink).WidthIncludingTrailingWhitespace);
+        var start = NameStart(row, plan);
         var (first, second, set) = DrawnName;
         var middle = ActualHeight / 2;
         var half = second.Length > 0 ? set * CardRowLayout.LineHeight / 2 : 0;

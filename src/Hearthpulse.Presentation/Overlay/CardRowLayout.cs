@@ -81,7 +81,19 @@ public readonly record struct RowSpread(double Row, double Step, int Count, int 
 /// <param name="Gem">The rarity gem's width; 0 without one.</param>
 public readonly record struct CardRowPlan(
     double Bar, double CostX, double CostSize, double NameX, double NameWidth, double NameSize, double ArtX, double ArtWidth,
-    double NoteRight, (double X, double Y, double Width, double Height) Count, double CountSize, double GemX, double Gem);
+    double NoteRight, (double X, double Y, double Width, double Height) Count, double CountSize, double GemX, double Gem)
+{
+    /// <summary>The share of a list row's art under the solid start of <c>TileArtFade</c>.</summary>
+    private const double Faded = 0.35;
+
+    /// <summary>The art of a list row begins to show where the name ends; one with next to no room left is not drawn.</summary>
+    public CardRowPlan ArtAfter(double nameEnd)
+    {
+        var right = ArtX + ArtWidth;
+        var width = Math.Min(ArtWidth, (right - nameEnd) / (1 - Faded));
+        return width < 20 ? this with { ArtWidth = 0 } : this with { ArtX = right - width, ArtWidth = width };
+    }
+}
 
 /// <summary>
 /// The geometry of a card list in each look, the same in both UIs: how high a row is, how rows give up height when a long
