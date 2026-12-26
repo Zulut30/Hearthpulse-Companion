@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Hearthpulse.Core;
 
 namespace Hearthpulse.App.Overlay;
@@ -70,6 +71,23 @@ public static class CardList
 /// </summary>
 public sealed class RowScroll : ScrollViewer
 {
+    /// <summary>The rows inside, once they are made.</summary>
+    internal RowStack? Stack => field ??= Find(this);
+
+    private static RowStack? Find(DependencyObject from)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(from); i++)
+        {
+            var child = VisualTreeHelper.GetChild(from, i);
+            if ((child as RowStack ?? Find(child)) is { } stack)
+            {
+                return stack;
+            }
+        }
+
+        return null;
+    }
+
     protected override Size MeasureOverride(Size constraint)
     {
         SetValue(CardList.RoomProperty, constraint.Height);
@@ -94,6 +112,9 @@ public sealed class RowStack : Panel
 
     /// <summary>The height of the rows as last laid out.</summary>
     internal double RowHeight => _spread.Row;
+
+    /// <inheritdoc cref="RowSpread.AboveEnd"/>
+    internal double? AboveEnd => _spread.AboveEnd;
 
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
     {

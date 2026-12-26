@@ -82,6 +82,7 @@ public sealed partial class MovablePanel
 
     private RowScroll? _rows;
     private RowHole _hole;
+    private double? _rowsEnd;
     private double _overlayScale = 1;
 
     /// <summary>Holds a <see cref="FitsHeight"/> panel's content to its room; the overlay calls it after each layout pass.</summary>
@@ -202,18 +203,20 @@ public sealed partial class MovablePanel
 
     private void GoRound(Control content, RowScroll rows, double top, RowHole hole)
     {
-        if (hole == _hole)
+        // The plate ends with the last row above the button, not where the button begins
+        var rowsEnd = rows.Stack?.AboveEnd;
+        if (hole == _hole && rowsEnd == _rowsEnd)
         {
             return;
         }
 
-        _hole = hole;
+        (_hole, _rowsEnd) = (hole, rowsEnd);
         rows.SetValue(CardList.HoleProperty, hole);
         content.Clip = hole.IsNone ? null : new GeometryGroup
         {
             Children =
             {
-                new RectangleGeometry(new Rect(-100, -100, 2000, top + hole.Top + 100)),
+                new RectangleGeometry(new Rect(-100, -100, 2000, top + Math.Min(hole.Top, rowsEnd ?? hole.Top) + 100)),
                 new RectangleGeometry(new Rect(-100, top + hole.Bottom, 2000, 4000)),
             },
         };

@@ -8,6 +8,7 @@ using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Tracking;
 using Hearthpulse.UI.Controls;
+using Hearthpulse.UI.Infrastructure;
 using Hearthpulse.UI.Overlay;
 
 namespace Hearthpulse.Presentation.Tests;
@@ -157,8 +158,11 @@ public sealed class OverlayPlayAvaloniaTests
     private static void With(LiveSnapshot moment, CardDb cards, AppSettings settings, int width, Action<OverlayView, OverlayViewModel> check) => AvaloniaSkia.Run(() =>
     {
         var window = new Window { Width = width, Height = 1080 };
+        // Without the fades: a panel that gives way is still in sight while it goes out, where Windows has animations on
+        var reduced = Motion.Reduced;
         try
         {
+            Motion.Reduced = true;
             var model = new OverlayViewModel();
             var view = new OverlayView { DataContext = model, Settings = settings };
             window.Content = view;
@@ -172,6 +176,7 @@ public sealed class OverlayPlayAvaloniaTests
         {
             window.Close();
             Dispatcher.UIThread.RunJobs();
+            Motion.Reduced = reduced;
         }
     });
 

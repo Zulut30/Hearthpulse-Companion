@@ -469,7 +469,14 @@ public partial class App : Application
 
     // ---- live snapshots ---------------------------------------------------------------------
 
-    private void RefreshOverlay() => _overlayViewModel.Update(_feed.Last, _cards, _settings, _feed.Deck);
+    /// <summary>Shows the last snapshot again. Not in a render: its scenes never go through the feed, and an answer that came late would wipe one.</summary>
+    private void RefreshOverlay()
+    {
+        if (_renderDir is null)
+        {
+            _overlayViewModel.Update(_feed.Last, _cards, _settings, _feed.Deck);
+        }
+    }
 
     private void OnGameFinished(GameOutcome outcome)
     {

@@ -65,6 +65,9 @@ public readonly record struct RowHole(double Top, double Bottom, double Tail)
 /// <param name="Total">The height of the list to scroll through.</param>
 public readonly record struct RowSpread(double Row, double Step, int Count, int Above, int Places, double Below, double Total)
 {
+    /// <summary>Where the last row above End Turn ends, or null when the rows do not go round the button.</summary>
+    public double? AboveEnd => Below > 0 && Above < Count ? Above * Step : null;
+
     /// <summary>The top of a row at a scroll position, or null for a row with no place now.</summary>
     public double? Top(int index, double offset)
     {
@@ -81,7 +84,19 @@ public readonly record struct RowSpread(double Row, double Step, int Count, int 
 /// <param name="Gem">The rarity gem's width; 0 without one.</param>
 public readonly record struct CardRowPlan(
     double Bar, double CostX, double CostSize, double NameX, double NameWidth, double NameSize, double ArtX, double ArtWidth,
-    double NoteRight, (double X, double Y, double Width, double Height) Count, double CountSize, double GemX, double Gem);
+    double NoteRight, (double X, double Y, double Width, double Height) Count, double CountSize, double GemX, double Gem)
+{
+    /// <summary>The share of a list row's art under the solid start of <c>TileArtFade</c>.</summary>
+    private const double Faded = 0.35;
+
+    /// <summary>The art of a list row begins to show where the name ends; one with next to no room left is not drawn.</summary>
+    public CardRowPlan ArtAfter(double nameEnd)
+    {
+        var right = ArtX + ArtWidth;
+        var width = Math.Min(ArtWidth, (right - nameEnd) / (1 - Faded));
+        return width < 20 ? this with { ArtWidth = 0 } : this with { ArtX = right - width, ArtWidth = width };
+    }
+}
 
 /// <summary>
 /// The geometry of a card list in each look, the same in both UIs: how high a row is, how rows give up height when a long
@@ -101,7 +116,7 @@ public static class CardRowLayout
 
     /// <summary>
     /// The least height of a row: a long list shrinks to its room like the trackers' lists do, since a list that scrolls
-    /// takes the mouse from the game. One that needs even less scrolls.
+    /// takes the mouse from the game. One that needs even less scrolls, with rows of <see cref="CompactHeight"/>.
     /// </summary>
     public const double MinHeight = 14;
 
@@ -133,7 +148,13 @@ public static class CardRowLayout
     public static double Fit(DeckStyle style, bool compact, int count, double room)
     {
         var nominal = Height(style, compact);
-        return count <= 0 || double.IsInfinity(room) ? nominal : Math.Clamp(Math.Floor(((room / count) - Gap(style)) * 20) / 20, Math.Min(MinHeight, nominal), nominal);
+        if (count <= 0 || double.IsInfinity(room))
+        {
+            return nominal;
+        }
+
+        var each = Math.Floor(((room / count) - Gap(style)) * 20) / 20;
+        return Math.Min(each < MinHeight ? CompactHeight : each, nominal);
     }
 
     /// <summary>End Turn on the game's screen: from the screen's centre, and down, in units of a 1080-high screen.</summary>
@@ -189,6 +210,7 @@ public static class CardRowLayout
             row = Math.Max(least, row - 0.5);
         }
 
+        row = Above(row) + Below(row) < count ? Math.Min(CompactHeight, Height(style, compact)) : row;
         var (step, above) = (row + gap, Above(row));
         var places = Math.Min(count, above + Below(row));
         var end = hole.Bottom + ((places - above) * step);
