@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Hearthpulse.Core;
 
 namespace Hearthpulse.UI.Overlay;
@@ -72,6 +73,9 @@ public static class CardList
 /// </summary>
 public sealed class RowScroll : ScrollViewer
 {
+    /// <summary>The rows inside, once they are made.</summary>
+    internal RowStack? Stack => field ??= this.GetVisualDescendants().OfType<RowStack>().FirstOrDefault();
+
     static RowScroll()
     {
         OffsetProperty.Changed.AddClassHandler<RowScroll>((scroll, _) => scroll.SetValue(CardList.OffsetProperty, scroll.Offset.Y));
@@ -106,6 +110,9 @@ public sealed class RowStack : Panel
 
     /// <summary>The height of the rows as last laid out.</summary>
     internal double RowHeight => _spread.Row;
+
+    /// <inheritdoc cref="RowSpread.AboveEnd"/>
+    internal double? AboveEnd => _spread.AboveEnd;
 
     protected override Size MeasureOverride(Size availableSize)
     {

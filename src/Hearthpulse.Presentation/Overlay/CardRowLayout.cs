@@ -65,6 +65,9 @@ public readonly record struct RowHole(double Top, double Bottom, double Tail)
 /// <param name="Total">The height of the list to scroll through.</param>
 public readonly record struct RowSpread(double Row, double Step, int Count, int Above, int Places, double Below, double Total)
 {
+    /// <summary>Where the last row above End Turn ends, or null when the rows do not go round the button.</summary>
+    public double? AboveEnd => Below > 0 && Above < Count ? Above * Step : null;
+
     /// <summary>The top of a row at a scroll position, or null for a row with no place now.</summary>
     public double? Top(int index, double offset)
     {
@@ -113,7 +116,7 @@ public static class CardRowLayout
 
     /// <summary>
     /// The least height of a row: a long list shrinks to its room like the trackers' lists do, since a list that scrolls
-    /// takes the mouse from the game. One that needs even less scrolls.
+    /// takes the mouse from the game. One that needs even less scrolls, with rows of <see cref="CompactHeight"/>.
     /// </summary>
     public const double MinHeight = 14;
 
@@ -145,7 +148,13 @@ public static class CardRowLayout
     public static double Fit(DeckStyle style, bool compact, int count, double room)
     {
         var nominal = Height(style, compact);
-        return count <= 0 || double.IsInfinity(room) ? nominal : Math.Clamp(Math.Floor(((room / count) - Gap(style)) * 20) / 20, Math.Min(MinHeight, nominal), nominal);
+        if (count <= 0 || double.IsInfinity(room))
+        {
+            return nominal;
+        }
+
+        var each = Math.Floor(((room / count) - Gap(style)) * 20) / 20;
+        return Math.Min(each < MinHeight ? CompactHeight : each, nominal);
     }
 
     /// <summary>End Turn on the game's screen: from the screen's centre, and down, in units of a 1080-high screen.</summary>
@@ -201,6 +210,7 @@ public static class CardRowLayout
             row = Math.Max(least, row - 0.5);
         }
 
+        row = Above(row) + Below(row) < count ? Math.Min(CompactHeight, Height(style, compact)) : row;
         var (step, above) = (row + gap, Above(row));
         var places = Math.Min(count, above + Below(row));
         var end = hole.Bottom + ((places - above) * step);

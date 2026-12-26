@@ -64,7 +64,9 @@ public sealed class CardRowLayoutTests
         Assert.Equal(full, CardRowLayout.Fit(look, false, 30, double.PositiveInfinity));
         Assert.InRange((CardRowLayout.Fit(look, false, 30, 900) + CardRowLayout.Gap(look)) * 30, 890, 900.01);
         Assert.InRange((CardRowLayout.Fit(look, false, 40, 900) + CardRowLayout.Gap(look)) * 40, 890, 900.01);
-        Assert.Equal(CardRowLayout.MinHeight, CardRowLayout.Fit(look, false, 90, 900));
+        Assert.InRange(CardRowLayout.Fit(look, false, 58, 900), CardRowLayout.MinHeight, 16);
+        // It scrolls all the same: then its rows are high enough to read
+        Assert.Equal(CardRowLayout.CompactHeight, CardRowLayout.Fit(look, false, 90, 900));
     }
 
     [Theory]
@@ -87,8 +89,6 @@ public sealed class CardRowLayoutTests
         }
     }
 
-    [Theory]
-    [InlineData(DeckStyle.List, 34)]
     [Fact]
     public void A_lists_art_shows_only_past_the_name()
     {
@@ -102,6 +102,8 @@ public sealed class CardRowLayoutTests
         Assert.Equal(0, plan.ArtAfter(right + 5).ArtWidth);
     }
 
+    [Theory]
+    [InlineData(DeckStyle.List, 34)]
     [InlineData(DeckStyle.Tiles, 34)]
     [InlineData(DeckStyle.Capsules, 40)]
     [InlineData(DeckStyle.Tiles, 20)]
@@ -187,6 +189,8 @@ public sealed class CardRowLayoutTests
         Assert.True(above * (row + CardRowLayout.Gap(style)) <= hole.Top);
         Assert.InRange(above, 1, count - 1);
         Assert.True(total <= 910, $"{total}");
+        // The list's plate ends with the last row above the button
+        Assert.Equal(above * spread.Step, spread.AboveEnd);
     }
 
     [Fact]
@@ -196,6 +200,7 @@ public sealed class CardRowLayoutTests
 
         Assert.Equal((34d, 5, 175d), Of(5));
         Assert.Equal((34d, 9, 427d), Of(9));
+        Assert.Null(CardRowLayout.Around(DeckStyle.List, compact: false, 5, 910, hole).AboveEnd);
 
         (double, int, double) Of(int count) =>
             CardRowLayout.Around(DeckStyle.List, compact: false, count, 910, hole) is var spread ? (spread.Row, spread.Above, spread.Total) : default;
@@ -211,6 +216,7 @@ public sealed class CardRowLayoutTests
         var spread = CardRowLayout.Around(DeckStyle.List, compact: false, 40, room, hole);
 
         Assert.True(spread.Places < 40);
+        Assert.Equal(CardRowLayout.CompactHeight, spread.Row);
         var seen = new HashSet<int>();
         for (var offset = 0d; offset <= spread.Total - room; offset += 7)
         {
