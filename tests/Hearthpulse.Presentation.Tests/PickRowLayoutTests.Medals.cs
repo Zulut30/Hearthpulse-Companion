@@ -30,7 +30,7 @@ public sealed partial class PickRowLayoutTests
                     Assert.InRange(medals[i].Top, 221, 224);
                 }
 
-                Assert.DoesNotContain(Descendants<GradeMedal>(Panel(root, "choice-row")), OverlayHit.GetInteractive);
+                Assert.DoesNotContain(Descendants<GradeMedal>(Panel(root, "choice-row")), m => OverlayHit.GetInteractive(m) || OverlayHit.GetHover(m));
             }
         }
     });

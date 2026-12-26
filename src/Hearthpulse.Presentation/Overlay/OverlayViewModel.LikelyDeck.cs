@@ -31,13 +31,13 @@ public sealed partial class OverlayViewModel
     /// <summary>The most rows "Not in the list" shows; the rest is "+N more".</summary>
     internal const int LikelyOffListRows = 4;
 
-    /// <summary>The panel's height at overlay scale 1 (its default spot starts at 76 and ends above the turn timer).</summary>
-    internal const double LikelyDeckHeight = 332;
+    /// <summary>The panel's height at overlay scale 1 (its default spot starts at 76 and ends above End Turn).</summary>
+    internal const double LikelyDeckHeight = 366;
 
-    /// <summary>The top of the opponent's turn timer over End Turn in 1080 screen units, and the default spot's top margin in overlay units.</summary>
-    private const double EndTurnTop = 414;
-
+    /// <summary>The default spot's top margin in overlay units.</summary>
     private const double LikelyDeckTop = 76;
+
+    private bool _hasLikelyDeck;
 
     private double _likelyDeckMaxHeight = LikelyDeckHeight;
 
@@ -91,11 +91,19 @@ public sealed partial class OverlayViewModel
 
     public string LikelyDeckOffMore { get => _likelyDeckOffMore; private set => Set(ref _likelyDeckOffMore, value); }
 
+    /// <summary>
+    /// The likely deck and the Graveyard's opened list stand in one column over End Turn, one at a time: the list the
+    /// player opened takes it, and the deck is back once it closes. A panel the player moved shares no column.
+    /// </summary>
+    private void ShareColumn(AppSettings settings) => ShowLikelyDeck = _hasLikelyDeck
+        && !(ShowGraveyard && GraveyardOpen && !settings.Panels.ContainsKey(GraveyardId) && !settings.Panels.ContainsKey("opponent-deck"));
+
     /// <summary>Rebuilt only when the list, a played copy or the language changed: a fresh view comes on every publish.</summary>
     private void UpdateLikelyDeck(ConstructedView? view, AppSettings settings)
     {
         var deck = settings.ShowLikelyDeck ? view?.OpponentDeck : null;
-        ShowLikelyDeck = deck is not null;
+        _hasLikelyDeck = deck is not null;
+        ShareColumn(settings);
         LikelyDeckMaxHeight = MaxHeightAt(SurfaceScale(settings));
         var key = deck is null ? string.Empty
             : $"{Loc.Instance.Language}|{deck.ArchetypeKey}|{deck.Chance:0.000}|{deck.Rank}|{deck.Period}|{deck.Games}|{view!.OpponentArchetype?.SeenCards}|"
@@ -122,7 +130,7 @@ public sealed partial class OverlayViewModel
         LikelyDeckOffMore = deck is { OffList.Count: > LikelyOffListRows } ? Loc.F("OpponentDeck.More", deck.OffList.Count - LikelyOffListRows) : string.Empty;
 
         static double MaxHeightAt(double overlayScale) =>
-            Math.Clamp(Math.Floor((EndTurnTop / overlayScale) - LikelyDeckTop - 6), 160, LikelyDeckHeight);
+            Math.Clamp(Math.Floor(PanelLayout.AboveEndTurn(overlayScale) - LikelyDeckTop), 160, LikelyDeckHeight);
 
         // "2" untouched, "1/2" and "2/2" once played; one copy: nothing, or "★" for a legendary, as the deck tracker.
         static string Mark(LikelyDeckRow row) =>

@@ -21,7 +21,7 @@
             <DataTemplate DataType="{x:Type o:HandMark}">
                 <Border Width="{x:Static o:OverlayViewModel.HandMarkWidth}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="{Binding Offset}"
                         Padding="0,3" CornerRadius="14" Background="{StaticResource TierPlate}"
-                        o:OverlayHit.Interactive="True" c:CardPreview.Caption="{Binding Hint}" c:CardPreview.CardId="{Binding PreviewCardId}" c:CardPreview.ShowRelated="False"
+                        o:OverlayHit.Hover="True" c:CardPreview.Caption="{Binding Hint}" c:CardPreview.CardId="{Binding PreviewCardId}" c:CardPreview.ShowRelated="False"
                         c:CardPreview.Placement="Below">
                     <StackPanel HorizontalAlignment="Center">
                         <TextBlock Text="{Binding Label}" FontFamily="{StaticResource DisplayFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBody}" Foreground="{StaticResource TierPlateText}" HorizontalAlignment="Center"

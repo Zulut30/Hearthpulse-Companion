@@ -20,7 +20,8 @@ namespace Hearthpulse.UI.Controls;
 /// Hover preview of a whole card. Any control sets <c>CardPreview.CardId</c> (and optionally <c>Caption</c>); while
 /// the pointer is over it, the <see cref="CardPreviewHost"/> of the same top level shows the card render next to it.
 /// One preview per top level: moving from row to row swaps the card in place instead of closing and reopening it, so
-/// the preview does not flicker. Controls inside the click-through overlay also need <c>OverlayHit.Interactive</c>.
+/// the preview does not flicker. Controls inside the click-through overlay also need <c>OverlayHit.Hover</c>
+/// (or <c>OverlayHit.Interactive</c>).
 /// </summary>
 public static class CardPreview
 {

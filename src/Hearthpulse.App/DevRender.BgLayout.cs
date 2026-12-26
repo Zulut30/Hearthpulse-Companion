@@ -22,7 +22,7 @@ public partial class App
         {
             (_settings.ShowBgHub, _settings.ShowBgLobbyPanel, _settings.BgLobbyCollapsed, _settings.ShowLeaderboardGuides) = (true, true, null, true);
             _overlayViewModel.SetRecentBattlegrounds(BgHubScenes.Games());
-            var moment = BgHubScenes.Lobby(_cards, mmr: false);
+            var moment = BgHubScenes.Crowded(_cards);
             foreach (var (name, width) in new[] { ("16x9", 1920), ("16x10", 1728), ("21x9", 2520), ("4x3", 1440) })
             {
                 foreach (var size in new[] { 0.7, 1.0, 1.6 })

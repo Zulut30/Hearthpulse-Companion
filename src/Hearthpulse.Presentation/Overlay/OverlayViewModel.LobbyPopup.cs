@@ -53,6 +53,7 @@ public sealed partial class OverlayViewModel
     /// <summary>Updates the popup for leaderboard place <paramref name="slot"/> (1..8), or clears it for 0.</summary>
     public void HoverLeaderboard(int slot)
     {
+        FadeWhileHovered(slot > 0);
         HideBgBadgesWhileHovered(slot > 0);
         OpenLobbyPopup(slot > 0 ? _bg?.Opponents.FirstOrDefault(o => o.Place == slot) : null);
     }
@@ -70,9 +71,21 @@ public sealed partial class OverlayViewModel
                        ?? bg.Opponents.FirstOrDefault(o => BaseHero(o.HeroCardId) == BaseHero(heroCardId));
         }
 
-        HideBgBadgesWhileHovered(slot > 0 || !string.IsNullOrEmpty(heroCardId));
+        var hovered = slot > 0 || !string.IsNullOrEmpty(heroCardId);
+        FadeWhileHovered(hovered);
+        HideBgBadgesWhileHovered(hovered);
         OpenLobbyPopup(opponent);
     }
+
+    private double _hoverFade = 1;
+
+    /// <summary>
+    /// The opacity of the panels round the board (the buttons, the counters, the odds): faint while the mouse is on the
+    /// leaderboard, where the game shows that opponent's last board under them.
+    /// </summary>
+    public double HoverFade { get => _hoverFade; private set => Set(ref _hoverFade, value); }
+
+    private void FadeWhileHovered(bool hovered) => HoverFade = hovered ? 0.3 : 1;
 
     /// <summary>Hero id without a skin suffix, so a skinned portrait still matches its hero.</summary>
     private static string BaseHero(string cardId)

@@ -69,7 +69,7 @@
                 <ContentControl DockPanel.Dock="Top" Classes="overlaySection" Content="{i:Loc Overlay.Opponent.Played}" Margin="14,12,0,6" IsVisible="{Binding DeckAsList}" />
                 <!-- A long game: the oldest played cards fold into this line (named in its tip), so the panel ends above the counters -->
                 <o:OutlinedText DockPanel.Dock="Bottom" Text="{Binding PlayedEarlier}" ToolTip.Tip="{Binding PlayedEarlierTip}" Size="{StaticResource FontSizeLabel}" Ink="{StaticResource Text}" Margin="12,3,0,0"
-                                o:OverlayHit.Interactive="True" IsVisible="{Binding PlayedEarlier, Converter={StaticResource Truthy}}" />
+                                o:OverlayHit.Hover="True" IsVisible="{Binding PlayedEarlier, Converter={StaticResource Truthy}}" />
                 <o:RowScroll VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                     <ItemsControl Classes="listRows" Classes.toEdge="{Binding !DeckAsList}" ItemsSource="{Binding Played}" ItemTemplate="{StaticResource CardRowTemplate}" ItemsPanel="{StaticResource CardRows}" />
                 </o:RowScroll>

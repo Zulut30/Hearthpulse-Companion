@@ -24,6 +24,9 @@ public partial class MainView
     /// <summary>Narrower than this (the smallest window at 120 %) four tiles in a row would cut "Appearance" and "About".</summary>
     private const double SettingsSmallBelow = 620;
 
+    /// <summary>Narrower than this (the 420 px compact window) three tiles cut every name but "General" and "Stream".</summary>
+    private const double SettingsTinyBelow = 450;
+
     private bool _syncingSettings;
 
     private int _settingsNavColumns;
@@ -47,7 +50,13 @@ public partial class MainView
     }
 
     private void OnSettingsLayoutSize(object? sender, SizeChangedEventArgs e) =>
-        ArrangeSettings(e.NewSize.Width >= SettingsNarrowBelow ? 1 : e.NewSize.Width >= SettingsSmallBelow ? 4 : 3);
+        ArrangeSettings(e.NewSize.Width switch
+        {
+            >= SettingsNarrowBelow => 1,
+            >= SettingsSmallBelow => 4,
+            >= SettingsTinyBelow => 3,
+            _ => 2,
+        });
 
     /// <summary>
     /// Narrow: the section moves to the row under the tiles, so their cell is only as tall as they are and StickyHeader

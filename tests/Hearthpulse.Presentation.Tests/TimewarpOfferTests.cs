@@ -170,7 +170,7 @@ public sealed class TimewarpOfferTests
         var solid = System.Windows.Application.Current.FindResource("OverlayPanelSolid");
         Assert.Contains(BgShopBadgesTests.Of<Hearthpulse.App.Controls.Scallop>(mark), s => ReferenceEquals(s.Fill, solid) && Opacity(s, mark) == 1);
         Assert.Equal("tip", mark.ToolTip);
-        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(mark));
+        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetHover(mark));
         var glyph = Assert.Single(BgShopBadgesTests.Of<Hearthpulse.App.Overlay.BgIcon>(rough), i => i.Tribe == "ALL" && BgShopBadgesTests.Shown(i));
         var chip = (System.Windows.FrameworkElement)System.Windows.Media.VisualTreeHelper.GetParent(glyph);
         var capsuleLeft = mark.TransformToAncestor(rough).Transform(new System.Windows.Point(Hearthpulse.App.Overlay.BgIconSet.Mark(Hearthpulse.App.Overlay.TierMarkSize.Medium).CapsuleLeft, 0)).X;

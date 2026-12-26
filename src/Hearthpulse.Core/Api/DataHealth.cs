@@ -294,7 +294,7 @@ public sealed class DataHealth(HearthpulseApi api, string? cacheDirectory = null
             var report = new DataHealthReport(rows, now, offline: false);
             await HearthpulseData.WriteCacheAsync(_file, Serialize(report), cancellationToken).ConfigureAwait(false);
             Diag.Info(string.Create(CultureInfo.InvariantCulture,
-                $"Data health: {rows.Count} source(s), {Count(rows, DataFreshness.Stale)} stale, {Count(rows, DataFreshness.Pending)} pending, {Count(rows, DataFreshness.Failed)} failed"));
+                $"Data health: {rows.Count} source(s), {Count(rows, DataFreshness.Stale)} stale, {Count(rows, DataFreshness.Pending)} pending, {Count(rows, DataFreshness.Failed)} failed; {ShownLate(rows)}"));
             return report;
         }
         catch (OperationCanceledException)
@@ -306,6 +306,17 @@ public sealed class DataHealth(HearthpulseApi api, string? cacheDirectory = null
             Diag.Error("Data health unreadable", ex);
             return DataHealthReport.None;
         }
+    }
+
+    /// <summary>The late sources the app shows numbers from, by name: most of the summary's sources are other sites' pages.</summary>
+    internal static string ShownLate(IReadOnlyList<DataSourceHealth> rows)
+    {
+        var shown = DataSections.All.SelectMany(DataSections.Sources).ToHashSet(StringComparer.Ordinal);
+        var late = rows.Where(r => shown.Contains(r.Id) && r.State is (DataFreshness.Stale or DataFreshness.Failed))
+            .OrderBy(r => r.Id, StringComparer.Ordinal)
+            .Select(r => string.Create(CultureInfo.InvariantCulture, $"{r.Id} {(r.State == DataFreshness.Failed ? "failed" : "stale")} since {r.LastSuccess:yyyy-MM-dd}"))
+            .ToList();
+        return late.Count == 0 ? "none of them shown in the app" : "shown in the app: " + string.Join(", ", late);
     }
 
     private static int Count(List<DataSourceHealth> rows, DataFreshness state) => rows.Count(r => r.State == state);

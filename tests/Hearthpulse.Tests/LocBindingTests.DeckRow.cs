@@ -29,7 +29,8 @@ public sealed partial class LocBindingTests
         Assert.Equal(("CS2_029", Loc.F("Overlay.Deck.ChanceTip", "6 %")), (CardPreview.GetCardId(row), CardPreview.GetCaption(row)));
         row.Row = Tile("Fireball", 0);
         Assert.Null(CardPreview.GetCaption(row));
-        Assert.True(OverlayHit.GetInteractive(row));
+        Assert.True(OverlayHit.GetHover(row));
+        Assert.False(OverlayHit.GetInteractive(row));
     });
 
     [Theory]

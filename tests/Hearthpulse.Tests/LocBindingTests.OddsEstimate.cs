@@ -52,7 +52,7 @@ public sealed partial class LocBindingTests
             Assert.Equal("1 эффект не учтён\nШансы с оценкой — эти значения неизвестны точно:\n• Кровавые самоцветы соперника\n• Характеристики Божества соперника",
                 ToolTip.GetTip(mark));
             Assert.Equal("Шансы приблизительные", AutomationProperties.GetName(mark));
-            Assert.True(OverlayHit.GetInteractive(mark));
+            Assert.True(OverlayHit.GetHover(mark));
             Assert.True(mark.Bounds.Width > 0);
             Assert.Equal(string.Empty, model.OddsNote);
             Assert.Equal(plain, marked);
@@ -105,7 +105,7 @@ public sealed partial class LocBindingTests
             {
                 var mark = panel.FindControl<Border>(name)!;
                 Assert.True(mark.IsVisible, name);
-                Assert.True(OverlayHit.GetInteractive(mark), name);
+                Assert.True(OverlayHit.GetHover(mark), name);
             }
 
             Assert.Equal("Вы добиваете", AutomationProperties.GetName(panel.FindControl<Border>("KillChip")!));
@@ -123,7 +123,7 @@ public sealed partial class LocBindingTests
             Assert.True(panel.FindControl<Border>("LethalBar")!.IsVisible);
             var strip = new[] { "StripDealt", "StripKill", "StripLethal", "StripTaken" }.Select(n => panel.FindControl<Border>(n)!).ToList();
             Assert.All(strip, m => Assert.True(m.IsEffectivelyVisible, m.Name));
-            Assert.All(strip, m => Assert.True(OverlayHit.GetInteractive(m), m.Name));
+            Assert.All(strip, m => Assert.True(OverlayHit.GetHover(m), m.Name));
             Assert.Equal(new[] { "Нанесёте 10–15", "Вы добиваете", "Вы погибнете", "Получите 12–15" }, strip.Select(m => AutomationProperties.GetName(m)));
             Assert.Equal(model.OddsDamageLossTip, ToolTip.GetTip(strip[3]));
 

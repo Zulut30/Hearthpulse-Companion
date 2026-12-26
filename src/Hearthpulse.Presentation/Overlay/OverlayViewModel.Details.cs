@@ -90,5 +90,6 @@ public sealed partial class OverlayViewModel
         ArchetypeOpen = settings.OpenDetails.Contains(ArchetypeId);
         GraveyardOpen = settings.OpenDetails.Contains(GraveyardId);
         ArenaOpen = settings.OpenDetails.Contains(ArenaId);
+        ShareColumn(settings);
     }
 }

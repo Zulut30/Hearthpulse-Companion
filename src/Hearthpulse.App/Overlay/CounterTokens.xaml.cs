@@ -21,6 +21,10 @@ public partial class CounterTokens : UserControl
 
     public static readonly DependencyProperty RivalProperty = DependencyProperty.Register(nameof(Rival), typeof(bool), typeof(CounterTokens));
 
+    public static readonly DependencyProperty ClearProperty = DependencyProperty.Register(nameof(Clear), typeof(double), typeof(CounterTokens), new PropertyMetadata(double.PositiveInfinity));
+
+    public static readonly DependencyProperty IndentProperty = DependencyProperty.Register(nameof(Indent), typeof(double), typeof(CounterTokens), new PropertyMetadata(0.0));
+
     public CounterTokens() => InitializeComponent();
 
     public IReadOnlyList<CounterChip>? Chips { get => (IReadOnlyList<CounterChip>?)GetValue(ChipsProperty); set => SetValue(ChipsProperty, value); }
@@ -34,6 +38,12 @@ public partial class CounterTokens : UserControl
 
     /// <summary>The opponent's: a red ring, one under another, the opened card under them.</summary>
     public bool Rival { get => (bool)GetValue(RivalProperty); set => SetValue(RivalProperty, value); }
+
+    /// <summary>How high the player's rows may reach at the left edge, and where the ones over it start (<see cref="CounterFlow.Place"/>).</summary>
+    public double Clear { get => (double)GetValue(ClearProperty); set => SetValue(ClearProperty, value); }
+
+    /// <inheritdoc cref="Clear"/>
+    public double Indent { get => (double)GetValue(IndentProperty); set => SetValue(IndentProperty, value); }
 }
 
 /// <summary>Lays the tokens out by <see cref="CounterFlow"/>.</summary>
@@ -42,7 +52,19 @@ public sealed class CounterWrap : Panel
     public static readonly DependencyProperty RivalProperty = DependencyProperty.Register(nameof(Rival), typeof(bool), typeof(CounterWrap),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure));
 
+    public static readonly DependencyProperty ClearProperty = DependencyProperty.Register(nameof(Clear), typeof(double), typeof(CounterWrap),
+        new FrameworkPropertyMetadata(double.PositiveInfinity, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+    public static readonly DependencyProperty IndentProperty = DependencyProperty.Register(nameof(Indent), typeof(double), typeof(CounterWrap),
+        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
     public bool Rival { get => (bool)GetValue(RivalProperty); set => SetValue(RivalProperty, value); }
+
+    /// <inheritdoc cref="CounterTokens.Clear"/>
+    public double Clear { get => (double)GetValue(ClearProperty); set => SetValue(ClearProperty, value); }
+
+    /// <inheritdoc cref="Clear"/>
+    public double Indent { get => (double)GetValue(IndentProperty); set => SetValue(IndentProperty, value); }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -67,5 +89,5 @@ public sealed class CounterWrap : Panel
     }
 
     private (IReadOnlyList<(double X, double Y)> Spots, double Width, double Height) Flow() =>
-        CounterFlow.Place(InternalChildren.Cast<UIElement>().Select(c => (c.DesiredSize.Width, c.DesiredSize.Height)).ToList(), Rival);
+        CounterFlow.Place(InternalChildren.Cast<UIElement>().Select(c => (c.DesiredSize.Width, c.DesiredSize.Height)).ToList(), Rival, Clear, Indent);
 }

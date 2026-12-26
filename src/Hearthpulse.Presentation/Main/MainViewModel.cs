@@ -203,6 +203,7 @@ public sealed partial class MainViewModel : Observable
         RefreshAsync().Forget("History refresh");
         OnCollectionCardsChanged();
         RebuildCard();
+        DataHealthRows = BuildDataHealthRows();
     }
 
     public void SetMeta(BattlegroundsMeta? meta)

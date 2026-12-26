@@ -70,6 +70,11 @@ Duos: the API has `/api/bg/heroes/duos` (top 50%), but the app's meta has no Duo
   or one with only a count of shared games (`games` with every list empty, as the deployed pool answered on
   2026-11-26), changes nothing: not the numbers, the source line, the date, nor the advisor's "N shared games".
 - Without the API (offline, no cache) the pool's meta is used alone; with neither, the pages show their empty states.
+- The card list of hsbg.cards (`BgCardSource`) only supplements HearthstoneJSON: tribes, texts and golden ids the
+  client's data lacks, and Timewarped marks. When it cannot be fetched the app keeps the copy in the cache, writes one
+  log line and asks again after 1, 2, 4, 8, 16 and then every 24 hours (`BgCardRetry`, kept between starts). Settings →
+  Data status shows the date of the copy in use. A certificate the system refuses is such a failure: the check is never
+  relaxed (since 22.12.2026 the site has answered with another name's certificate).
 
 ## 3. What the server could add (not done; the server is not changed from here)
 

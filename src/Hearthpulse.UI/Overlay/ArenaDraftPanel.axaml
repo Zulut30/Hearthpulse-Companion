@@ -163,7 +163,7 @@
         <!-- Cards picked so far, by cost, in the look the player chose for the card lists -->
         <Border Classes="overlayCard" Classes.bareList="{Binding !DeckAsList}" Width="{Binding $self.(o:CardList.Across)}" Margin="0,8,0,0" HorizontalAlignment="Left"
                 VerticalAlignment="Top" IsVisible="{Binding ArenaDeck, Converter={StaticResource Truthy}}">
-            <o:RowScroll Margin="0,6" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" o:OverlayHit.Interactive="True">
+            <o:RowScroll Margin="0,6" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <ItemsControl Classes="listRows" Classes.toEdge="{Binding !DeckAsList}" ItemsSource="{Binding ArenaDeck}" ItemTemplate="{StaticResource CardRowTemplate}" ItemsPanel="{StaticResource CardRows}" />
             </o:RowScroll>
         </Border>

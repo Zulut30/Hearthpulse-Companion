@@ -51,7 +51,7 @@ public partial class App
             _slowestUi = Math.Max(_slowestUi, lag);
             if (lag > 1000)
             {
-                Diag.Info($"UI thread answered after {lag:N0} ms");
+                Diag.Info($"UI thread answered after {lag:N0} ms ({(_mainLife.Window is { } window ? "page " + window.CurrentPage : "no main window")})");
             }
         }, DispatcherPriority.Normal);
     }

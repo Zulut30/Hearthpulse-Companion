@@ -25,7 +25,7 @@ controls so they never overlap.
   at the edge, or keep the scrollbar visible (`VerticalScrollBarVisibility="Auto"`).
 - **Disclosures** name what they hide: "Показать ещё 12 колод" / "Show 12 more decks", not "Ещё" / "More".
 - **Trimmed values** need a way to the full text: a `ToolTip` with the full value, or a detail page. Card names in
-  the overlay can use the `CardPreview` hover (with `OverlayHit.Interactive`).
+  the overlay can use the `CardPreview` hover (with `OverlayHit.Hover`).
 
 ```xml
 <!-- WPF -->

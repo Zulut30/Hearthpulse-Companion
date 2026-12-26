@@ -154,7 +154,7 @@ public sealed class BgShopBadgesTests
         Assert.All(dots.Take(2), d => Assert.Same(text, d.Fill));
         Assert.Null(dots[2].Fill);
         var capsule = Of<System.Windows.Controls.Border>(pair).Single(b => b.Name == "Bd");
-        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetInteractive(capsule));
+        Assert.True(Hearthpulse.App.Overlay.OverlayHit.GetHover(capsule));
         Assert.Equal("tip", capsule.ToolTip);
         Assert.Equal(24, capsule.ActualHeight, 3);
         Assert.InRange(capsule.ActualWidth, 40, 126);

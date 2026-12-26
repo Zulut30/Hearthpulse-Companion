@@ -39,7 +39,7 @@
             <!-- The chance is a token's number; how many cards it rests on and where the list comes from are in its tooltip -->
             <Border DockPanel.Dock="Top" Classes="overlayHeader" IsVisible="{Binding DeckAsList}">
                 <DockPanel>
-                    <Border Name="Chance" DockPanel.Dock="Right" Classes="chance" ToolTip.Tip="{Binding LikelyDeckTip}" o:OverlayHit.Interactive="True">
+                    <Border Name="Chance" DockPanel.Dock="Right" Classes="chance" ToolTip.Tip="{Binding LikelyDeckTip}" o:OverlayHit.Hover="True">
                         <TextBlock Text="{Binding LikelyDeckChance}" Classes="tokenNumber" FontSize="{StaticResource FontSizeTitle}" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
@@ -50,7 +50,7 @@
             </Border>
             <Border DockPanel.Dock="Top" Padding="12,0,14,8" IsVisible="{Binding !DeckAsList}">
                 <DockPanel>
-                    <Border DockPanel.Dock="Right" Classes="chance" ToolTip.Tip="{Binding LikelyDeckTip}" o:OverlayHit.Interactive="True">
+                    <Border DockPanel.Dock="Right" Classes="chance" ToolTip.Tip="{Binding LikelyDeckTip}" o:OverlayHit.Hover="True">
                         <TextBlock Text="{Binding LikelyDeckChance}" Classes="tokenNumber" FontSize="{StaticResource FontSizeTitle}" />
                     </Border>
                     <o:OutlinedText Text="{Binding LikelyDeckName}" Size="{StaticResource FontSizeTitle}" Lines="2" Ink="{StaticResource Text}" VerticalAlignment="Center" />
@@ -65,7 +65,7 @@
                 <o:OutlinedText Text="{Binding LikelyDeckOffMore}" Size="{StaticResource FontSizeLabel}" Ink="{StaticResource Text}" Margin="6,3,0,0" IsVisible="{Binding LikelyDeckOffMore, Converter={StaticResource Truthy}}" />
                 <Border Height="10" />
             </StackPanel>
-            <o:RowScroll VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" o:OverlayHit.Interactive="True">
+            <o:RowScroll VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <ItemsControl Classes="listRows" Classes.toEdge="{Binding !DeckAsList}" ItemsSource="{Binding LikelyDeckRows}" ItemTemplate="{StaticResource CardRowTemplate}" ItemsPanel="{StaticResource CardRows}" />
             </o:RowScroll>
         </DockPanel>

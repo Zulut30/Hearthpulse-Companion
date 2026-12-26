@@ -123,7 +123,7 @@
                 </Border>
                 <TextBlock x:Name="LossPct" Grid.Column="2" Text="{Binding OddsLoss}" Style="{StaticResource Pct}" Foreground="{StaticResource Negative}" />
                 <Border x:Name="EstimateMark" Grid.Column="3" Margin="4,0,0,0" Padding="2,0" VerticalAlignment="Center" Background="Transparent"
-                        ToolTip="{Binding OddsEstimatedTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.Estimated}" o:OverlayHit.Interactive="True"
+                        ToolTip="{Binding OddsEstimatedTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.Estimated}" o:OverlayHit.Hover="True"
                         Visibility="{Binding OddsEstimated, Converter={StaticResource Vis}}">
                     <TextBlock Text="&#xF0F9E;" Style="{StaticResource Icon}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" />
                 </Border>
@@ -136,12 +136,12 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="{Binding OddsWinLine}" ToolTip="{Binding OddsDamageWinTip}" Style="{StaticResource Damage}" Foreground="{StaticResource Positive}" />
-                    <Border x:Name="DealtCap" Style="{StaticResource Mark}" ToolTip="{Binding OddsNote}" AutomationProperties.Name="{Binding OddsNote}" o:OverlayHit.Interactive="True"
+                    <Border x:Name="DealtCap" Style="{StaticResource Mark}" ToolTip="{Binding OddsNote}" AutomationProperties.Name="{Binding OddsNote}" o:OverlayHit.Hover="True"
                             Visibility="{Binding OddsDealtCapped, Converter={StaticResource Vis}}">
                         <TextBlock Text="&#xF0623;" Style="{StaticResource Glyph}" Foreground="{StaticResource Muted}" />
                     </Border>
                     <Border x:Name="KillChip" Style="{StaticResource Mark}" ToolTip="{i:Loc Overlay.Odds.KillTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.KillLabel}"
-                            o:OverlayHit.Interactive="True" Visibility="{Binding OddsKill, Converter={StaticResource Vis}}">
+                            o:OverlayHit.Hover="True" Visibility="{Binding OddsKill, Converter={StaticResource Vis}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xF068C;" Style="{StaticResource Glyph}" Foreground="{StaticResource Positive}" />
                             <TextBlock Text="{Binding OddsKill}" Style="{StaticResource Line}" FontWeight="Bold" Foreground="{StaticResource Positive}" Margin="2,0,0,0" />
@@ -152,12 +152,12 @@
                            Margin="4,0" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal">
                     <TextBlock Text="{Binding OddsLossLine}" ToolTip="{Binding OddsDamageLossTip}" Style="{StaticResource Damage}" Foreground="{StaticResource Negative}" />
-                    <Border x:Name="TakenCap" Style="{StaticResource Mark}" ToolTip="{Binding OddsNote}" AutomationProperties.Name="{Binding OddsNote}" o:OverlayHit.Interactive="True"
+                    <Border x:Name="TakenCap" Style="{StaticResource Mark}" ToolTip="{Binding OddsNote}" AutomationProperties.Name="{Binding OddsNote}" o:OverlayHit.Hover="True"
                             Visibility="{Binding OddsTakenCapped, Converter={StaticResource Vis}}">
                         <TextBlock Text="&#xF0623;" Style="{StaticResource Glyph}" Foreground="{StaticResource Muted}" />
                     </Border>
                     <Border x:Name="LethalChip" Style="{StaticResource Mark}" ToolTip="{i:Loc Overlay.Odds.LethalTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.LethalLabel}"
-                            o:OverlayHit.Interactive="True" Visibility="{Binding OddsLethal, Converter={StaticResource Vis}}">
+                            o:OverlayHit.Hover="True" Visibility="{Binding OddsLethal, Converter={StaticResource Vis}}">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xF068C;" Style="{StaticResource Glyph}" Foreground="{StaticResource Negative}" />
                             <TextBlock Text="{Binding OddsLethal}" Style="{StaticResource Line}" FontWeight="Bold" Foreground="{StaticResource Negative}" Margin="2,0,0,0" />
@@ -176,14 +176,14 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal">
                         <Border x:Name="StripDealt" Style="{StaticResource StripMark}" Margin="0,0,12,0" ToolTip="{Binding OddsDamageWinTip}" AutomationProperties.Name="{Binding OddsDamageWin}"
-                                o:OverlayHit.Interactive="True" Visibility="{Binding OddsDealt, Converter={StaticResource Vis}}">
+                                o:OverlayHit.Hover="True" Visibility="{Binding OddsDealt, Converter={StaticResource Vis}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xF04E5;" Style="{StaticResource StripGlyph}" Foreground="{StaticResource Positive}" />
                                 <TextBlock Text="{Binding OddsDealt}" Style="{StaticResource StripNumber}" Foreground="{StaticResource Positive}" />
                             </StackPanel>
                         </Border>
                         <Border x:Name="StripKill" Style="{StaticResource StripMark}" ToolTip="{i:Loc Overlay.Odds.KillTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.KillLabel}"
-                                o:OverlayHit.Interactive="True" Visibility="{Binding OddsKill, Converter={StaticResource Vis}}">
+                                o:OverlayHit.Hover="True" Visibility="{Binding OddsKill, Converter={StaticResource Vis}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xF068C;" Style="{StaticResource StripGlyph}" Foreground="{StaticResource Positive}" />
                                 <TextBlock Text="{Binding OddsKill}" Style="{StaticResource StripNumber}" Foreground="{StaticResource Positive}" />
@@ -192,14 +192,14 @@
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
                         <Border x:Name="StripLethal" Style="{StaticResource StripMark}" ToolTip="{i:Loc Overlay.Odds.LethalTip}" AutomationProperties.Name="{i:Loc Overlay.Odds.LethalLabel}"
-                                o:OverlayHit.Interactive="True" Visibility="{Binding OddsLethal, Converter={StaticResource Vis}}">
+                                o:OverlayHit.Hover="True" Visibility="{Binding OddsLethal, Converter={StaticResource Vis}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xF068C;" Style="{StaticResource StripGlyph}" Foreground="{StaticResource Negative}" />
                                 <TextBlock Text="{Binding OddsLethal}" Style="{StaticResource StripNumber}" Foreground="{StaticResource Negative}" />
                             </StackPanel>
                         </Border>
                         <Border x:Name="StripTaken" Style="{StaticResource StripMark}" Margin="12,0,0,0" ToolTip="{Binding OddsDamageLossTip}" AutomationProperties.Name="{Binding OddsDamageLoss}"
-                                o:OverlayHit.Interactive="True" Visibility="{Binding OddsTaken, Converter={StaticResource Vis}}">
+                                o:OverlayHit.Hover="True" Visibility="{Binding OddsTaken, Converter={StaticResource Vis}}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xF02D4;" Style="{StaticResource StripGlyph}" Foreground="{StaticResource Negative}" />
                                 <TextBlock Text="{Binding OddsTaken}" Style="{StaticResource StripNumber}" Foreground="{StaticResource Negative}" />

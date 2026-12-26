@@ -87,6 +87,9 @@ public sealed partial class GameSession : ILogConsumer, IPowerListener
     private DateTime _lastPowerLinesAt = DateTime.MinValue;
     private BattlegroundsRating? _rating;
     private BattlegroundsRating? _ratingAtGameStart;
+
+    /// <summary>The rating the last game started and ended with, until the client's own value moves on from the first.</summary>
+    private (bool Duos, int Before, int After)? _ratingMoved;
     private string? _awaitingRatingKey;
     private bool _awaitingDuos;
     private DateTime _awaitingRatingUntil;

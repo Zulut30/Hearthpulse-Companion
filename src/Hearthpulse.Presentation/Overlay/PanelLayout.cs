@@ -58,9 +58,9 @@ public static class PanelLayout
     }
 
     /// <summary>
-    /// The left edge of a panel at a spot of the table (the turn at its top left corner): <paramref name="margin"/>, given
-    /// for a 16:9 screen, moves with the table, which the game keeps in the middle. In surface units, as
-    /// <see cref="CornerLeft"/>.
+    /// The left edge of a panel at a spot of the table (the turn at its top left corner), or the right margin of one
+    /// that stands by its right edge (the opponent's counters): <paramref name="margin"/>, given for a 16:9 screen, moves
+    /// with the table, which the game keeps in the middle. In surface units, as <see cref="CornerLeft"/>.
     /// </summary>
     public static double TableLeft(double margin, double surfaceWidth, double overlayScale)
     {
@@ -140,6 +140,60 @@ public static class PanelLayout
         }
 
         return (x, y, below, right);
+    }
+
+    /// <summary>End Turn's top, and the bottom of the opponent's turn timer left of it, in units of a 1080 high screen; the timer grows up from there.</summary>
+    private const double EndTurnTop = 448, TimerBottom = 492;
+
+    /// <summary>A turn timer's plate ("turn-timer-opponent", "turn-timer").</summary>
+    public const double TimerHeight = 36;
+
+    /// <summary>How far down a panel left of End Turn may reach, clear of the button and the turn timers beside it, in surface units.</summary>
+    public static double AboveEndTurn(double overlayScale)
+    {
+        var scale = overlayScale > 0 ? overlayScale : 1;
+        return (Math.Min(EndTurnTop, TimerBottom - (TimerHeight * scale)) / scale) - 6;
+    }
+
+    /// <summary>
+    /// The right margin and the width of a card list beside the player's: at its default <paramref name="margin"/>, or,
+    /// where the number of the opponent's cards (<paramref name="count"/>, its left and right edges) stands in it, left of
+    /// that number and narrower by as much.
+    /// </summary>
+    public static (double Right, double Width) LeftOfCount(double margin, double surfaceWidth, (double Left, double Right)? count)
+    {
+        var edge = surfaceWidth - margin;
+        if (count is not { } number || number.Left - 6 >= edge || number.Right + 6 <= edge - CardRowLayout.Width)
+        {
+            return (margin, CardRowLayout.Width);
+        }
+
+        var right = number.Left - 6;
+        return (surfaceWidth - right, Math.Max(CardRowLayout.MinWidth, CardRowLayout.Width - (edge - right)));
+    }
+
+    /// <summary>The opponent's list on a narrow screen under a large overlay: what the panels between the two lists leave of <see cref="CardRowLayout.Width"/>.</summary>
+    public static double OpponentWidth(double surfaceWidth, double overlayScale)
+    {
+        var scale = overlayScale > 0 ? overlayScale : 1;
+        // The opponent's counters (two columns, their right end 104 left of the centre), and the opened details of the
+        // archetype and of the Graveyard side by side up to the player's list at its narrowest.
+        const double counters = 104 + 258, sheets = 714;
+        return Math.Floor(Math.Clamp(Math.Min((surfaceWidth / 2) - (counters / scale) - 6, surfaceWidth - sheets), CardRowLayout.MinWidth, CardRowLayout.Width));
+    }
+
+    /// <summary>
+    /// The width that keeps such a list, <paramref name="width"/> wide up to <paramref name="right"/>, right of the
+    /// opponent's Secrets (<paramref name="secrets"/>, their left and right edges); null where that is less than a list needs.
+    /// </summary>
+    public static double? RightOfSecrets(double right, double width, (double Left, double Right)? secrets)
+    {
+        if (secrets is not { } box || box.Right + 6 <= right - width || box.Left - 6 >= right)
+        {
+            return width;
+        }
+
+        return right - box.Right - 6 is >= CardRowLayout.MinWidth and var room ? Math.Floor(room) : null;
     }
 
     /// <summary>Space a fitted panel keeps from the screen's edge and from the panel it keeps clear of.</summary>

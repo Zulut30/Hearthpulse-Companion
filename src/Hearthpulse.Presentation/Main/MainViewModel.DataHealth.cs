@@ -1,4 +1,5 @@
 using Hearthpulse.Core.Api;
+using Hearthpulse.Core.Cards;
 using Hearthpulse.Core.Localization;
 
 #if HEARTHPULSE_WPF
@@ -113,13 +114,27 @@ public sealed partial class MainViewModel
         Raise(nameof(BrawlSource));
     }
 
-    private List<DataHealthRow> BuildDataHealthRows() => DataSections.All
+    private List<DataHealthRow> BuildDataHealthRows() => [.. SectionRows(), .. BgCardRows(_cards.BgCards.Source)];
+
+    /// <summary>
+    /// The Battlegrounds card list of hsbg.cards, which the app asks itself: the data API's summary does not know it. No
+    /// row before the cards are loaded.
+    /// </summary>
+    internal static IReadOnlyList<DataHealthRow> BgCardRows(BgCardSourceState? source) => source is null ? [] :
+    [
+        new DataHealthRow(
+            Loc.T("Source.Health.Section.BgCards"),
+            source.CopyDate is { } date ? Loc.F("Source.Health.Date", date.ToLocalTime()) : "—",
+            Loc.T(!source.Unavailable ? "Source.Health.State.Fresh" : source.CopyDate is null ? "Source.Health.BgCards.NoCopy" : "Source.Health.BgCards.Copy"),
+            source.Unavailable),
+    ];
+
+    private IEnumerable<DataHealthRow> SectionRows() => DataSections.All
         .Where(s => DataSections.Sources(s).Count > 0)
         .Select(_dataHealth.Section)
         .Select(s => new DataHealthRow(
             Loc.T("Source.Health.Section." + s.Section),
             s.DataDate is { } date ? Loc.F("Source.Health.Date", date.ToLocalTime()) : "—",
             DataHealthText.State(s.State),
-            s.Delayed))
-        .ToList();
+            s.Delayed));
 }

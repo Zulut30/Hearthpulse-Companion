@@ -21,7 +21,7 @@
         </ItemsControl.LayoutTransform>
         <ItemsControl.ItemTemplate>
             <DataTemplate DataType="{x:Type s:LadderSessionLine}">
-                <ContentControl x:Name="Token" Style="{StaticResource OverlayToken}" Tag="&#xF0538;" HorizontalAlignment="Right" Margin="0,0,0,6" o:OverlayHit.Interactive="True"
+                <ContentControl x:Name="Token" Style="{StaticResource OverlayToken}" Tag="&#xF0538;" HorizontalAlignment="Right" Margin="0,0,0,6" o:OverlayHit.Hover="True"
                                 AutomationProperties.Name="{Binding Spoken}">
                     <ContentControl.ToolTip>
                         <ToolTip>

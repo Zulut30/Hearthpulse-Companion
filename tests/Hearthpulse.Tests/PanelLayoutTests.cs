@@ -58,7 +58,7 @@ public sealed class PanelLayoutTests
     }
 
     [Fact]
-    public void Counters_fill_rows_from_the_bottom_and_the_opponents_stand_in_a_column_by_their_right_ends()
+    public void Counters_fill_rows_from_the_bottom_and_the_opponents_stand_in_columns_of_two_by_their_right_ends()
     {
         (double, double)[] sizes = [(100, 52), (120, 52), (90, 52)];
         var (mine, width, height) = CounterFlow.Place(sizes, rival: false);
@@ -66,12 +66,72 @@ public sealed class PanelLayoutTests
         Assert.Equal((230.0, 112.0), (width, height));
 
         var (theirs, column, tall) = CounterFlow.Place(sizes, rival: true);
-        Assert.Equal([(20, 0), (0, 60), (30, 120)], theirs);
-        Assert.Equal((120.0, 172.0), (column, tall));
+        Assert.Equal([(120, 0), (100, 60), (0, 0)], theirs);
+        Assert.Equal((220.0, 112.0), (column, tall));
 
         Assert.Empty(CounterFlow.Place([], rival: false).Spots);
         // One wider than the row still stands, alone on its line.
         Assert.Equal((0, 0), CounterFlow.Place([(400, 52)], rival: false).Spots[0]);
+    }
+
+    [Fact]
+    public void The_rows_of_counters_that_reach_the_leaderboard_start_right_of_it()
+    {
+        var sizes = Enumerable.Repeat((Width: 120.0, Height: 52.0), 6).ToList();
+        var (spots, width, height) = CounterFlow.Place(sizes, rival: false, clear: 121, indent: 100);
+        // Two rows stand under the leaderboard, the third beside it.
+        Assert.Equal([(0, 120), (130, 120), (0, 60), (130, 60), (100, 0), (230, 0)], spots);
+        Assert.Equal((350.0, 172.0), (width, height));
+        Assert.Equal(CounterFlow.Place(sizes, rival: false).Spots[4], (0, 0));
+    }
+
+    [Theory]
+    [InlineData(1920, 1.0)]
+    [InlineData(1440, 1.0)]
+    [InlineData(1920, 1.6)]
+    [InlineData(1440, 1.6)]
+    public void A_list_beside_the_players_stands_left_of_the_opponents_count(double screen, double scale)
+    {
+        var surface = screen / scale;
+        Assert.Equal((276, CardRowLayout.Width), PanelLayout.LeftOfCount(276, surface, null));
+
+        // A count in the list's way moves its right edge left of it and takes that much of its width, to the least a list has.
+        var count = (Left: surface - 276 - 100, Right: surface - 276 - 48);
+        var (right, width) = PanelLayout.LeftOfCount(276, surface, count);
+        Assert.True(surface - right < count.Left);
+        Assert.Equal(CardRowLayout.MinWidth, width);
+
+        // One beside it changes nothing.
+        Assert.Equal((276, CardRowLayout.Width), PanelLayout.LeftOfCount(276, surface, (surface - 268, surface - 216)));
+        Assert.Equal((276, CardRowLayout.Width), PanelLayout.LeftOfCount(276, surface, (surface - 620, surface - 560)));
+    }
+
+    [Theory]
+    [InlineData(1920, 1.0, 260)]
+    [InlineData(1920, 1.6, 260)]
+    [InlineData(1440, 1.0, 260)]
+    [InlineData(1440, 1.4, 249)]
+    [InlineData(1440, 1.6, 186)]
+    public void The_opponents_list_narrows_only_where_the_panels_between_the_lists_need_it(double screen, double scale, double width) =>
+        Assert.Equal(width, PanelLayout.OpponentWidth(screen / scale, scale));
+
+    [Fact]
+    public void A_list_right_of_the_secrets_narrows_and_gives_way_where_it_would_be_too_thin()
+    {
+        Assert.Equal(260, PanelLayout.RightOfSecrets(1644, 260, null));
+        Assert.Equal(260, PanelLayout.RightOfSecrets(1644, 260, (1100, 1300)));
+        Assert.Equal(248, PanelLayout.RightOfSecrets(1644, 260, (1180, 1390)));
+        Assert.Null(PanelLayout.RightOfSecrets(1164, 260, (940, 1150)));
+    }
+
+    [Theory]
+    [InlineData(1.0)]
+    [InlineData(1.25)]
+    [InlineData(1.6)]
+    public void A_panel_left_of_end_turn_ends_above_the_button_and_the_opponents_timer(double scale)
+    {
+        var bottom = PanelLayout.AboveEndTurn(scale) * scale;
+        Assert.True(bottom < 448 && bottom < 492 - (PanelLayout.TimerHeight * scale), $"{bottom}");
     }
 
     [Fact]

@@ -32,7 +32,7 @@
         </Style>
     </UserControl.Styles>
     <Border Name="TimerPlate" Classes="timerPlate" Classes.active="{Binding Active}" Classes.rope="{Binding Rope}" Height="36" MinWidth="70" Padding="14,0" CornerRadius="18"
-            Background="{StaticResource TierPlate}" BorderThickness="2" o:OverlayHit.Interactive="True" IsVisible="{Binding Known}" AutomationProperties.Name="{Binding Label}">
+            Background="{StaticResource TierPlate}" BorderThickness="2" o:OverlayHit.Hover="True" IsVisible="{Binding Known}" AutomationProperties.Name="{Binding Label}">
         <ToolTip.Tip>
             <StackPanel>
                 <TextBlock Text="{Binding Label}" Classes="headerNote" Margin="0,0,0,4" />

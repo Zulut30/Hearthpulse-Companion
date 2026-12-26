@@ -30,6 +30,11 @@ internal sealed class CrashWindow : Window
             Background = background;
         }
 
+        if (Application.Current?.TryFindResource("UiFont", out var font) == true && font is FontFamily family)
+        {
+            FontFamily = family;
+        }
+
         var muted = Application.Current?.TryFindResource("Muted", out var m) == true && m is IBrush brush ? brush : Brushes.Gray;
         var openLog = new Button { Content = Loc.T("Host.Crash.OpenLog"), Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(14, 6) };
         openLog.Classes.Add("ghost");

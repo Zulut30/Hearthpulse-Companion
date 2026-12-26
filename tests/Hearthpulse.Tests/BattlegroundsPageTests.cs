@@ -73,16 +73,17 @@ public sealed class BattlegroundsPageTests
     public void The_rating_names_its_record_over_all_games_and_its_highest_in_a_period()
     {
         BgOverview Of(StatsPeriod period, params GameRecord[] games) => BgOverview.Of(BattlegroundsStats.Summary(games, duos: false), games, games[^1].RatingAfter, duos: false, period);
+        // 5 950 before the first, 6 500 after the last: the change is all of it, games not read between them too.
         var (low, high) = (Game("low", 2, 6, rating: 6000), Game("high", 1, 1, rating: 6500));
 
         var record = Of(StatsPeriod.All, low, high).Rating!;
-        Assert.Equal((6500.ToString("N0", CultureInfo.CurrentCulture), Loc.T("Stats.Bg.RatingRecord"), Loc.F("Main.Home.Band.AllTime", 100)), (record.Value, record.Line1, record.Line2));
+        Assert.Equal((6500.ToString("N0", CultureInfo.CurrentCulture), Loc.T("Stats.Bg.RatingRecord"), Loc.F("Main.Home.Band.AllTime", 550)), (record.Value, record.Line1, record.Line2));
         Assert.Equal(Loc.F("Stats.Bg.RatingWithRecord", 6500), Of(StatsPeriod.All, high, low).Rating!.Line1);
 
         // A period's highest is not a record.
         var week = Of(StatsPeriod.Week, low, high).Rating!;
-        Assert.Equal((Loc.T("Stats.Bg.Rating"), Loc.F("Stats.Bg.ChangeWeek", 100)), (week.Line1, week.Line2));
-        Assert.Equal((Loc.F("Stats.Bg.RatingWithHighest", 6500), Loc.F("Stats.Bg.ChangeThisMonth", 100)), (Of(StatsPeriod.Season, high, low).Rating!.Line1, Of(StatsPeriod.Season, high, low).Rating!.Line2));
+        Assert.Equal((Loc.T("Stats.Bg.Rating"), Loc.F("Stats.Bg.ChangeWeek", 550)), (week.Line1, week.Line2));
+        Assert.Equal((Loc.F("Stats.Bg.RatingWithHighest", 6500), Loc.F("Stats.Bg.ChangeThisMonth", 550)), (Of(StatsPeriod.Season, high, low).Rating!.Line1, Of(StatsPeriod.Season, high, low).Rating!.Line2));
         Assert.Null(Of(StatsPeriod.All, Game("unrated", 1, 3)).Rating);
     }
 

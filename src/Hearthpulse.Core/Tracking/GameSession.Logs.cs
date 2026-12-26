@@ -68,7 +68,9 @@ public sealed partial class GameSession
             _endingLeftGame = false;
         }
 
-        _parser = new PowerParser(sessionStart) { ThrowOnIdentifierOverflow = true };
+        _passingOver = attachedMidSession ? SavedLastGame(sessionDir, sessionStart) : null;
+        // The parser tells midnights from the times it reads: past a saved game it goes on from that game's end.
+        _parser = new PowerParser(_passingOver?.EndedAt ?? sessionStart) { ThrowOnIdentifierOverflow = true };
         OnLadderLogSession(sessionStart);
         _parser.AddListener(_constructed);
         _parser.AddListener(_constructed.Counters);
@@ -107,6 +109,7 @@ public sealed partial class GameSession
     {
         _sourceCapture.Stop("rotation");
         _gameGeneration++;
+        _passingOver = null;
         _parser?.ResetGame();
         _scene = "UNKNOWN";
         _dirty = true;
@@ -129,6 +132,8 @@ public sealed partial class GameSession
             case "Power.log":
                 foreach (var line in lines)
                 {
+                    if (PassOver(line)) continue;
+
                     // One line the parser does not expect (a new client format) must cost that line only. Before, the
                     // exception dropped the rest of the batch, the game state went wrong and the overlay looked frozen.
                     try

@@ -3,7 +3,7 @@
              xmlns:o="using:Hearthpulse.UI.Overlay"
              x:Class="Hearthpulse.UI.Overlay.BgTurnPanel"
              x:DataType="o:OverlayViewModel">
-    <!-- "bg-turn": the turn as a token and the lobby's tribes beside it, on the table's top left corner. The token opens the
+    <!-- "bg-turn": the turn as a token and the lobby's tribes beside it (under it where the odds are near), on the table's top left corner. The token opens the
          lobby's details ("bg-lobby"). Same tree as the WPF BgTurnPanel.xaml. -->
     <UserControl.Resources>
         <ResourceDictionary>
@@ -22,14 +22,30 @@
         <Style Selector="Button.turnToken:pointerover Ellipse#Ring">
             <Setter Property="Stroke" Value="{StaticResource Text}" />
         </Style>
+        <Style Selector="StackPanel.turn">
+            <Setter Property="Orientation" Value="Horizontal" />
+        </Style>
+        <Style Selector="StackPanel.turn > ItemsControl">
+            <Setter Property="Margin" Value="16,0,0,0" />
+        </Style>
+        <Style Selector="StackPanel.turn.under">
+            <Setter Property="Orientation" Value="Vertical" />
+        </Style>
+        <Style Selector="StackPanel.turn.under > ItemsControl">
+            <Setter Property="Margin" Value="0,4,0,0" />
+        </Style>
+        <!-- The opened details stand over the row and name the same tribes -->
+        <Style Selector="StackPanel.turn.under.open > ItemsControl">
+            <Setter Property="IsVisible" Value="False" />
+        </Style>
     </UserControl.Styles>
 
     <LayoutTransformControl>
         <LayoutTransformControl.LayoutTransform>
             <ScaleTransform ScaleX="{Binding MedalZoom}" ScaleY="{Binding MedalZoom}" />
         </LayoutTransformControl.LayoutTransform>
-        <StackPanel Orientation="Horizontal">
-            <Button Name="TurnToken" Classes="bare turnToken" Classes.open="{Binding ShowBgLobby}" Command="{Binding ToggleLobby}" Cursor="Hand" Focusable="False"
+        <StackPanel Classes="turn" Classes.under="{Binding TribesUnder}" Classes.open="{Binding ShowBgLobby}">
+            <Button Name="TurnToken" HorizontalAlignment="Left" Classes="bare turnToken" Classes.open="{Binding ShowBgLobby}" Command="{Binding ToggleLobby}" Cursor="Hand" Focusable="False"
                     o:OverlayHit.Interactive="True" AutomationProperties.Name="{Binding HubTurnTip}" AutomationProperties.HelpText="{Binding LobbyToggleTip}">
                 <ToolTip.Tip>
                     <StackPanel>
@@ -50,7 +66,7 @@
                     </Panel>
                 </Panel>
             </Button>
-            <ItemsControl Name="Tribes" ItemsSource="{Binding LobbyTribes}" Margin="16,0,0,0" VerticalAlignment="Center">
+            <ItemsControl Name="Tribes" ItemsSource="{Binding LobbyTribes}" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <StackPanel Orientation="Horizontal" />
@@ -58,7 +74,7 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="o:LobbyTribe">
-                        <Border Background="Transparent" Margin="0,0,6,0" ToolTip.Tip="{Binding Name}" o:OverlayHit.Interactive="True">
+                        <Border Background="Transparent" Margin="0,0,6,0" ToolTip.Tip="{Binding Name}" o:OverlayHit.Hover="True">
                             <o:TribeMedallion Tribe="{Binding Key}" Size="40" Guessed="{Binding Guessed}" />
                         </Border>
                     </DataTemplate>

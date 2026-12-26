@@ -37,6 +37,7 @@ public sealed record BgSimAccuracy(int Fights, int ResultHits, int DamageFights,
 
 /// <summary>Header numbers of the Battlegrounds page.</summary>
 /// <param name="PlacementCounts">Games per final place, index 0 = 1st (8 places solo, 4 teams in Duos).</param>
+/// <param name="NetRating">The rating after the last game less the one before the first, unread games between them included.</param>
 public sealed record BgSummary(int Games, int? HighestRating, double? AveragePlacement, TimeSpan TimePlayed, IReadOnlyList<int> PlacementCounts, int? NetRating);
 
 /// <summary>A game on the rating chart: the rating after it and its change, when known.</summary>
@@ -86,7 +87,6 @@ public static class BattlegroundsStats
         }
 
         var ratings = games.SelectMany(g => new[] { g.RatingBefore, g.RatingAfter }).OfType<int>().Where(r => r > 0).ToList();
-        var deltas = games.Select(g => g.RatingDelta).OfType<int>().ToList();
         var placed = games.Where(g => g.Placement > 0).ToList();
         return new BgSummary(
             games.Count,
@@ -94,8 +94,18 @@ public static class BattlegroundsStats
             placed.Count > 0 ? placed.Average(g => g.Placement) : null,
             StatsFilter.TimePlayed(games),
             places,
-            deltas.Count > 0 ? deltas.Sum() : null);
+            RatingChange(RatingTimeline(games)));
     }
+
+    /// <summary>
+    /// How far the rating moved from the first of these games to the last: the line's end less its start. Not the sum of
+    /// the games' own changes, which leaves out every game whose rating was not read.
+    /// </summary>
+    private static int? RatingChange(IReadOnlyList<BgRatingPoint> timeline) => timeline switch
+    {
+        [] or [{ Game.RatingBefore: not > 0 }] => null,
+        [var first, ..] => timeline[^1].Rating - (first.Game.RatingBefore is > 0 and var before ? before : first.Rating),
+    };
 
     /// <summary>
     /// Rating after each game, oldest first. A game whose rating after was not read takes the next game's rating

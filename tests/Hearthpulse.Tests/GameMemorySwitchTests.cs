@@ -203,6 +203,52 @@ public sealed class GameMemorySwitchTests
     }
 
     /// <summary>
+    /// The owner's history, 2026-12-05 14:36 and 2026-12-08 20:32: a game's end screen gave the new rating while the
+    /// client's own value was still the one from before the game, and that value was taken for the next game's start,
+    /// so its change held both games' (+343 for a fourth place).
+    /// </summary>
+    [Fact]
+    public void A_battlegrounds_game_starts_with_the_rating_the_last_one_ended_with_while_the_client_still_gives_the_old_one()
+    {
+        using var memory = new HearthstoneMemory();
+        var now = Noon;
+        var history = HistoryStore.InMemory();
+        var session = ManualSession(memory, () => now, history);
+        session.OnSessionStarted("Hearthstone_2026_11_26_12_00_00", Noon, attachedMidSession: false);
+        void Poll(IEnumerable<string> lines)
+        {
+            session.OnLines("Power.log", lines.ToList(), catchingUp: false);
+            now = now.AddSeconds(3);
+            session.OnTick();
+        }
+
+        void Read(int rating, int? postGame = null)
+        {
+            session.MemoryReader.Deliver(new MemoryReading(session.BuildMemoryRequest(), new BattlegroundsRating(rating, 0), postGame, null, null, null));
+            now = now.AddSeconds(1);
+            session.OnTick();
+        }
+
+        session.OnTick();
+        Read(6000);
+        Poll(BgGame("12:30:00"));
+        Read(6000, postGame: 5960);
+        Read(6000);
+        Assert.Equal(5960, session.Current.Rating?.Solo);
+
+        Poll(BgGame("13:30:00"));
+        Read(5960, postGame: 6010);
+        var games = history.Recent().OrderBy(g => g.StartedAt).ToList();
+        Assert.Equal([(6000, 5960), (5960, 6010)], games.Select(g => (g.RatingBefore ?? 0, g.RatingAfter ?? 0)));
+
+        // Any other value is news: the client caught up, or another account is signed in.
+        Read(4200);
+        Assert.Equal(4200, session.Current.Rating?.Solo);
+        Read(5960);
+        Assert.Equal(5960, session.Current.Rating?.Solo);
+    }
+
+    /// <summary>
     /// Owner, 2026-12-08: 6 of 17 Battlegrounds replays had no lobby minion types. The app had started again after those
     /// games and replayed the last one from the log, writing its replay over the live one; nothing is read from the client
     /// for a game that is over, so the types and the rating were lost from the file, while its saved row kept them.

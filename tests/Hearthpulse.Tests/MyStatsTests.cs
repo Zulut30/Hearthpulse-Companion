@@ -94,6 +94,21 @@ public sealed class MyStatsTests
         Assert.Equal(4, BattlegroundsStats.Summary([Bg(2, null, null, mode: "Duos")], duos: true).PlacementCounts.Count);
     }
 
+    /// <summary>
+    /// The owner's page, 2026-12-25: "6 728, +1 887 for all time" over a line from about 1 000. Games played while the
+    /// rating was not read (or the app was closed) moved it too, so the change is the line's end less its start.
+    /// </summary>
+    [Fact]
+    public void Battlegrounds_rating_change_counts_what_moved_between_the_games_that_were_read()
+    {
+        var games = new[] { Bg(3, 966, 1180), Bg(6, null, null), Bg(2, 2966, 3223), Bg(1, null, null), Bg(8, 6953, 6868), Bg(7, 6868, 6728) }
+            .Select((g, i) => g with { StartedAt = g.StartedAt.AddDays(i) }).Reverse().ToList();
+
+        Assert.Equal(6728 - 966, BattlegroundsStats.Summary(games, duos: false).NetRating);
+        Assert.Equal(50, BattlegroundsStats.Summary([Bg(1, null, 6000), Bg(1, null, 6050, at: Now)], duos: false).NetRating);
+        Assert.Null(BattlegroundsStats.Summary([Bg(1, null, 6000)], duos: false).NetRating);
+    }
+
     [Fact]
     public void Summary_of_no_games_has_no_averages()
     {

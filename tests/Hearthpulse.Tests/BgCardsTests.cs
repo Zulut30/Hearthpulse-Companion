@@ -1,7 +1,11 @@
 using System.Net;
+using System.Security.Authentication;
 using System.Text;
 using Hearthpulse.Core;
 using Hearthpulse.Core.Cards;
+using Hearthpulse.Core.Localization;
+using Hearthpulse.UI.Main;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Hearthpulse.Tests;
 
@@ -107,12 +111,94 @@ public sealed class BgCardsTests
     [InlineData("""{"data":[{"id":3,"externalId":"SPELL_1","name":"A Spell","tier":2,"cardType":"spell","categories":["tavern"]}],"pagination":{"total":1.5,"nextOffset":1e12}}""")]
     public async Task An_odd_answer_from_hsbg_cards_does_not_throw(string answer)
     {
-        File.Delete(Path.Combine(AppPaths.Cache, "bgcards.hsbg.json.gz"));
+        ForgetSupplement();
         using var http = new HttpClient(new Answer(answer));
 
         var db = await BgCardDb.LoadAsync(http);
 
         Assert.NotNull(db);
+    }
+
+    /// <summary>
+    /// The site presents another site's certificate (the owner's log, 25.12.2026): the kept copy serves, the player sees
+    /// why, and the site is asked an hour later, then two, four and at most a day later, not at every start.
+    /// </summary>
+    [Fact]
+    public async Task A_site_that_cannot_be_used_leaves_the_kept_copy_and_is_asked_less_and_less()
+    {
+        ForgetSupplement();
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var good = new HttpClient(new Answer("""{"data":[{"id":3,"externalId":"SPELL_1","name":"A Spell","tier":2,"cardType":"spell","categories":["tavern"]}]}"""));
+        var fresh = await BgCardDb.LoadAsync(good, time);
+        Assert.False(fresh.Source!.Unavailable);
+        Assert.NotNull(fresh.Source.CopyDate);
+
+        var site = new WrongCertificate();
+        using var http = new HttpClient(site);
+        time.Advance(TimeSpan.FromHours(13));
+        foreach (var pause in new[] { 1, 2, 4, 8, 16, 24, 24 })
+        {
+            var asked = site.Requests;
+            var db = await BgCardDb.LoadAsync(http, time);
+            Assert.Equal(asked + 1, site.Requests);
+            Assert.True(db.Source!.Unavailable);
+            Assert.Equal(fresh.Source.CopyDate, db.Source.CopyDate);
+            Assert.NotNull(db.Get("SPELL_1"));
+
+            time.Advance(TimeSpan.FromHours(pause) - TimeSpan.FromMinutes(1));
+            Assert.True((await BgCardDb.LoadAsync(http, time)).Source!.Unavailable);
+            Assert.Equal(asked + 1, site.Requests);
+            time.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        Assert.False((await BgCardDb.LoadAsync(good, time)).Source!.Unavailable);
+        ForgetSupplement();
+    }
+
+    [Fact]
+    public async Task Without_a_copy_the_failed_site_leaves_an_empty_supplement()
+    {
+        ForgetSupplement();
+        using var http = new HttpClient(new WrongCertificate());
+
+        var db = await BgCardDb.LoadAsync(http);
+
+        Assert.Equal(0, db.Count);
+        Assert.Equal(new BgCardSourceState(null, Unavailable: true), db.Source);
+        ForgetSupplement();
+    }
+
+    [Fact]
+    public void The_data_status_says_which_copy_of_the_card_list_is_in_use()
+    {
+        var copy = new DateTime(2026, 12, 22, 0, 17, 0, DateTimeKind.Utc);
+
+        Assert.Empty(MainViewModel.BgCardRows(null));
+        var kept = Assert.Single(MainViewModel.BgCardRows(new BgCardSourceState(copy, Unavailable: true)));
+        Assert.Equal((Loc.F("Source.Health.Date", copy.ToLocalTime()), Loc.T("Source.Health.BgCards.Copy"), true), (kept.Date, kept.State, kept.Attention));
+        var none = Assert.Single(MainViewModel.BgCardRows(new BgCardSourceState(null, Unavailable: true)));
+        Assert.Equal((Loc.T("Source.Health.BgCards.NoCopy"), true), (none.State, none.Attention));
+        var fine = Assert.Single(MainViewModel.BgCardRows(new BgCardSourceState(copy, Unavailable: false)));
+        Assert.Equal((Loc.T("Source.Health.State.Fresh"), false), (fine.State, fine.Attention));
+    }
+
+    private static void ForgetSupplement()
+    {
+        Directory.CreateDirectory(AppPaths.Cache);
+        File.Delete(Path.Combine(AppPaths.Cache, "bgcards.hsbg.json.gz"));
+        File.Delete(Path.Combine(AppPaths.Cache, "bgcards.hsbg.retry.json"));
+    }
+
+    private sealed class WrongCertificate : HttpMessageHandler
+    {
+        public int Requests { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requests++;
+            throw new HttpRequestException("The SSL connection could not be established, see inner exception.",
+                new AuthenticationException("The remote certificate is invalid according to the validation procedure: RemoteCertificateNameMismatch"));
+        }
     }
 
     private sealed class Answer(string body) : HttpMessageHandler

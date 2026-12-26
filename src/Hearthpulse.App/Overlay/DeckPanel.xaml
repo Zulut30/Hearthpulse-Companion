@@ -33,9 +33,9 @@
             <Border DockPanel.Dock="Top" Style="{StaticResource OverlayHeader}" Padding="14,12" Margin="0,0,0,8" Visibility="{Binding DeckAsList, Converter={StaticResource Vis}}">
                 <StackPanel>
                     <TextBlock x:Name="DeckTitle" Text="{Binding DeckName}" Style="{StaticResource OverlayHeaderTitle}" FontSize="17" FontWeight="Bold"
-                               Background="Transparent" o:OverlayHit.Interactive="True" c:CardPreview.Caption="{Binding DeckName}" />
+                               Background="Transparent" o:OverlayHit.Hover="True" c:CardPreview.Caption="{Binding DeckName}" />
                     <TextBlock Text="{Binding DeckRecord}" Style="{StaticResource OverlayHeaderNote}"
-                               Background="Transparent" o:OverlayHit.Interactive="True" c:CardPreview.Caption="{Binding DeckRecordTip}"
+                               Background="Transparent" o:OverlayHit.Hover="True" c:CardPreview.Caption="{Binding DeckRecordTip}"
                                Visibility="{Binding DeckRecord, Converter={StaticResource Vis}}" />
                 </StackPanel>
             </Border>
@@ -57,7 +57,7 @@
                     </Border>
                     <o:OutlinedText x:Name="DeckLeftNumber" DockPanel.Dock="Right" Text="{Binding DeckLeft}" Display="True" Size="42" Ink="{StaticResource Text}"
                                     VerticalAlignment="Center" Margin="8,0,0,0" />
-                    <StackPanel VerticalAlignment="Center" Background="{StaticResource UnderMouse}" o:OverlayHit.Interactive="True" c:CardPreview.Caption="{Binding DeckTip}">
+                    <StackPanel VerticalAlignment="Center" Background="{StaticResource UnderMouse}" o:OverlayHit.Hover="True" c:CardPreview.Caption="{Binding DeckTip}">
                         <o:OutlinedText x:Name="DeckTileTitle" Text="{Binding DeckName}" Size="{StaticResource FontSizeTitle}" Lines="2" Ink="{StaticResource Text}" />
                         <o:OutlinedText Text="{i:Loc Overlay.Deck.Left}" Size="{StaticResource FontSizeBody}" Ink="{StaticResource Text}" Margin="0,2,0,0" />
                     </StackPanel>
@@ -66,7 +66,7 @@
             <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource Border}" BorderThickness="0,1,0,0" Padding="14,8" Margin="0,8,0,0" Visibility="{Binding DeckAsList, Converter={StaticResource Vis}}">
                 <TextBlock Text="{Binding DeckCounts}" FontSize="{StaticResource FontSizeLead}" Foreground="{StaticResource Muted}" />
             </Border>
-            <o:RowScroll x:Name="Rows" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Style="{StaticResource DeckRows}" o:OverlayHit.Interactive="True">
+            <o:RowScroll x:Name="Rows" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Style="{StaticResource DeckRows}">
                 <ItemsControl ItemsSource="{Binding Deck}" ItemTemplate="{StaticResource CardRowTemplate}" ItemsPanel="{StaticResource CardRows}" Focusable="False" />
             </o:RowScroll>
         </DockPanel>

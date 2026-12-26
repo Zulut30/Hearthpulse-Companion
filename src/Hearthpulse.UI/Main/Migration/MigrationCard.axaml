@@ -32,13 +32,13 @@
     </UserControl.Resources>
 
     <!-- Home (Graphite): a one-line promo strip - the glyph, the offer and what was found (what moves over in its tip), the
-         buttons at the right end; the progress and the result open under it after "Transfer" -->
+         buttons at the right end (under the offer in a narrow window); the progress and the result open under it after "Transfer" -->
     <Border Classes="card" Classes.promoStrip="{Binding !#Root.Full}">
         <StackPanel>
             <!-- Home: what was found, the offer -->
-            <Grid Name="HomeStrip" ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding !#Root.Full}">
+            <Grid Name="HomeStrip" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto" IsVisible="{Binding !#Root.Full}">
                 <TextBlock Text="&#xF01BC;" Classes="icon promoIcon" />
-                <WrapPanel Grid.Column="1" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{i:Loc Migration.What}">
+                <WrapPanel Name="HomeOffer" Grid.Column="1" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="{i:Loc Migration.What}">
                     <TextBlock Text="{Binding HomeTitle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
                     <ItemsControl ItemsSource="{Binding HomeFoundLines}" VerticalAlignment="Center">
                         <ItemsControl.ItemsPanel>
@@ -53,7 +53,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </WrapPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
+                <StackPanel Name="HomeButtons" Grid.Column="2" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0" VerticalAlignment="Center">
                     <Button Classes="ghost primary" Content="{Binding MigrateLabel}" Command="{Binding Migrate}" CommandParameter="home"
                             IsEnabled="{Binding CanMigrate}" IsVisible="{Binding HomeShowMigrate}" />
                     <Button Classes="ghost" Content="{i:Loc Migration.Action.NotNow}" Command="{Binding NotNow}"

@@ -149,11 +149,12 @@ public sealed class CardRowLayoutTests
         Assert.True(CardRowLayout.HoleAt(1920, 1, 1660, 260, 133, 1, 45).IsNone);
 
         var hole = CardRowLayout.HoleAt(1440, 1, 1256, 184, 133, 1, 45);
-        // The turn timers over and under the button (414 to 576) take their part of the strip too.
-        var timers = CardRowLayout.HoleAt(1440, 1, 1256, 184, 133, 1, 45, timers: true);
-        Assert.True(timers.Top + 133 <= 414 && timers.Bottom + 133 >= 576, timers.ToString());
-
         Assert.Equal(new RowHole(315, 412, 45), hole);
+
+        // The turn timers stand left of the button, out of the list's way; a list that reaches them goes round them too.
+        Assert.Equal(hole, CardRowLayout.HoleAt(1440, 1, 1256, 184, 133, 1, 45, timers: true));
+        var clock = CardRowLayout.HoleAt(1200, 1.6, 700, 184, 80, 1, 45, timers: true);
+        Assert.True((clock.Top + 80) * 1.6 <= 492 - (36 * 1.6) && (clock.Bottom + 80) * 1.6 >= 500 + (36 * 1.6), clock.ToString());
     }
 
     [Theory]
@@ -169,7 +170,7 @@ public sealed class CardRowLayoutTests
         var (row, above, total) = (spread.Row, spread.Above, spread.Total);
 
         Assert.Equal(count, spread.Places);
-        Assert.InRange(row, CardRowLayout.MinHeightAround, CardRowLayout.Height(style, compact: false));
+        Assert.InRange(row, CardRowLayout.MinHeight, CardRowLayout.Height(style, compact: false));
         Assert.True(above * (row + CardRowLayout.Gap(style)) <= hole.Top);
         Assert.InRange(above, 1, count - 1);
         Assert.True(total <= 910, $"{total}");
@@ -190,17 +191,17 @@ public sealed class CardRowLayoutTests
     [Fact]
     public void A_list_too_long_for_both_sides_of_end_turn_scrolls_past_it_and_no_row_goes_under()
     {
-        // A 4:3 screen, the overlay at 1.4, 32 different cards
+        // A 4:3 screen, the overlay at 1.4, 40 different cards
         var hole = new RowHole(180, 250, 45);
         const double room = 590;
 
-        var spread = CardRowLayout.Around(DeckStyle.List, compact: false, 32, room, hole);
+        var spread = CardRowLayout.Around(DeckStyle.List, compact: false, 40, room, hole);
 
-        Assert.True(spread.Places < 32);
+        Assert.True(spread.Places < 40);
         var seen = new HashSet<int>();
         for (var offset = 0d; offset <= spread.Total - room; offset += 7)
         {
-            for (var i = 0; i < 32; i++)
+            for (var i = 0; i < 40; i++)
             {
                 if (spread.Top(i, offset) is { } top)
                 {
@@ -211,7 +212,7 @@ public sealed class CardRowLayoutTests
             }
         }
 
-        Assert.NotNull(spread.Top(31, spread.Total - room));
-        Assert.Equal(32, seen.Count);
+        Assert.NotNull(spread.Top(39, spread.Total - room));
+        Assert.Equal(40, seen.Count);
     }
 }

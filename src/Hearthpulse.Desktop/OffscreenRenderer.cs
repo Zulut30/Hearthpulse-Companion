@@ -75,7 +75,7 @@ internal static partial class OffscreenRenderer
             host.Main.CloseSetup.Execute(null);
         }
 
-        host.Main.Busy = string.Empty;
+        host.Main.ShowBusy(null);
         // Settings and the tips as in a running app, where the overlay's global shortcuts are registered.
         GlobalShortcuts.Report([("hide", false), ("layout", false), ("refresh", false)]);
 

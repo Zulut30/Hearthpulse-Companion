@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -40,6 +41,30 @@ public sealed partial class LocBindingTests
             app.Styles.Remove(compiled);
             Dispatcher.UIThread.RunJobs();
         }
+    });
+
+    /// <summary>
+    /// The saved theme is applied before any window, when the theme's brushes are not built yet: one built after its colour
+    /// was already the theme's had it mapped a second time (Sands: an orange frame round the text box in use, not turquoise).
+    /// </summary>
+    [Fact]
+    public void Avalonia_theme_colours_are_the_same_whether_or_not_the_brushes_were_used_before() => Headless.Run(() =>
+    {
+        static IResourceDictionary Fresh() => ((Styles)new StyleInclude(new Uri("avares://Hearthpulse.UI/"))
+        {
+            Source = new Uri("avares://Hearthpulse.UI/Themes/Theme.axaml"),
+        }.Loaded).Resources;
+
+        static Dictionary<object, Color> Solid(IResourceDictionary resources) =>
+            resources.Keys.ToDictionary(k => k, k => resources[k]).Where(r => r.Value is SolidColorBrush).ToDictionary(r => r.Key, r => ((SolidColorBrush)r.Value!).Color);
+
+        var used = Fresh();
+        Assert.Contains("TextControlBorderBrushFocused", Solid(used).Keys);
+        var fresh = Fresh();
+        var sands = ThemePalette.Presets.Single(p => p.Name == "Sands");
+        ThemeEngine.Apply(used, sands);
+        ThemeEngine.Apply(fresh, sands);
+        Assert.Equal(Solid(used), Solid(fresh));
     });
 
     private static void ThemeSwitch()

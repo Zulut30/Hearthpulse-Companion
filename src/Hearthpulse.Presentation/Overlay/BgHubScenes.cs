@@ -57,6 +57,11 @@ public static class BgHubScenes
         };
     }
 
+    /// <summary>The lobby in combat with the odds and the counters of <see cref="CrowdedScene"/>.</summary>
+    public static LiveSnapshot Crowded(CardDb cards) => Lobby(cards, mmr: false) is { Battlegrounds: { } view } moment
+        ? moment with { Battlegrounds = CrowdedScene.With(view, cards) }
+        : LiveSnapshot.Empty;
+
     /// <summary>Five made-up Solo games, newest first, and one Duos game the Solo list leaves out.</summary>
     public static IReadOnlyList<GameRecord> Games()
     {

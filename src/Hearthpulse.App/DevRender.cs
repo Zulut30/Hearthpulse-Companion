@@ -56,7 +56,7 @@ public partial class App
         }
 
         _session.Cards = _cards;
-        _mainViewModel.Busy = string.Empty;
+        _mainViewModel.ShowBusy(null);
         try
         {
             if (RenderOnlyGroups.Length > 0)

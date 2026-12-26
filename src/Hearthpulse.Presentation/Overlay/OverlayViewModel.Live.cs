@@ -23,6 +23,7 @@ public sealed partial class OverlayViewModel
     private SyncList<CounterChip> _myCounters = new();
     private SyncList<CounterChip> _opponentCounters = new();
     private string? _expandedCounter;
+    private string? _hoveredCounter;
     private RelayCommand? _toggleCounter;
     private RelayCommand? _hideCounter;
     private ConstructedView? _liveView;
@@ -40,7 +41,7 @@ public sealed partial class OverlayViewModel
 
     public IReadOnlyList<CounterChip> OpponentCounters => _opponentCounters;
 
-    /// <summary>The player's counter opened by a click, for the card beside the tokens; null when none is open.</summary>
+    /// <summary>The player's counter under the mouse or opened by a click, for the card beside the tokens; null when none is open.</summary>
     public CounterChip? CounterOpen { get => _counterOpen; private set => Set(ref _counterOpen, value); }
 
     /// <inheritdoc cref="CounterOpen"/>
@@ -52,6 +53,22 @@ public sealed partial class OverlayViewModel
         _expandedCounter = p is string id && id != _expandedCounter ? id : null;
         RebuildCounters();
     });
+
+    /// <summary>The counter the mouse rests on (null: none): its card opens for as long, whichever list it is in.</summary>
+    public void HoverCounter(string? id)
+    {
+        if (id == _hoveredCounter)
+        {
+            return;
+        }
+
+        _hoveredCounter = id;
+        RebuildCounters();
+        RebuildBgCounters();
+    }
+
+    /// <summary>A counter's card is open: the one under the mouse, else the one a click opened.</summary>
+    private bool IsOpen(string id, string? clicked) => id == (_hoveredCounter ?? clicked);
 
     public RelayCommand HideCounter => _hideCounter ??= new RelayCommand(p =>
     {
@@ -97,5 +114,5 @@ public sealed partial class OverlayViewModel
         ShowOpponentCounters = OpponentCounters.Count > 0;
     }
 
-    private CounterChip Chip(CounterView c) => CounterChip.From(c, c.Id == _expandedCounter);
+    private CounterChip Chip(CounterView c) => CounterChip.From(c, IsOpen(c.Id, _expandedCounter));
 }

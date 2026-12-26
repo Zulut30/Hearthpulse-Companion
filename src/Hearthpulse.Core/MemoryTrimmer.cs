@@ -7,7 +7,8 @@ namespace Hearthpulse.Core;
 /// Gives memory back to Windows once the app goes quiet. Catching up on a log, a game and a meta load leave tens of
 /// megabytes of garbage in the old generation, and an idle app allocates too little for the GC to ever collect it: in
 /// the owner's log the app sat at 444–450 MB (managed 141–148 MB) for 20 minutes after a Battlegrounds game. One
-/// compacting collection after things settle returns it. Never while a game is being played.
+/// compacting collection after things settle returns it, and one more while the app stays quiet with its window away
+/// takes the shared array pool's idle buffers. Never while a game is being played.
 /// </summary>
 public sealed class MemoryTrimmer
 {
@@ -30,6 +31,7 @@ public sealed class MemoryTrimmer
     private bool _pending;
     private bool _pendingAway;
     private bool _windowLetGo;
+    private bool _poolsPending;
     private bool _windowInUse;
 
     /// <param name="collect">The collection; tests pass a counter, the app the real one.</param>
@@ -38,7 +40,7 @@ public sealed class MemoryTrimmer
         _collect = collect is null ? Collect : _ => collect();
     }
 
-    /// <param name="collect">The collection, told whether a main window was let go since the last one (tests).</param>
+    /// <param name="collect">The collection, told whether to run the finalizers too (tests).</param>
     public MemoryTrimmer(Action<bool> collect)
     {
         _collect = collect;
@@ -106,10 +108,11 @@ public sealed class MemoryTrimmer
     /// <returns>True when it collected.</returns>
     public bool Tick(DateTime now, bool busy)
     {
-        bool windowLetGo;
+        bool finalizers;
         lock (_gate)
         {
-            var due = _pending || (_pendingAway && !_windowInUse);
+            var asked = _pending || (_pendingAway && !_windowInUse);
+            var due = asked || (_poolsPending && !_windowInUse);
             if (!due || busy || now - _activityAt < Settle || now - _lastTrim < MinInterval)
             {
                 return false;
@@ -119,11 +122,14 @@ public sealed class MemoryTrimmer
             _pending = false;
             _pendingAway = false;
             _lastTrim = now;
-            windowLetGo = _windowLetGo;
+            // The array pool gives its buffers up only from a finalizer, a minute after a collection first saw them idle:
+            // once more after this one (LOH 10-11 -> 4 MB, private 136-139 -> 130-133 MB on the bench).
+            finalizers = _windowLetGo || !asked;
             _windowLetGo = false;
+            _poolsPending = asked;
         }
 
-        _collect(windowLetGo);
+        _collect(finalizers);
         return true;
     }
 
@@ -131,19 +137,19 @@ public sealed class MemoryTrimmer
     /// A full blocking collection that compacts the large object heap too and decommits what it frees. Runs on the log
     /// watcher's thread, outside the session's lock, not on the UI's.
     /// </summary>
-    /// <param name="windowLetGo">
-    /// A main window was let go: it is garbage only once its finalizable parts have run, so a first collection queues
-    /// them and the finalizers run before the compacting one (one collection left the window in 2 bench runs of 3). Only
-    /// then: the extra pass made a collection 87–102 ms instead of 31–62.
+    /// <param name="finalizers">
+    /// A main window was let go, or the array pool's turn has come: they are garbage only once finalizers have run, so a
+    /// first collection queues them and they run before the compacting one (one collection left the window in 2 bench runs
+    /// of 3). Only then: the extra pass made a collection 87–102 ms instead of 31–62.
     /// </param>
-    private static void Collect(bool windowLetGo)
+    private static void Collect(bool finalizers)
     {
         const double mb = 1024 * 1024;
         using var process = Process.GetCurrentProcess();
         var managedBefore = GC.GetTotalMemory(false);
         var privateBefore = process.PrivateMemorySize64;
         var started = Stopwatch.GetTimestamp();
-        if (windowLetGo)
+        if (finalizers)
         {
             GC.Collect();
             GC.WaitForPendingFinalizers();
@@ -153,7 +159,7 @@ public sealed class MemoryTrimmer
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
         var took = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         process.Refresh();
-        Diag.Info($"Memory trim{(windowLetGo ? " (window let go)" : string.Empty)}: managed {managedBefore / mb:N0} -> {GC.GetTotalMemory(false) / mb:N0} MB, "
+        Diag.Info($"Memory trim{(finalizers ? " (with finalizers)" : string.Empty)}: managed {managedBefore / mb:N0} -> {GC.GetTotalMemory(false) / mb:N0} MB, "
                   + $"private {privateBefore / mb:N0} -> {process.PrivateMemorySize64 / mb:N0} MB in {took:N0} ms");
     }
 }

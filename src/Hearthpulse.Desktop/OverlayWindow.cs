@@ -125,7 +125,7 @@ internal sealed class OverlayWindow : Window
                 Height = 1;
             }
 
-            _platform.SetClickThrough(true);
+            _platform.SetClickThrough(!_view.TakeMouse(null, held: false));
             _view.UpdateCardPoolPointer(null);
             // Ctrl held in another window is not meant for the game: no card pool read for it.
             vm.UpdateCardPoolKeys(false);
@@ -165,12 +165,7 @@ internal sealed class OverlayWindow : Window
         _view.EndReleasedDrags(buttons);
         var controlDown = _platform.ControlDown();
         var armed = _view.UpdateDragArm(local, controlDown);
-        var interactive = armed || (local is { } point && (vm.LayoutEditing || _view.IsInteractiveAt(point)));
-        _platform.SetClickThrough(!interactive);
-        if (!interactive)
-        {
-            _view.HidePreview();
-        }
+        _platform.SetClickThrough(!_view.TakeMouse(local, held: armed || (local is not null && vm.LayoutEditing)));
 
         // The game is asked only in Battlegrounds, with opponent boards on and the pointer near the leaderboard.
         if (_view.WantsLeaderboardHero(local))
